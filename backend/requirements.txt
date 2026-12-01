@@ -1,9 +1,17 @@
-# Axinix-Core Standalone Engine (git pip install)
+# Axinix-Core Standalone Engine (requires CI/deploy SSH key AXINIX_CORE_SSH_KEY or prebuilt wheel)
 git+ssh://git@github.com/Axinix-Technology/Axinix-Core.git#egg=django-populate-core
 
-# HTTP & API Support
-django-cors-headers>=4.9.0
-python-dotenv>=1.2.4
-pyjwt>=2.10.0
-pymysql>=1.1.0
-cryptography>=43.0.0
+# Core Framework & API (pinned for reproducible builds)
+Django==6.1.2
+djangorestframework==3.18.3
+django-cors-headers==4.9.0
+python-dotenv==1.2.4
+PyJWT==2.15.1
+PyMySQL==1.2.3
+cryptography==50.0.2
+openai==3.50.0
+openpyxl==3.1.5
+pydantic==2.14.3
+
+# Optional Object Storage (S3 / Cloudflare R2 cold-tier archival)
+boto3==1.35.99

@@ -76,7 +76,7 @@ const TaskForm = [
       { label: "Low", value: "Low" },
       { label: "Medium", value: "Medium" },
       { label: "High", value: "High" },
-      { label: "Weekly Priority", value: "Weekly Priority" },
+      { label: "Critical", value: "Critical" },
     ],
     defaultValue: "Low",
   },

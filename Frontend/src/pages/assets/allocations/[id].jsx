@@ -25,12 +25,12 @@ export default function AssetAllocationDetailPage() {
       const res = await readDetailed("assets_allocations", {
         id,
         populateFields: {
-          employeeId: "basicInfo.firstName,basicInfo.lastName,professionalInfo.empId,professionalInfo.department,professionalInfo.designation",
+          employeeId: "id,first_name,last_name,username,email,profile_image,emp_id",
           departmentId: "name",
           assetId: "name,serialNumber,category,status",
-          managerId: "basicInfo.firstName,basicInfo.lastName",
-          transferFromEmployee: "basicInfo.firstName,basicInfo.lastName",
-          transferToEmployee: "basicInfo.firstName,basicInfo.lastName"
+          managerId: "id,first_name,last_name,username,email,profile_image,emp_id",
+          transferFromEmployee: "id,first_name,last_name,username,email,profile_image,emp_id",
+          transferToEmployee: "id,first_name,last_name,username,email,profile_image,emp_id"
         }
       });
       if (res?.data) {

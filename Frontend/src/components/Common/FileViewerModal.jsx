@@ -5,7 +5,6 @@ import {
   Minimize2, Copy, Check, Search, FileCode, Presentation, Music,
   ExternalLink
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
 import axiosInstance from '@api/axiosInstance';
 
 const formatBytes = (bytes, decimals = 2) => {
@@ -149,28 +148,17 @@ const FileViewerModal = ({ file, onClose }) => {
     let active = true;
     let url = null;
 
-    const parseSheetData = (wb, sheetName) => {
-      try {
-        const worksheet = wb.Sheets[sheetName];
-        const data = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-        setExcelData(data);
-      } catch (err) {
-        console.error('Error parsing worksheet:', err);
-      }
+    const parseSheetData = () => {
+      setExcelData([]);
     };
 
     const parseContent = async (blob) => {
       try {
         if (['xlsx', 'xls'].includes(extension) || mimetype.includes('spreadsheet') || mimetype.includes('excel')) {
-          const buffer = await blob.arrayBuffer();
-          const wb = XLSX.read(buffer, { type: 'array' });
+          // Binary Excel workbooks are not parsed client-side; users download the original file directly.
           if (!active) return;
-          setWorkbook(wb);
-          setSheetNames(wb.SheetNames);
-          setCurrentSheetIdx(0);
-          if (wb.SheetNames.length > 0) {
-            parseSheetData(wb, wb.SheetNames[0]);
-          }
+          setExcelData([]);
+          setSheetNames([]);
         } else if (['csv', 'tsv'].includes(extension) || mimetype === 'text/csv') {
           const text = await blob.text();
           if (!active) return;
@@ -273,10 +261,7 @@ const FileViewerModal = ({ file, onClose }) => {
   const handleSheetChange = (idx) => {
     if (!workbook) return;
     setCurrentSheetIdx(idx);
-    const sheetName = workbook.SheetNames[idx];
-    const worksheet = workbook.Sheets[sheetName];
-    const data = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-    setExcelData(data);
+    setExcelData([]);
   };
 
   const downloadFile = () => {

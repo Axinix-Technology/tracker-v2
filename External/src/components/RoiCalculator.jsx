@@ -80,12 +80,14 @@ export function RoiCalculator() {
             {/* Slider 1: Branches */}
             <div className="space-y-2.5 pt-2">
               <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="text-slate-300 font-medium">Number of Branches / Store Outlets</span>
+                <label htmlFor="roi-branches" className="text-slate-200 font-medium">Number of Branches / Store Outlets</label>
                 <span className="font-mono text-gold font-bold text-base px-3 py-0.5 rounded-lg bg-gold/15 border border-gold/30">
                   {branches} {branches === 1 ? 'Location' : 'Locations'}
                 </span>
               </div>
               <input
+                id="roi-branches"
+                aria-label="Number of Branches or Store Outlets"
                 type="range"
                 min="1"
                 max="30"
@@ -94,7 +96,7 @@ export function RoiCalculator() {
                 onChange={(e) => setBranches(parseInt(e.target.value, 10))}
                 className="w-full h-2 rounded-lg bg-white/10 accent-[#C69A43] cursor-pointer"
               />
-              <div className="flex justify-between text-[10px] text-slate-500 font-mono">
+              <div className="flex justify-between text-[10px] text-slate-300 font-mono">
                 <span>1 Store</span>
                 <span>15 Multi-Branch</span>
                 <span>30+ Regional Chain</span>
@@ -104,12 +106,14 @@ export function RoiCalculator() {
             {/* Slider 2: Daily Invoices */}
             <div className="space-y-2.5 pt-2">
               <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="text-slate-300 font-medium">Daily Customer Invoices / Transactions</span>
-                <span className="font-mono text-emerald-400 font-bold text-base px-3 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30">
+                <label htmlFor="roi-invoices" className="text-slate-200 font-medium">Daily Customer Invoices / Transactions</label>
+                <span className="font-mono text-emerald-300 font-bold text-base px-3 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30">
                   {invoices} / day
                 </span>
               </div>
               <input
+                id="roi-invoices"
+                aria-label="Daily Customer Invoices or Transactions"
                 type="range"
                 min="50"
                 max="2000"

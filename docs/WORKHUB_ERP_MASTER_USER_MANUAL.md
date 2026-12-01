@@ -180,9 +180,9 @@ Enables high-velocity engineering and delivery execution using Scrum/Kanban boar
 - **Streamlined Requests:** Cross-functional teams can submit work requests directly into an employee's task queue with manager approval.
 
 ### 6.3 End-to-End Workflow
-1. **Backlog & Sprint Planning** (`/tasks/sprints`): Create sprint, estimate story points, and add tasks.
-2. **Execution Kanban** (`/tasks`): Move cards from `To Do` ➔ `In Progress` ➔ `Review` ➔ `Done`.
-3. **Task Queue Requests** (`/tasks/queue-requests`): Submit ad-hoc work requests across departments.
+1. **Backlog & Sprint Planning** (`/tasks?view=sprint`): Create sprint, estimate story points, and add tasks.
+2. **Execution Kanban** (`/tasks`): Move cards from `To Do` ➔ `In Progress` ➔ `In Review` ➔ `Done`.
+3. **Task Queue Requests** (`/tasks?view=queue`): Submit ad-hoc work requests across departments.
 
 ---
 

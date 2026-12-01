@@ -106,15 +106,19 @@ class WorkContributionService(BaseService):
         return data
 
     def before_create(self, context, data):
+        # 1. Resolve submitting user: default to context.user.id (the authenticated author)
         target_user = data.get("user") or data.get("user_id")
 
         from populate_core.policy.engine import PolicyEngine
         has_manage = context.is_superadmin or PolicyEngine.has_capability(context, "work_contribution.create")
 
         if not has_manage or not target_user:
-            data["user_id"] = context.user.id
+            data["user_id"] = getattr(context.user, "id", None)
         else:
             data["user_id"] = target_user if not hasattr(target_user, "id") else target_user.id
+
+        if not data.get("user_id") and getattr(context, "user", None):
+            data["user_id"] = getattr(context.user, "id", None)
 
         if not data.get("activity"):
             raise ValueError("Work description (activity) is required.")

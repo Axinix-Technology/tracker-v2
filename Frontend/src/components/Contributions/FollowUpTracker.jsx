@@ -1,19 +1,15 @@
-import React, { useState, useMemo } from "react";
-import { 
-  Clock, 
-  AlertTriangle, 
-  CheckCircle2, 
-  MessageSquare, 
-  Send, 
-  PauseCircle, 
-  ChevronRight,
-  Filter,
+import { useState, useMemo } from "react";
+import {
+  Clock,
+  AlertTriangle,
+  CheckCircle2,
+  MessageSquare, Filter,
   Sparkles
 } from "lucide-react";
 import contributionService from "../../services/contributionService";
 import toast from "react-hot-toast";
 
-export default function FollowUpTracker({ contributions = [], onRefetch = () => {} }) {
+export default function FollowUpTracker({ contributions = [], onRefetch = () => { } }) {
   const [selectedMember, setSelectedMember] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
   const [isUpdating, setIsUpdating] = useState(false);
@@ -230,13 +226,12 @@ export default function FollowUpTracker({ contributions = [], onRefetch = () => 
 
                       <td className="py-3 px-3 whitespace-nowrap">
                         <span
-                          className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                            isStalled
+                          className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${isStalled
                               ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800"
                               : item.delivery_status === "on_hold"
-                              ? "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
-                              : "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800"
-                          }`}
+                                ? "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
+                                : "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800"
+                            }`}
                         >
                           {isStalled ? "🔴 Stalled" : item.delivery_status}
                         </span>

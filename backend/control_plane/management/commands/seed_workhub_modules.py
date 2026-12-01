@@ -14,17 +14,17 @@ from control_plane.registry import CLIENT_BUSINESS_MODULES
 WORKHUB_MODULES = [
     {
         "module_id": "attendance",
-        "name": "Attendance & Geofencing",
+        "name": "Attendance & Leave Management",
         "category": "Workforce & HR",
         "icon": "Clock",
         "price_per_user_monthly": Decimal("25.00"),
-        "description": "Biometric hardware sync, mobile geofenced selfie punch, flexible shift rosters, overtime computation, and multi-tier leave approval workflows.",
+        "description": "Web and mobile check-in/out tracking, flexible shift rosters, overtime computation, punch regularization, and multi-tier leave approval workflows.",
         "features": [
-            "Biometric hardware & cloud fingerprint sync",
-            "Geofenced mobile punch with live selfie verification",
+            "Web & mobile check-in/out with multi-punch session tracking",
+            "Punch regularization and work-from-home (WFH) requests",
             "Shift roster scheduling & rotational shifts",
             "Overtime calculation & compensatory off requests",
-            "Multi-tier leave application & approval chains",
+            "Multi-tier leave application, balance ledger & approval chains",
             "Statutory holiday calendars & custom overrides",
         ],
         "prerequisites": [],
@@ -32,18 +32,17 @@ WORKHUB_MODULES = [
     },
     {
         "module_id": "payroll",
-        "name": "Payroll & Tax Compliance",
+        "name": "Payroll & Compensation",
         "category": "Finance & HR",
         "icon": "DollarSign",
         "price_per_user_monthly": Decimal("40.00"),
-        "description": "One-click automated salary calculation, statutory compliance (PF, ESI, TDS, PT), customizable salary structures, reimbursement claims, and encrypted PDF payslips.",
+        "description": "Versioned salary structures, monthly payroll run tracking with approval workflows, digital payslip vouchers, and expense reimbursement claims.",
         "features": [
-            "One-click automated monthly payroll calculation",
-            "Statutory PF, ESI, TDS, and Professional Tax compliance",
-            "Flexible earnings and deductions salary structures",
+            "Versioned earnings and deductions salary structures",
+            "Monthly payroll run tracking with Draft-to-Paid approval workflow",
+            "Printable digital payslip vouchers and employee self-service view",
             "Expense reimbursement claims with receipt upload",
-            "Password-protected encrypted PDF payslip generation",
-            "Direct bank disbursement salary text/excel file export",
+            "Role-scoped compensation, payslip, and expense access control",
         ],
         "prerequisites": ["attendance"],
         "collections": list(CLIENT_BUSINESS_MODULES.get("payroll", [])),
@@ -219,7 +218,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         self.stdout.write("Seeding canonical Workhub ERP modules into MySQL...")
         for item in WORKHUB_MODULES:
-            mod, _ = Module.objects.update_or_create(
+            mod, created = Module.objects.get_or_create(
                 module_id=item["module_id"],
                 defaults={
                     "name": item["name"],
@@ -232,8 +231,28 @@ class Command(BaseCommand):
                     "collections": item["collections"],
                     "is_active": True,
                     "lifecycle_status": 1,
-                }
+                },
             )
-            self.stdout.write(f"  ✓ Synced: {mod.name} [₹{mod.price_per_user_monthly}/mo]")
+            if not created:
+                # Preserve admin-edited price_per_user_monthly, currency, is_active, and lifecycle_status
+                mod.name = item["name"]
+                mod.category = item["category"]
+                mod.icon = item["icon"]
+                mod.description = item["description"]
+                mod.features = item["features"]
+                mod.prerequisites = item["prerequisites"]
+                mod.collections = item["collections"]
+                mod.save(
+                    update_fields=[
+                        "name",
+                        "category",
+                        "icon",
+                        "description",
+                        "features",
+                        "prerequisites",
+                        "collections",
+                    ]
+                )
+            self.stdout.write(f"  ✓ Synced: {mod.name} [{mod.currency or 'UNCONFIRMED'} {mod.price_per_user_monthly}/mo]")
 
         self.stdout.write(self.style.SUCCESS("All 10 modules synchronized into single source of truth!"))

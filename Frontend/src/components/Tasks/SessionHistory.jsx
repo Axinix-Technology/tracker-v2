@@ -24,7 +24,7 @@ export default function SessionHistory({ taskId }) {
           limit: 50,
           populateFields: {
             jobTypeId: 'name,icon,color',
-            userId: 'basicInfo.firstName,basicInfo.lastName'
+            userId: 'id,first_name,last_name,username,email,profile_image,emp_id'
           }
         });
         setSessions(res.data?.data || []);

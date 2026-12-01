@@ -13,6 +13,8 @@ import {
   CheckCircle2,
   Columns,
 } from 'lucide-react';
+import { Input } from '../../ui/Input';
+import { Textarea } from '../../ui/Textarea';
 import { apiClient } from '../../../api/client';
 import { useToast } from '../../../context/ToastContext';
 import { ItemEditModal } from '../ItemEditModal';
@@ -295,44 +297,36 @@ export function AdminFeatureCardsTab() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
-              Eyebrow Badge Text
-            </label>
-            <input
-              type="text"
-              value={headerState.eyebrow}
-              onChange={(e) => setHeaderState({ ...headerState, eyebrow: e.target.value })}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-              placeholder="e.g. Platform Capabilities"
-            />
-          </div>
+          <Input
+            label="Eyebrow Badge Text"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            type="text"
+            value={headerState.eyebrow}
+            onChange={(e) => setHeaderState({ ...headerState, eyebrow: e.target.value })}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+            placeholder="e.g. Platform Capabilities"
+          />
 
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
-              Primary Section Headline
-            </label>
-            <input
-              type="text"
-              value={headerState.title}
-              onChange={(e) => setHeaderState({ ...headerState, title: e.target.value })}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-              placeholder="e.g. Engineered for Modern Enterprise Operations"
-            />
-          </div>
+          <Input
+            label="Primary Section Headline"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            type="text"
+            value={headerState.title}
+            onChange={(e) => setHeaderState({ ...headerState, title: e.target.value })}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+            placeholder="e.g. Engineered for Modern Enterprise Operations"
+          />
 
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-300 mb-1">
-              Section Subtitle / Description
-            </label>
-            <textarea
-              rows={2}
-              value={headerState.description}
-              onChange={(e) => setHeaderState({ ...headerState, description: e.target.value })}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-              placeholder="Contextual narrative explaining the platform feature stream..."
-            />
-          </div>
+          <Textarea
+            containerClassName="sm:col-span-2"
+            label="Section Subtitle / Description"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            rows={2}
+            value={headerState.description}
+            onChange={(e) => setHeaderState({ ...headerState, description: e.target.value })}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+            placeholder="Contextual narrative explaining the platform feature stream..."
+          />
         </div>
       </div>
 

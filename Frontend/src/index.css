@@ -114,3 +114,66 @@ body {
   color: var(--tracker-ink) !important;
   font-size: 14px;
 }
+
+/* ── Axinix Compositor-Thread Tactile Button Feedback (< 2ms) ── */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+.btn:not(:disabled) {
+  transition: transform 60ms cubic-bezier(0.2, 0, 0, 1),
+              filter 60ms cubic-bezier(0.2, 0, 0, 1);
+  will-change: transform;
+  touch-action: manipulation;
+}
+
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active,
+.btn:not(:disabled):active {
+  transform: scale(0.965) translateY(1px) !important;
+  filter: brightness(0.92);
+}
+
+/* ── Spatial Direction-Aware Page Transitions ── */
+@keyframes pageEnterForward {
+  from { opacity: 0; transform: translate3d(24px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes pageEnterBackward {
+  from { opacity: 0; transform: translate3d(-24px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes pageEnterFade {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.page-enter-forward {
+  animation: pageEnterForward 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.page-enter-backward {
+  animation: pageEnterBackward 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.page-enter-fade {
+  animation: pageEnterFade 160ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.animate-enter-fade-up {
+  animation: pageEnterFade 200ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter-forward,
+  .page-enter-backward,
+  .page-enter-fade,
+  .animate-enter-fade-up {
+    animation: none !important;
+  }
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):active,
+  .btn:not(:disabled):active {
+    transform: none !important;
+  }
+}

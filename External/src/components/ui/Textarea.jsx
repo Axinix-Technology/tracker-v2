@@ -8,6 +8,8 @@ export const Textarea = forwardRef(function Textarea(
     helperText,
     rows = 4,
     className = '',
+    containerClassName = '',
+    labelClassName = '',
     required = false,
     id,
     ...props
@@ -17,16 +19,25 @@ export const Textarea = forwardRef(function Textarea(
   const textareaId = id || props.name || Math.random().toString(36).substr(2, 6);
 
   return (
-    <div className="w-full flex flex-col gap-1.5">
+    <div className={cn('w-full flex flex-col gap-1.5', containerClassName)}>
       {label && (
-        <label htmlFor={textareaId} className="text-xs font-medium text-muted uppercase tracking-wider flex items-center justify-between">
-          <span>{label} {required && <span className="text-red-400">*</span>}</span>
+        <label
+          htmlFor={textareaId}
+          className={cn(
+            'text-xs font-medium text-muted uppercase tracking-wider flex items-center justify-between',
+            labelClassName
+          )}
+        >
+          <span>
+            {label} {required && <span className="text-red-400">*</span>}
+          </span>
         </label>
       )}
       <textarea
         ref={ref}
         id={textareaId}
         rows={rows}
+        required={required}
         className={cn(
           'w-full px-3.5 py-2.5 rounded bg-card/60 border text-foreground placeholder:text-muted/60 text-sm transition-all duration-150 resize-y',
           'focus:outline-none focus:ring-1 focus:ring-gold focus:border-gold',
@@ -44,3 +55,4 @@ export const Textarea = forwardRef(function Textarea(
   );
 });
 
+export default Textarea;

@@ -10,7 +10,7 @@ import { wfhFormFields, wfhSubmitButton } from "../../constants/wfhForm";
 import { compOffFormFields, compOffSubmitButton } from "../../constants/compOffForm";
 import useGenericAPI from "../../components/useGenericAPI";
 import { useAuth } from "../../context/authProvider";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import {
   Calendar,
   Clock,
@@ -80,13 +80,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
     try {
       const res = await read("employees", {
         id: user.id,
-        populateFields: {
-          "professionalInfo.department": "name,leavePolicy",
-          "professionalInfo.designation": "title,leavePolicy",
-          "professionalInfo.role": "name",
-          "professionalInfo.reportingManager": "basicInfo.firstName,basicInfo.lastName,authInfo.workEmail",
-          "leaveStatus.leaveType": "name,code,color,quota",
-        },
+        populate: ["basicInfo", "professionalInfo", "department", "designation", "role"],
       });
 
       const emp = res?.data;
@@ -97,19 +91,19 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
         const desigId = emp.professionalInfo?.designation?._id || emp.professionalInfo?.designation;
         const roleId = emp.professionalInfo?.role?._id || emp.professionalInfo?.role;
 
+        const orBranches = [
+          ...(deptId ? [{ applicable_departments: deptId }] : []),
+          ...(desigId ? [{ applicable_designations: desigId }] : []),
+          ...(roleId ? [{ applicable_roles: roleId }] : []),
+        ];
+
         // Fetch active policy scoped to this employee
         const [policiesRes, allTypesRes] = await Promise.all([
           read("leave_policies", {
             filter: {
-              isActive: true,
-              status: "Active",
-              $or: [
-                ...(deptId ? [{ applicableDepartments: deptId }] : []),
-                ...(desigId ? [{ applicableDesignations: desigId }] : []),
-                ...(roleId ? [{ applicableRoles: roleId }] : []),
-              ],
+              is_active: true,
+              ...(orBranches.length > 0 ? { "|": orBranches } : {}),
             },
-            populateFields: { "leaves.leaveType": "name,code,color,quota" },
             limit: 10,
           }),
           read("leave_types", { limit: 50 }),
@@ -189,9 +183,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
           populateFields: { leaveTypeId: "name" },
         }),
         read("regularizations", {
-          filter: {
-            $or: [{ employeeId: user.id }, { employee: user.id }],
-          },
+          filter: { employeeId: user.id },
           sort: { createdAt: -1 },
           limit: 2,
         }),
@@ -272,18 +264,14 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
         read("attendances", {
           filter: {
             employee: user.id,
-            date: {
-              $gte: `${startLocalDate}T00:00:00.000Z`,
-              $lte: `${endLocalDate}T23:59:59.999Z`,
-            },
+            date__gte: startLocalDate,
+            date__lte: endLocalDate,
           },
           limit: 100,
           sort: { date: -1 },
         }),
         read("regularizations", {
-          filter: {
-            $or: [{ employeeId: user.id }, { employee: user.id }],
-          },
+          filter: { employeeId: user.id },
           limit: 100,
           sort: { createdAt: -1 },
         }),
@@ -548,7 +536,6 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
       ───────────────────────────────────────────────────────────── */
   return (
     <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-5 text-[var(--tracker-ink)]">
-      <Toaster position="top-right" />
 
       {/* 1. Header & Navigation Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--tracker-border)]">

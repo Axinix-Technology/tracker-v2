@@ -164,20 +164,20 @@ class _AttendancePageState extends State<AttendancePage> {
     try {
       final today = _localDate();
       final loc = await getDeviceLocation();
-      if (_todayRec?['_id'] != null) {
-        await _api.updateModel('attendances', _todayRec!['_id'], {
-          'checkIn': DateTime.now().toIso8601String(),
-          'location': loc,
+      if (_todayRec?['_id'] != null || _todayRec?['id'] != null) {
+        final attId = (_todayRec!['_id'] ?? _todayRec!['id']).toString();
+        await _api.updateModel('attendances', attId, {
+          'punchAction': 'check_in',
+          if (loc != null) 'location': loc,
         });
       } else {
         await _api.createModel('attendances', {
           'employee': userId,
-          'employeeName': userName,
           'date': today,
-          'checkIn': DateTime.now().toIso8601String(),
+          'punchAction': 'check_in',
           'status': 'Present',
           'workType': 'fixed',
-          'location': loc,
+          if (loc != null) 'location': loc,
         });
       }
       await _fetchToday();
@@ -194,11 +194,12 @@ class _AttendancePageState extends State<AttendancePage> {
   }
 
   Future<void> _handleCheckOut() async {
-    if (_actionBusy || _todayRec?['_id'] == null) return;
+    final attId = _todayRec?['_id'] ?? _todayRec?['id'];
+    if (_actionBusy || attId == null) return;
     setState(() => _actionBusy = true);
     try {
-      await _api.updateModel('attendances', _todayRec!['_id'],
-          {'checkOut': DateTime.now().toIso8601String()});
+      await _api.updateModel('attendances', attId.toString(),
+          {'punchAction': 'check_out'});
       await _fetchToday();
       await _fetchAll();
     } catch (e) {

@@ -3,6 +3,7 @@ import { Plus, Edit2, Trash2, Eye, EyeOff, Search, Building } from 'lucide-react
 import { apiClient } from '../../../api/client';
 import { useToast } from '../../../context/ToastContext';
 import { ItemEditModal } from '../ItemEditModal';
+import { Input } from '../../ui/Input';
 
 const INDUSTRY_FIELDS = [
   { name: 'slug', label: 'Slug / URL ID', required: true, hint: 'e.g. textile, retail, manufacturing, healthcare' },
@@ -117,16 +118,14 @@ export function AdminIndustriesTab() {
         </button>
       </div>
 
-      <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs">
-        <Search size={14} className="text-slate-400 shrink-0" />
-        <input
-          type="text"
-          placeholder="Search industries by name, slug or category..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="bg-transparent w-full text-white placeholder-slate-500 focus:outline-none"
-        />
-      </div>
+      <Input
+        type="text"
+        icon={Search}
+        placeholder="Search industries by name, slug or category..."
+        value={searchTerm}
+        onChange={(e) => setSearchTerm(e.target.value)}
+        className="py-1.5 text-xs bg-slate-900 border-slate-800 rounded-lg text-white placeholder-slate-500 focus:ring-0"
+      />
 
       {loading ? (
         <div className="py-12 text-center text-slate-400 text-sm">Loading Industries from Database...</div>

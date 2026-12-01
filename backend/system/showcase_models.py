@@ -378,9 +378,9 @@ class ShowcaseProduct(models.Model):
     "website_inquiry",
     table_type="transaction",
     aliases=["website_inquiries", "inquiries"],
-    search_fields=["full_name", "email", "phone", "company", "service_needed", "status"],
+    search_fields=["full_name", "email", "phone", "company", "service_needed", "budget", "source_website", "status"],
     status_field="status",
-    public_fields=["full_name", "email", "phone", "company", "industry", "service_needed", "message", "status", "created_at"]
+    public_fields=["full_name", "email", "phone", "company", "industry", "service_needed", "budget", "source_website", "message", "status", "linked_contact_id", "created_at"]
 )
 class WebsiteInquiry(models.Model):
     full_name = models.CharField(max_length=128)
@@ -389,8 +389,11 @@ class WebsiteInquiry(models.Model):
     company = models.CharField(max_length=255, blank=True, null=True)
     industry = models.CharField(max_length=128, blank=True, null=True)
     service_needed = models.CharField(max_length=128, blank=True, null=True)
+    budget = models.CharField(max_length=64, blank=True, null=True)
+    source_website = models.CharField(max_length=255, blank=True, null=True)
     message = models.TextField()
     status = models.CharField(max_length=32, default="New", db_index=True)
+    linked_contact_id = models.IntegerField(null=True, blank=True, db_index=True)
     notes = models.TextField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)

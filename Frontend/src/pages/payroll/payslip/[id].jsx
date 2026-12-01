@@ -6,6 +6,14 @@ import {
   ChevronLeft, BadgeDollarSign, Calendar, User, Clock,
   ArrowUp, ArrowDown, FileText, Download
 } from "lucide-react";
+import { getPayrollStatus } from "../../../utils/payrollMetrics";
+import PayrollPage from "../index.jsx";
+
+const TAB_SLUG_MAP = {
+  mypayslipstab: "payslips",
+  payroll_runstab: "runs",
+  salary_structurestab: "structures",
+};
 
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
@@ -17,7 +25,7 @@ const fmtCurrency = (n) => {
 const STATUS_COLORS = {
   Draft:      "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
   Processing: "bg-sky-100 text-sky-700 dark:bg-sky-900/20 dark:text-sky-300",
-  Processed:  "bg-amber-100 text-amber-700 dark:bg-amber-900/20 dark:text-amber-300",
+  Computed:   "bg-amber-100 text-amber-700 dark:bg-amber-900/20 dark:text-amber-300",
   Approved:   "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300",
   Paid:       "bg-blue-100 text-blue-700 dark:bg-blue-900/20 dark:text-blue-300",
 };
@@ -29,15 +37,42 @@ export default function PayslipDetail() {
   const [payroll, setPayroll] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const mappedTab = TAB_SLUG_MAP[(id || "").toLowerCase()];
+
   const fetchPayroll = useCallback(async () => {
+    if (mappedTab || !id || !/^\d+$/.test(String(id))) {
+      setLoading(false);
+      return;
+    }
     try {
-      const res = await readDetailed("payrolls", { id });
-      if (res?.data) setPayroll(res.data);
+      const res = await readDetailed("payrolls", { id, populate: ["employee", "department"] });
+      if (res?.data) {
+        const p = res.data;
+        const emp = p.employee && typeof p.employee === "object" ? p.employee : null;
+        setPayroll({
+          ...p,
+          _id: p._id ?? p.id,
+          employeeId: emp ? {
+            ...emp,
+            basicInfo: {
+              ...(emp.basicInfo || {}),
+              firstName: emp.basicInfo?.firstName || emp.firstName || emp.first_name || emp.username || "Employee",
+              lastName: emp.basicInfo?.lastName || emp.lastName || emp.last_name || "",
+            },
+            professionalInfo: {
+              ...(emp.professionalInfo || {}),
+              department: p.department || emp.department || emp.professionalInfo?.department || null,
+            },
+          } : p.employeeId,
+        });
+      }
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
-  }, [id, readDetailed]);
+  }, [id, mappedTab, readDetailed]);
 
-  useEffect(() => { if (id) fetchPayroll(); }, [id, fetchPayroll]);
+  useEffect(() => { if (!mappedTab && id) fetchPayroll(); }, [id, mappedTab, fetchPayroll]);
+
+  if (mappedTab) return <PayrollPage initialTab={mappedTab} />;
 
   if (loading) return <PageLoader />;
   if (!payroll) return (
@@ -85,8 +120,8 @@ export default function PayslipDetail() {
                 <p className="text-[12px] text-white/70">{MONTHS[(payroll.month || 1) - 1]} {payroll.year}</p>
               </div>
             </div>
-            <span className={`px-3 py-1 rounded-full text-[11px] font-bold ${STATUS_COLORS[payroll.status] || ''}`}>
-              {payroll.status}
+            <span className={`px-3 py-1 rounded-full text-[11px] font-bold ${STATUS_COLORS[getPayrollStatus(payroll)] || ''}`}>
+              {getPayrollStatus(payroll)}
             </span>
           </div>
         </div>

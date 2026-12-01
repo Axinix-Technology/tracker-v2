@@ -62,8 +62,8 @@ class _PayrollPageState extends State<PayrollPage> {
         'sort': {'year': -1, 'month': -1},
         'filter': {
           'employeeId': userId,
-          'status': {
-            '\$in': ['Processed', 'Approved', 'Paid'],
+          'payroll_status': {
+            '\$in': ['Computed', 'Approved', 'Paid'],
           }, // Only show verified payslips
         },
       };
@@ -120,7 +120,7 @@ class _PayrollPageState extends State<PayrollPage> {
         : 'Unknown';
     final year = pay['year']?.toString() ?? '';
     final netSalary = pay['netSalary']?.toString() ?? '0';
-    final status = pay['status'] ?? 'Draft';
+    final status = pay['payrollStatus'] ?? pay['payroll_status'] ?? 'Draft';
 
     Color statusColor = AppColors.brandSolid;
     if (status == 'Paid') statusColor = Colors.green;

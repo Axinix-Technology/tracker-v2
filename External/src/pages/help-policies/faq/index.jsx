@@ -58,8 +58,8 @@ export default function FaqPage() {
         badge="Have a Question Not Answered Here?"
         title="Speak Directly With an AXINIX Systems Consultant"
         subtitle="Our engineering leads are available to review your technical requirements."
-        primaryAction={{ label: 'Contact Support Desk', to: '/contact/create' }}
-        secondaryAction={{ label: 'Schedule Product Demo', to: '/demo/create' }}
+        primaryAction={{ label: 'Contact Support Desk', to: '/contact' }}
+        secondaryAction={{ label: 'Schedule Product Demo', to: '/contact?subject=Product%20Demo' }}
       />
     </div>
   );

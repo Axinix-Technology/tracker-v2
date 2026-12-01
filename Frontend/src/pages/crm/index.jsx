@@ -38,30 +38,33 @@ const fmtCurrency = (n) => {
 
 export default function CRMIndex() {
   const { read, update } = useGenericAPI();
-  const [activeTab, setActiveTab] = useState("dashboard"); // dashboard, pipeline, analytics
+  const [activeTab, setActiveTab] = useState("dashboard"); // dashboard, pipeline, inquiries, analytics
   const [clients, setClients] = useState([]);
   const [quotations, setQuotations] = useState([]);
   const [meetings, setMeetings] = useState([]);
   const [opportunities, setOpportunities] = useState([]);
   const [invoices, setInvoices] = useState([]);
+  const [websiteInquiries, setWebsiteInquiries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [draggedOverStage, setDraggedOverStage] = useState(null);
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [clientsRes, quotationsRes, meetingsRes, oppsRes, invsRes] = await Promise.all([
+      const [clientsRes, quotationsRes, meetingsRes, oppsRes, invsRes, inquiriesRes] = await Promise.all([
         read("clients", { limit: 1000 }),
         read("quotations", { limit: 1000 }),
         read("crm_meetings", { limit: 1000, sort: { scheduledTime: -1 } }),
         read("opportunities", { limit: 1000 }),
-        read("invoices", { limit: 1000 })
+        read("invoices", { limit: 1000 }),
+        read("website_inquiries", { limit: 200 }).catch(() => ({ data: [] })),
       ]);
       setClients(clientsRes?.data || []);
       setQuotations(quotationsRes?.data || []);
       setMeetings(meetingsRes?.data || []);
       setOpportunities(oppsRes?.data || []);
       setInvoices(invsRes?.data || []);
+      setWebsiteInquiries(inquiriesRes?.data || []);
     } catch (err) {
       console.error("Error fetching CRM index data:", err);
       toast.error("Failed to load CRM data");
@@ -205,6 +208,7 @@ export default function CRMIndex() {
         {[
           { id: "dashboard", label: "Overview", icon: BarChart3 },
           { id: "pipeline", label: "Sales Pipeline", icon: Kanban },
+          { id: "inquiries", label: `Website Inquiries (${websiteInquiries.length})`, icon: Users },
           { id: "analytics", label: "Analytics & Funnel", icon: TrendingUp }
         ].map(t => {
           const Icon = t.icon;
@@ -386,6 +390,82 @@ export default function CRMIndex() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* ─── TAB CONTENT: WEBSITE INQUIRIES ─── */}
+      {activeTab === "inquiries" && (
+        <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-[14px] font-semibold text-ink">External Website Inquiries</h3>
+              <p className="text-[11px] text-ink-muted">Customer requests submitted from connected external websites (auto-linked to CRM Contacts).</p>
+            </div>
+            <Link to="/crm/reports" className="text-xs font-semibold text-accent hover:underline">
+              View CRM Reports &rarr;
+            </Link>
+          </div>
+
+          <div className="bg-surface rounded-tracker-card border border-hairline overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-surface-1 border-b border-hairline text-[11px] uppercase text-ink-muted">
+                <tr>
+                  <th className="px-3 py-2.5">Lead Name</th>
+                  <th className="px-3 py-2.5">Company</th>
+                  <th className="px-3 py-2.5">Service / Budget</th>
+                  <th className="px-3 py-2.5">Source Website</th>
+                  <th className="px-3 py-2.5">Status</th>
+                  <th className="px-3 py-2.5">Submitted</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline-soft">
+                {websiteInquiries.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-ink-muted">
+                      No external website inquiries received yet.
+                    </td>
+                  </tr>
+                ) : (
+                  websiteInquiries.map((inq) => (
+                    <tr key={inq._id || inq.id} className="hover:bg-surface-1/60">
+                      <td className="px-3 py-2.5">
+                        <div className="font-semibold text-ink">{inq.full_name}</div>
+                        <div className="text-[11px] text-ink-muted">{inq.email} {inq.phone ? `· ${inq.phone}` : ''}</div>
+                      </td>
+                      <td className="px-3 py-2.5 text-ink">
+                        <div>{inq.company || '—'}</div>
+                        <div className="text-[11px] text-ink-muted">{inq.industry || ''}</div>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="font-medium text-ink">{inq.service_needed || '—'}</div>
+                        <div className="text-[11px] text-ink-muted">{inq.budget || ''}</div>
+                      </td>
+                      <td className="px-3 py-2.5 text-[11px] text-ink-muted">{inq.source_website || 'External Website'}</td>
+                      <td className="px-3 py-2.5">
+                        <select
+                          value={inq.status || 'New'}
+                          onChange={async (e) => {
+                            const nextStatus = e.target.value;
+                            const id = inq._id || inq.id;
+                            await update("website_inquiries", id, { status: nextStatus }, `Inquiry marked ${nextStatus}`);
+                            setWebsiteInquiries((prev) => prev.map((r) => (r._id || r.id) === id ? { ...r, status: nextStatus } : r));
+                          }}
+                          className="px-2 py-1 rounded border border-hairline bg-surface text-xs text-ink"
+                        >
+                          {['New', 'Contacted', 'Qualified', 'Converted', 'Closed'].map((st) => (
+                            <option key={st} value={st}>{st}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-3 py-2.5 text-[11px] text-ink-muted">
+                        {inq.created_at ? new Date(inq.created_at).toLocaleDateString() : '—'}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

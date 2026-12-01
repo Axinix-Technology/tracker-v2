@@ -1,10 +1,26 @@
 [
   {
+    "version": "4.5.0",
+    "releaseDate": "2026-11-30",
+    "title": "Release v4.5.0",
+    "tagline": "Platform enhancements and continuous improvements.",
+    "isLatest": true,
+    "type": "Feature & Maintenance Release",
+    "categories": {
+      "features": [],
+      "improvements": [
+        "Release increment to v4.5.0"
+      ],
+      "security": [],
+      "fixes": []
+    }
+  },
+  {
     "version": "4.4.0",
     "releaseDate": "2026-11-13",
     "title": "Release v4.4.0 - Work Contributions, Follow-Ups & Shareholder Equity Subsystem",
     "tagline": "AI-powered WhatsApp chat drop, multi-factor evaluation engine, in-progress follow-up radar, and shareholder equity profit distribution.",
-    "isLatest": true,
+    "isLatest": false,
     "type": "Feature & Maintenance Release",
     "categories": {
       "features": [

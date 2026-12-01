@@ -156,3 +156,7 @@ backend/.venv/
 *.sqlite3-journal
 backend/.env
 !backend/.env.example
+
+backend/workhub_db
+test-results/
+playwright-report/

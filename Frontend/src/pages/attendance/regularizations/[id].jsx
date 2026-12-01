@@ -25,9 +25,9 @@ export default function RegularizationApprovalPage() {
       const res = await readDetailed("regularizations", {
         id,
         populateFields: {
-          employeeId: "basicInfo.firstName,basicInfo.lastName,professionalInfo.empId,professionalInfo.department,professionalInfo.designation",
+          employeeId: "id,first_name,last_name,username,email,profile_image,emp_id",
           departmentId: "name",
-          managerId: "basicInfo.firstName,basicInfo.lastName"
+          managerId: "id,first_name,last_name,username,email,profile_image,emp_id"
         }
       });
       if (res?.data) {

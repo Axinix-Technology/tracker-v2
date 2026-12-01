@@ -10,9 +10,22 @@ import ProfileImage from "@components/Common/ProfileImage";
 import { getUserDisplayName, getUserAvatar } from "../../utils/userUtils";
 import {
   Plus, TicketCheck, Pencil, ArrowRightCircle,
-  CheckCircle2, Search, X, SlidersHorizontal
+  CheckCircle2, Search, X, SlidersHorizontal,
+  HelpCircle, Bug, Sparkles, Wrench, Zap, AlertCircle, Clock, FileText, Tag
 } from "lucide-react";
-import * as Icons from "lucide-react";
+
+const TICKET_ICON_MAP = {
+  HelpCircle,
+  Bug,
+  Sparkles,
+  Wrench,
+  Zap,
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Tag,
+};
 
 // ── Design-system chips ────────────────────────────────────────────────────────
 
@@ -60,7 +73,7 @@ const TypeChip = ({ value }) => {
       style={{ color: color, backgroundColor: bg }}
     >
       {icon && (() => {
-        const LucideIcon = Icons[icon] || Icons.HelpCircle;
+        const LucideIcon = TICKET_ICON_MAP[icon] || HelpCircle;
         return <LucideIcon size={10} className="flex-shrink-0" style={{ color: color }} />;
       })()}
       {name}
@@ -138,9 +151,9 @@ const TicketsPage = () => {
       const tRes = await axiosInstance.post("/populate/read/tickets", {
         fields: "title,type,priority,status,dueDate,createdAt,updatedAt,isConvertedToTask,userStory,description,ticketId,assignedTo,accountManager,createdBy,createdByModel,linkedTaskId,unreadCommentsCount",
         populateFields: {
-          assignedTo: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage,firstName,lastName,profileImage",
-          accountManager: "basicInfo.firstName,basicInfo.lastName,firstName,lastName",
-          createdBy: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage,name,firstName,lastName,profileImage,email",
+          assignedTo: "id,first_name,last_name,username,email,profile_image,emp_id",
+          accountManager: "id,first_name,last_name,username,email,profile_image,emp_id",
+          createdBy: "id,first_name,last_name,username,email,profile_image,emp_id",
           type: "name,icon,color",
           linkedTaskId: "title,status",
         },
@@ -254,14 +267,14 @@ const TicketsPage = () => {
       label: "All Assignees",
       type: "member",
       model: "employees",
-      fetchFields: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
+      fetchFields: "id,first_name,last_name,username,email,profile_image,emp_id",
     },
     {
       key: "createdBy",
       label: "Created By",
       type: "member",
       model: "employees",
-      fetchFields: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
+      fetchFields: "id,first_name,last_name,username,email,profile_image,emp_id",
     },
   ], [statusOptions, priorityOptions]);
 

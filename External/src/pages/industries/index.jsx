@@ -65,7 +65,7 @@ export default function IndustriesPage() {
         badge="Custom Industry Modeling"
         title="Don't See Your Specific Industry Listed?"
         subtitle="We build specialized ERP modules, workflows, and database tables for proprietary and niche verticals."
-        primaryAction={{ label: 'Discuss Your Custom Requirements', to: '/contact/create' }}
+        primaryAction={{ label: 'Discuss Your Custom Requirements', to: '/contact' }}
         secondaryAction={{ label: 'Explore Core Solutions', to: '/solutions' }}
       />
     </div>

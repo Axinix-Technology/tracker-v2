@@ -1,7 +1,10 @@
 import { useEffect, useState, useMemo } from "react";
+import toast from "react-hot-toast";
 import { useAuth } from "../../context/authProvider.jsx";
 import { usePermissions } from "../../hooks/usePermissions.js";
+import axiosInstance from "../../api/axiosInstance.js";
 import useGenericAPI from "../../components/useGenericAPI.js";
+import { getUserFriendlyError } from "../../utils/formatters.js";
 import {
   Clock, ChevronLeft, ChevronRight, Users, Calendar, ArrowRightLeft
 } from "lucide-react";
@@ -72,9 +75,9 @@ const ShiftRoster = () => {
       // Refresh shifts
       const shiftRes = await read("shifts", { limit: 50, filter: { isActive: true } });
       setShifts(shiftRes?.data || []);
+      toast.success('Shift profile saved');
     } catch (err) {
-      console.error('Failed to save shift profile:', err);
-      alert('Error saving shift: ' + (err.message || 'Failed to persist shift profile'));
+      toast.error(getUserFriendlyError(err, 'Failed to persist shift profile'));
     }
   };
 
@@ -86,34 +89,77 @@ const ShiftRoster = () => {
     const fetchData = async () => {
       setLoading(true);
       try {
-        const startStr = weekDates[0].toISOString();
-        const endStr = weekDates[6].toISOString().replace("T00:", "T23:").replace(":00.000Z", ":59.999Z");
+        const fmtDate = (d) => {
+          const y = d.getFullYear();
+          const m = String(d.getMonth() + 1).padStart(2, "0");
+          const day = String(d.getDate()).padStart(2, "0");
+          return `${y}-${m}-${day}`;
+        };
+        const startStr = fmtDate(weekDates[0]);
+        const endStr = fmtDate(weekDates[6]);
 
         const [empRes, shiftRes, assignRes, attRes] = await Promise.all([
-          read("employees", {
-            fields: "basicInfo.firstName,basicInfo.lastName,professionalInfo.department,professionalInfo.designation",
-            populateFields: { "professionalInfo.department": "name", "professionalInfo.designation": "title" },
+          axiosInstance.post("/populate/read/employees", {
+            populate: ["basicInfo", "professionalInfo", "department", "designation"],
             limit: 500,
-            filter: { "professionalInfo.isActive": { $ne: false } }
-          }),
-          read("shifts", { limit: 50, filter: { isActive: true } }),
-          read("shiftassignments", {
+            filter: { is_active: true }
+          }).then(r => r.data),
+          axiosInstance.post("/populate/read/shifts", {
+            limit: 50,
+            filter: { is_active: true }
+          }).then(r => r.data),
+          axiosInstance.post("/populate/read/shiftassignments", {
             limit: 5000,
-            filter: { isActive: true },
-            populateFields: { shiftId: "name,startTime,endTime,workingHours" }
-          }),
-          read("attendances", {
-            filter: { date: { $gte: startStr, $lte: endStr } },
+            filter: { is_active: true },
+            populateFields: { shiftId: "name,start_time,end_time" }
+          }).then(r => r.data),
+          axiosInstance.post("/populate/read/attendances", {
+            filter: { date__gte: startStr, date__lte: endStr },
             limit: 50000,
-            fields: "employee,date,status,checkIn,checkOut,workHours"
-          })
+            fields: "id,employee,date,status,check_in,check_out,work_hours"
+          }).then(r => r.data)
         ]);
 
-        const emps = empRes?.data || [];
+        const emps = (empRes?.data || []).map((emp) => ({
+          ...emp,
+          _id: emp._id ?? emp.id,
+          basicInfo: {
+            ...(emp.basicInfo || {}),
+            firstName: emp.basicInfo?.firstName || emp.firstName || emp.first_name || emp.username || emp.email?.split("@")[0] || "Employee",
+            lastName: emp.basicInfo?.lastName || emp.lastName || emp.last_name || "",
+          },
+          professionalInfo: {
+            ...(emp.professionalInfo || {}),
+            department: emp.department || emp.professionalInfo?.department || null,
+            designation: emp.designation || emp.professionalInfo?.designation || null,
+          },
+        }));
         setEmployees(emps);
-        setShifts(shiftRes?.data || []);
-        setAssignments(assignRes?.data || []);
-        setAttendances(attRes?.data || []);
+        setShifts((shiftRes?.data || []).map((s) => ({
+          ...s,
+          _id: s._id ?? s.id,
+          startTime: s.startTime ?? s.start_time,
+          endTime: s.endTime ?? s.end_time,
+        })));
+        setAssignments((assignRes?.data || []).map((a) => ({
+          ...a,
+          _id: a._id ?? a.id,
+          employeeId: a.employeeId_id ?? a.employeeId?._id ?? a.employeeId?.id ?? a.employeeId,
+          shiftId: a.shiftId ? {
+            ...a.shiftId,
+            _id: a.shiftId._id ?? a.shiftId.id,
+            startTime: a.shiftId.startTime ?? a.shiftId.start_time,
+            endTime: a.shiftId.endTime ?? a.shiftId.end_time,
+          } : (a.shiftId_id || null),
+        })));
+        setAttendances((attRes?.data || []).map((r) => ({
+          ...r,
+          _id: r._id ?? r.id,
+          checkIn: r.checkIn ?? r.check_in ?? null,
+          checkOut: r.checkOut ?? r.check_out ?? null,
+          workHours: r.workHours ?? r.work_hours ?? 0,
+          employee: r.employee_id ?? r.employee?._id ?? r.employee?.id ?? r.employee,
+        })));
 
         const depts = [...new Set(emps.map(e => e.professionalInfo?.department?.name).filter(Boolean))].sort();
         setDepartments(depts);
@@ -121,7 +167,7 @@ const ShiftRoster = () => {
       finally { setLoading(false); }
     };
     fetchData();
-  }, [read, weekDates]);
+  }, [weekDates]);
 
   // Build shift color map
   const shiftColorMap = useMemo(() => {

@@ -1,21 +1,14 @@
-import React, { useState } from "react";
-import { 
-  Sparkles, 
-  Send, 
-  Trash2, 
-  CheckCircle2, 
-  AlertCircle, 
-  Plus, 
-  Clock, 
-  Calendar,
-  Layers,
-  ArrowRight,
-  HelpCircle
+import { useState } from "react";
+import {
+  Sparkles, Trash2,
+  CheckCircle2
 } from "lucide-react";
 import contributionService from "../../services/contributionService";
+import { useAuth } from "../../context/authProvider";
 import toast from "react-hot-toast";
 
-export default function QuickStatusDrop({ categories = [], onSubmitted = () => {} }) {
+export default function QuickStatusDrop({ categories = [], onSubmitted = () => { } }) {
+  const { user } = useAuth();
   const [rawText, setRawText] = useState("");
   const [targetDate, setTargetDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -100,6 +93,7 @@ export default function QuickStatusDrop({ categories = [], onSubmitted = () => {
         // Resolve primary category ID if available
         const matchedCat = categories.find((c) => c.name.toLowerCase() === (item.category_name || "").toLowerCase());
         const payload = {
+          user_id: user?.id || user?._id || user?.userId || null,
           activity: item.activity,
           project_name: item.project_name || "Axinix Technologies",
           scope: item.scope || "Company Contribution",
@@ -263,11 +257,10 @@ Tea Shop
 
                     {/* Delivery Status Badge */}
                     <span
-                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                        item.delivery_status === "completed"
+                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${item.delivery_status === "completed"
                           ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
                           : "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
-                      }`}
+                        }`}
                     >
                       {item.delivery_status}
                     </span>
@@ -347,11 +340,10 @@ Tea Shop
                     {factorDefs.map((f) => (
                       <label
                         key={f.key}
-                        className={`flex items-center gap-1.5 p-2 rounded-lg border text-xs cursor-pointer transition-all ${
-                          item[f.key]
+                        className={`flex items-center gap-1.5 p-2 rounded-lg border text-xs cursor-pointer transition-all ${item[f.key]
                             ? "bg-purple-50/70 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800 text-purple-900 dark:text-purple-200 font-semibold"
                             : "bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 text-slate-400 line-through"
-                        }`}
+                          }`}
                         title={f.desc}
                       >
                         <input

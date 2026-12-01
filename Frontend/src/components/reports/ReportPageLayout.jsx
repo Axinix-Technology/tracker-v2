@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import axiosInstance from '../../api/axiosInstance';
+import { getUserFriendlyError } from '../../utils/formatters';
 import DepartmentAllocation from './DepartmentAllocation';
 import ReportDataGrid from './ReportDataGrid';
 import { fetchDepartments } from './reportCatalog';
@@ -70,8 +72,7 @@ export default function ReportPageLayout({
       link.click();
       link.remove();
     } catch (err) {
-      console.error('CSV Export Error:', err);
-      alert('Failed to download CSV report.');
+      toast.error(getUserFriendlyError(err, 'Failed to download CSV report.'));
     }
   };
 

@@ -4,6 +4,7 @@ from django.test import TestCase
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from control_plane.models import Tenant, PlatformRole, PlatformUser
+from control_plane.licensing import LicenseEnforcement
 from users.models import Role
 
 User = get_user_model()
@@ -74,6 +75,13 @@ class ModularEntitlementsAuditTestCase(TestCase):
         )
         self.tenant.enabled_modules = ["attendance"]
         self.tenant.save()
+        LicenseEnforcement.issue_license(
+            tenant=self.tenant,
+            plan="Standard",
+            seat_limit=50,
+            enabled_modules=["attendance"],
+            actor="TestSetup",
+        )
 
         # 4. Client Roles & Users
         self.client_role_super, _ = Role.objects.get_or_create(
@@ -171,8 +179,11 @@ class ModularEntitlementsAuditTestCase(TestCase):
 
     def test_05_upgrade_activates_payroll_cleanly(self):
         """Upgrading tenant to ['attendance', 'payroll'] unlocks payroll immediately."""
-        self.tenant.enabled_modules = ["attendance", "payroll"]
-        self.tenant.save()
+        LicenseEnforcement.upgrade_license(
+            tenant=self.tenant,
+            enabled_modules=["attendance", "payroll"],
+            actor="TestUpgrade",
+        )
 
         self.client.force_authenticate(user=self.client_admin)
         headers = {"HTTP_X_TENANT_ID": "acme-corp", "HTTP_X_TENANT_SLUG": "acme"}
@@ -190,8 +201,11 @@ class ModularEntitlementsAuditTestCase(TestCase):
 
     def test_06_degrade_revokes_payroll_with_zero_retention_leakage(self):
         """Downgrading tenant to ['attendance'] revokes payroll immediately."""
-        self.tenant.enabled_modules = ["attendance"]
-        self.tenant.save()
+        LicenseEnforcement.upgrade_license(
+            tenant=self.tenant,
+            enabled_modules=["attendance"],
+            actor="TestDegrade",
+        )
 
         self.client.force_authenticate(user=self.client_admin)
         headers = {"HTTP_X_TENANT_ID": "acme-corp", "HTTP_X_TENANT_SLUG": "acme"}

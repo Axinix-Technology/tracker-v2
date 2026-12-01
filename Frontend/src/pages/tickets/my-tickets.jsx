@@ -82,8 +82,8 @@ const MyTickets = () => {
         filter: { $or: [{ createdBy: user.id }, { assignedTo: user.id }] },
         fields: "title,type,priority,status,dueDate,createdAt,updatedAt,assignedTo,createdBy,createdByModel",
         populateFields: {
-          assignedTo: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage,firstName,lastName,name,profileImage",
-          createdBy: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage,firstName,lastName,name,profileImage,email",
+          assignedTo: "id,first_name,last_name,username,email,profile_image,emp_id",
+          createdBy: "id,first_name,last_name,username,email,profile_image,emp_id",
           type: "name,icon,color"
         }
       });

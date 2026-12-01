@@ -12,13 +12,14 @@ import {
   FileText
 } from "lucide-react";
 import ProfessionalPayslipVoucher from "./ProfessionalPayslipVoucher";
+import { getPayrollStatus } from "../../utils/payrollMetrics";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const STATUS_CHIP = {
   Draft: "pay-status-chip pay-status-chip--draft",
   Processing: "pay-status-chip pay-status-chip--processing",
-  Processed: "pay-status-chip pay-status-chip--processed",
+  Computed: "pay-status-chip pay-status-chip--processed",
   Approved: "pay-status-chip pay-status-chip--approved",
   Paid: "pay-status-chip pay-status-chip--paid",
 };
@@ -39,15 +40,17 @@ export default function MyPayslipsTab() {
     try {
       setLoading(true);
       const res = await PayrollService.getPayrolls({
-        filter: { employeeId: userId, year },
+        filter: { employee: userId, year },
         sort: { month: -1 },
         limit: 12,
-        populateFields: {
-          employeeId: "basicInfo,professionalInfo,accountDetails,personalDocuments,authInfo.workEmail",
-          salaryStructureId: "version,effectiveFrom,effectiveTo,ctc,components"
-        }
+        populate: ["employee", "salary_structure"]
       });
-      setPayrolls(res.data || []);
+      setPayrolls((res.data || []).map((p) => ({
+        ...p,
+        _id: p._id ?? p.id,
+        employeeId: p.employee || p.employee_id,
+        salaryStructureId: p.salary_structure || p.salary_structure_id,
+      })));
     } catch {
       toast.error("Failed to load payslips");
     } finally {
@@ -126,7 +129,7 @@ export default function MyPayslipsTab() {
                 <p className="text-[15px] font-bold text-ink group-hover:text-brand-solid transition">
                   {MONTHS[(p.month || 1) - 1]} {p.year}
                 </p>
-                <span className={STATUS_CHIP[p.status] || STATUS_CHIP.Draft}>{p.status}</span>
+                <span className={STATUS_CHIP[getPayrollStatus(p)] || STATUS_CHIP.Draft}>{getPayrollStatus(p)}</span>
               </div>
 
               <div className="p-3 rounded-xl bg-surface-1/60 border border-hairline-soft flex items-center justify-between">

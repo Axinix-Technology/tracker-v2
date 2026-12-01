@@ -1,0 +1,49 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Workhub & Axinix Platform API (Non-Populate Endpoints + Populate Pattern)",
+    "version": "4.5.0",
+    "description": "OpenAPI specification for non-populate routes (Auth, Licensing, AI Parse, Excel Export, Health/Version). All standard CRUD/reporting across 123 domain models routes through the Populate Engine: /api/populate/{action}/{model}/[{id}/]."
+  },
+  "servers": [
+    { "url": "https://api.axinixtechnologies.com", "description": "Production API" },
+    { "url": "https://workhub.axinixtechnologies.com", "description": "Workhub Same-Origin Proxy" }
+  ],
+  "x-populate-engine": {
+    "endpointPattern": "/api/populate/{action}/{model_name}/[{object_id}/]",
+    "actions": ["read", "create", "update", "delete", "report", "statistics", "aggregate", "export", "bulk-create", "bulk-update", "bulk-upsert", "bulk-delete"],
+    "httpMethodMapping": {
+      "GET": ["read", "report", "statistics", "aggregate", "export"],
+      "POST": "all actions",
+      "PUT": ["update", "bulk-update", "bulk-upsert"],
+      "PATCH": ["update", "bulk-update", "bulk-upsert"],
+      "DELETE": ["delete", "bulk-delete"]
+    },
+    "concurrency": "Single-record GET emits ETag; PATCH/PUT accepts If-Match (412) or expected_updated_at (409).",
+    "idempotency": "POST bulk-create accepts Idempotency-Key header for 24h replay protection.",
+    "security": "PolicyEngine ABAC + Two-Plane + Ed25519 License Gate + Mass-Assignment Guard + ApiAuditLogMiddleware."
+  },
+  "paths": {
+    "/api/health/": { "get": { "summary": "Liveness & DB/Cache health check", "responses": { "200": { "description": "Healthy" }, "503": { "description": "Degraded" } } } },
+    "/api/version/": { "get": { "summary": "Minimal deployed version endpoint", "responses": { "200": { "description": "Version JSON" } } } },
+    "/api/auth/login/": { "post": { "summary": "Client plane login (rate-limited)", "responses": { "200": { "description": "JWT + license summary" }, "401": { "description": "Invalid credentials" }, "429": { "description": "Rate limited" } } } },
+    "/api/auth/logout/": { "post": { "summary": "Logout", "responses": { "200": { "description": "Logged out" } } } },
+    "/api/auth/change-password/": { "post": { "summary": "Rotate user password (rate-limited)", "responses": { "200": { "description": "Updated" }, "429": { "description": "Rate limited" } } } },
+    "/api/auth/me/": { "get": { "summary": "Authenticated user profile", "responses": { "200": { "description": "Profile" } } } },
+    "/api/auth/me/context/": { "get": { "summary": "Permissions, navigation, modules & license context", "responses": { "200": { "description": "Context" } } } },
+    "/api/auth/license/status/": { "get": { "summary": "Current tenant license status", "responses": { "200": { "description": "License summary" } } } },
+    "/api/platform/auth/login/": { "post": { "summary": "Platform plane login (rate-limited)", "responses": { "200": { "description": "Platform JWT" }, "429": { "description": "Rate limited" } } } },
+    "/api/platform/auth/context/": { "get": { "summary": "Platform operator context", "responses": { "200": { "description": "Platform context" } } } },
+    "/api/platform/licenses/issue/": { "post": { "summary": "Issue Ed25519-signed license (Root Admin)", "responses": { "201": { "description": "Issued" } } } },
+    "/api/platform/licenses/activate/": { "post": { "summary": "Activate license (supports Idempotency-Key)", "responses": { "200": { "description": "Activated" } } } },
+    "/api/platform/licenses/heartbeat/": { "post": { "summary": "Validate / heartbeat license", "responses": { "200": { "description": "Valid" } } } },
+    "/api/platform/licenses/renew/": { "post": { "summary": "Renew license", "responses": { "200": { "description": "Renewed" } } } },
+    "/api/platform/licenses/upgrade/": { "post": { "summary": "Upgrade plan / modules / seats", "responses": { "200": { "description": "Upgraded" } } } },
+    "/api/platform/licenses/suspend/": { "post": { "summary": "Suspend license", "responses": { "200": { "description": "Suspended" } } } },
+    "/api/platform/licenses/revoke/": { "post": { "summary": "Permanently revoke license", "responses": { "200": { "description": "Revoked" } } } },
+    "/api/platform/licenses/deactivate/": { "post": { "summary": "Deactivate license", "responses": { "200": { "description": "Deactivated" } } } },
+    "/api/platform/licenses/detail/": { "get": { "summary": "Inspect license record", "responses": { "200": { "description": "License details" } } } },
+    "/api/contributions/ai-parse/": { "post": { "summary": "Parse free-text work log into structured items", "responses": { "200": { "description": "Parsed items" } } } },
+    "/api/export/excel/": { "post": { "summary": "Generate sanitized OOXML .xlsx binary stream", "responses": { "200": { "description": "XLSX binary" } } } }
+  }
+}

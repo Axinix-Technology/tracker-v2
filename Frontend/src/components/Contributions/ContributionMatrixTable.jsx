@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from "react";
-import { Award, DollarSign, Calculator, ChevronRight, ShieldCheck } from "lucide-react";
+import { useState, useMemo } from "react";
+import { Award, Calculator, ShieldCheck } from "lucide-react";
 
 export default function ContributionMatrixTable({ contributions = [] }) {
   const [profitPool, setProfitPool] = useState(500000); // Default ₹5 Lakhs simulation

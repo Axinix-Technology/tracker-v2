@@ -48,3 +48,13 @@ The CRM suite manages pre-sales prospecting, account conversions, deal pipelines
 - **Calendar & Timeline Integrity**:
   - Enforces `scheduled_time < end_time`.
   - Captures `actual_start_time` and `actual_end_time` upon status transitions (`Started`, `Completed`).
+
+---
+
+## 4. Frontend Dedicated URL Routes
+- `pages/crm/invoices/{index.jsx, form.jsx, [id].jsx}`: Dedicated tax invoice list, create (`/crm/invoices/form`), and detail/issue (`/crm/invoices/:id`) pages.
+- `pages/crm/orders/{index.jsx, [id].jsx}`: Dedicated order acknowledgement list and detail/client-approval page (`/crm/orders/:id`).
+- `pages/crm/quotations/{index.jsx, form.jsx, [id].jsx}`: Dedicated quotation form (`/crm/quotations/form`) and detail/order-conversion page (`/crm/quotations/:id`).
+- `pages/crm/contacts/{index.jsx, form.jsx}`: Dedicated contact form (`/crm/contacts/form`) with supporting interaction-log modal retained on list view.
+- `pages/crm/opportunities/{index.jsx, form.jsx}`: Dedicated opportunity pipeline list/Kanban and create/edit form (`/crm/opportunities/form`).
+

@@ -69,6 +69,7 @@ class AttendancePolicy(models.Model):
     grace_period_mins = models.PositiveIntegerField(default=15)
     half_day_threshold_hours = models.FloatField(default=4.0)
     full_day_threshold_hours = models.FloatField(default=8.0)
+    permission_quota_hours = models.FloatField(default=2.0)
     status = models.SmallIntegerField(default=1, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -95,8 +96,12 @@ class Attendance(models.Model):
     status = models.CharField(max_length=32, default="Present", db_index=True)
     check_in = models.TimeField(blank=True, null=True)
     check_out = models.TimeField(blank=True, null=True)
+    check_in_at = models.DateTimeField(blank=True, null=True)
+    check_out_at = models.DateTimeField(blank=True, null=True)
     work_hours = models.FloatField(default=0.0)
     overtime_hours = models.FloatField(default=0.0)
+    work_type = models.CharField(max_length=32, default="fixed")
+    location = models.JSONField(default=dict, blank=True)
     shift = models.ForeignKey(
         Shift,
         on_delete=models.SET_NULL,
@@ -120,6 +125,39 @@ class Attendance(models.Model):
     @property
     def employeeId(self):
         return self.employee
+
+
+@register_model("attendance_punch", table_type="transaction", aliases=["attendance_punches", "attendancepunches"])
+class AttendancePunch(models.Model):
+    attendance = models.ForeignKey(
+        Attendance,
+        on_delete=models.CASCADE,
+        related_name="punch_sessions",
+    )
+    tenant_id = models.CharField(max_length=64, blank=True, null=True, db_index=True)
+    check_in = models.DateTimeField()
+    check_out = models.DateTimeField(blank=True, null=True)
+    is_open = models.BooleanField(null=True, default=True)
+    check_in_location = models.JSONField(default=dict, blank=True)
+    check_out_location = models.JSONField(default=dict, blank=True)
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "attendance_punches"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["attendance", "is_open"],
+                name="uniq_open_punch_per_attendance",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["attendance", "check_in"]),
+            models.Index(fields=["tenant_id", "attendance"]),
+        ]
+
+    def __str__(self):
+        return f"Punch({self.attendance_id}: {self.check_in} -> {self.check_out})"
 
 
 @register_model("holiday", table_type="master", aliases=["holidays"])
@@ -504,6 +542,7 @@ class CompOffRequest(models.Model):
 
 @register_model("holiday_override", table_type="master", aliases=["holiday_overrides", "holidayoverride"])
 class HolidayOverride(models.Model):
+    # Not yet evaluated by AttendanceService/LeaveService — deferred (F-ATT-007)
     holiday = models.ForeignKey(
         Holiday,
         on_delete=models.CASCADE,

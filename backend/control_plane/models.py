@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
 from populate_core.registry import register_model
@@ -28,6 +29,11 @@ class Tenant(models.Model):
         help_text="e.g. ['hrms', 'attendance', 'payroll', 'billing', 'crm', 'recruitment']"
     )
     settings = models.JSONField(default=dict)
+    task_key_prefix = models.CharField(
+        max_length=10,
+        default="AXN",
+        validators=[RegexValidator(r"^[A-Z0-9]{2,10}$", "task_key_prefix must be 2-10 uppercase letters or digits.")],
+    )
     lifecycle_status = models.SmallIntegerField(default=1, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -101,6 +107,7 @@ class UserLogin(models.Model):
         "category",
         "icon",
         "price_per_user_monthly",
+        "currency",
         "features",
         "prerequisites",
         "collections",
@@ -113,6 +120,7 @@ class Module(models.Model):
     category = models.CharField(max_length=64, default="Operations", db_index=True)
     icon = models.CharField(max_length=64, default="Box")
     price_per_user_monthly = models.DecimalField(max_digits=10, decimal_places=2, default=30.00)
+    currency = models.CharField(max_length=8, blank=True, null=True)
     description = models.TextField(blank=True, null=True)
     features = models.JSONField(
         default=list,
@@ -354,6 +362,119 @@ class RetentionEvent(models.Model):
 
     def __str__(self):
         return f"{self.tenant.subdomain} [{self.module_id}] - {self.status}"
+
+
+# ============================================================================
+# 9. LICENSE (SIGNED ENTITLEMENT, SEAT & VALIDITY LEDGER)
+# ============================================================================
+
+@register_model(
+    "license",
+    table_type="system",
+    aliases=["licenses"],
+    search_fields=["license_key", "plan", "status"],
+    status_field="status",
+    public_fields=[],
+)
+class License(models.Model):
+    tenant = models.OneToOneField(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name="license",
+        db_index=True,
+    )
+    license_key = models.CharField(max_length=64, unique=True, db_index=True)
+    jti = models.CharField(max_length=64, unique=True, db_index=True)
+    token_version = models.PositiveIntegerField(default=1)
+    plan = models.CharField(max_length=64, default="Standard", db_index=True)
+    seat_limit = models.PositiveIntegerField(default=25)
+    enabled_modules = models.JSONField(default=list)
+    is_trial = models.BooleanField(default=False, db_index=True)
+    status = models.CharField(
+        max_length=32,
+        default="Active",
+        db_index=True,
+    )  # Active, Trial, Grace, Expired, Suspended, Revoked, Deactivated
+    issued_at = models.DateTimeField(default=timezone.now)
+    valid_from = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField(db_index=True)
+    grace_period_days = models.PositiveIntegerField(default=7)
+    grace_until = models.DateTimeField(null=True, blank=True)
+    trial_ends_at = models.DateTimeField(null=True, blank=True)
+    signed_token = models.TextField(blank=True, default="")
+    activated_at = models.DateTimeField(null=True, blank=True)
+    last_heartbeat_at = models.DateTimeField(null=True, blank=True)
+    suspended_at = models.DateTimeField(null=True, blank=True)
+    suspension_reason = models.CharField(max_length=255, blank=True, default="")
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revocation_reason = models.CharField(max_length=255, blank=True, default="")
+    deactivated_at = models.DateTimeField(null=True, blank=True)
+    issued_by = models.CharField(max_length=128, default="System")
+    lifecycle_status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "control_plane_licenses"
+        indexes = [
+            models.Index(fields=["status", "expires_at"]),
+            models.Index(fields=["tenant", "status"]),
+        ]
+        ordering = ["-issued_at"]
+
+    def __str__(self):
+        return f"License[{self.license_key}] {self.tenant.tenant_id} ({self.plan}, {self.status})"
+
+
+# ============================================================================
+# 8. EXTERNAL WEBSITE INTEGRATION (PER-TENANT HEADLESS WEBSITE BRIDGE)
+# ============================================================================
+
+@register_model(
+    "external_integration",
+    table_type="system",
+    aliases=["external_integrations"],
+    search_fields=["website_name", "website_base_url", "default_lead_source"],
+    status_field="is_active",
+    public_fields=[],
+)
+class ExternalIntegration(models.Model):
+    tenant = models.ForeignKey(
+        Tenant,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="external_integrations",
+        db_index=True,
+    )
+    website_name = models.CharField(max_length=128, default="Corporate Website")
+    website_base_url = models.URLField(max_length=512, help_text="e.g. https://client-website.com")
+    allowed_origins = models.JSONField(default=list, help_text="List of CORS origins allowed for this website")
+    api_key = models.CharField(max_length=128, unique=True, db_index=True)
+    careers_enabled = models.BooleanField(default=True)
+    crm_inquiries_enabled = models.BooleanField(default=True)
+    default_lead_source = models.CharField(max_length=64, default="External Website")
+    is_active = models.BooleanField(default=True, db_index=True)
+    last_sync_at = models.DateTimeField(null=True, blank=True)
+    total_inquiries_received = models.PositiveIntegerField(default=0)
+    total_applications_received = models.PositiveIntegerField(default=0)
+    lifecycle_status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "control_plane_external_integrations"
+        indexes = [
+            models.Index(fields=["api_key", "is_active"]),
+            models.Index(fields=["tenant", "is_active"]),
+        ]
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        tenant_label = self.tenant.subdomain if self.tenant else "default"
+        return f"ExternalIntegration[{tenant_label}] -> {self.website_base_url}"
+
+
 
 
 

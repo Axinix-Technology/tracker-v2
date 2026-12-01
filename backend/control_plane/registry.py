@@ -16,6 +16,7 @@ from typing import Dict, List, Set, Optional
 PLATFORM_MODELS: Set[str] = {
     "tenant",
     "module",
+    "license",
     "user_login",
     "provisioning_run",
     "platform_user",
@@ -47,6 +48,8 @@ CLIENT_CORE_MODELS: Set[str] = {
     "status_mapping",
     "release_note",
     "general_settings",
+    "external_integration",
+    "website_inquiry",
     "resource",
     "workflow",
     "service_provider",
@@ -60,6 +63,7 @@ CLIENT_CORE_MODELS: Set[str] = {
 CLIENT_BUSINESS_MODULES: Dict[str, Set[str]] = {
     "attendance": {
         "attendance",
+        "attendance_punch",
         "attendance_policy",
         "holiday",
         "holiday_override",
@@ -101,7 +105,7 @@ CLIENT_BUSINESS_MODULES: Dict[str, Set[str]] = {
     },
     "tasks": {
         "task",
-        "task_board",
+        "comments_thread",
         "sprint",
         "task_type",
         "daily_activity",

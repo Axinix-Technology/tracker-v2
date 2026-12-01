@@ -30,7 +30,7 @@ const SearchBar = ({ data, onFilter, searchFields, placeholder = "Search..." }) 
     setSearchTerm(value);
     
     if (!value.trim()) {
-      onFilter(data);
+      onFilter(data, '');
       return;
     }
 
@@ -43,7 +43,7 @@ const SearchBar = ({ data, onFilter, searchFields, placeholder = "Search..." }) 
       });
     });
     
-    onFilter(filtered);
+    onFilter(filtered, value);
   };
 
   const getNestedValue = (obj, path) => {
@@ -52,7 +52,7 @@ const SearchBar = ({ data, onFilter, searchFields, placeholder = "Search..." }) 
 
   const clearSearch = () => {
     setSearchTerm('');
-    onFilter(data);
+    onFilter(data, '');
   };
 
   return (

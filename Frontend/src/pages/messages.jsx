@@ -179,7 +179,7 @@ export default function Messages() {
           filter: { conversationId },
           populateFields: {
             replyTo: 'message,sender,type,attachments',
-            'replyTo.sender': 'basicInfo.firstName,basicInfo.lastName,name'
+            'replyTo.sender': 'id,first_name,last_name,username,email,profile_image,emp_id'
           },
           sort: { createdAt: 1 },
           limit: 300
@@ -668,8 +668,9 @@ export default function Messages() {
               </div>
             </div>
 
-            {/* Jarvis Unread Discussion Catch-Up */}
+            {/* Hidden for now: No J.A.R.V.I.S inside WorkHub
             <JarvisChatCatchup conversationId={[user?.id, selectedMember?._id].sort().join('_')} />
+            */}
 
             {/* Messages Scroll Area */}
             <div className="flex-1 p-3 overflow-y-auto min-h-0 flex flex-col">

@@ -20,8 +20,14 @@ export default function ModuleManagementPage() {
   const fetchModules = async () => {
     setLoading(true);
     try {
-      const res = await axiosInstance.get('/admin/modules');
-      setModules(res.data.modules || []);
+      const res = await axiosInstance.post('/populate/read/modules', { limit: 100 });
+      const raw = res.data?.modules || res.data?.data || [];
+      setModules(raw.map((m) => ({
+        ...m,
+        _id: m.id ?? m._id,
+        moduleId: m.module_id || m.moduleId,
+        status: m.is_active === false ? 'Inactive' : (m.status || 'Active'),
+      })));
     } catch (err) {
       console.error('Failed to fetch platform modules:', err);
       toast.error('Failed to load modules from Global Control Plane');
@@ -60,17 +66,24 @@ export default function ModuleManagementPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
+      const payload = {
+        module_id: formData.moduleId,
+        name: formData.name,
+        description: formData.description,
+        category: formData.category,
+        is_active: formData.status !== 'Inactive',
+      };
       if (editingModule) {
-        await axiosInstance.put(`/admin/modules/${editingModule._id}`, formData);
+        await axiosInstance.put(`/populate/update/modules/${editingModule._id}`, payload);
         toast.success(`Module ${formData.name} updated successfully`);
       } else {
-        await axiosInstance.post('/admin/modules', formData);
+        await axiosInstance.post('/populate/create/modules', payload);
         toast.success(`Module ${formData.name} registered successfully`);
       }
       setIsModalOpen(false);
       fetchModules();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to save module');
+      toast.error(err.response?.data?.error?.message || err.response?.data?.error || 'Failed to save module');
     }
   };
 

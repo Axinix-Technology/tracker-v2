@@ -193,7 +193,7 @@ const TaskFormPage = () => {
           axiosInstance.post("/populate/read/clients", { fields: "name,project_types,milestones,Status" }),
           axiosInstance.post("/populate/read/project_types", { fields: "name" }),
           axiosInstance.post("/populate/read/task_types", { fields: "name" }),
-          axiosInstance.post("/populate/read/employees", { fields: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage" }),
+          axiosInstance.post("/populate/read/employees", { fields: "id,first_name,last_name,username,email,profile_image,emp_id" }),
           axiosInstance.post("/populate/read/milestones", { fields: "name,Status" }).catch(() => ({ data: { data: [] } })),
         ]);
 
@@ -838,7 +838,7 @@ const TaskFormPage = () => {
                 <option value="Low">Low</option>
                 <option value="Medium">Medium</option>
                 <option value="High">High</option>
-                <option value="Weekly Priority">Weekly Priority</option>
+                <option value="Critical">Critical</option>
               </select>
             </div>
 

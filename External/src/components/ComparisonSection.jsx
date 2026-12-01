@@ -89,15 +89,15 @@ export function ComparisonSection() {
               }`}
             >
               <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-400">
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   Pillar 0{idx + 1}
                 </span>
                 {isAxinix ? (
-                  <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
                     <CheckCircle2 size={17} />
                   </div>
                 ) : (
-                  <div className="w-8 h-8 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-full bg-rose-500/20 text-rose-700 dark:text-rose-400 flex items-center justify-center">
                     <XCircle size={17} />
                   </div>
                 )}
@@ -107,17 +107,17 @@ export function ComparisonSection() {
                 {pt.title}
               </h3>
 
-              <p className={`text-xs sm:text-sm leading-relaxed ${isAxinix ? 'text-slate-600 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400'}`}>
+              <p className={`text-xs sm:text-sm leading-relaxed ${isAxinix ? 'text-slate-700 dark:text-slate-200' : 'text-slate-600 dark:text-slate-300'}`}>
                 {isAxinix ? pt.axinix : pt.traditional}
               </p>
 
               <div className="mt-4 pt-3 border-t border-border/40 text-[11px] font-mono">
                 {isAxinix ? (
-                  <span className="text-emerald-400 font-semibold flex items-center gap-1">
+                  <span className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
                     ✓ Operational Velocity
                   </span>
                 ) : (
-                  <span className="text-rose-400 font-semibold flex items-center gap-1">
+                  <span className="text-rose-700 dark:text-rose-400 font-semibold flex items-center gap-1">
                     ✕ Manual Friction
                   </span>
                 )}

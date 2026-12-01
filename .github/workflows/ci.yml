@@ -1,0 +1,76 @@
+name: Pre-Deploy & CI Verification
+
+on:
+  push:
+    branches: [main, staging, "feat/**", "bug-fix/**", "refactor/**", "hotfix/**", "deploy-testing"]
+  pull_request:
+    branches: [main, staging]
+
+jobs:
+  test-all:
+    name: Unified Test Suite (Backend, Frontend, External)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Configure SSH for Axinix-Core
+        if: ${{ secrets.AXINIX_CORE_SSH_KEY != '' }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.AXINIX_CORE_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan github.com >> ~/.ssh/known_hosts
+
+      - name: Install Backend Dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Check Migrations & Production Security
+        working-directory: backend
+        env:
+          USE_SQLITE: "True"
+          DEBUG: "False"
+          SECRET_KEY: "ci-ephemeral-strong-secret-key-at-least-32-chars"
+          LICENSE_SIGNING_PRIVATE_KEY: ${{ secrets.CI_LICENSE_PRIVATE_KEY }}
+          LICENSE_SIGNING_PUBLIC_KEY: ${{ secrets.CI_LICENSE_PUBLIC_KEY }}
+        run: |
+          python manage.py makemigrations --check --dry-run
+          python manage.py check --deploy
+
+      - name: Install Frontend & External Dependencies
+        run: |
+          npm --prefix Frontend ci --legacy-peer-deps
+          npm --prefix External ci
+
+      - name: Build External (SSG Prerender) & Frontend
+        run: |
+          npm --prefix External run build
+          npm --prefix Frontend run build:only
+
+      - name: Run Unified Test Suite (npm run test:all)
+        env:
+          USE_SQLITE: "True"
+        run: npm run test:all
+
+      - name: Run Frontend Playwright E2E + Axe Checks
+        working-directory: Frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - name: Run External Lighthouse CI Assertions
+        working-directory: External
+        run: |
+          npx @lhci/cli@0.14.x autorun --config=./lighthouserc.json

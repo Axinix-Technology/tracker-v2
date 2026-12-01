@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Save, Plus, Trash2 } from 'lucide-react';
+import { Input } from '../ui/Input';
+import { Textarea } from '../ui/Textarea';
 
 export function ItemEditModal({
   isOpen,
@@ -70,20 +72,18 @@ export function ItemEditModal({
 
             if (f.type === 'textarea') {
               return (
-                <div key={f.name}>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    {f.label} {f.required && <span className="text-rose-400">*</span>}
-                  </label>
-                  <textarea
-                    rows={f.rows || 3}
-                    value={val || ''}
-                    onChange={(e) => handleChange(f.name, e.target.value)}
-                    placeholder={f.placeholder || ''}
-                    required={f.required}
-                    className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold transition-colors"
-                  />
-                  {f.hint && <p className="text-[11px] text-slate-500 mt-1">{f.hint}</p>}
-                </div>
+                <Textarea
+                  key={f.name}
+                  label={f.label}
+                  labelClassName="normal-case tracking-normal text-slate-300"
+                  rows={f.rows || 3}
+                  value={val || ''}
+                  onChange={(e) => handleChange(f.name, e.target.value)}
+                  placeholder={f.placeholder || ''}
+                  required={f.required}
+                  helperText={f.hint}
+                  className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+                />
               );
             }
 
@@ -130,12 +130,13 @@ export function ItemEditModal({
                   </div>
                   {list.map((item, idx) => (
                     <div key={idx} className="flex items-center gap-2">
-                      <input
+                      <Input
+                        containerClassName="flex-1"
                         type="text"
                         value={item}
                         onChange={(e) => handleArrayChange(f.name, idx, e.target.value)}
                         placeholder={`Item ${idx + 1}...`}
-                        className="flex-1 px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
+                        className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
                       />
                       <button
                         type="button"
@@ -152,23 +153,21 @@ export function ItemEditModal({
             }
 
             return (
-              <div key={f.name}>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  {f.label} {f.required && <span className="text-rose-400">*</span>}
-                </label>
-                <input
-                  type={f.type || 'text'}
-                  value={val ?? ''}
-                  onChange={(e) =>
-                    handleChange(f.name, f.type === 'number' ? Number(e.target.value) : e.target.value)
-                  }
-                  placeholder={f.placeholder || ''}
-                  required={f.required}
-                  step={f.step}
-                  className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold transition-colors"
-                />
-                {f.hint && <p className="text-[11px] text-slate-500 mt-1">{f.hint}</p>}
-              </div>
+              <Input
+                key={f.name}
+                label={f.label}
+                labelClassName="normal-case tracking-normal text-slate-300"
+                type={f.type || 'text'}
+                value={val ?? ''}
+                onChange={(e) =>
+                  handleChange(f.name, f.type === 'number' ? Number(e.target.value) : e.target.value)
+                }
+                placeholder={f.placeholder || ''}
+                required={f.required}
+                step={f.step}
+                helperText={f.hint}
+                className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+              />
             );
           })}
 

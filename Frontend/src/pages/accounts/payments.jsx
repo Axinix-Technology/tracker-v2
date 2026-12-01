@@ -16,11 +16,9 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
+import { formatDisplayCurrency } from '../../utils/formatters';
 
-const fmtCurrency = (num) => {
-  const val = Number(num) || 0;
-  return `₹${val.toLocaleString('en-IN')}`;
-};
+const fmtCurrency = (num) => formatDisplayCurrency(num, 'INR', 0);
 
 const RecordPayment = () => {
   const navigate = useNavigate();

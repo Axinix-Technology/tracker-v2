@@ -1,12 +1,9 @@
-import React from "react";
 import { Link, useLocation } from "react-router-dom";
-import { 
-  LayoutDashboard, 
-  PlusCircle, 
-  Clock, 
-  BarChart3, 
-  Sparkles,
-  TrendingUp
+import {
+  LayoutDashboard,
+  PlusCircle,
+  Clock,
+  BarChart3, TrendingUp
 } from "lucide-react";
 
 export default function ContributionSubNav({ openFollowUpsCount = 0 }) {
@@ -81,11 +78,10 @@ export default function ContributionSubNav({ openFollowUpsCount = 0 }) {
               <Link
                 key={item.to}
                 to={item.to}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all shrink-0 ${
-                  isActive
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all shrink-0 ${isActive
                     ? "bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-300 shadow-xs font-semibold"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-700/50"
-                }`}
+                  }`}
               >
                 <Icon className={`w-3.5 h-3.5 ${isActive ? "text-purple-600 dark:text-purple-400" : "text-slate-400"}`} />
                 <span>{item.name}</span>

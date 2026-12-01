@@ -1,16 +1,13 @@
-from django.urls import path
+from django.urls import path, re_path
 from .views import LoginView, ProfileView, UserContextView, LogoutView, ChangePasswordView
+from control_plane.license_views import ClientLicenseStatusView
 
 urlpatterns = [
-    path('login/', LoginView.as_view(), name='auth-login'),
-    path('login', LoginView.as_view(), name='auth-login-no-slash'),
-    path('logout/', LogoutView.as_view(), name='auth-logout'),
-    path('logout', LogoutView.as_view(), name='auth-logout-no-slash'),
-    path('change-password/', ChangePasswordView.as_view(), name='auth-change-password'),
-    path('change-password', ChangePasswordView.as_view(), name='auth-change-password-no-slash'),
-    path('profile/', ProfileView.as_view(), name='auth-profile'),
-    path('me', ProfileView.as_view(), name='auth-me-no-slash'),
-    path('me/', ProfileView.as_view(), name='auth-me'),
-    path('me/context', UserContextView.as_view(), name='auth-me-context-no-slash'),
-    path('me/context/', UserContextView.as_view(), name='auth-me-context'),
+    re_path(r'^login/?$', LoginView.as_view(), name='auth-login'),
+    re_path(r'^logout/?$', LogoutView.as_view(), name='auth-logout'),
+    re_path(r'^change-password/?$', ChangePasswordView.as_view(), name='auth-change-password'),
+    re_path(r'^profile/?$', ProfileView.as_view(), name='auth-profile'),
+    re_path(r'^me/?$', ProfileView.as_view(), name='auth-me'),
+    re_path(r'^me/context/?$', UserContextView.as_view(), name='auth-me-context'),
+    re_path(r'^license/status/?$', ClientLicenseStatusView.as_view(), name='auth-license-status'),
 ]

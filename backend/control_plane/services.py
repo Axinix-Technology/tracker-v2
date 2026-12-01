@@ -29,11 +29,9 @@ class TenantService(BaseService):
                     return True
                 raise AuthorizationError("Management Viewer has read-only access to tenants.", code="READ_ONLY_ROLE", status_code=403)
         if not user or not getattr(user, "is_authenticated", False):
-            # Allow public subdomain lookup
             if context.action in ("read", "report", "statistics", "aggregate"):
                 return True
             return False
-        # Client users: cannot create, update, or delete tenants
         if context.action in ("read", "report", "statistics", "aggregate"):
             return True
         raise AuthorizationError("Only Platform Root Admin can provision or mutate tenants.", code="ROOT_ADMIN_REQUIRED", status_code=403)
@@ -93,11 +91,9 @@ class UserLoginService(BaseService):
 @register_service("module")
 class ModuleService(BaseService):
     def check_permission(self, context):
-        # 1. Read operations on the Module catalog are open to public / marketing website / clients
         if context.action in ("read", "report", "statistics", "aggregate"):
             return True
 
-        # 2. Mutations (create, update, delete) are strictly restricted to Platform Root Admin
         is_root = getattr(context, "is_root_admin", False) or getattr(getattr(context, "user", None), "is_root_admin", False)
         if is_root:
             return True
@@ -273,4 +269,105 @@ class RetentionEventService(BaseService):
         return data
 
 
+# ============================================================================
+# 9. LICENSE SERVICE (PLATFORM ROOT ADMIN ONLY)
+# ============================================================================
 
+@register_service("license")
+class LicenseService(BaseService):
+    def check_permission(self, context):
+        is_root = getattr(context, "is_root_admin", False) or getattr(getattr(context, "user", None), "is_root_admin", False)
+        if is_root:
+            return True
+        user = getattr(context, "user", None)
+        if getattr(user, "plane", "client") == "platform" and context.action in ("read", "report", "statistics"):
+            return True
+        raise AuthorizationError("Access to license records is restricted to Platform Root Admin.", code="ROOT_ADMIN_REQUIRED", status_code=403)
+
+    def get_forbidden_fields(self, context):
+        return ["signed_token"]
+
+    def get_policy_scope(self, context):
+        return Q(lifecycle_status=1)
+
+
+# ============================================================================
+# 10. EXTERNAL WEBSITE INTEGRATION SERVICE (PER-TENANT)
+# ============================================================================
+
+@register_service("external_integration")
+class ExternalIntegrationService(BaseService):
+    def check_permission(self, context):
+        if context.is_superadmin:
+            return True
+        if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
+            return False
+        return None
+
+    def get_policy_scope(self, context):
+        tid = getattr(context, "tenant_id", None)
+        if tid and tid not in ("default", "admin"):
+            return Q(lifecycle_status=1) & (Q(tenant__tenant_id=tid) | Q(tenant__subdomain=tid))
+        return Q(lifecycle_status=1)
+
+    @staticmethod
+    def _normalize_origin(base_url):
+        from urllib.parse import urlparse
+        raw = str(base_url or "").strip().rstrip("/")
+        if not raw:
+            return "", ""
+        parsed = urlparse(raw)
+        if parsed.scheme and parsed.netloc:
+            return raw, f"{parsed.scheme}://{parsed.netloc}"
+        return raw, raw
+
+    def before_create(self, context, data):
+        import secrets
+        from .models import Tenant
+
+        raw_url, origin = self._normalize_origin(data.get("website_base_url"))
+        if not raw_url:
+            raise ValidationError("website_base_url is required.", code="MISSING_BASE_URL")
+        data["website_base_url"] = raw_url
+
+        origins = list(data.get("allowed_origins") or [])
+        if origin and origin not in origins:
+            origins.append(origin)
+        data["allowed_origins"] = origins
+
+        if not data.get("api_key"):
+            data["api_key"] = f"axn_ext_{secrets.token_hex(24)}"
+
+        if not data.get("tenant") and not data.get("tenant_id"):
+            tid = getattr(context, "tenant_id", None)
+            tenant_obj = None
+            if tid and tid not in ("default", "admin"):
+                tenant_obj = Tenant.objects.using("default").filter(
+                    Q(tenant_id=tid) | Q(subdomain=tid)
+                ).first()
+            if not tenant_obj:
+                tenant_obj = Tenant.objects.using("default").filter(status="Active").first()
+            if tenant_obj:
+                data["tenant_id"] = tenant_obj.id
+
+        data["lifecycle_status"] = 1
+        return data
+
+    def before_update(self, context, instance, data):
+        import secrets
+
+        data.pop("tenant", None)
+        data.pop("tenant_id", None)
+
+        if data.pop("regenerate_key", False):
+            data["api_key"] = f"axn_ext_{secrets.token_hex(24)}"
+
+        if "website_base_url" in data and data["website_base_url"]:
+            raw_url, origin = self._normalize_origin(data["website_base_url"])
+            data["website_base_url"] = raw_url
+            origins = list(data.get("allowed_origins") or instance.allowed_origins or [])
+            if origin and origin not in origins:
+                origins.append(origin)
+            data["allowed_origins"] = origins
+
+        return data

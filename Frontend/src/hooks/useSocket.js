@@ -7,8 +7,11 @@ export const useSocket = () => {
   const socketRef = useRef(null);
 
   useEffect(() => {
+    if (import.meta.env.VITE_ENABLE_WEBSOCKET !== 'true') {
+      return;
+    }
     if (user?.id) {
-      socketRef.current = io(import.meta.env.VITE_API_BASE_URL || 'http://10.232.224.208:3000', {
+      socketRef.current = io(import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_BASE_URL || window.location.origin, {
         withCredentials: true
       });
 

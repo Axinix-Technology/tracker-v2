@@ -1,37 +1,31 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import axiosInstance from "@api/axiosInstance";
 import TableGenerator from "@components/Common/TableGenerator";
-import FloatingCard from "@components/Common/FloatingCard";
-import FormRenderer from "@components/Common/FormRenderer";
 import toast from "react-hot-toast";
+import { formatDisplayCurrency, getUserFriendlyError } from "@utils/formatters";
 
 const CRMOrders = () => {
+  const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
-  const [selectedOrder, setSelectedOrder] = useState(null);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [approvalFormOpen, setApprovalFormOpen] = useState(false);
-
-  const approvalFields = [
-    {
-      name: "approvedBy",
-      label: "Approving Agent",
-      type: "AutoComplete",
-      source: "/populate/read/agents",
-      required: true
-    },
-    { name: "remarks", label: "Remarks", type: "textarea" },
-    { name: "signatureRef", label: "Upload Signature Copy", type: "text" }
-  ];
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const fetchOrders = async () => {
     try {
+      setLoading(true);
+      setError(null);
       const res = await axiosInstance.post("/populate/read/order_acknowledgements", {
         limit: 1000,
         populateFields: ["clientId", "quotationId", "salesPerson", "completedBy"]
       });
       setOrders(res.data?.data || []);
     } catch (err) {
-      console.error("Error fetching orders:", err);
+      const msg = getUserFriendlyError(err, "Failed to load orders.");
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -39,34 +33,12 @@ const CRMOrders = () => {
     fetchOrders();
   }, []);
 
-  const handleApprovalSubmit = async (formData) => {
-    try {
-      // Simulate client approval and activate client
-      await axiosInstance.put(`/populate/update/order_acknowledgements/${selectedOrder._id}`, {
-        status: "Client Approved",
-        clientApproval: {
-          approvedBy: formData.approvedBy,
-          approvedAt: new Date(),
-          remarks: formData.remarks,
-          signatureRef: formData.signatureRef
-        }
-      });
-
-      toast.success("Order Approved by client! Client is now Active and modules are linked.");
-      setApprovalFormOpen(false);
-      setSelectedOrder(null);
-      fetchOrders();
-    } catch (err) {
-      console.error("Error approving order:", err);
-    }
-  };
-
   const tableData = orders.map(o => ({
     _id: o._id,
     number: o.orderNumber,
     client: o.clientId?.name || "Unknown Client",
     quotation: o.quotationId?.quotationNumber || "Direct Order",
-    value: `₹${(o.totalOrderValue || 0).toLocaleString()}`,
+    value: formatDisplayCurrency(o.totalOrderValue),
     status: o.status,
     salesPerson: o.salesPerson ? `${o.salesPerson.basicInfo?.firstName || ""} ${o.salesPerson.basicInfo?.lastName || ""}`.trim() : "None",
     orderData: o
@@ -79,7 +51,11 @@ const CRMOrders = () => {
       </div>
 
       <TableGenerator
+        title="Order Acknowledgements"
         data={tableData}
+        loading={loading}
+        error={error}
+        onRetry={fetchOrders}
         hiddenColumns={["_id", "orderData"]}
         customRender={{
           status: (row) => (
@@ -98,10 +74,7 @@ const CRMOrders = () => {
           ),
           number: (row) => (
             <button
-              onClick={() => {
-                setSelectedOrder(row.orderData);
-                setDetailOpen(true);
-              }}
+              onClick={() => navigate(`/crm/orders/${row._id}`)}
               className="text-blue-600 hover:underline font-semibold"
             >
               {row.number}
@@ -109,76 +82,6 @@ const CRMOrders = () => {
           )
         }}
       />
-
-      {detailOpen && selectedOrder && (
-        <FloatingCard
-          title={`Order Details: ${selectedOrder.orderNumber}`}
-          onClose={() => {
-            setDetailOpen(false);
-            setSelectedOrder(null);
-          }}
-        >
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm text-gray-500">Client Account</p>
-                <p className="font-semibold text-gray-800">{selectedOrder.clientId?.name || "N/A"}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">Status</p>
-                <p className="font-semibold text-gray-800">{selectedOrder.status}</p>
-              </div>
-            </div>
-
-            <div className="border-t pt-4">
-              <h4 className="font-bold text-gray-700 mb-2">Purchased Modules</h4>
-              <div className="space-y-2">
-                {selectedOrder.modules?.map((mod, idx) => (
-                  <div key={idx} className="flex justify-between py-2 border-b text-sm">
-                    <div>
-                      <p className="font-semibold">{mod.description || "Project Module/Service"}</p>
-                    </div>
-                    <span className="font-bold">₹{mod.agreedValue?.toLocaleString()}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="text-right mt-4">
-                <span className="text-sm text-gray-500">Total Order Value: </span>
-                <span className="text-xl font-bold text-indigo-600">₹{selectedOrder.totalOrderValue?.toLocaleString()}</span>
-              </div>
-            </div>
-
-            {selectedOrder.status === "Pending Client Approval" && (
-              <div className="border-t pt-4 flex justify-end gap-2">
-                <button
-                  onClick={() => {
-                    setDetailOpen(false);
-                    setApprovalFormOpen(true);
-                  }}
-                  className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 font-semibold"
-                >
-                  Approve as Client Agent
-                </button>
-              </div>
-            )}
-          </div>
-        </FloatingCard>
-      )}
-
-      {approvalFormOpen && (
-        <FloatingCard
-          title={`Order Client Approval: ${selectedOrder?.orderNumber}`}
-          onClose={() => {
-            setApprovalFormOpen(false);
-            setSelectedOrder(null);
-          }}
-        >
-          <FormRenderer
-            fields={approvalFields}
-            onSubmit={handleApprovalSubmit}
-          />
-        </FloatingCard>
-      )}
     </div>
   );
 };

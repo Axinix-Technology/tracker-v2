@@ -76,7 +76,7 @@ class AssetPurchase(models.Model):
         on_delete=models.PROTECT,
         related_name="purchases"
     )
-    po_number = models.CharField(max_length=64, unique=True, db_index=True)
+    po_number = models.CharField(max_length=64, unique=True, db_index=True, blank=True)
     purchase_date = models.DateField(default=timezone.now, db_index=True)
     purchase_status = models.CharField(max_length=32, default="Draft", db_index=True)  # Draft, Pending Approval, Approved, Received, Cancelled
     items = models.JSONField(default=list)  # [{ "category_id": int, "name": str, "model": str, "serial_number_prefix": str, "quantity": int, "unit_price": float, "tax_rate": float }]

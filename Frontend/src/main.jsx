@@ -5,14 +5,17 @@ import './index.css'
 import { AuthProvider } from './context/authProvider'
 import { TenantProvider } from './context/TenantContext'
 import { PermissionProvider } from './context/permissionProvider'
+import { NavigationProvider } from './context/navigationContext'
 import App from './App'
 import { ThemeProvider } from './context/themeProvider'
 import { NotificationProvider } from './context/notificationProvider'
 import { Analytics } from '@vercel/analytics/react'
 import { initLogger } from './utils/logger'
+import { initToastGuard } from './utils/toastGuard'
 
-// Initialize production console protection & environment hardening
+// Initialize production console protection & global toast deduplication
 initLogger();
+initToastGuard();
 
 function Root() {
   // Ensure default tenant slug is present in localStorage
@@ -22,18 +25,20 @@ function Root() {
 
   return (
     <BrowserRouter>
-      <ThemeProvider>
-        <AuthProvider>
-          <TenantProvider>
-            <PermissionProvider>
-              <NotificationProvider>
-                <App />
-                <Analytics />
-              </NotificationProvider>
-            </PermissionProvider>
-          </TenantProvider>
-        </AuthProvider>
-      </ThemeProvider>
+      <NavigationProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <TenantProvider>
+              <PermissionProvider>
+                <NotificationProvider>
+                  <App />
+                  <Analytics />
+                </NotificationProvider>
+              </PermissionProvider>
+            </TenantProvider>
+          </AuthProvider>
+        </ThemeProvider>
+      </NavigationProvider>
     </BrowserRouter>
   );
 }

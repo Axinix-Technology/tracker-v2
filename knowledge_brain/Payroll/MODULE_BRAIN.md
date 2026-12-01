@@ -27,7 +27,8 @@ This module governs monthly compensation calculation, versioned salary structure
 
 ---
 
-## Django Domain Services (`backend_django/payroll/services.py`)
+## Django Domain Services (`backend/payroll/services.py` & `apps.py`)
+- `PayrollConfig.ready()` eagerly imports `payroll.services` so `@register_service(...)` decorators bind reliably on startup.
 
 | Service Class | Target Model | Registered Key | Key Business Logic & Hooks |
 |---|---|---|---|

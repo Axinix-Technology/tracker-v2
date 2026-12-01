@@ -59,7 +59,7 @@ export function buildEmployeeFormFields({ designations = [], departments = [], r
     },
     {
       name: "basicInfo.email", label: "Personal Email", type: "email",
-      validate: { pattern: /^[\w\-.]+@([\w-]+\.)+[\w-]{2,4}$/, message: "Enter a valid email address (e.g. name@example.com)" },
+      validate: { pattern: /^[\w\-.]+@([\w-]+\.)+[\w-]{2,4}$/, message: "Enter a valid email address" },
     },
     {
       name: "basicInfo.fatherName", label: "Father Name", type: "text",

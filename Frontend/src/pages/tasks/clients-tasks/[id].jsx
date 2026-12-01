@@ -20,7 +20,7 @@ const PRIORITY_COLS = [
   { id: "Low", title: "Low" },
   { id: "Medium", title: "Medium" },
   { id: "High", title: "High" },
-  { id: "Weekly Priority", title: "Weekly Priority" },
+  { id: "Critical", title: "Critical" },
 ];
 
 const buildCategoryColumns = (tasks) => {
@@ -56,8 +56,8 @@ const ClientKanbanPage = () => {
             clientId: "name",
             projectTypeId: "name",
             taskTypeId: "name",
-            createdBy: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
-            assignedTo: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
+            createdBy: "id,first_name,last_name,username,email,profile_image,emp_id",
+            assignedTo: "id,first_name,last_name,username,email,profile_image,emp_id",
           },
         }),
         axiosInstance.post("/populate/read/employees"),

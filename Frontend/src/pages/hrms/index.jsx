@@ -92,7 +92,7 @@ export default function HRMSDashboard() {
       const [jobsRes, candRes, onbRes, deptRes, desgRes, rolesRes, empRes] = await Promise.all([
         read("job_openings", { limit: 1000, populateFields: { department: "name", designation: "title" } }),
         read("candidates", { limit: 1000, populateFields: { jobOpeningId: "title,department,designation" } }),
-        read("onboardings", { limit: 1000, populateFields: { employeeId: "basicInfo.firstName,basicInfo.lastName", department: "name", designation: "title" } }),
+        read("onboardings", { limit: 1000, populateFields: { employeeId: "id,first_name,last_name,username,email,profile_image,emp_id", department: "name", designation: "title" } }),
         read("departments", { limit: 500 }),
         read("designations", { limit: 500 }),
         read("roles", { limit: 500, filter: { isActive: true } }),

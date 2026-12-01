@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Building2, Save, Mail, Phone, MapPin, Globe, Sparkles } from 'lucide-react';
 import { apiClient } from '../../../api/client';
 import { useToast } from '../../../context/ToastContext';
+import { Input } from '../../ui/Input';
+import { Textarea } from '../../ui/Textarea';
 
 export function AdminProfileTab() {
   const [loading, setLoading] = useState(true);
@@ -94,107 +96,99 @@ export function AdminProfileTab() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1">Brand Name</label>
-          <input
-            type="text"
-            value={profile.name || ''}
-            onChange={(e) => handleChange('name', e.target.value)}
-            required
-            className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-          />
-        </div>
+        <Input
+          label="Brand Name"
+          labelClassName="normal-case tracking-normal text-slate-300"
+          type="text"
+          value={profile.name || ''}
+          onChange={(e) => handleChange('name', e.target.value)}
+          required
+          className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+        />
 
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1">Legal Registered Name</label>
-          <input
-            type="text"
-            value={profile.legal_name || ''}
-            onChange={(e) => handleChange('legal_name', e.target.value)}
-            required
-            className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-          />
-        </div>
+        <Input
+          label="Legal Registered Name"
+          labelClassName="normal-case tracking-normal text-slate-300"
+          type="text"
+          value={profile.legal_name || ''}
+          onChange={(e) => handleChange('legal_name', e.target.value)}
+          required
+          className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+        />
 
-        <div className="md:col-span-2">
-          <label className="block text-xs font-medium text-slate-300 mb-1">Company Tagline / Slogan</label>
-          <input
-            type="text"
-            value={profile.tagline || ''}
-            onChange={(e) => handleChange('tagline', e.target.value)}
-            className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-          />
-        </div>
+        <Input
+          containerClassName="md:col-span-2"
+          label="Company Tagline / Slogan"
+          labelClassName="normal-case tracking-normal text-slate-300"
+          type="text"
+          value={profile.tagline || ''}
+          onChange={(e) => handleChange('tagline', e.target.value)}
+          className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+        />
 
-        <div className="md:col-span-2">
-          <label className="block text-xs font-medium text-slate-300 mb-1">About Company Vision</label>
-          <textarea
-            rows={3}
-            value={profile.about_text || ''}
-            onChange={(e) => handleChange('about_text', e.target.value)}
-            className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-          />
-        </div>
+        <Textarea
+          containerClassName="md:col-span-2"
+          label="About Company Vision"
+          labelClassName="normal-case tracking-normal text-slate-300"
+          rows={3}
+          value={profile.about_text || ''}
+          onChange={(e) => handleChange('about_text', e.target.value)}
+          className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+        />
 
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1">Official Website URL</label>
-          <input
-            type="url"
-            value={profile.website || ''}
-            onChange={(e) => handleChange('website', e.target.value)}
-            className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-          />
-        </div>
+        <Input
+          label="Official Website URL"
+          labelClassName="normal-case tracking-normal text-slate-300"
+          type="url"
+          value={profile.website || ''}
+          onChange={(e) => handleChange('website', e.target.value)}
+          className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+        />
 
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1">Official Logo URL</label>
-          <input
-            type="text"
-            value={profile.logo_url || ''}
-            onChange={(e) => handleChange('logo_url', e.target.value)}
-            className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-          />
-        </div>
+        <Input
+          label="Official Logo URL"
+          labelClassName="normal-case tracking-normal text-slate-300"
+          type="text"
+          value={profile.logo_url || ''}
+          onChange={(e) => handleChange('logo_url', e.target.value)}
+          className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+        />
 
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1">Primary Contact Email</label>
-          <input
-            type="email"
-            value={profile.contact_email || ''}
-            onChange={(e) => handleChange('contact_email', e.target.value)}
-            className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-          />
-        </div>
+        <Input
+          label="Primary Contact Email"
+          labelClassName="normal-case tracking-normal text-slate-300"
+          type="email"
+          value={profile.contact_email || ''}
+          onChange={(e) => handleChange('contact_email', e.target.value)}
+          className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+        />
 
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1">Official Phone Number</label>
-          <input
-            type="text"
-            value={profile.phone || ''}
-            onChange={(e) => handleChange('phone', e.target.value)}
-            className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-          />
-        </div>
+        <Input
+          label="Official Phone Number"
+          labelClassName="normal-case tracking-normal text-slate-300"
+          type="text"
+          value={profile.phone || ''}
+          onChange={(e) => handleChange('phone', e.target.value)}
+          className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+        />
 
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1">HR Email</label>
-          <input
-            type="email"
-            value={profile.hr_email || ''}
-            onChange={(e) => handleChange('hr_email', e.target.value)}
-            className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-          />
-        </div>
+        <Input
+          label="HR Email"
+          labelClassName="normal-case tracking-normal text-slate-300"
+          type="email"
+          value={profile.hr_email || ''}
+          onChange={(e) => handleChange('hr_email', e.target.value)}
+          className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+        />
 
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1">IT Support Email</label>
-          <input
-            type="email"
-            value={profile.it_email || ''}
-            onChange={(e) => handleChange('it_email', e.target.value)}
-            className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-          />
-        </div>
+        <Input
+          label="IT Support Email"
+          labelClassName="normal-case tracking-normal text-slate-300"
+          type="email"
+          value={profile.it_email || ''}
+          onChange={(e) => handleChange('it_email', e.target.value)}
+          className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+        />
       </div>
 
       {/* Address */}
@@ -203,42 +197,35 @@ export function AdminProfileTab() {
           <MapPin size={15} className="text-gold" /> Physical Headquarters Address
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="sm:col-span-3">
-            <input
-              type="text"
-              placeholder="Street Address..."
-              value={profile.address?.street || ''}
-              onChange={(e) => handleNestedChange('address', 'street', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
-          <div>
-            <input
-              type="text"
-              placeholder="City (e.g. Coimbatore)"
-              value={profile.address?.city || ''}
-              onChange={(e) => handleNestedChange('address', 'city', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
-          <div>
-            <input
-              type="text"
-              placeholder="State (e.g. Tamil Nadu)"
-              value={profile.address?.state || ''}
-              onChange={(e) => handleNestedChange('address', 'state', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
-          <div>
-            <input
-              type="text"
-              placeholder="Postal Code / PIN"
-              value={profile.address?.zip || ''}
-              onChange={(e) => handleNestedChange('address', 'zip', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
+          <Input
+            containerClassName="sm:col-span-3"
+            type="text"
+            placeholder="Street Address..."
+            value={profile.address?.street || ''}
+            onChange={(e) => handleNestedChange('address', 'street', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
+          <Input
+            type="text"
+            placeholder="City (e.g. Coimbatore)"
+            value={profile.address?.city || ''}
+            onChange={(e) => handleNestedChange('address', 'city', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
+          <Input
+            type="text"
+            placeholder="State (e.g. Tamil Nadu)"
+            value={profile.address?.state || ''}
+            onChange={(e) => handleNestedChange('address', 'state', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
+          <Input
+            type="text"
+            placeholder="Postal Code / PIN"
+            value={profile.address?.zip || ''}
+            onChange={(e) => handleNestedChange('address', 'zip', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
         </div>
       </div>
 
@@ -248,46 +235,42 @@ export function AdminProfileTab() {
           <Globe size={15} className="text-gold" /> Social Media Links
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">LinkedIn Profile</label>
-            <input
-              type="url"
-              placeholder="https://linkedin.com/company/..."
-              value={profile.social_links?.linkedin || ''}
-              onChange={(e) => handleNestedChange('social_links', 'linkedin', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Twitter / X Profile</label>
-            <input
-              type="url"
-              placeholder="https://twitter.com/..."
-              value={profile.social_links?.twitter || ''}
-              onChange={(e) => handleNestedChange('social_links', 'twitter', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">GitHub Organization</label>
-            <input
-              type="url"
-              placeholder="https://github.com/..."
-              value={profile.social_links?.github || ''}
-              onChange={(e) => handleNestedChange('social_links', 'github', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">YouTube Channel</label>
-            <input
-              type="url"
-              placeholder="https://youtube.com/@..."
-              value={profile.social_links?.youtube || ''}
-              onChange={(e) => handleNestedChange('social_links', 'youtube', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
+          <Input
+            label="LinkedIn Profile"
+            labelClassName="normal-case tracking-normal text-[11px] text-slate-400"
+            type="url"
+            placeholder="https://linkedin.com/company/..."
+            value={profile.social_links?.linkedin || ''}
+            onChange={(e) => handleNestedChange('social_links', 'linkedin', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
+          <Input
+            label="Twitter / X Profile"
+            labelClassName="normal-case tracking-normal text-[11px] text-slate-400"
+            type="url"
+            placeholder="https://twitter.com/..."
+            value={profile.social_links?.twitter || ''}
+            onChange={(e) => handleNestedChange('social_links', 'twitter', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
+          <Input
+            label="GitHub Organization"
+            labelClassName="normal-case tracking-normal text-[11px] text-slate-400"
+            type="url"
+            placeholder="https://github.com/..."
+            value={profile.social_links?.github || ''}
+            onChange={(e) => handleNestedChange('social_links', 'github', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
+          <Input
+            label="YouTube Channel"
+            labelClassName="normal-case tracking-normal text-[11px] text-slate-400"
+            type="url"
+            placeholder="https://youtube.com/@..."
+            value={profile.social_links?.youtube || ''}
+            onChange={(e) => handleNestedChange('social_links', 'youtube', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
         </div>
       </div>
     </form>

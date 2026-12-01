@@ -57,3 +57,9 @@ The Billing suite manages the full Quote-to-Cash (Q2C) enterprise lifecycle:
 ### PeriodClosureService (`@register_service("period_closure")`)
 - **Overlap Guard**: Validates `start_date <= end_date` and blocks overlapping active closures.
 
+### Hardening & Server Authoritativeness (`billing/services.py`)
+- Sequential document numbering (`QUO-YYYY-XXXX`, `OA-YYYY-XXXX`, `INV-YYYY-XXXX`, `REC-YYYY-XXXX`) is generated server-side inside `transaction.atomic()` + `select_for_update()` (client-submitted numbers ignored/overwritten).
+- Invoice & Quotation monetary totals (`subtotal`, `total_tax`, `total_amount`, `balance_due`) are computed/validated server-side from `line_items`; invoice `total_amount` cannot be mutated directly via `InvoiceService.before_update` without authoritative line-item recalculation.
+- `PaymentService.after_create` locks the linked `Invoice` row inside `transaction.atomic()` with `select_for_update()` before accumulating `paid_amount` and recomputing `balance_due`.
+
+

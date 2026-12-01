@@ -1,7 +1,7 @@
 {
   "name": "frontend-webpage",
   "private": true,
-  "version": "4.4.0",
+  "version": "4.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -9,7 +9,8 @@
     "build:only": "vite build",
     "verify:version": "node ../scripts/verify-deploy-version.mjs --target=frontend",
     "lint": "eslint .",
-    "test": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -31,7 +32,7 @@
     "date-fns": "^4.1.0",
     "dayjs": "^1.11.21",
     "file-saver": "^2.0.5",
-    "firebase": "^9.14.0",
+    "firebase": "^13.4.0",
     "framer-motion": "^12.40.0",
     "js-cookie": "^3.0.5",
     "jwt-decode": "^4.0.0",
@@ -48,11 +49,15 @@
     "socket.io-client": "^4.8.1",
     "tailwind-scrollbar-hide": "^4.0.0",
     "tailwindcss": "^4.1.12",
-    "xlsx": "^0.18.5",
     "zustand": "^5.0.14"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.33.0",
+    "@playwright/test": "^1.65.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19.1.10",
     "@types/react-dom": "^19.1.7",
     "@vitejs/plugin-react-swc": "^4.0.0",
@@ -60,7 +65,12 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",
     "globals": "^16.3.0",
+    "jsdom": "^31.0.1",
     "vite": "^7.1.2",
-    "vite-plugin-pages": "^0.32.5"
+    "vite-plugin-pages": "^0.32.5",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@grpc/grpc-js": ">=1.14.0"
   }
 }

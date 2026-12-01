@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
@@ -87,6 +88,18 @@ class Milestone(models.Model):
 # 3. TASK (JIRA-RIVAL AGILE ENTITY)
 # ============================================================================
 
+class TaskKeyCounter(models.Model):
+    tenant_id = models.CharField(max_length=64, unique=True)
+    last_number = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "task_key_counters"
+
+    def __str__(self):
+        return f"{self.tenant_id}: {self.last_number}"
+
+
 @register_model(
     "task",
     table_type="transaction",
@@ -94,7 +107,8 @@ class Milestone(models.Model):
     aliases=["tasks"]
 )
 class Task(models.Model):
-    task_key = models.CharField(max_length=64, unique=True, null=True, blank=True, db_index=True)
+    tenant_id = models.CharField(max_length=64, default="default", db_index=True)
+    task_key = models.CharField(max_length=64, null=True, blank=True, db_index=True)
     title = models.CharField(max_length=255, db_index=True)
     clientId = models.ForeignKey("users.Client", on_delete=models.SET_NULL, null=True, blank=True, db_column="client_id", related_name="tasks")
     projectTypeId = models.ForeignKey("users.ProjectType", on_delete=models.SET_NULL, null=True, blank=True, db_column="project_type_id", related_name="tasks")
@@ -152,6 +166,9 @@ class Task(models.Model):
 
     class Meta:
         db_table = "tasks"
+        constraints = [
+            models.UniqueConstraint(fields=["tenant_id", "task_key"], name="uniq_task_tenant_key"),
+        ]
         indexes = [
             models.Index(fields=["lifecycle_status", "status", "clientId"]),
             models.Index(fields=["lifecycle_status", "status", "sprintId"]),
@@ -205,8 +222,8 @@ class TimeTrackerSession(models.Model):
     notes = models.TextField(blank=True, null=True)
 
     isBillable = models.BooleanField(default=True, db_column="is_billable")
-    employeeHourlyRate = models.FloatField(default=0.0, db_column="employee_hourly_rate")
-    productionCost = models.FloatField(default=0.0, db_column="production_cost")
+    employeeHourlyRate = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"), db_column="employee_hourly_rate")
+    productionCost = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"), db_column="production_cost")
     deliveryStageAtStart = models.CharField(max_length=64, blank=True, null=True, db_column="delivery_stage_at_start")
     
     lifecycle_status = models.SmallIntegerField(default=1, db_index=True)

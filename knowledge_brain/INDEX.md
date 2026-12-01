@@ -28,6 +28,11 @@
 - [Users](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/Users/MODULE_BRAIN.md) — Identity, RBAC security, password PBKDF2 hashing, and privilege escalation guards.
 - [_SYSTEM](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/_SYSTEM/) — Cross-module database relationships and shared master configurations.
 
+## Project-Wide Engineering Knowledge (Axinix Standard)
+
+- [Known Bug Recipes](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/engine_core/known_bug_recipes/index.md) — Reusable regression recipes (`empty_state_flash_race_condition`, `main_thread_button_press_stutter`, `read_only_model_policy_trap`, `soft_delete_index_trap`, `transaction_lock_contention`, `vite_dynamic_import_navigation_lag`).
+- [Skills](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/engine_core/skills/index.md) — Verified Axinix engineering procedures (`axinix_core_integration`, `backend_python_env`, `dirty_field_mutation_pattern`, `dual_layer_navigation_caching`, `ui_micro_animations_and_transitions`, `vite_chunk_splitting_and_streaming`).
+
 ---
 
 ## Phase 1 Implementation Summary: Security Core & Credential Guard

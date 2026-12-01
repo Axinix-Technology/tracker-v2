@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import axiosInstance from '../../../api/axiosInstance';
 import { usePermission } from '../../../context/permissionProvider';
 import FormPageLayout from '../../../components/Forms/FormPageLayout';
+import { buildDirtyPatch } from '../../../utils/formPatch';
+import { getUserFriendlyError } from '../../../utils/formatters';
 
 function getCleanId(id) {
   if (!id) return '';
@@ -23,6 +25,7 @@ export default function RoleFormPage() {
   const { isSuperAdmin: currentUserIsSuperAdmin } = usePermission();
 
   const [form, setForm] = useState({ name: '', description: '', isActive: true, isSuperAdmin: false, capabilities: [] });
+  const baselineRef = useRef(null);
   const [dbCapabilities, setDbCapabilities] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -45,13 +48,15 @@ export default function RoleFormPage() {
     axiosInstance.get(`/populate/read/roles/${id}`)
       .then(res => {
         const d = res.data?.data || {};
-        setForm({
+        const loaded = {
           name: d.name || '',
           description: d.description || '',
           isActive: d.isActive ?? true,
           isSuperAdmin: d.isSuperAdmin || false,
           capabilities: (d.capabilities || []).map(c => getCleanId(c._id || c)),
-        });
+        };
+        baselineRef.current = structuredClone(loaded);
+        setForm(loaded);
       })
       .catch(() => toast.error('Failed to load role'))
       .finally(() => setLoading(false));
@@ -69,23 +74,37 @@ export default function RoleFormPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.name.trim()) return toast.error('Role name is required');
+    const body = {
+      ...form,
+      isActive: form.isActive === 'false' ? false : Boolean(form.isActive),
+      isSuperAdmin: Boolean(form.isSuperAdmin)
+    };
+    if (id) {
+      const patch = buildDirtyPatch(baselineRef.current || {}, body);
+      if (Object.keys(patch).length === 0) {
+        toast('No changes detected to update.');
+        return;
+      }
+      setSaving(true);
+      try {
+        await axiosInstance.put(`/populate/update/roles/${id}`, patch);
+        toast.success('Role updated');
+        navigate(BASE_PATH);
+      } catch (err) {
+        toast.error(getUserFriendlyError(err, 'Save failed'));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     setSaving(true);
     try {
-      const body = { 
-        ...form, 
-        isActive: form.isActive === 'false' ? false : Boolean(form.isActive),
-        isSuperAdmin: Boolean(form.isSuperAdmin)
-      };
-      if (id) {
-        await axiosInstance.put(`/populate/update/roles/${id}`, body);
-        toast.success('Role updated');
-      } else {
-        await axiosInstance.post('/populate/create/roles', body);
-        toast.success('Role created');
-      }
+      await axiosInstance.post('/populate/create/roles', body);
+      toast.success('Role created');
       navigate(BASE_PATH);
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Save failed');
+      toast.error(getUserFriendlyError(err, 'Save failed'));
     } finally {
       setSaving(false);
     }
@@ -102,26 +121,31 @@ export default function RoleFormPage() {
           <div className="h-10 w-10 rounded-full border-2 border-accent border-t-transparent animate-spin" />
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <p className="text-[11px] text-ink-muted">
+            <span className="text-red-500 font-bold">*</span> Required
+          </p>
           {/* Basic fields */}
-          <div className="tracker-card-plain p-6 space-y-4">
+          <div className="tracker-card-plain p-4 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-ink-muted mb-1.5 uppercase tracking-wide">
+                <label htmlFor="role-name" className="block text-xs font-semibold text-ink-muted mb-1.5 uppercase tracking-wide">
                   Role Name <span className="text-red-500">*</span>
                 </label>
                 <input
+                  id="role-name"
                   className="lmx-input"
                   value={form.name}
                   onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                  placeholder="e.g. HR Admin"
+                  placeholder="Enter role name"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-ink-muted mb-1.5 uppercase tracking-wide">
+                <label htmlFor="role-status" className="block text-xs font-semibold text-ink-muted mb-1.5 uppercase tracking-wide">
                   Status
                 </label>
                 <select
+                  id="role-status"
                   className="lmx-input"
                   value={String(form.isActive)}
                   onChange={e => setForm(f => ({ ...f, isActive: e.target.value === 'true' }))}
@@ -149,21 +173,22 @@ export default function RoleFormPage() {
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-ink-muted mb-1.5 uppercase tracking-wide">
+              <label htmlFor="role-description" className="block text-xs font-semibold text-ink-muted mb-1.5 uppercase tracking-wide">
                 Description
               </label>
               <textarea
+                id="role-description"
                 className="lmx-input resize-none"
                 rows={2}
                 value={form.description}
                 onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                placeholder="Optional description"
+                placeholder="Enter role description (optional)"
               />
             </div>
           </div>
 
           {/* Capabilities */}
-          <div className="tracker-card p-6 space-y-4">
+          <div className="tracker-card p-4 space-y-3">
             <div className="flex items-center gap-3 pb-3 border-b border-hairline-soft">
               <span className="lmx-icon-tile">
                 <ShieldCheck className="h-5 w-5" />

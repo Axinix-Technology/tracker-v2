@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
+import { computeAttendanceRate } from "@utils/attendanceHelpers";
 import { useAuth } from "@context/authProvider";
 import { useGenericAPI } from "@hooks/useGenericAPI";
 import StatCard from "@components/Common/StatCard";
@@ -69,6 +70,16 @@ const isWeekend = (year, month, day) => {
 
 const getLocalDateStr = (y, m, d) => {
   return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+};
+
+const fmtTime = (d) => {
+  if (!d) return "—";
+  const s = String(d).trim();
+  if (/^\d{2}:\d{2}(:\d{2})?/.test(s) && !s.includes("T")) {
+    return new Date(`1970-01-01T${s.slice(0, 8)}`).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+  }
+  const dt = new Date(s);
+  return isNaN(dt.getTime()) ? s : dt.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
 };
 
 /* SVG Bar Chart Helper */
@@ -269,16 +280,29 @@ export default function AttendanceReports() {
     const fetchEmployees = async () => {
       try {
         const res = await read("employees", {
-          fields: "basicInfo.firstName,basicInfo.lastName,professionalInfo.department,professionalInfo.designation",
-          populateFields: { "professionalInfo.department": "name", "professionalInfo.designation": "title" },
+          populate: ["basicInfo", "professionalInfo", "department", "designation"],
           limit: 500,
-          filter: { "professionalInfo.isActive": { $ne: false } }
+          filter: { is_active: true }
         });
         if (!isMounted) return;
-        setEmployees(res?.data || []);
+        const normalizedEmps = (res?.data || []).map((emp) => ({
+          ...emp,
+          _id: emp._id ?? emp.id,
+          basicInfo: {
+            ...(emp.basicInfo || {}),
+            firstName: emp.basicInfo?.firstName || emp.firstName || emp.first_name || emp.username || emp.email?.split("@")[0] || "Employee",
+            lastName: emp.basicInfo?.lastName || emp.lastName || emp.last_name || "",
+          },
+          professionalInfo: {
+            ...(emp.professionalInfo || {}),
+            department: emp.department || emp.professionalInfo?.department || null,
+            designation: emp.designation || emp.professionalInfo?.designation || null,
+          },
+        }));
+        setEmployees(normalizedEmps);
 
         const depts = [...new Set(
-          (res?.data || [])
+          normalizedEmps
             .map(e => e.professionalInfo?.department?.name)
             .filter(Boolean)
         )].sort();
@@ -296,14 +320,21 @@ export default function AttendanceReports() {
     if (!user?.id) return;
     setLoading(true);
     try {
-      const startDate = `${year}-${String(month + 1).padStart(2, "0")}-01T00:00:00.000Z`;
-      const endDate = `${year}-${String(month + 1).padStart(2, "0")}-${String(daysCount).padStart(2, "0")}T23:59:59.999Z`;
+      const startDate = `${year}-${String(month + 1).padStart(2, "0")}-01`;
+      const endDate = `${year}-${String(month + 1).padStart(2, "0")}-${String(daysCount).padStart(2, "0")}`;
 
       const res = await read("attendances", {
-        filter: { date: { $gte: startDate, $lte: endDate } },
+        filter: { date__gte: startDate, date__lte: endDate },
         limit: 50000
       });
-      setAttendanceData(res?.data || []);
+      setAttendanceData((res?.data || []).map((r) => ({
+        ...r,
+        _id: r._id ?? r.id,
+        checkIn: r.checkIn ?? r.check_in ?? null,
+        checkOut: r.checkOut ?? r.check_out ?? null,
+        workHours: r.workHours ?? r.work_hours ?? 0,
+        employee: r.employee_id ?? r.employee?._id ?? r.employee?.id ?? r.employee,
+      })));
     } catch (e) {
       console.error(e);
     } finally {
@@ -319,8 +350,8 @@ export default function AttendanceReports() {
   const empDayMap = useMemo(() => {
     const map = {};
     attendanceData.forEach(rec => {
-      const empId = rec.employee?._id || rec.employee;
-      const dateStr = new Date(rec.date).toISOString().split("T")[0];
+      const empId = rec.employee_id || rec.employee?._id || rec.employee?.id || rec.employee;
+      const dateStr = String(rec.date || "").slice(0, 10);
       if (!map[empId]) map[empId] = {};
       map[empId][dateStr] = rec;
     });
@@ -377,8 +408,13 @@ export default function AttendanceReports() {
       }
     });
 
-    const totalTracked = attendanceData.length || 1;
-    const attendanceRate = totalTracked > 0 ? Math.round((presentCount / totalTracked) * 100) : 0;
+    const totalTracked = attendanceData.length || 0;
+    const onApprovedLeaveCount = statusCounts["Leave"] || 0;
+    const attendanceRate = computeAttendanceRate({
+      presentCount,
+      totalEmployees: Math.max(employees.length, totalTracked),
+      onApprovedLeaveCount,
+    });
     const avgHoursPerDay = presentCount > 0 ? (totalHours / presentCount).toFixed(1) : "0.0";
 
     const donutData = Object.entries(statusCounts).map(([st, cnt]) => ({
@@ -501,6 +537,14 @@ export default function AttendanceReports() {
         <div className="flex items-center gap-2 shrink-0">
           {/* Month Selector */}
           <MonthNavigator month={month} year={year} onChange={(m, y) => { setMonth(m); setYear(y); }} />
+
+          {/* Print Button */}
+          <button
+            onClick={() => window.print()}
+            className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg bg-surface hover:bg-surface-1 border border-hairline text-ink hover:text-brand transition-colors cursor-pointer shadow-2xs whitespace-nowrap"
+          >
+            Print
+          </button>
 
           {/* Export Button */}
           <button
@@ -669,11 +713,6 @@ export default function AttendanceReports() {
 
                   const status = rec?.status || (isWeekendDay ? "Weekend" : isFutureDay ? "Upcoming" : "Absent");
 
-                  const fmtTime = (d) => {
-                    if (!d) return "—";
-                    return new Date(d).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
-                  };
-
                   return (
                     <tr
                       key={empId}
@@ -731,7 +770,7 @@ export default function AttendanceReports() {
 
                       {/* Work Hours */}
                       <td className="px-3 py-2.5 font-extrabold tabular-nums text-ink">
-                        {rec?.workHours ? fmtHM(rec.workHours) : (firstIn ? "Calc..." : "—")}
+                        {rec?.workHours ? fmtHM(rec.workHours) : (firstIn ? "In Progress" : "—")}
                       </td>
 
                       {/* Punch Location */}
@@ -1035,11 +1074,6 @@ export default function AttendanceReports() {
               const lastOut = rec?.checkOut || (punches.length > 0 ? punches[punches.length - 1]?.checkOut : null);
               const inLoc = rec?.checkInLocation || (punches.length > 0 ? punches[0]?.checkInLocation : null) || rec?.location;
               const outLoc = rec?.checkOutLocation || (punches.length > 0 ? punches[punches.length - 1]?.checkOutLocation : null);
-
-              const fmtTime = (d) => {
-                if (!d) return "—";
-                return new Date(d).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
-              };
 
               const formatLoc = (loc) => {
                 if (!loc) return null;

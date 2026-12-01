@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../../../context/authProvider.jsx";
 import useGenericAPI from "../../../components/useGenericAPI";
 import PageLoader from "../../../components/Common/PageLoader";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import {
   ArrowLeft,
   Calendar,
@@ -71,8 +71,8 @@ export default function LeaveDetailRoute() {
           employeeId: "basicInfo,professionalInfo,leaveStatus",
           leaveTypeId: "name,code,color,quota",
           departmentId: "name",
-          managerId: "basicInfo.firstName,basicInfo.lastName,authInfo.workEmail",
-          "approvals.approverId": "basicInfo.firstName,basicInfo.lastName",
+          managerId: "id,first_name,last_name,username,email,profile_image,emp_id",
+          "approvals.approverId": "id,first_name,last_name,username,email,profile_image,emp_id",
         },
       });
 
@@ -123,7 +123,7 @@ export default function LeaveDetailRoute() {
                 endDate: { $gte: currentLeave.startDate },
               },
               populateFields: {
-                employeeId: "basicInfo.firstName,basicInfo.lastName",
+                employeeId: "id,first_name,last_name,username,email,profile_image,emp_id",
                 leaveTypeId: "name",
               },
               limit: 10,
@@ -378,7 +378,6 @@ export default function LeaveDetailRoute() {
 
   return (
     <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-5 text-[var(--tracker-ink)]">
-      <Toaster position="top-right" />
 
       {/* ─────────────────────────────────────────────────────────────
           1. TOP NAVIGATION & BREADCRUMB BAR

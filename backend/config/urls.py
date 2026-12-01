@@ -1,14 +1,19 @@
 from django.contrib import admin
 from django.urls import path, include
+from system.export_views import ServerExcelExportView
+from system.health_views import HealthView, VersionView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/health/', HealthView.as_view(), name='api-health'),
+    path('api/version/', VersionView.as_view(), name='api-version'),
     path('api/auth/', include('users.urls')),
     path('auth/', include('users.urls')),
     path('api/platform/', include('control_plane.urls')),
+    path('api/export/excel/', ServerExcelExportView.as_view(), name='api-export-excel'),
+    path('export/excel/', ServerExcelExportView.as_view(), name='export-excel'),
     path('api/contributions/', include('contributions.urls')),
     path('contributions/', include('contributions.urls')),
-    path('api/api/contributions/', include('contributions.urls')),
     path('api/populate/', include(('populate_core.urls', 'populate'), namespace='populate')),
     path('populate/', include(('populate_core.urls', 'populate-direct'), namespace='populate-direct')),
 ]

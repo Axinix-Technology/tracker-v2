@@ -432,7 +432,7 @@ export const workflowFormFields = [
       { value: "Medium", label: "Medium" },
       { value: "High", label: "High" },
       { value: "Critical", label: "Critical" },
-      { value: "Weekly Priority", label: "Weekly Priority" }
+      { value: "Critical", label: "Critical" }
     ]
   },
   {

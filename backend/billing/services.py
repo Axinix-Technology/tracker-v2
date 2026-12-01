@@ -10,6 +10,99 @@ from populate_core.response.exceptions import AuthorizationError, ValidationErro
 logger = logging.getLogger("billing.services")
 
 
+def _generate_sequential_number(model_cls, field_name: str, prefix: str, year: int = None) -> str:
+    """
+    Atomically generates a sequential YYYY-XXXX billing document number under a short DB lock.
+    Prevents client-supplied document series spoofing and concurrent duplicate sequences.
+    """
+    yr = year or timezone.now().year
+    base_prefix = f"{prefix}-{yr}-"
+    with transaction.atomic():
+        last_row = (
+            model_cls.objects.select_for_update()
+            .filter(**{f"{field_name}__startswith": base_prefix})
+            .order_by("-id")
+            .first()
+        )
+        if last_row and getattr(last_row, field_name, None):
+            try:
+                next_seq = int(str(getattr(last_row, field_name)).split("-")[-1]) + 1
+            except Exception:
+                next_seq = model_cls.objects.count() + 1
+        else:
+            next_seq = 1
+
+        candidate = f"{base_prefix}{next_seq:04d}"
+        while model_cls.objects.filter(**{field_name: candidate}).exists():
+            next_seq += 1
+            candidate = f"{base_prefix}{next_seq:04d}"
+        return candidate
+
+
+def _compute_quotation_totals(raw_items):
+    """Deterministic line-item math for quotations (Rule §8 server-authoritative totals)."""
+    items = list(raw_items or [])
+    subtotal = Decimal('0.00')
+    total_discount = Decimal('0.00')
+    total_tax = Decimal('0.00')
+
+    for item in items:
+        qty = Decimal(str(item.get("quantity") or 1))
+        unit_price = Decimal(str(item.get("unitPrice") or item.get("unit_price") or 0))
+        disc_pct = Decimal(str(item.get("discount") or 0))
+        tax_rate = Decimal(str(item.get("taxRate") or item.get("tax_rate") or 18))
+
+        base_val = qty * unit_price
+        disc_val = base_val * (disc_pct / Decimal('100.0'))
+        taxable_val = base_val - disc_val
+        tax_val = taxable_val * (tax_rate / Decimal('100.0'))
+        line_tot = round(taxable_val + tax_val, 2)
+
+        item["lineTotal"] = float(line_tot)
+        subtotal += base_val
+        total_discount += disc_val
+        total_tax += tax_val
+
+    return {
+        "line_items": items,
+        "subtotal": round(subtotal, 2),
+        "total_discount": round(total_discount, 2),
+        "total_tax": round(total_tax, 2),
+        "grand_total": round(subtotal - total_discount + total_tax, 2),
+    }
+
+
+def _compute_invoice_totals(raw_items):
+    """Deterministic line-item math for invoices (Rule §8 server-authoritative totals)."""
+    items = list(raw_items or [])
+    subtotal = Decimal('0.00')
+    tax_amount = Decimal('0.00')
+    discount_amount = Decimal('0.00')
+
+    for item in items:
+        qty = Decimal(str(item.get("quantity") or 1))
+        unit_price = Decimal(str(item.get("unitPrice") or item.get("unit_price") or 0))
+        disc = Decimal(str(item.get("discount") or 0))
+        tax_rate = Decimal(str(item.get("taxRate") or item.get("tax_rate") or 18))
+
+        amt = (qty * unit_price) - disc
+        tax = amt * (tax_rate / Decimal('100.0'))
+        item["amount"] = float(round(amt + tax, 2))
+
+        subtotal += (qty * unit_price)
+        discount_amount += disc
+        tax_amount += tax
+
+    tot = subtotal - discount_amount + tax_amount
+    return {
+        "line_items": items,
+        "subtotal": round(subtotal, 2),
+        "discount_amount": round(discount_amount, 2),
+        "tax_amount": round(tax_amount, 2),
+        "total_amount": round(tot, 2),
+    }
+
+
 # ============================================================================
 # 1. QUOTATION SERVICE
 # ============================================================================
@@ -46,55 +139,12 @@ class QuotationService(BaseService):
         client_id = data.get("client") or data.get("client_id") or data.get("clientId")
         data["client_id"] = client_id if not hasattr(client_id, "id") else client_id.id
 
-        now = timezone.now()
-        year = now.year
-
-        # 1. Auto-generate sequential quotation number: QUO-YYYY-XXXX
-        if not data.get("quotation_number"):
-            last_quote = Quotation.objects.filter(quotation_number__startswith=f"QUO-{year}-").order_by("-id").first()
-            if last_quote and last_quote.quotation_number:
-                try:
-                    last_seq = int(last_quote.quotation_number.split("-")[-1])
-                    next_seq = last_seq + 1
-                except Exception:
-                    next_seq = Quotation.objects.count() + 1
-            else:
-                next_seq = 1
-
-            gen_num = f"QUO-{year}-{next_seq:04d}"
-            while Quotation.objects.filter(quotation_number=gen_num).exists():
-                next_seq += 1
-                gen_num = f"QUO-{year}-{next_seq:04d}"
-            data["quotation_number"] = gen_num
+        # 1. Server-authoritative sequential quotation number: QUO-YYYY-XXXX
+        data["quotation_number"] = _generate_sequential_number(Quotation, "quotation_number", "QUO")
 
         # 2. Line Items deterministic calculation
-        items = list(data.get("line_items") or data.get("lineItems") or [])
-        subtotal = Decimal('0.00')
-        total_discount = Decimal('0.00')
-        total_tax = Decimal('0.00')
-
-        for item in items:
-            qty = Decimal(str(item.get("quantity") or 1))
-            unit_price = Decimal(str(item.get("unitPrice") or item.get("unit_price") or 0))
-            disc_pct = Decimal(str(item.get("discount") or 0))
-            tax_rate = Decimal(str(item.get("taxRate") or item.get("tax_rate") or 18))
-
-            base_val = qty * unit_price
-            disc_val = base_val * (disc_pct / Decimal('100.0'))
-            taxable_val = base_val - disc_val
-            tax_val = taxable_val * (tax_rate / Decimal('100.0'))
-            line_tot = round(taxable_val + tax_val, 2)
-
-            item["lineTotal"] = float(line_tot)
-            subtotal += base_val
-            total_discount += disc_val
-            total_tax += tax_val
-
-        data["line_items"] = items
-        data["subtotal"] = round(subtotal, 2)
-        data["total_discount"] = round(total_discount, 2)
-        data["total_tax"] = round(total_tax, 2)
-        data["grand_total"] = round(subtotal - total_discount + total_tax, 2)
+        totals = _compute_quotation_totals(data.get("line_items") or data.get("lineItems"))
+        data.update(totals)
 
         data["prepared_by_id"] = getattr(context.user, "id", None)
         data["status"] = data.get("status", "Draft")
@@ -106,35 +156,13 @@ class QuotationService(BaseService):
     def before_update(self, context, instance, data):
         from .models import QuotationRevision
 
+        # Never allow client updates to tamper with server-generated quotation_number
+        data.pop("quotation_number", None)
+
         # Recalculate totals if line_items updated
         if "line_items" in data or "lineItems" in data:
-            items = list(data.get("line_items") or data.get("lineItems") or [])
-            subtotal = Decimal('0.00')
-            total_discount = Decimal('0.00')
-            total_tax = Decimal('0.00')
-
-            for item in items:
-                qty = Decimal(str(item.get("quantity") or 1))
-                unit_price = Decimal(str(item.get("unitPrice") or item.get("unit_price") or 0))
-                disc_pct = Decimal(str(item.get("discount") or 0))
-                tax_rate = Decimal(str(item.get("taxRate") or item.get("tax_rate") or 18))
-
-                base_val = qty * unit_price
-                disc_val = base_val * (disc_pct / Decimal('100.0'))
-                taxable_val = base_val - disc_val
-                tax_val = taxable_val * (tax_rate / Decimal('100.0'))
-                line_tot = round(taxable_val + tax_val, 2)
-
-                item["lineTotal"] = float(line_tot)
-                subtotal += base_val
-                total_discount += disc_val
-                total_tax += tax_val
-
-            data["line_items"] = items
-            data["subtotal"] = round(subtotal, 2)
-            data["total_discount"] = round(total_discount, 2)
-            data["total_tax"] = round(total_tax, 2)
-            data["grand_total"] = round(subtotal - total_discount + total_tax, 2)
+            totals = _compute_quotation_totals(data.get("line_items") or data.get("lineItems"))
+            data.update(totals)
 
         new_status = data.get("status")
         if new_status and new_status != instance.status:
@@ -219,31 +247,13 @@ class OrderAcknowledgementService(BaseService):
         client_id = data.get("client") or data.get("client_id") or data.get("clientId")
         data["client_id"] = client_id if not hasattr(client_id, "id") else client_id.id
 
-        now = timezone.now()
-        year = now.year
+        # 1. Server-authoritative sequential OA number: OA-YYYY-XXXX
+        data["order_number"] = _generate_sequential_number(OrderAcknowledgement, "order_number", "OA")
 
-        # 1. Auto-generate sequential OA number: OA-YYYY-XXXX
-        if not data.get("order_number"):
-            last_oa = OrderAcknowledgement.objects.filter(order_number__startswith=f"OA-{year}-").order_by("-id").first()
-            if last_oa and last_oa.order_number:
-                try:
-                    last_seq = int(last_oa.order_number.split("-")[-1])
-                    next_seq = last_seq + 1
-                except Exception:
-                    next_seq = OrderAcknowledgement.objects.count() + 1
-            else:
-                next_seq = 1
-
-            gen_num = f"OA-{year}-{next_seq:04d}"
-            while OrderAcknowledgement.objects.filter(order_number=gen_num).exists():
-                next_seq += 1
-                gen_num = f"OA-{year}-{next_seq:04d}"
-            data["order_number"] = gen_num
-
-        # 2. Sum module values
+        # 2. Sum module values authoritatively on server
         modules = list(data.get("modules") or [])
-        tot_val = sum(Decimal(str(m.get("agreedValue") or m.get("agreed_value") or 0)) for m in modules)
-        if tot_val > 0 and not data.get("total_order_value"):
+        if modules:
+            tot_val = sum(Decimal(str(m.get("agreedValue") or m.get("agreed_value") or 0)) for m in modules)
             data["total_order_value"] = round(tot_val, 2)
 
         data["sales_person_id"] = getattr(context.user, "id", None)
@@ -298,55 +308,14 @@ class InvoiceService(BaseService):
             raise ValueError("due_date is required for invoice.")
         data["due_date"] = data.get("due_date") or data.get("dueDate")
 
-        now = timezone.now()
-        year = now.year
+        # 1. Server-authoritative sequential invoice number: INV-YYYY-XXXX
+        data["invoice_number"] = _generate_sequential_number(Invoice, "invoice_number", "INV")
 
-        # 1. Auto-generate sequential invoice number: INV-YYYY-XXXX
-        if not data.get("invoice_number"):
-            last_inv = Invoice.objects.filter(invoice_number__startswith=f"INV-{year}-").order_by("-id").first()
-            if last_inv and last_inv.invoice_number:
-                try:
-                    last_seq = int(last_inv.invoice_number.split("-")[-1])
-                    next_seq = last_seq + 1
-                except Exception:
-                    next_seq = Invoice.objects.count() + 1
-            else:
-                next_seq = 1
-
-            gen_num = f"INV-{year}-{next_seq:04d}"
-            while Invoice.objects.filter(invoice_number=gen_num).exists():
-                next_seq += 1
-                gen_num = f"INV-{year}-{next_seq:04d}"
-            data["invoice_number"] = gen_num
-
-        # 2. Line Items calculation
-        items = list(data.get("line_items") or data.get("lineItems") or [])
-        subtotal = Decimal('0.00')
-        tax_amount = Decimal('0.00')
-        discount_amount = Decimal('0.00')
-
-        for item in items:
-            qty = Decimal(str(item.get("quantity") or 1))
-            unit_price = Decimal(str(item.get("unitPrice") or item.get("unit_price") or 0))
-            disc = Decimal(str(item.get("discount") or 0))
-            tax_rate = Decimal(str(item.get("taxRate") or item.get("tax_rate") or 18))
-
-            amt = (qty * unit_price) - disc
-            tax = amt * (tax_rate / Decimal('100.0'))
-            item["amount"] = float(round(amt + tax, 2))
-
-            subtotal += (qty * unit_price)
-            discount_amount += disc
-            tax_amount += tax
-
-        data["line_items"] = items
-        data["subtotal"] = round(subtotal, 2)
-        data["discount_amount"] = round(discount_amount, 2)
-        data["tax_amount"] = round(tax_amount, 2)
-        tot = subtotal - discount_amount + tax_amount
-        data["total_amount"] = round(tot, 2)
+        # 2. Server-authoritative Line Items calculation
+        totals = _compute_invoice_totals(data.get("line_items") or data.get("lineItems"))
+        data.update(totals)
         data["paid_amount"] = Decimal('0.00')
-        data["balance_due"] = round(tot, 2)
+        data["balance_due"] = totals["total_amount"]
 
         data["created_by_id"] = getattr(context.user, "id", None)
         data["status"] = data.get("status", "Draft")
@@ -355,16 +324,27 @@ class InvoiceService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        # Never allow client updates to tamper with server-generated invoice_number
+        data.pop("invoice_number", None)
+
         # Once invoice is Paid or Cancelled, lock financial figures
         if instance.status in ("Paid", "Cancelled"):
-            frozen = ["subtotal", "tax_amount", "discount_amount", "total_amount", "line_items"]
+            frozen = ["subtotal", "tax_amount", "discount_amount", "total_amount", "line_items", "lineItems"]
             for f in frozen:
                 if f in data:
                     raise ValueError(f"Invoice #{instance.invoice_number} is {instance.status}. Figures are permanently locked.")
 
-        # Recompute balance_due
-        total = Decimal(str(data.get("total_amount") or instance.total_amount))
-        paid = Decimal(str(data.get("paid_amount") or instance.paid_amount))
+        # Recompute totals strictly from line_items if line items changed; otherwise preserve server total_amount
+        if "line_items" in data or "lineItems" in data:
+            totals = _compute_invoice_totals(data.get("line_items") or data.get("lineItems"))
+            data.update(totals)
+            total = totals["total_amount"]
+        else:
+            for server_field in ("subtotal", "tax_amount", "discount_amount", "total_amount"):
+                data.pop(server_field, None)
+            total = instance.total_amount
+
+        paid = Decimal(str(data.get("paid_amount") if "paid_amount" in data else instance.paid_amount))
         bal = max(Decimal('0.00'), total - paid)
         data["balance_due"] = round(bal, 2)
 
@@ -449,17 +429,15 @@ class PaymentService(BaseService):
         if instance.status == "Confirmed":
             from .models import Invoice, ClientLedger
 
-            # 1. Reconcile against Invoice if linked
+            # 1. Reconcile against Invoice atomically under row lock to prevent concurrent lost updates
             if instance.invoice_id:
-                inv = instance.invoice
-                new_paid = inv.paid_amount + instance.amount
-                inv.paid_amount = round(new_paid, 2)
-                inv.balance_due = max(Decimal('0.00'), inv.total_amount - new_paid)
-                if inv.balance_due == Decimal('0.00'):
-                    inv.status = "Paid"
-                else:
-                    inv.status = "Partially Paid"
-                inv.save(update_fields=["paid_amount", "balance_due", "status", "updated_at"])
+                with transaction.atomic():
+                    inv = Invoice.objects.select_for_update().get(id=instance.invoice_id)
+                    new_paid = inv.paid_amount + instance.amount
+                    inv.paid_amount = round(new_paid, 2)
+                    inv.balance_due = max(Decimal('0.00'), inv.total_amount - new_paid)
+                    inv.status = "Paid" if inv.balance_due == Decimal('0.00') else "Partially Paid"
+                    inv.save(update_fields=["paid_amount", "balance_due", "status", "updated_at"])
 
             # 2. Append Credit entry to ClientLedger post-commit
             def on_commit_payment_credit():
@@ -512,25 +490,9 @@ class PaymentJournalService(BaseService):
         data["client_id"] = client_id if not hasattr(client_id, "id") else client_id.id
 
         now = timezone.now()
-        year = now.year
 
-        # Auto-generate receipt number: RCT-YYYY-XXXX
-        if not data.get("receipt_number"):
-            last_rct = PaymentJournal.objects.filter(receipt_number__startswith=f"RCT-{year}-").order_by("-id").first()
-            if last_rct and last_rct.receipt_number:
-                try:
-                    last_seq = int(last_rct.receipt_number.split("-")[-1])
-                    next_seq = last_seq + 1
-                except Exception:
-                    next_seq = PaymentJournal.objects.count() + 1
-            else:
-                next_seq = 1
-
-            gen_num = f"RCT-{year}-{next_seq:04d}"
-            while PaymentJournal.objects.filter(receipt_number=gen_num).exists():
-                next_seq += 1
-                gen_num = f"RCT-{year}-{next_seq:04d}"
-            data["receipt_number"] = gen_num
+        # Server-authoritative receipt number: RCT-YYYY-XXXX
+        data["receipt_number"] = _generate_sequential_number(PaymentJournal, "receipt_number", "RCT", year=now.year)
 
         amt = Decimal(str(data.get("amount") or 0))
         data["amount"] = round(amt, 2)

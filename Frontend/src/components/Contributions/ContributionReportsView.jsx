@@ -1,18 +1,8 @@
-import React, { useState, useMemo } from "react";
-import { 
-  Filter, 
-  Download, 
-  RotateCcw, 
-  Eye, 
-  X, 
-  Calendar, 
-  User, 
-  Building, 
-  Tag, 
-  CheckCircle2, 
-  Clock,
-  FileSpreadsheet,
-  Layers
+import { useState, useMemo } from "react";
+import {
+  Filter,
+  Download,
+  RotateCcw, X
 } from "lucide-react";
 
 export default function ContributionReportsView({ contributions = [], categories = [] }) {
@@ -461,11 +451,10 @@ export default function ContributionReportsView({ contributions = [], categories
                 ].map((f) => (
                   <div
                     key={f.name}
-                    className={`flex items-center gap-1.5 p-2 rounded-xl text-[11px] font-semibold border ${
-                      f.val
+                    className={`flex items-center gap-1.5 p-2 rounded-xl text-[11px] font-semibold border ${f.val
                         ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
                         : "bg-slate-50 dark:bg-slate-800/40 text-slate-400 border-slate-200 dark:border-slate-700 line-through"
-                    }`}
+                      }`}
                   >
                     <span>{f.val ? "✔" : "✖"}</span>
                     <span>{f.name}</span>

@@ -56,7 +56,7 @@ const EmployeeCareerTimeline = ({ record, employeeId }) => {
         sort: { effectiveDate: -1 },
         limit: 200,
         populateFields: {
-          changedBy: "basicInfo.firstName,basicInfo.lastName,professionalInfo.empId",
+          changedBy: "id,first_name,last_name,username,email,profile_image,emp_id",
         },
       });
       setEvents(res.data?.data || []);

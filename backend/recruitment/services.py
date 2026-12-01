@@ -59,6 +59,10 @@ class JobOpeningService(BaseService):
 
         # Public job board read access
         if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
+            req = getattr(context, "request", None)
+            integration = getattr(req, "external_integration", None) if req else None
+            if integration and not integration.careers_enabled:
+                return False
             if context.action in ("read", "report", "statistics", "aggregate"):
                 return True
             return False
@@ -122,6 +126,10 @@ class CandidateService(BaseService):
 
         # Allow external candidate applications (Careers Portal public apply)
         if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
+            req = getattr(context, "request", None)
+            integration = getattr(req, "external_integration", None) if req else None
+            if integration and not integration.careers_enabled:
+                return False
             if context.action == "create":
                 return True
             return False
@@ -171,10 +179,30 @@ class CandidateService(BaseService):
                 gen_id = f"APP-{year}-{next_seq:04d}"
             data["application_id"] = gen_id
 
+        req = getattr(context, "request", None)
+        integration = getattr(req, "external_integration", None) if req else None
+        if integration and not data.get("source"):
+            data["source"] = integration.default_lead_source or "External Website"
+        elif not data.get("source"):
+            data["source"] = "Career Page"
+
         data["stage"] = data.get("stage", "Applied")
         data["created_by_id"] = getattr(context.user, "id", None) if getattr(context, "user", None) else None
         data["lifecycle_status"] = 1
         return data
+
+    def after_create(self, context, instance):
+        req = getattr(context, "request", None)
+        integration = getattr(req, "external_integration", None) if req else None
+        if integration:
+            try:
+                from control_plane.models import ExternalIntegration
+                ExternalIntegration.objects.using("default").filter(pk=integration.pk).update(
+                    total_applications_received=models.F("total_applications_received") + 1,
+                    last_sync_at=timezone.now(),
+                )
+            except Exception as exc:
+                logger.warning("Failed updating integration application stats: %s", exc)
 
     def before_update(self, context, instance, data):
         new_stage = data.get("stage")

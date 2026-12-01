@@ -81,6 +81,7 @@ const TopNavBar = ({ onToggleSidebar, sidebarOpen }) => {
           {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </button>
 
+        {/* Hidden for now: No J.A.R.V.I.S inside WorkHub
         <button
           type="button"
           onClick={() => {
@@ -94,6 +95,7 @@ const TopNavBar = ({ onToggleSidebar, sidebarOpen }) => {
           <span className="hidden sm:inline">Jarvis</span>
           <span className="hidden lg:inline text-[9px] opacity-70 font-mono">Alt+Ctrl+J</span>
         </button>
+        */}
 
         <button
           type="button"

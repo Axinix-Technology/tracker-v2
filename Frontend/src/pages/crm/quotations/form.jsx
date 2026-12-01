@@ -1,13 +1,16 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import axiosInstance from "@api/axiosInstance";
 import { Plus, Trash2, Save, ArrowLeft } from "lucide-react";
 import toast from "react-hot-toast";
+import { buildDirtyPatch } from "@utils/formPatch";
+import { getUserFriendlyError } from "@utils/formatters";
 
 const QuotationFormPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const editId = searchParams.get("id");
+  const baselineRef = useRef(null);
 
   const [loading, setLoading] = useState(false);
   const [clients, setClients] = useState([]);
@@ -59,7 +62,7 @@ const QuotationFormPage = () => {
           const res = await axiosInstance.get(`/populate/read/quotations/${editId}`);
           const data = res.data?.data;
           if (data) {
-            setFormData({
+            const loaded = {
               quotationNumber: data.quotationNumber || "",
               clientId: data.clientId?._id || data.clientId || "",
               clientName: data.clientName || "",
@@ -79,34 +82,17 @@ const QuotationFormPage = () => {
               notes: data.notes || "",
               status: data.status || "Draft",
               followUpDate: data.followUpDate ? data.followUpDate.split('T')[0] : ""
-            });
+            };
+            baselineRef.current = structuredClone(loaded);
+            setFormData(loaded);
           }
         } catch (err) {
-          console.error("Failed to fetch quotation:", err);
-          toast.error("Failed to load quotation");
+          toast.error(getUserFriendlyError(err, "Failed to load quotation"));
         }
       };
       fetchQuotation();
-    } else {
-      // Generate quotation number for new
-      generateQuotationNumber();
     }
   }, [editId]);
-
-  const generateQuotationNumber = async () => {
-    try {
-      const res = await axiosInstance.get("/populate/read/quotations");
-      const quotations = res.data?.data || [];
-      const count = quotations.length + 1;
-      const prefix = "QT";
-      const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-      const number = `${prefix}-${dateStr}-${String(count).padStart(4, '0')}`;
-      setFormData(prev => ({ ...prev, quotationNumber: number }));
-    } catch (err) {
-      const fallback = `QT-${Date.now()}`;
-      setFormData(prev => ({ ...prev, quotationNumber: fallback }));
-    }
-  };
 
   const handleClientChange = async (clientId) => {
     const client = clients.find(c => c._id === clientId);
@@ -211,32 +197,36 @@ const QuotationFormPage = () => {
         unitPrice: Number(item.unitPrice) || 0,
         discount: Number(formData.discountPercent) || 0,
         taxRate: Number(formData.taxPercent) || 0,
-        lineTotal: item.total || ((Number(item.quantity) || 1) * (Number(item.unitPrice) || 0))
       }));
 
+      const { quotationNumber: _omitNumber, subtotal: _s, discountAmount: _d, taxAmount: _t, totalAmount: _tot, ...editableFields } = formData;
       const payload = {
-        ...formData,
+        ...editableFields,
         clientId: formData.clientId,
         lineItems,
-        subtotal: formData.subtotal,
-        totalDiscount: formData.discountAmount,
-        totalTax: formData.taxAmount,
-        grandTotal: formData.totalAmount,
-        // Legacy compatibility
         items: formData.items.map(item => ({
           productId: item.productId,
           productName: item.productName,
           description: item.description,
           quantity: item.quantity,
           unitPrice: item.unitPrice,
-          discount: 0,
-          tax: 0,
-          total: item.total
         }))
       };
 
       if (editId) {
-        await axiosInstance.put(`/populate/update/quotations/${editId}`, payload);
+        const base = baselineRef.current || {};
+        const { quotationNumber: _bNum, subtotal: _bs, discountAmount: _bd, taxAmount: _bt, totalAmount: _btot, ...baseEditable } = base;
+        const patch = buildDirtyPatch(baseEditable, editableFields);
+        if (JSON.stringify(base.items || []) !== JSON.stringify(formData.items)) {
+          patch.lineItems = lineItems;
+          patch.items = payload.items;
+        }
+        if (Object.keys(patch).length === 0) {
+          toast("No changes detected to update.");
+          setLoading(false);
+          return;
+        }
+        await axiosInstance.put(`/populate/update/quotations/${editId}`, patch);
         toast.success("Quotation updated successfully");
       } else {
         await axiosInstance.post("/populate/create/quotations", payload);
@@ -244,42 +234,43 @@ const QuotationFormPage = () => {
       }
       navigate("/crm/quotations");
     } catch (err) {
-      console.error("Failed to save quotation:", err);
-      toast.error("Failed to save quotation");
+      toast.error(getUserFriendlyError(err, "Failed to save quotation"));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-full bg-[#f5f6fa] p-6">
+    <div className="min-h-full bg-canvas p-4">
       <div className="max-w-5xl mx-auto">
         {/* Header */}
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => navigate("/crm/quotations")}
-              className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
+              className="p-2 rounded-lg hover:bg-surface-2 transition-colors"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
-            <h1 className="text-2xl font-bold text-[#111111]">
+            <h1 className="text-xl font-bold text-ink">
               {editId ? "Edit Quotation" : "New Quotation"}
             </h1>
           </div>
+          <span className="text-[11px] text-ink-muted"><span className="text-red-500 font-bold">*</span> Required</span>
         </div>
 
-        <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-sm p-6 space-y-6">
+        <form onSubmit={handleSubmit} className="bg-surface border border-hairline rounded-tracker-lg p-5 space-y-5">
           {/* Basic Info */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Quotation Number</label>
+              <label htmlFor="quotation-number" className="block text-xs font-semibold text-ink-muted mb-1.5">Quotation Number</label>
               <input
+                id="quotation-number"
                 type="text"
-                value={formData.quotationNumber}
+                value={formData.quotationNumber || "Auto-generated on save"}
                 readOnly
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                className="lmx-input bg-surface-1 text-ink-muted"
               />
             </div>
 

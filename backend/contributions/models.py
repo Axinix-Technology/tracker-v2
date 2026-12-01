@@ -96,6 +96,8 @@ class WorkContribution(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="work_contributions",
+        null=True,
+        blank=True,
         db_index=True
     )
     date = models.DateField(default=timezone.now, db_index=True)

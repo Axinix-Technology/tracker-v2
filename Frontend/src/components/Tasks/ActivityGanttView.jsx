@@ -40,7 +40,7 @@ export default function ActivityGanttView({ date = new Date(), filterUserId, fil
           limit: 300,
           populateFields: {
             jobTypeId: "name,icon,color,categoryId",
-            userId: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
+            userId: "id,first_name,last_name,username,email,profile_image,emp_id",
             taskId: "title,estimatedHours"
           }
         }),
@@ -48,7 +48,7 @@ export default function ActivityGanttView({ date = new Date(), filterUserId, fil
           populateFields: { "queue.taskId": "title,estimatedHours,status,assignedTo,priorityLevel" }
         }),
         axiosInstance.post("/populate/read/employees", {
-          fields: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage,professionalInfo.department"
+          fields: "id,first_name,last_name,username,email,profile_image,emp_id"
         }),
         axiosInstance.post("/populate/read/tasks", {
           filter: { status: { $in: ["Backlogs", "To Do", "In Progress"] } }

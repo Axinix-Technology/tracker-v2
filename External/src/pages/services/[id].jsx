@@ -65,7 +65,7 @@ export default function ServiceDetailPage() {
               <ArrowLeft size={14} />
               <span>All Services</span>
             </Button>
-            <Link to={`/contact/create?service=${encodeURIComponent(service.title)}`}>
+            <Link to={`/contact?service=${encodeURIComponent(service.title)}`}>
               <Button variant="gold" size="sm" className="gap-1.5">
                 <Send size={14} />
                 <span>Request Quote</span>

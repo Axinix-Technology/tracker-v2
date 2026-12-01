@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 import axiosInstance from "../../../api/axiosInstance";
 import PolicyGuard from "../../../components/Common/PolicyGuard";
 import { useCapability } from "../../../hooks/useCapability";
@@ -129,7 +130,7 @@ const Clients = () => {
 
   const createAgent = async (client) => {
     const firstContact = client.contactInfo?.[0];
-    if (!firstContact?.email) { alert("No contact person with email found for this client."); return; }
+    if (!firstContact?.email) { toast.error("No contact person with email found for this client."); return; }
     setCreatingFor(client._id);
     try {
       await axiosInstance.post("/populate/create/agents", {

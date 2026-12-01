@@ -37,3 +37,10 @@ The Control Plane manages platform-wide multi-tenancy, cross-tenant identity rou
 ### UserLoginService (`@register_service("user_login")`)
 - Guarantees `(email, tenant)` uniqueness and maintains cross-tenant routing pointers.
 
+### Security & Policy Hardening
+- `control_plane/policy_patch.py`: Uses schema/role permission metadata (`is_root_admin` + `role_obj.permissions` via `_platform_role_allows_read`) rather than hardcoded role-ID string lists.
+- `control_plane/license_views.py`: Sanitizes `(ValueError, TypeError)` validation errors (`Invalid request parameters...`) and logs details via logger rather than leaking raw exception strings; `_audit_license_event` in `licensing.py` passes `sync=True` to `record_audit_log` for immediate compliance logging and MySQL test-transaction visibility.
+- `users/views.py`: `LoginView` fails closed with HTTP 403 `TENANT_UNBOUND` when `ENABLE_TENANT=True` and a user has no active `UserLogin` mapping.
+- `config/settings.py`: Registers `READ_ONLY_MODELS = ['capability', 'status_config']` inside `POPULATE_CONFIG`.
+
+

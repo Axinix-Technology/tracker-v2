@@ -21,9 +21,11 @@ export const validateToken = async () => {
   if (!token) return { valid: false };
 
   // Quick local expiry check — avoid a network round-trip for obviously dead tokens
+  let isPlatformToken = false;
   try {
-    const { exp } = jwtDecode(token);
-    if (exp && Date.now() / 1000 > exp) {
+    const decoded = jwtDecode(token);
+    isPlatformToken = decoded?.plane === 'platform' || decoded?.userType === 'platform_admin';
+    if (decoded?.exp && Date.now() / 1000 > decoded.exp) {
       _clearTokens();
       return { valid: false };
     }
@@ -34,7 +36,8 @@ export const validateToken = async () => {
 
   // Server validation — the only authoritative source
   try {
-    const res = await axiosInstance.get('/auth/me/context');
+    const contextEndpoint = isPlatformToken ? '/platform/auth/me/context' : '/auth/me/context';
+    const res = await axiosInstance.get(contextEndpoint);
     return { valid: true, context: res.data?.data ?? null };
   } catch (err) {
     const status = err?.response?.status;

@@ -166,3 +166,17 @@ The app uses a **class-based dark mode** strategy:
 6. **Use `axiosInstance`** for all API calls — never import axios directly
 7. **File-based routing** — creating a new page means creating a file in `pages/`
 8. **Use existing UI libraries** — MUI for complex form controls, Lucide for icons
+
+---
+
+## 7. Axinix Commercial Standards & Performance Infrastructure (Verified)
+
+| Capability | Implementation Location | Purpose |
+|---|---|---|
+| **4-State Async UI (`DataStateView`)** | `Frontend/src/components/ui/DataStateView.jsx`, `TableGenerator.jsx`, `MasterDataListView.jsx` | Strict `LOADING -> ERROR -> EMPTY -> DATA` machine preventing empty-state flash race conditions. |
+| **Compositor Tactile Feedback & Spatial Transitions** | `Frontend/src/index.css`, `context/navigationContext.jsx`, `components/ui/{PageTransition,BackButton,AnimateEnter}.jsx`, `layouts/baseLayouts.jsx` | Sub-2ms GPU `:active` feedback (`touch-action: manipulation`), direction-aware transitions without 300ms blocking loader. |
+| **Dual-Layer Nav Caching & Route Preloading** | `Frontend/src/utils/{navigationCache,routePreloader}.js`, `context/permissionProvider.jsx`, `layouts/{baseLayouts,sidebar}.jsx` | Role+tenant-scoped `localStorage` SWR sidebar cache + `requestIdleCallback` idle & hover-intent prefetching + `vite.config.js` `optimizeDeps.include`. |
+| **Display Formatters & Error Sanitization** | `Frontend/src/utils/formatters.js`, `hooks/useGenericAPI.js`, `components/useGenericAPI.js` | Rule §12 (`null`/`undefined` -> `"-"`, numeric `0` -> `""`) and Rule §14 safe user errors (no `traceId`, `window.alert()`, or raw traces). |
+| **Dirty-Field Mutation & Form Accessibility** | `Frontend/src/components/Common/FormRenderer.jsx`, `utils/formPatch.js` | Edit forms transmit changed fields only (`No changes detected` guard), `* Required` legend, `htmlFor`/`id` bindings, and `value ?? ""` preserving numeric `0`. |
+| **Dedicated Workflow URL Routes (Rule §2)** | `pages/crm/{invoices,orders,quotations,contacts,opportunities}/`, `pages/assets/{grn,invoices,vendors,register}/` | Primary create, edit, detail, and print workflows reside on dedicated URL routes (`/form`, `/[id]`) using `FormPageLayout` while keeping supporting dialogs subordinate. |
+

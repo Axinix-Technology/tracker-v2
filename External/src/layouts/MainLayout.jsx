@@ -6,6 +6,7 @@ import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
 import { ToastContainer } from '../components/ToastContainer';
 import { PageTransition, PagePreloader } from '../components/motion';
+import { SeoHead } from '../components/SeoHead';
 
 export function MainLayout() {
   const [showTopBtn, setShowTopBtn] = useState(false);
@@ -33,6 +34,7 @@ export function MainLayout() {
   if (isAdminRoute) {
     return (
       <div className="min-h-screen flex flex-col bg-background text-foreground transition-colors relative selection:bg-gold/30 selection:text-gold-light">
+        <SeoHead />
         <Outlet />
         <ToastContainer />
       </div>
@@ -41,6 +43,7 @@ export function MainLayout() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground transition-colors relative selection:bg-gold/30 selection:text-gold-light overflow-x-hidden">
+      <SeoHead />
       <PagePreloader />
       {/* Brand logo multi-color ambient mesh that illuminates the entire page in dark mode */}
       <div className="brand-page-glow fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">

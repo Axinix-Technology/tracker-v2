@@ -1,10 +1,12 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import axiosInstance from "../../../api/axiosInstance";
 import toast from "react-hot-toast";
-import { FileText, Lock, Unlock, Eye } from "lucide-react";
+import { FileText, Lock, Unlock, Eye, X, Search } from "lucide-react";
 import ReportHeader from "../../../components/accounts/reports/ReportHeader";
 import ReportFilters from "../../../components/accounts/reports/ReportFilters";
 import EmptyState from "../../../components/accounts/reports/EmptyState";
+import DataStateView from "../../../components/ui/DataStateView";
+import { formatDisplayCurrency, getUserFriendlyError } from "../../../utils/formatters";
 
 const STATUS_CHIP = {
   approved: "bg-emerald-100 text-emerald-700 text-[11px] font-semibold px-2.5 py-1 rounded-full",
@@ -19,19 +21,23 @@ function formatDate(dateStr) {
 }
 
 function formatCurrency(amount) {
-  return `₹${(amount || 0).toLocaleString("en-IN")}`;
+  return formatDisplayCurrency(amount, "INR", 0);
 }
 
 export default function ExpenseReportsPage() {
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [expenses, setExpenses] = useState([]);
   const [period_closures, setperiod_closures] = useState([]);
   const [filterPeriod, setFilterPeriod] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedExpense, setSelectedExpense] = useState(null);
 
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
+      setError(null);
       const [closuresRes, expensesRes] = await Promise.all([
         axiosInstance.post("/populate/read/period_closures", { limit: 1000, sort: { createdAt: -1 } }),
         axiosInstance.post("/populate/read/expenses", { limit: 1000, sort: { createdAt: -1 } })
@@ -39,9 +45,10 @@ export default function ExpenseReportsPage() {
 
       setperiod_closures(closuresRes.data?.data || []);
       setExpenses(expensesRes.data?.data || []);
-    } catch (error) {
-      toast.error("Failed to load expense reports data");
-      console.error(error);
+    } catch (err) {
+      const msg = getUserFriendlyError(err, "Failed to load expense reports data");
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -69,50 +76,115 @@ export default function ExpenseReportsPage() {
     return { locked: !!closure, closure };
   };
 
-  const filteredExpenses = expenses.filter((e) => {
-    if (filterStatus && e.status !== filterStatus) return false;
-    return true;
-  });
+  const selectedPeriodObj = useMemo(
+    () => period_closures.find((c) => c.periodLabel === filterPeriod) || null,
+    [period_closures, filterPeriod]
+  );
+
+  const filteredExpenses = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return expenses.filter((e) => {
+      if (filterStatus && e.status !== filterStatus) return false;
+      if (selectedPeriodObj && e.date) {
+        const d = new Date(e.date);
+        const start = new Date(selectedPeriodObj.startDate);
+        const end = new Date(selectedPeriodObj.endDate);
+        if (d < start || d > end) return false;
+      }
+      if (q) {
+        const emp = (e.employeeId?.name || "").toLowerCase();
+        const client = (e.clientId?.name || "").toLowerCase();
+        const st = (e.status || "").toLowerCase();
+        if (!emp.includes(q) && !client.includes(q) && !st.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [expenses, filterStatus, selectedPeriodObj, searchQuery]);
+
+  const handleExport = async () => {
+    if (filteredExpenses.length === 0) {
+      toast.error("No filtered expense records to export.");
+      return;
+    }
+    const rows = filteredExpenses.map((e) => ({
+      Date: formatDate(e.date),
+      Employee: e.employeeId?.name || "-",
+      Client: e.clientId?.name || "-",
+      Amount: e.dayTotal ?? "-",
+      Status: e.status || "-",
+      "Period Status": checkPeriodStatus(e.date).locked ? "Locked" : "Open",
+    }));
+    try {
+      const { downloadBackendExcel } = await import("../../../utils/excelExport.js");
+      await downloadBackendExcel({
+        columns: [
+          { header: "Date", key: "Date" },
+          { header: "Employee", key: "Employee" },
+          { header: "Client", key: "Client" },
+          { header: "Amount", key: "Amount" },
+          { header: "Status", key: "Status" },
+          { header: "Period Status", key: "Period Status" },
+        ],
+        data: rows,
+        filename: `Expense_Reports_${new Date().toISOString().slice(0, 10)}`,
+        sheetName: "Expense Report",
+        entity: "expense_report",
+      });
+      toast.success(`Exported ${rows.length} expense records`);
+    } catch {
+      toast.error("Failed to export expense report");
+    }
+  };
 
   const periodOptions = [...new Set(period_closures.map((c) => c.periodLabel))].filter(Boolean);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-48">
-        <div className="w-8 h-8 rounded-full border-2 border-brand border-t-transparent animate-spin" />
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6" data-module="accounts-expense-reports">
+    <div className="space-y-4" data-module="accounts-expense-reports">
       {/* Header */}
       <ReportHeader
         title="Expense Reports"
         description="Expense approval reports, verification, and period closure lock status"
         icon={FileText}
-        onExport={() => toast.success("Exporting expense reports...")}
+        onExport={handleExport}
       />
 
-      {/* Filters */}
-      <ReportFilters
-        filterStatus={filterStatus}
-        setFilterStatus={setFilterStatus}
-        filterPeriod={filterPeriod}
-        setFilterPeriod={setFilterPeriod}
-        periodOptions={periodOptions}
-      />
+      {/* Filters + Search */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ReportFilters
+          filterStatus={filterStatus}
+          setFilterStatus={setFilterStatus}
+          filterPeriod={filterPeriod}
+          setFilterPeriod={setFilterPeriod}
+          periodOptions={periodOptions}
+        />
+        <div className="relative w-64">
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search employee, client, status..."
+            className="lmx-input pl-8 text-xs"
+          />
+        </div>
+      </div>
 
       {/* Expense Reports List Card */}
-      {filteredExpenses.length === 0 ? (
-        <EmptyState
-          icon={FileText}
-          title="No expense reports found"
-          description="There are no expense records matching your filter criteria."
-        />
-      ) : (
+      <DataStateView
+        loading={loading}
+        error={error}
+        isEmpty={filteredExpenses.length === 0}
+        onRetry={fetchData}
+        emptyView={
+          <EmptyState
+            icon={FileText}
+            title="No expense reports found"
+            description="There are no expense records matching your filter criteria."
+          />
+        }
+      >
         <div className="pay-card overflow-hidden shadow-sm border border-hairline-soft">
-          <div className="p-4 border-b border-hairline-soft flex items-center justify-between bg-surface-1">
+          <div className="p-3.5 border-b border-hairline-soft flex items-center justify-between bg-surface-1">
             <h3 className="text-[14px] font-semibold text-ink">Expense Approval Report</h3>
             <span className="text-xs text-ink-muted">{filteredExpenses.length} records</span>
           </div>
@@ -139,10 +211,10 @@ export default function ExpenseReportsPage() {
                         {formatDate(expense.date)}
                       </td>
                       <td className="px-4 py-3 text-sm font-semibold text-ink">
-                        {expense.employeeId?.name || "—"}
+                        {expense.employeeId?.name || "-"}
                       </td>
                       <td className="px-4 py-3 text-sm text-ink">
-                        {expense.clientId?.name || "—"}
+                        {expense.clientId?.name || "-"}
                       </td>
                       <td className="px-4 py-3 text-sm font-semibold text-brand">
                         {formatCurrency(expense.dayTotal)}
@@ -164,7 +236,12 @@ export default function ExpenseReportsPage() {
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <button className="tracker-btn-ghost text-[12px] py-1">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedExpense(expense)}
+                          title="View expense details"
+                          className="tracker-btn-ghost text-[12px] py-1 cursor-pointer"
+                        >
                           <Eye size={13} />
                         </button>
                       </td>
@@ -173,6 +250,31 @@ export default function ExpenseReportsPage() {
                 })}
               </tbody>
             </table>
+          </div>
+        </div>
+      </DataStateView>
+
+      {selectedExpense && (
+        <div className="fixed inset-0 tracker-overlay z-50 flex items-center justify-center p-4">
+          <div className="bg-surface rounded-tracker-lg border border-hairline max-w-md w-full p-5 space-y-3 shadow-tracker-overlay">
+            <div className="flex items-center justify-between border-b border-hairline pb-2.5">
+              <h4 className="text-sm font-bold text-ink">Expense Record Details</h4>
+              <button type="button" onClick={() => setSelectedExpense(null)} className="text-ink-subtle hover:text-ink cursor-pointer">
+                <X size={16} />
+              </button>
+            </div>
+            <dl className="grid grid-cols-2 gap-2 text-xs">
+              <dt className="text-ink-muted">Date</dt>
+              <dd className="text-ink font-medium">{formatDate(selectedExpense.date)}</dd>
+              <dt className="text-ink-muted">Employee</dt>
+              <dd className="text-ink font-medium">{selectedExpense.employeeId?.name || "-"}</dd>
+              <dt className="text-ink-muted">Client</dt>
+              <dd className="text-ink font-medium">{selectedExpense.clientId?.name || "-"}</dd>
+              <dt className="text-ink-muted">Amount</dt>
+              <dd className="text-ink font-semibold">{formatCurrency(selectedExpense.dayTotal) || "-"}</dd>
+              <dt className="text-ink-muted">Status</dt>
+              <dd className="text-ink font-medium">{selectedExpense.status || "-"}</dd>
+            </dl>
           </div>
         </div>
       )}

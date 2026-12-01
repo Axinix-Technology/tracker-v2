@@ -156,10 +156,6 @@ export default function AttendancePolicyEditor({ initialData, onSave, onCancel, 
     { id: 'shift', label: '2. Shift & Grace' },
     { id: 'attendance', label: '3. Hours & Status' },
     { id: 'permission', label: '4. Permission Quota' },
-    { id: 'escalation', label: '5. Late Escalation' },
-    { id: 'holiday', label: '6. Holiday Work' },
-    { id: 'overtime', label: '7. Overtime & Fines' },
-    { id: 'encashment', label: '8. Leave Encashment' }
   ];
 
   return (

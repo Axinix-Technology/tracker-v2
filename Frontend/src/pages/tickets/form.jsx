@@ -5,6 +5,8 @@ import toast from "react-hot-toast";
 import FileViewerModal from "@components/Common/FileViewerModal";
 import { generateTicketWithAI } from "@services/ticketAI";
 import JarvisTicketAssist from "../../components/Jarvis/JarvisTicketAssist.jsx";
+import { buildDirtyPatch } from "../../utils/formPatch";
+import { getUserFriendlyError } from "../../utils/formatters";
 import {
   ChevronLeft, Paperclip, X, Upload, FileIcon, FileText,
   FileSpreadsheet, FileArchive, PlayCircle, Music, ImageIcon,
@@ -228,6 +230,7 @@ const TicketsFormPage = () => {
   // ── Attachments ────────────────────────────────────────────────────────────
   const [pendingFiles, setPendingFiles] = useState([]);   // File objects staged for upload
   const [existingAttachments, setExistingAttachments] = useState([]); // loaded from edit record
+  const baselinePayloadRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef(null);
   const dateInputRef = useRef(null);
@@ -253,7 +256,7 @@ const TicketsFormPage = () => {
             clientId: "name",
             productId: "name",
             type: "name,icon,color",
-            assignedTo: "basicInfo.firstName,basicInfo.lastName",
+            assignedTo: "id,first_name,last_name,username,email,profile_image,emp_id",
             attachments: "filename,originalName,mimetype,size,path",
           }
         });
@@ -267,7 +270,7 @@ const TicketsFormPage = () => {
           }
         }
 
-        setForm({
+        const loadedForm = {
           clientId: d.clientId || null,
           product: d.productId || d.product || null,
           title: d.title || "",
@@ -280,7 +283,23 @@ const TicketsFormPage = () => {
           url: d.url || "",
           acceptanceCriteria: d.acceptanceCriteria || "",
           description: d.description || "",
-        });
+        };
+        baselinePayloadRef.current = {
+          clientId: loadedForm.clientId?._id || loadedForm.clientId || "",
+          productId: loadedForm.product?._id || loadedForm.product || "",
+          product: loadedForm.product?._id || loadedForm.product || "",
+          title: loadedForm.title.trim(),
+          userStory: loadedForm.userStory || "",
+          type: loadedForm.type?._id || loadedForm.type || "",
+          priority: loadedForm.priority?._id || loadedForm.priority?.name || loadedForm.priority || "",
+          dueDate: loadedForm.dueDate || "",
+          assignedTo: loadedForm.assignedTo ? [loadedForm.assignedTo?._id || loadedForm.assignedTo] : [],
+          impactAnalysis: loadedForm.impactAnalysis || "",
+          url: loadedForm.url || "",
+          acceptanceCriteria: loadedForm.acceptanceCriteria || "",
+          description: loadedForm.description || "",
+        };
+        setForm(loadedForm);
         setExistingAttachments(d.attachments || []);
       } catch (e) {
         toast.error("Failed to load ticket");
@@ -372,30 +391,41 @@ const TicketsFormPage = () => {
 
     setSubmitting(true);
     try {
-      // Build payload — resolve IDs from autocomplete objects
-      const payload = {
-        clientId: form.clientId?._id || form.clientId || undefined,
-        productId: form.product?._id || form.product || undefined,
-        product: form.product?._id || form.product || undefined,
+      // Build normalized payload — resolve IDs from autocomplete objects
+      const normalizedPayload = {
+        clientId: form.clientId?._id || form.clientId || "",
+        productId: form.product?._id || form.product || "",
+        product: form.product?._id || form.product || "",
         title: form.title.trim(),
-        userStory: form.userStory || undefined,
-        type: form.type?._id || form.type || undefined,
-        priority: form.priority?._id || form.priority?.name || form.priority || undefined,
-        dueDate: form.dueDate || undefined,
+        userStory: form.userStory || "",
+        type: form.type?._id || form.type || "",
+        priority: form.priority?._id || form.priority?.name || form.priority || "",
+        dueDate: form.dueDate || "",
         assignedTo: form.assignedTo ? [form.assignedTo?._id || form.assignedTo] : [],
-        impactAnalysis: form.impactAnalysis || undefined,
-        url: form.url || undefined,
-        acceptanceCriteria: form.acceptanceCriteria || undefined,
-        description: form.description || undefined,
+        impactAnalysis: form.impactAnalysis || "",
+        url: form.url || "",
+        acceptanceCriteria: form.acceptanceCriteria || "",
+        description: form.description || "",
       };
 
       let ticketId = editId;
 
       if (isEdit) {
-        await axiosInstance.put(`/populate/update/tickets/${editId}`, payload);
-        toast.success("Ticket updated");
+        const patch = buildDirtyPatch(baselinePayloadRef.current || {}, normalizedPayload);
+        if (Object.keys(patch).length === 0 && pendingFiles.length === 0) {
+          toast("No changes detected to update.");
+          setSubmitting(false);
+          return;
+        }
+        if (Object.keys(patch).length > 0) {
+          await axiosInstance.put(`/populate/update/tickets/${editId}`, patch);
+          toast.success("Ticket updated");
+        }
       } else {
-        const res = await axiosInstance.post("/populate/create/tickets", payload);
+        const createPayload = Object.fromEntries(
+          Object.entries(normalizedPayload).filter(([, v]) => v !== "")
+        );
+        const res = await axiosInstance.post("/populate/create/tickets", createPayload);
         ticketId = res.data?.data?._id;
         toast.success("Ticket created");
       }
@@ -422,8 +452,7 @@ const TicketsFormPage = () => {
 
       navigate(isEdit ? `/Tickets/${ticketId}` : "/Tickets");
     } catch (err) {
-      console.error(err);
-      toast.error(err.response?.data?.message || "Failed to save ticket");
+      toast.error(getUserFriendlyError(err, "Failed to save ticket"));
     } finally {
       setSubmitting(false);
     }
@@ -460,7 +489,7 @@ const TicketsFormPage = () => {
       setAiEngine(result.engine);
       toast.success(`AI filled all fields via ${result.engine}`);
     } catch (err) {
-      toast.error(err.message || "AI generation failed. Try again.");
+      toast.error(getUserFriendlyError(err, "AI generation failed. Try again."));
     } finally {
       setAiGenerating(false);
     }
@@ -548,6 +577,7 @@ const TicketsFormPage = () => {
                   className={inputCls}
                 />
 
+                {/* Hidden for now: No J.A.R.V.I.S inside WorkHub
                 <JarvisTicketAssist
                   title={form.title}
                   description={form.userStory || form.description}
@@ -562,6 +592,7 @@ const TicketsFormPage = () => {
                     toast.success("Applied J.A.R.V.I.S. ticket proposal!");
                   }}
                 />
+                */}
               </div>
 
               {/* User Story / Description with embedded attachments & clipboard paste */}

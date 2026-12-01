@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Lock, ShieldCheck, AlertCircle } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
+import { Input } from '../ui/Input';
 
 export function ChangePasswordModal({ isOpen, onClose }) {
   const [oldPassword, setOldPassword] = useState('');
@@ -70,47 +71,38 @@ export function ChangePasswordModal({ isOpen, onClose }) {
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">
-              Current Password
-            </label>
-            <input
-              type="password"
-              value={oldPassword}
-              onChange={(e) => setOldPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold transition-colors"
-            />
-          </div>
+          <Input
+            label="Current Password"
+            labelClassName="normal-case tracking-normal text-slate-400"
+            type="password"
+            value={oldPassword}
+            onChange={(e) => setOldPassword(e.target.value)}
+            placeholder="••••••••"
+            required
+            className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
 
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">
-              New Password
-            </label>
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold transition-colors"
-            />
-          </div>
+          <Input
+            label="New Password"
+            labelClassName="normal-case tracking-normal text-slate-400"
+            type="password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="••••••••"
+            required
+            className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
 
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">
-              Confirm New Password
-            </label>
-            <input
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              className="w-full px-3.5 py-2 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold transition-colors"
-            />
-          </div>
+          <Input
+            label="Confirm New Password"
+            labelClassName="normal-case tracking-normal text-slate-400"
+            type="password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="••••••••"
+            required
+            className="py-2 bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
 
           <div className="pt-2 flex items-center justify-end gap-3">
             <button

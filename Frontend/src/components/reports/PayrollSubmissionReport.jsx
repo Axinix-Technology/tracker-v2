@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import toast from 'react-hot-toast';
 import axiosInstance from '../../api/axiosInstance';
+import { getUserFriendlyError } from '../../utils/formatters';
 import { 
   Download, Search, RefreshCw, AlertCircle, FileSpreadsheet, 
   ChevronRight, X, ShieldCheck, Clock, Calculator, 
@@ -433,8 +435,7 @@ export default function MonthlyPayrollSubmissionReport() {
       link.click();
       link.remove();
     } catch (err) {
-      console.error('XLSX Export Error:', err);
-      alert('Failed to download XLSX report.');
+      toast.error(getUserFriendlyError(err, 'Failed to download XLSX report.'));
     }
   };
 

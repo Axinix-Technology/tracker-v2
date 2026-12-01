@@ -267,7 +267,7 @@ const Login = () => {
 
   /* ════════════════════════════════════════════════════════════════════ */
   return (
-    <div className="lmx-login-bg relative overflow-x-hidden flex min-h-screen">
+    <main className="lmx-login-bg relative overflow-x-hidden flex min-h-screen">
       {/* ── Background soft blobs & 3D glass spheres matching Image 1 ── */}
       <div
         className="fixed inset-0 pointer-events-none overflow-hidden z-0"
@@ -569,7 +569,7 @@ const Login = () => {
           </p>
         </div>
       </div>
-    </div>
+    </main>
   );
 };
 

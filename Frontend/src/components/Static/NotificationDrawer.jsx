@@ -271,10 +271,11 @@ const NotificationDrawer = ({ isOpen, setIsOpen }) => {
         </button>
       </div>
 
-      {/* Jarvis AI Notification Digest Card */}
+      {/* Hidden for now: No J.A.R.V.I.S inside WorkHub
       <div className="pt-2">
         <JarvisNotificationDigest />
       </div>
+      */}
 
       {/* Scrollable Notification List */}
       <div className="flex-1 overflow-y-auto p-2 space-y-3 bg-canvas/40">

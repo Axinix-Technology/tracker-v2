@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { useAuth } from "../../context/authProvider.jsx";
 import useGenericAPI from "../../components/useGenericAPI";
+import axiosInstance from "../../api/axiosInstance";
 import StatCard from "../../components/Common/StatCard";
 import MonthNavigator from "../../components/Common/MonthNavigator";
 import PageLoader from "../../components/Common/PageLoader";
@@ -8,6 +9,7 @@ import {
   BadgeDollarSign, TrendingUp, Users, AlertTriangle, DollarSign,
   CheckCircle, Clock
 } from "lucide-react";
+import { computePayrollDashboardAnalytics, getPayrollStatus } from "../../utils/payrollMetrics";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -22,7 +24,7 @@ const fmtCurrency = (n) => {
 const STATUS_COLORS = {
   Draft: { bg: "bg-slate-100 dark:bg-slate-800", text: "text-slate-600 dark:text-slate-300" },
   Processing: { bg: "bg-sky-100 dark:bg-sky-900/20", text: "text-sky-700 dark:text-sky-300" },
-  Processed: { bg: "bg-amber-100 dark:bg-amber-900/20", text: "text-amber-700 dark:text-amber-300" },
+  Computed: { bg: "bg-amber-100 dark:bg-amber-900/20", text: "text-amber-700 dark:text-amber-300" },
   Approved: { bg: "bg-emerald-100 dark:bg-emerald-900/20", text: "text-emerald-700 dark:text-emerald-300" },
   Paid: { bg: "bg-blue-100 dark:bg-blue-900/20", text: "text-blue-700 dark:text-blue-300" },
 };
@@ -41,41 +43,48 @@ const PayrollDashboard = () => {
       setLoading(true);
       try {
         const [payrollRes, runRes] = await Promise.all([
-          read("payrolls", {
+          axiosInstance.post("/populate/read/payrolls", {
             filter: { month, year },
-            populateFields: { employeeId: "basicInfo.firstName,basicInfo.lastName,professionalInfo.department" },
+            populate: ["employee", "department"],
             limit: 5000
-          }),
-          read("payroll_runs", { filter: { month, year }, limit: 1, sort: { createdAt: -1 } })
+          }).then(r => r.data),
+          axiosInstance.post("/populate/read/payroll_runs", {
+            filter: { month, year },
+            limit: 1,
+            sort: { created_at: -1 }
+          }).then(r => r.data)
         ]);
-        setPayrolls(payrollRes?.data || []);
+        const normalizedPayrolls = (payrollRes?.data || []).map((p) => {
+          const emp = p.employee && typeof p.employee === "object" ? p.employee : null;
+          return {
+            ...p,
+            _id: p._id ?? p.id,
+            grossSalary: p.grossSalary ?? p.gross_salary ?? 0,
+            netSalary: p.netSalary ?? p.net_salary ?? 0,
+            employeeId: emp ? {
+              ...emp,
+              _id: emp._id ?? emp.id,
+              basicInfo: {
+                ...(emp.basicInfo || {}),
+                firstName: emp.basicInfo?.firstName || emp.firstName || emp.first_name || emp.username || emp.email?.split("@")[0] || "Employee",
+                lastName: emp.basicInfo?.lastName || emp.lastName || emp.last_name || "",
+              },
+              professionalInfo: {
+                ...(emp.professionalInfo || {}),
+                department: p.department || emp.department || emp.professionalInfo?.department || null,
+              },
+            } : (p.employee_id || p.employee || null),
+          };
+        });
+        setPayrolls(normalizedPayrolls);
         setPayrollRun(runRes?.data?.[0] || null);
       } catch (e) { console.error(e); }
       finally { setLoading(false); }
     };
     fetchData();
-  }, [month, year, read]);
+  }, [month, year]);
 
-  const analytics = useMemo(() => {
-    const totalGross = payrolls.reduce((s, p) => s + (p.grossSalary || 0), 0);
-    const totalNet = payrolls.reduce((s, p) => s + (p.netSalary || 0), 0);
-    const totalDeductions = totalGross - totalNet;
-    const totalOvertime = payrolls.reduce((s, p) => s + (p.overtimePay || 0), 0);
-
-    const statusCounts = {};
-    payrolls.forEach(p => { statusCounts[p.status] = (statusCounts[p.status] || 0) + 1; });
-
-    const deptTotals = {};
-    payrolls.forEach(p => {
-      const dept = p.employeeId?.professionalInfo?.department?.name || "Unknown";
-      if (!deptTotals[dept]) deptTotals[dept] = { gross: 0, net: 0, count: 0 };
-      deptTotals[dept].gross += p.grossSalary || 0;
-      deptTotals[dept].net += p.netSalary || 0;
-      deptTotals[dept].count++;
-    });
-
-    return { totalGross, totalNet, totalDeductions, totalOvertime, statusCounts, deptTotals, count: payrolls.length };
-  }, [payrolls]);
+  const analytics = useMemo(() => computePayrollDashboardAnalytics(payrolls), [payrolls]);
 
   const handleMonthChange = (m, y) => { setMonth(m + 1); setYear(y); };
 
@@ -151,7 +160,8 @@ const PayrollDashboard = () => {
             <tbody>
               {payrolls.map((p, idx) => {
                 const name = p.employeeId?.basicInfo ? `${p.employeeId.basicInfo.firstName || ""} ${p.employeeId.basicInfo.lastName || ""}` : "Employee";
-                const sc = STATUS_COLORS[p.status] || STATUS_COLORS.Draft;
+                const pStatus = getPayrollStatus(p);
+                const sc = STATUS_COLORS[pStatus] || STATUS_COLORS.Draft;
                 return (
                   <tr key={p._id} className={`${idx % 2 === 0 ? '' : 'bg-surface-1/20'} hover:bg-accent/5 transition`}>
                     <td className="px-4 py-2.5 font-medium text-ink">{name}</td>
@@ -160,7 +170,7 @@ const PayrollDashboard = () => {
                     <td className="px-3 py-2.5 text-right text-ink">{fmtCurrency(p.grossSalary)}</td>
                     <td className="px-3 py-2.5 text-right font-semibold text-emerald-600 dark:text-emerald-400">{fmtCurrency(p.netSalary)}</td>
                     <td className="px-3 py-2.5 text-center">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${sc.bg} ${sc.text}`}>{p.status}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${sc.bg} ${sc.text}`}>{pStatus}</span>
                     </td>
                   </tr>
                 );

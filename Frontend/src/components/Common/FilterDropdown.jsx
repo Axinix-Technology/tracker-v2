@@ -1,8 +1,28 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { ChevronDown, Search, Check, X } from 'lucide-react';
-import * as Icons from 'lucide-react';
+import {
+  ChevronDown, Search, Check, X,
+  HelpCircle, Bug, Sparkles, Wrench, Zap, AlertCircle,
+  CheckCircle2, Clock, FileText, Folder, Tag, Layers, Shield, Rocket
+} from 'lucide-react';
 import ProfileImage from './ProfileImage';
 import axiosInstance from '../../api/axiosInstance';
+
+const ICON_MAP = {
+  HelpCircle,
+  Bug,
+  Sparkles,
+  Wrench,
+  Zap,
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Folder,
+  Tag,
+  Layers,
+  Shield,
+  Rocket,
+};
 
 /**
  * FilterDropdown — unified searchable filter dropdown.
@@ -208,9 +228,9 @@ export default function FilterDropdown({
     if (type === 'status') return <StatusDot opt={opt} />;
     if (type === 'member') return <MemberAvatar opt={opt} />;
 
-    // Dynamic Lucide icon lookup
+    // Dynamic Lucide icon lookup via tree-shaken ICON_MAP
     if (typeof opt.icon === 'string') {
-      const LucideIcon = Icons[opt.icon] || Icons.HelpCircle;
+      const LucideIcon = ICON_MAP[opt.icon] || HelpCircle;
       return <LucideIcon size={12} className="flex-shrink-0" style={{ color: opt.color || 'inherit' }} />;
     }
     if (opt.icon) {
@@ -231,7 +251,7 @@ export default function FilterDropdown({
         {type === 'status' && <StatusDot opt={selected} size={6} />}
         {type === 'member' && <MemberAvatar opt={selected} />}
         {typeof selected.icon === 'string' && (() => {
-          const LucideIcon = Icons[selected.icon] || Icons.HelpCircle;
+          const LucideIcon = ICON_MAP[selected.icon] || HelpCircle;
           return <LucideIcon size={11} className="flex-shrink-0" style={{ color: selected.color || accentColor }} />;
         })()}
         {(!selected.icon && selected.color) && (

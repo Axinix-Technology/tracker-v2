@@ -68,7 +68,7 @@ export class PayrollService {
   }
   static async updatePeriodClosure(id, data) {
     const req = PopulateApi.UPDATE('period_closures', id, data);
-    const response = await axiosInstance.post(req.url, req.payload);
+    const response = await axiosInstance.put(req.url, req.payload);
     return response.data;
   }
   static async emailPayslip(payrollId, targetEmail = null) {

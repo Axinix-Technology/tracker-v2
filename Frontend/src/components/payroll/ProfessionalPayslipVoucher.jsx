@@ -265,7 +265,7 @@ export default function ProfessionalPayslipVoucher({ record, onBack }) {
             <div className="flex items-center gap-2">
               <span className="lmx-page-eyebrow">FORM 25 B PAYSLIP</span>
               <span className="pay-status-chip pay-status-chip--approved text-[10px] uppercase font-bold">
-                {record?.status || 'PROCESSED'}
+                {record?.payrollStatus || record?.payroll_status || 'COMPUTED'}
               </span>
             </div>
             <h2 className="text-[19px] font-bold text-ink tracking-tight">
@@ -275,16 +275,6 @@ export default function ProfessionalPayslipVoucher({ record, onBack }) {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            onClick={handleSendEmail}
-            disabled={sendingEmail}
-            className="tracker-btn-brand text-[13px] py-2 px-3.5 flex items-center gap-1.5 shadow-xs"
-            title="Send voucher to employee's email"
-          >
-            {sendingEmail ? <Loader2 size={14} className="animate-spin" /> : <Mail size={14} />}
-            <span>{sendingEmail ? 'Sending…' : 'Send to Email'}</span>
-          </button>
-
           <button
             onClick={() => window.print()}
             className="tracker-btn-ghost text-[13px] py-2 px-3.5 border border-hairline flex items-center gap-1.5"

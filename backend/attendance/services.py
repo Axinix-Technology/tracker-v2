@@ -1,14 +1,444 @@
 import datetime
+from zoneinfo import ZoneInfo
 from django.db import models, transaction
+from django.utils import timezone
 from populate_core.registry import BaseService, register_service
+from populate_core.response.exceptions import AuthorizationError, ValidationError
+
+_CLIENT_DERIVED_ATTENDANCE_FIELDS = (
+    "check_in", "check_out", "check_in_at", "check_out_at",
+    "work_hours", "overtime_hours",
+    "checkIn", "checkOut", "workHours", "overtimeHours",
+)
+
+
+def _get_tenant_tz(context):
+    tz_name = "Asia/Kolkata"
+    tenant_id = getattr(context, "tenant_id", None)
+    if tenant_id:
+        try:
+            from control_plane.models import Tenant
+            tenant = Tenant.objects.using("default").filter(tenant_id=tenant_id).only("settings").first()
+            if tenant and isinstance(tenant.settings, dict) and tenant.settings.get("timezone"):
+                tz_name = tenant.settings["timezone"]
+        except Exception:
+            pass
+    try:
+        return ZoneInfo(tz_name)
+    except Exception:
+        return ZoneInfo("UTC")
+
+
+def _combine_local_dt(date_val, time_val, tenant_tz):
+    naive = datetime.datetime.combine(date_val, time_val)
+    return naive.replace(tzinfo=tenant_tz)
+
+
+def _resolve_policy_and_shift(employee, target_date):
+    from .models import AttendancePolicy, Shift, ShiftAssignment
+    policy = AttendancePolicy.objects.filter(status=1).order_by("-id").first()
+    shift = None
+    if employee is not None and target_date is not None:
+        assign = (
+            ShiftAssignment.objects.select_related("shiftId")
+            .filter(
+                employeeId=employee,
+                is_active=True,
+                status=1,
+                start_date__lte=target_date,
+            )
+            .filter(models.Q(end_date__isnull=True) | models.Q(end_date__gte=target_date))
+            .order_by("-start_date")
+            .first()
+        )
+        if assign:
+            shift = assign.shiftId
+    if shift is None:
+        shift = Shift.objects.filter(is_active=True, status=1).order_by("id").first()
+    return policy, shift
+
+
+def _sync_attendance_from_punches(att, tenant_tz):
+    from .models import AttendancePunch
+    punches = list(AttendancePunch.objects.filter(attendance=att, status=1).order_by("check_in"))
+    if not punches:
+        return att
+
+    first_in = punches[0].check_in
+    closed_outs = [p.check_out for p in punches if p.check_out is not None]
+    last_out = closed_outs[-1] if closed_outs else None
+    total_seconds = sum(
+        (p.check_out - p.check_in).total_seconds()
+        for p in punches
+        if p.check_out is not None and p.check_out >= p.check_in
+    )
+
+    work_hours = round(total_seconds / 3600.0, 2)
+    policy, shift = _resolve_policy_and_shift(att.employee, att.date)
+
+    full_day_hrs = policy.full_day_threshold_hours if policy else 8.0
+    half_day_hrs = policy.half_day_threshold_hours if policy else 4.0
+
+    overtime_hours = max(0.0, round(work_hours - full_day_hrs, 2)) if last_out else 0.0
+    update_fields = ["check_in", "check_out", "check_in_at", "check_out_at", "work_hours", "overtime_hours"]
+
+    if last_out and att.status not in ("On Leave", "Work From Home"):
+        if 0 < work_hours < half_day_hrs:
+            att.status = "Half Day"
+        else:
+            att.status = "Present"
+        update_fields.append("status")
+
+    att.check_in_at = first_in
+    att.check_out_at = last_out
+    att.check_in = first_in.astimezone(tenant_tz).time()
+    att.check_out = last_out.astimezone(tenant_tz).time() if last_out else None
+    att.work_hours = work_hours
+    att.overtime_hours = overtime_hours
+    att.save(update_fields=update_fields)
+    return att
 
 
 @register_service("attendance")
 class AttendanceService(BaseService):
     def check_permission(self, context):
-        if context.action == "read" and getattr(context.user, "is_authenticated", False):
+        if getattr(context, "is_superadmin", False):
             return True
+        if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
+            return False
         return None
+
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return models.Q()
+
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "attendance.all"):
+            return models.Q()
+
+        return (
+            models.Q(employee=context.user)
+            | models.Q(employee__professionalInfo__reporting_manager=context.user)
+            | models.Q(employee__professionalInfo__team_lead=context.user)
+        )
+
+    def before_create(self, context, data):
+        punch_action = data.pop("punchAction", None) or data.pop("punch_action", None)
+        has_checkin_intent = (punch_action == "check_in") or ("checkIn" in data) or ("check_in" in data)
+        loc = data.get("location") if isinstance(data.get("location"), dict) else {}
+
+        if "workType" in data and "work_type" not in data:
+            data["work_type"] = data.pop("workType")
+
+        for k in _CLIENT_DERIVED_ATTENDANCE_FIELDS:
+            data.pop(k, None)
+        for k in ("employeeName", "managerId"):
+            data.pop(k, None)
+
+        if not getattr(context, "is_superadmin", False):
+            data["employee_id"] = context.user.id
+        elif "employee" in data and "employee_id" not in data:
+            emp = data["employee"]
+            data["employee_id"] = emp.id if hasattr(emp, "id") else emp
+
+        context.metadata["_pending_punch_action"] = "check_in" if has_checkin_intent else None
+        context.metadata["_pending_punch_loc"] = loc
+        return data
+
+    def after_create(self, context, instance):
+        if context.metadata.get("_pending_punch_action") == "check_in":
+            from .models import Attendance, AttendancePunch
+            tenant_tz = _get_tenant_tz(context)
+            loc = context.metadata.get("_pending_punch_loc") or {}
+            with transaction.atomic():
+                att = Attendance.objects.select_for_update().get(pk=instance.pk)
+                if AttendancePunch.objects.filter(attendance=att, is_open=True).exists():
+                    raise ValueError("An open punch session already exists. Please check out first.")
+                AttendancePunch.objects.create(
+                    attendance=att,
+                    tenant_id=getattr(context, "tenant_id", None),
+                    check_in=timezone.now(),
+                    is_open=True,
+                    check_in_location=loc,
+                )
+                _sync_attendance_from_punches(att, tenant_tz)
+        return instance
+
+    def before_update(self, context, instance, data):
+        punch_action = data.pop("punchAction", None) or data.pop("punch_action", None)
+        has_checkin = (punch_action == "check_in") or ("checkIn" in data) or ("check_in" in data)
+        has_checkout = (punch_action == "check_out") or ("checkOut" in data) or ("check_out" in data)
+        loc = data.get("location") if isinstance(data.get("location"), dict) else {}
+
+        if "workType" in data and "work_type" not in data:
+            data["work_type"] = data.pop("workType")
+
+        for k in _CLIENT_DERIVED_ATTENDANCE_FIELDS:
+            data.pop(k, None)
+        for k in ("employeeName", "managerId"):
+            data.pop(k, None)
+
+        if has_checkin:
+            from .models import AttendancePunch
+            if AttendancePunch.objects.filter(attendance=instance, is_open=True).exists():
+                raise ValidationError("An open punch session already exists. Please check out first.")
+            context.metadata["_pending_punch_action"] = "check_in"
+        elif has_checkout:
+            from .models import AttendancePunch
+            if not AttendancePunch.objects.filter(attendance=instance, is_open=True).exists():
+                raise ValidationError("No open check-in session found to check out.")
+            context.metadata["_pending_punch_action"] = "check_out"
+        else:
+            context.metadata["_pending_punch_action"] = None
+        context.metadata["_pending_punch_loc"] = loc
+        return data
+
+    def after_update(self, context, instance):
+        action = context.metadata.get("_pending_punch_action")
+        if action in ("check_in", "check_out"):
+            from .models import Attendance, AttendancePunch
+            tenant_tz = _get_tenant_tz(context)
+            loc = context.metadata.get("_pending_punch_loc") or {}
+            now = timezone.now()
+            with transaction.atomic():
+                att = Attendance.objects.select_for_update().get(pk=instance.pk)
+                if action == "check_in":
+                    if AttendancePunch.objects.filter(attendance=att, is_open=True).exists():
+                        raise ValueError("An open punch session already exists. Please check out first.")
+                    AttendancePunch.objects.create(
+                        attendance=att,
+                        tenant_id=getattr(context, "tenant_id", None),
+                        check_in=now,
+                        is_open=True,
+                        check_in_location=loc,
+                    )
+                elif action == "check_out":
+                    open_punch = (
+                        AttendancePunch.objects.select_for_update()
+                        .filter(attendance=att, is_open=True)
+                        .first()
+                    )
+                    if not open_punch:
+                        raise ValueError("No open check-in session found to check out.")
+                    open_punch.check_out = now
+                    open_punch.is_open = None
+                    open_punch.check_out_location = loc
+                    open_punch.save(update_fields=["check_out", "is_open", "check_out_location"])
+                _sync_attendance_from_punches(att, tenant_tz)
+        return instance
+
+    def after_read(self, context, data):
+        if not isinstance(data, dict) or not data.get("id"):
+            return data
+
+        from .models import AttendancePunch
+        tenant_tz = _get_tenant_tz(context)
+        att_id = data["id"]
+
+        punches_qs = AttendancePunch.objects.filter(attendance_id=att_id, status=1).order_by("check_in")
+        punches_list = []
+        for p in punches_qs:
+            punches_list.append({
+                "id": p.id,
+                "checkIn": p.check_in.astimezone(tenant_tz).isoformat(),
+                "checkOut": p.check_out.astimezone(tenant_tz).isoformat() if p.check_out else None,
+                "location": p.check_in_location or {},
+            })
+
+        if punches_list:
+            data["checkIn"] = punches_list[0]["checkIn"]
+            closed_outs = [p["checkOut"] for p in punches_list if p["checkOut"]]
+            data["checkOut"] = closed_outs[-1] if closed_outs else None
+        else:
+            # Legacy TimeField fallback using tenant timezone (handles overnight shifts)
+            raw_date = data.get("date")
+            raw_in = data.get("check_in")
+            raw_out = data.get("check_out")
+            ci_iso = None
+            co_iso = None
+            if raw_date and raw_in:
+                d_obj = datetime.date.fromisoformat(str(raw_date)[:10])
+                t_in = datetime.time.fromisoformat(str(raw_in))
+                dt_in = _combine_local_dt(d_obj, t_in, tenant_tz)
+                ci_iso = dt_in.isoformat()
+                if raw_out:
+                    t_out = datetime.time.fromisoformat(str(raw_out))
+                    out_date = d_obj + datetime.timedelta(days=1) if t_out < t_in else d_obj
+                    co_iso = _combine_local_dt(out_date, t_out, tenant_tz).isoformat()
+                punches_list.append({
+                    "id": None,
+                    "checkIn": ci_iso,
+                    "checkOut": co_iso,
+                    "location": data.get("location") or {},
+                })
+            data["checkIn"] = ci_iso
+            data["checkOut"] = co_iso
+
+        data["punches"] = punches_list
+        data["workHours"] = data.get("work_hours", 0.0)
+        data["overtimeHours"] = data.get("overtime_hours", 0.0)
+        data["workType"] = data.get("work_type", "fixed")
+        data["_id"] = att_id
+        return data
+
+
+@register_service("attendance_punch")
+class AttendancePunchService(BaseService):
+    def check_permission(self, context):
+        if getattr(context, "is_superadmin", False):
+            return True
+        if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
+            return False
+        return None
+
+    def get_policy_scope(self, context):
+        tenant_id = getattr(context, "tenant_id", None)
+        base_q = models.Q(status=1)
+        if tenant_id:
+            base_q &= models.Q(tenant_id=tenant_id) | models.Q(tenant_id__isnull=True)
+
+        if getattr(context, "is_superadmin", False):
+            return base_q
+
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "attendance_punch.all"):
+            return base_q
+
+        return base_q & (
+            models.Q(attendance__employee=context.user)
+            | models.Q(attendance__employee__professionalInfo__reporting_manager=context.user)
+            | models.Q(attendance__employee__professionalInfo__team_lead=context.user)
+        )
+
+    def before_create(self, context, data):
+        from .models import Attendance
+        att_id = data.get("attendance") or data.get("attendance_id")
+        if not att_id:
+            raise ValueError("attendance is required.")
+        att = Attendance.objects.filter(pk=att_id).first()
+        if not att:
+            raise ValueError("Attendance record not found.")
+        if not getattr(context, "is_superadmin", False) and att.employee_id != context.user.id:
+            raise AuthorizationError("Cannot create punch for another employee.", code="FORBIDDEN", status_code=403)
+        data["tenant_id"] = getattr(context, "tenant_id", None)
+        data["check_in"] = timezone.now()
+        data.pop("check_out", None)
+        data["is_open"] = True
+        return data
+
+    def before_update(self, context, instance, data):
+        if not getattr(context, "is_superadmin", False) and instance.attendance.employee_id != context.user.id:
+            raise AuthorizationError("Cannot modify another employee's punch.", code="FORBIDDEN", status_code=403)
+        data.pop("check_in", None)
+        if "check_out" in data or "checkOut" in data:
+            data.pop("checkOut", None)
+            data["check_out"] = timezone.now()
+            data["is_open"] = None
+        return data
+
+
+def _get_leave_read_cache(context):
+    cache = context.metadata.get("_att_read_cache")
+    if cache is not None:
+        return cache
+
+    from django.contrib.auth import get_user_model
+    from .models import LeaveTransaction, LeaveType
+
+    User = get_user_model()
+    users_map = {}
+    for u in User.objects.values("id", "first_name", "last_name", "username", "email"):
+        full = f"{u['first_name'] or ''} {u['last_name'] or ''}".strip()
+        users_map[u["id"]] = full or u["username"] or u["email"] or "Employee"
+
+    lt_map = {
+        lt["id"]: lt
+        for lt in LeaveType.objects.values("id", "name", "max_days_per_year", "max_days_per_month")
+    }
+
+    tx_by_pair = {}
+    for tx in LeaveTransaction.objects.filter(status=1).values("employeeId_id", "leaveTypeId_id", "type", "quantity"):
+        key = (tx["employeeId_id"], tx["leaveTypeId_id"])
+        tx_by_pair.setdefault(key, []).append(tx)
+
+    cache = {"users": users_map, "leave_types": lt_map, "tx_by_pair": tx_by_pair}
+    context.metadata["_att_read_cache"] = cache
+    return cache
+
+
+def _compute_balance_from_cache(cache, emp_id, lt_pk):
+    txs = cache["tx_by_pair"].get((emp_id, lt_pk), [])
+    if any(t["type"] == "LEAVE_CREDIT" for t in txs):
+        return round(sum(float(t["quantity"]) for t in txs), 2)
+    lt = cache["leave_types"].get(lt_pk)
+    base_quota = float(lt["max_days_per_year"]) if lt else 0.0
+    return round(base_quota + sum(float(t["quantity"]) for t in txs), 2)
+
+
+def _is_leave_approver(context):
+    if getattr(context, "is_superadmin", False):
+        return True
+    from populate_core.policy.engine import PolicyEngine
+    return (
+        PolicyEngine.has_capability(context, "leave.update")
+        or PolicyEngine.has_capability(context, "leave.all")
+        or PolicyEngine.has_capability(context, "leave.approve")
+    )
+
+
+def _is_unpaid_leave_type(lt):
+    if not lt:
+        return False
+    name_l = (lt.name or "").lower()
+    if "unpaid" in name_l or "lop" in name_l or "loss of pay" in name_l:
+        return True
+    return float(lt.max_days_per_year or 0.0) <= 0.0 and float(lt.max_days_per_month or 0.0) <= 0.0
+
+
+def _resolve_employee_name(emp_val):
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+    if isinstance(emp_val, dict):
+        bi = emp_val.get("basicInfo") or {}
+        fn = bi.get("firstName") or emp_val.get("first_name") or emp_val.get("firstName") or ""
+        ln = bi.get("lastName") or emp_val.get("last_name") or emp_val.get("lastName") or ""
+        full = f"{fn} {ln}".strip()
+        if full:
+            return full
+        return emp_val.get("username") or emp_val.get("email") or "Employee"
+    if emp_val:
+        u = User.objects.filter(pk=emp_val).only("first_name", "last_name", "username", "email").first()
+        if u:
+            full = f"{u.first_name or ''} {u.last_name or ''}".strip()
+            return full or u.username or u.email or "Employee"
+    return "Employee"
+
+
+def _compute_available_leave_balance(emp_id, lt, exclude_leave_id=None):
+    from .models import Leave, LeaveTransaction
+    if not lt or _is_unpaid_leave_type(lt):
+        return None
+    txs = list(
+        LeaveTransaction.objects.filter(
+            employeeId_id=emp_id,
+            leaveTypeId_id=lt.pk,
+            status=1,
+        ).values("type", "quantity")
+    )
+    if any(t["type"] == "LEAVE_CREDIT" for t in txs):
+        net_tx = sum(float(t["quantity"]) for t in txs)
+    else:
+        net_tx = float(lt.max_days_per_year or 0.0) + sum(float(t["quantity"]) for t in txs)
+
+    pending_qs = Leave.objects.filter(
+        employeeId_id=emp_id,
+        leaveTypeId_id=lt.pk,
+        status="Pending",
+    )
+    if exclude_leave_id is not None:
+        pending_qs = pending_qs.exclude(pk=exclude_leave_id)
+    pending_days = sum(float(d or 0.0) for d in pending_qs.values_list("totalDays", flat=True))
+    return round(net_tx - pending_days, 2)
 
 
 @register_service("leave")
@@ -17,7 +447,7 @@ class LeaveService(BaseService):
         start_date_raw = data.get("startDate")
         end_date_raw = data.get("endDate")
         if not start_date_raw or not end_date_raw:
-            raise ValueError("startDate and endDate are required.")
+            raise ValidationError("startDate and endDate are required.")
 
         start_date = (
             datetime.date.fromisoformat(str(start_date_raw)[:10])
@@ -31,39 +461,137 @@ class LeaveService(BaseService):
         )
 
         if end_date < start_date:
-            raise ValueError("End date must be on or after start date.")
+            raise ValidationError("End date must be on or after start date.")
 
-        from .models import Leave, LeaveTransaction
+        from django.contrib.auth import get_user_model
+        from .models import Holiday, Leave, LeaveTransaction, LeaveType
 
         emp_id = data.get("employeeId") or getattr(context.user, "id", None)
         if not emp_id:
-            raise ValueError("employeeId is required.")
+            raise ValidationError("employeeId is required.")
         data["employeeId_id"] = emp_id
 
-        # Check for overlapping active leaves
-        overlapping = Leave.objects.filter(
-            employeeId_id=emp_id,
-            status__in=["Pending", "Approved"],
-            startDate__lte=end_date,
-            endDate__gte=start_date
-        ).exists()
+        is_half_day = bool(data.pop("isHalfDay", False) or data.pop("halfDay", False))
 
-        if overlapping:
-            raise ValueError("An overlapping leave request already exists for this date range.")
+        with transaction.atomic():
+            # Serialize concurrent leave submissions for the same employee
+            User = get_user_model()
+            User.objects.select_for_update().filter(pk=emp_id).first()
 
-        # Calculate total days
-        total_days = (end_date - start_date).days + 1
-        data["totalDays"] = float(total_days)
-        data["status"] = data.get("status", "Pending")
+            # Check for overlapping active leaves
+            overlapping = Leave.objects.filter(
+                employeeId_id=emp_id,
+                status__in=["Pending", "Approved"],
+                startDate__lte=end_date,
+                endDate__gte=start_date
+            ).exists()
+
+            if overlapping:
+                raise ValidationError("An overlapping leave request already exists for this date range.")
+
+            # Exclude weekends (Sunday) and configured Holidays
+            holiday_dates = set(
+                Holiday.objects.filter(status=1, date__range=(start_date, end_date)).values_list("date", flat=True)
+            )
+            working_days = 0
+            curr = start_date
+            while curr <= end_date:
+                if curr.weekday() != 6 and curr not in holiday_dates:
+                    working_days += 1
+                curr += datetime.timedelta(days=1)
+
+            if working_days <= 0:
+                raise ValidationError("Selected range contains only weekends or holidays.")
+
+            if is_half_day and start_date == end_date and working_days == 1:
+                total_days = 0.5
+            else:
+                total_days = float(working_days)
+
+            # Validate LeaveTransaction + Pending balance unless unpaid/LOP
+            leave_type_id = data.get("leaveTypeId") or data.get("leaveTypeId_id")
+            if leave_type_id:
+                lt_pk = leave_type_id.id if hasattr(leave_type_id, "id") else leave_type_id
+                lt = LeaveType.objects.filter(pk=lt_pk).first()
+                if lt and not data.get("leaveName"):
+                    data["leaveName"] = lt.name
+                available = _compute_available_leave_balance(emp_id, lt)
+                if available is not None and total_days > available:
+                    raise ValidationError(
+                        f"Insufficient leave balance ({available:.1f} days available, {total_days:.1f} requested)."
+                    )
+
+        data["totalDays"] = total_days
+        data["status"] = "Pending"
 
         return data
 
-    def after_update(self, context, instance):
-        # When leave is approved, debit leave balance and update attendance
-        if instance.status == "Approved":
-            from .models import LeaveTransaction, Attendance
+    def after_create(self, context, instance):
+        # Hold per-employee row lock inside transaction.atomic() to serialize concurrent requests
+        if instance.leaveTypeId_id and not _is_unpaid_leave_type(instance.leaveTypeId):
+            from django.contrib.auth import get_user_model
+            from .models import Leave, LeaveTransaction
+            User = get_user_model()
             with transaction.atomic():
-                # Avoid duplicate debits
+                User.objects.select_for_update().filter(pk=instance.employeeId_id).first()
+                lt = instance.leaveTypeId
+                txs = list(
+                    LeaveTransaction.objects.filter(
+                        employeeId_id=instance.employeeId_id,
+                        leaveTypeId_id=lt.pk,
+                        status=1,
+                    ).values("type", "quantity")
+                )
+                if any(t["type"] == "LEAVE_CREDIT" for t in txs):
+                    net_tx = sum(float(t["quantity"]) for t in txs)
+                else:
+                    net_tx = float(lt.max_days_per_year or 0.0) + sum(float(t["quantity"]) for t in txs)
+
+                cumulative_pending = sum(
+                    float(d or 0.0)
+                    for d in Leave.objects.filter(
+                        employeeId_id=instance.employeeId_id,
+                        leaveTypeId_id=lt.pk,
+                        status="Pending",
+                        pk__lte=instance.pk,
+                    ).values_list("totalDays", flat=True)
+                )
+                if cumulative_pending > net_tx:
+                    instance.delete()
+                    raise ValidationError(
+                        f"Insufficient leave balance ({net_tx:.1f} days available)."
+                    )
+        return instance
+
+    def after_read(self, context, data):
+        if not isinstance(data, dict):
+            return data
+        cache = _get_leave_read_cache(context)
+        emp_val = data.get("employeeId") or data.get("employeeId_id")
+        emp_pk = emp_val.get("id") if isinstance(emp_val, dict) else emp_val
+        if not data.get("employeeName"):
+            if isinstance(emp_val, dict):
+                data["employeeName"] = _resolve_employee_name(emp_val)
+            elif emp_pk in cache["users"]:
+                data["employeeName"] = cache["users"][emp_pk]
+            else:
+                data["employeeName"] = "Employee"
+
+        lt_val = data.get("leaveTypeId") or data.get("leaveTypeId_id")
+        lt_pk = lt_val.get("id") if isinstance(lt_val, dict) else lt_val
+        if isinstance(lt_val, dict) and lt_val.get("name"):
+            data["leaveName"] = lt_val["name"]
+        elif lt_pk and not data.get("leaveName") and lt_pk in cache["leave_types"]:
+            data["leaveName"] = cache["leave_types"][lt_pk]["name"]
+
+        if emp_pk and lt_pk and _is_leave_approver(context):
+            data["availableBalance"] = _compute_balance_from_cache(cache, emp_pk, lt_pk)
+        return data
+
+    def after_update(self, context, instance):
+        from .models import LeaveTransaction, Attendance
+        if instance.status == "Approved":
+            with transaction.atomic():
                 already_debited = LeaveTransaction.objects.filter(
                     sourceId=instance.id,
                     sourceModel="leaves",
@@ -81,7 +609,6 @@ class LeaveService(BaseService):
                         description=f"Approved leave from {instance.startDate} to {instance.endDate}"
                     )
 
-                # Sync attendance records to "On Leave"
                 curr_date = instance.startDate
                 while curr_date <= instance.endDate:
                     Attendance.objects.update_or_create(
@@ -90,6 +617,34 @@ class LeaveService(BaseService):
                         defaults={"status": "On Leave"}
                     )
                     curr_date += datetime.timedelta(days=1)
+
+        elif instance.status in ("Cancelled", "Rejected"):
+            with transaction.atomic():
+                debit_tx = LeaveTransaction.objects.filter(
+                    sourceId=instance.id,
+                    sourceModel="leaves",
+                    type="LEAVE_DEBIT"
+                ).first()
+                already_reversed = LeaveTransaction.objects.filter(
+                    sourceId=instance.id,
+                    sourceModel="leaves",
+                    type="LEAVE_REVERSAL"
+                ).exists()
+                if debit_tx and not already_reversed:
+                    LeaveTransaction.objects.create(
+                        employeeId=instance.employeeId,
+                        leaveTypeId=instance.leaveTypeId,
+                        type="LEAVE_REVERSAL",
+                        sourceId=instance.id,
+                        sourceModel="leaves",
+                        quantity=abs(debit_tx.quantity),
+                        description=f"Reversal for {instance.status.lower()} leave from {instance.startDate} to {instance.endDate}"
+                    )
+                    Attendance.objects.filter(
+                        employee=instance.employeeId,
+                        date__range=(instance.startDate, instance.endDate),
+                        status="On Leave",
+                    ).delete()
 
         return instance
 
@@ -113,13 +668,45 @@ class RegularizationService(BaseService):
         data["status"] = "Pending"
         return data
 
+    def after_read(self, context, data):
+        if isinstance(data, dict) and not data.get("employeeName"):
+            emp_val = data.get("employeeId") or data.get("employeeId_id")
+            data["employeeName"] = _resolve_employee_name(emp_val)
+        return data
+
     def after_update(self, context, instance):
         if instance.status == "Approved" and instance.attendanceId:
-            att = instance.attendanceId
-            att.check_in = instance.requestedCheckIn
-            att.check_out = instance.requestedCheckOut
-            att.status = "Present"
-            att.save()
+            from .models import Attendance, AttendancePunch
+            tenant_tz = _get_tenant_tz(context)
+            with transaction.atomic():
+                att = Attendance.objects.select_for_update().get(pk=instance.attendanceId.pk)
+                dt_in = _combine_local_dt(instance.requestDate, instance.requestedCheckIn, tenant_tz)
+                out_date = (
+                    instance.requestDate + datetime.timedelta(days=1)
+                    if instance.requestedCheckOut < instance.requestedCheckIn
+                    else instance.requestDate
+                )
+                dt_out = _combine_local_dt(out_date, instance.requestedCheckOut, tenant_tz)
+
+                # Update first punch or create a regularized punch so punches remain source of truth
+                punch = AttendancePunch.objects.filter(attendance=att, status=1).order_by("check_in").first()
+                if punch:
+                    punch.check_in = dt_in
+                    punch.check_out = dt_out
+                    punch.is_open = None
+                    punch.save(update_fields=["check_in", "check_out", "is_open"])
+                else:
+                    AttendancePunch.objects.create(
+                        attendance=att,
+                        tenant_id=getattr(context, "tenant_id", None),
+                        check_in=dt_in,
+                        check_out=dt_out,
+                        is_open=None,
+                    )
+
+                att.status = "Present"
+                att.save(update_fields=["status"])
+                _sync_attendance_from_punches(att, tenant_tz)
 
         return instance
 
@@ -127,25 +714,59 @@ class RegularizationService(BaseService):
 @register_service("comp_off_request")
 class CompOffService(BaseService):
     def after_update(self, context, instance):
+        from .models import LeaveTransaction
         if instance.status == "Approved":
-            from .models import LeaveTransaction
+            policy, _ = _resolve_policy_and_shift(instance.employeeId, instance.workedDate)
+            full_day_hrs = policy.full_day_threshold_hours if policy else 8.0
+            half_day_hrs = policy.half_day_threshold_hours if policy else 4.0
+
+            worked = float(instance.hoursWorked or 0.0)
+            if worked >= full_day_hrs:
+                credit_qty = 1.0
+            elif worked >= half_day_hrs:
+                credit_qty = 0.5
+            else:
+                credit_qty = 0.0
+
+            if credit_qty > 0.0:
+                with transaction.atomic():
+                    already_credited = LeaveTransaction.objects.filter(
+                        sourceId=instance.id,
+                        sourceModel="comp_off_requests",
+                        type="COMPOFF_CREDIT"
+                    ).exists()
+
+                    if not already_credited:
+                        expiry = instance.expiryDate or (instance.workedDate + datetime.timedelta(days=90))
+                        LeaveTransaction.objects.create(
+                            employeeId=instance.employeeId,
+                            type="COMPOFF_CREDIT",
+                            sourceId=instance.id,
+                            sourceModel="comp_off_requests",
+                            quantity=credit_qty,
+                            expiryDate=expiry,
+                            description=f"Comp-off credit ({credit_qty}d) for worked date: {instance.workedDate}"
+                        )
+        elif instance.status in ("Cancelled", "Rejected"):
             with transaction.atomic():
-                already_credited = LeaveTransaction.objects.filter(
+                credit_tx = LeaveTransaction.objects.filter(
                     sourceId=instance.id,
                     sourceModel="comp_off_requests",
                     type="COMPOFF_CREDIT"
+                ).first()
+                already_reversed = LeaveTransaction.objects.filter(
+                    sourceId=instance.id,
+                    sourceModel="comp_off_requests",
+                    type="COMPOFF_REVERSAL"
                 ).exists()
-
-                if not already_credited:
-                    expiry = instance.expiryDate or (instance.workedDate + datetime.timedelta(days=90))
+                if credit_tx and not already_reversed:
                     LeaveTransaction.objects.create(
                         employeeId=instance.employeeId,
-                        type="COMPOFF_CREDIT",
+                        type="COMPOFF_REVERSAL",
                         sourceId=instance.id,
                         sourceModel="comp_off_requests",
-                        quantity=1.0,
-                        expiryDate=expiry,
-                        description=f"Comp-off credit for worked date: {instance.workedDate}"
+                        quantity=-abs(credit_tx.quantity),
+                        description=f"Reversal for {instance.status.lower()} comp-off: {instance.workedDate}"
                     )
 
         return instance
@@ -181,9 +802,6 @@ class PermissionTransactionService(BaseService):
         if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
             return False
 
-        if context.action == "create":
-            return True
-
         return None
 
     def get_policy_scope(self, context):
@@ -191,10 +809,15 @@ class PermissionTransactionService(BaseService):
             return None
 
         from populate_core.policy.engine import PolicyEngine
-        if PolicyEngine.has_capability(context, "permission_transaction.read") or PolicyEngine.has_capability(context, "permission_transaction.all"):
+        if PolicyEngine.has_capability(context, "permission_transaction.all"):
             return models.Q(lifecycle_status=1)
 
-        return models.Q(employee=context.user, lifecycle_status=1)
+        user = context.user
+        return models.Q(lifecycle_status=1) & (
+            models.Q(employee=user)
+            | models.Q(employee__professionalInfo__reporting_manager=user)
+            | models.Q(employee__professionalInfo__team_lead=user)
+        )
 
     def before_create(self, context, data):
         target_emp_id = data.get("employee") or data.get("employee_id") or data.get("employeeId")
@@ -226,15 +849,17 @@ class PermissionTransactionService(BaseService):
             from .models import PermissionBalance
             tx_date = instance.date
             hours_debited = instance.duration_minutes / 60.0
+            policy, _ = _resolve_policy_and_shift(instance.employee, tx_date)
+            quota_hrs = float(policy.permission_quota_hours) if policy else 2.0
 
             bal, created = PermissionBalance.objects.get_or_create(
                 employee=instance.employee,
                 year=tx_date.year,
                 month=tx_date.month,
                 defaults={
-                    "granted_hours": 2.0,
+                    "granted_hours": quota_hrs,
                     "used_hours": 0.0,
-                    "remaining_hours": 2.0,
+                    "remaining_hours": quota_hrs,
                     "status": 1
                 }
             )
@@ -261,10 +886,15 @@ class PermissionBalanceService(BaseService):
             return None
 
         from populate_core.policy.engine import PolicyEngine
-        if PolicyEngine.has_capability(context, "permission_balance.read") or PolicyEngine.has_capability(context, "permission_balance.all"):
+        if PolicyEngine.has_capability(context, "permission_balance.all"):
             return models.Q(status=1)
 
-        return models.Q(employee=context.user, status=1)
+        user = context.user
+        return models.Q(status=1) & (
+            models.Q(employee=user)
+            | models.Q(employee__professionalInfo__reporting_manager=user)
+            | models.Q(employee__professionalInfo__team_lead=user)
+        )
 
 
 @register_service("holiday_override")
@@ -275,8 +905,5 @@ class HolidayOverrideService(BaseService):
 
         if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
             return False
-
-        if context.action in ("read", "report", "statistics", "aggregate"):
-            return True
 
         return None

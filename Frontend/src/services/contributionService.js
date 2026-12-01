@@ -58,8 +58,21 @@ export const contributionService = {
 
   // 5. Create single contribution
   async createContribution(data) {
-    const res = await axiosInstance.post('/populate/create/work_contribution', data)
-      .catch(() => axiosInstance.post('/api/populate/create/work_contribution', data));
+    const payload = { ...data };
+    if (!payload.user && !payload.user_id) {
+      try {
+        const token = localStorage.getItem('auth_token');
+        if (token) {
+          const parts = token.split('.');
+          if (parts.length >= 2) {
+            const decoded = JSON.parse(atob(parts[1]));
+            if (decoded?.id) payload.user_id = decoded.id;
+          }
+        }
+      } catch (_) {}
+    }
+    const res = await axiosInstance.post('/populate/create/work_contribution', payload)
+      .catch(() => axiosInstance.post('/api/populate/create/work_contribution', payload));
     return res.data;
   },
 

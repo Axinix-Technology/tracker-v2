@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import axiosInstance from '../../api/axiosInstance';
+import { getUserFriendlyError } from '../../utils/formatters';
 import MISReportCockpit from '../../components/reports/MISReportCockpit';
 import DepartmentAllocation from '../../components/reports/DepartmentAllocation';
 import ReportCatalogSidebar from '../../components/reports/ReportCatalogSidebar';
@@ -90,8 +92,7 @@ export default function ReportsHub() {
       link.click();
       link.remove();
     } catch (err) {
-      console.error('CSV Export Error:', err);
-      alert('Failed to download CSV report.');
+      toast.error(getUserFriendlyError(err, 'Failed to download CSV report.'));
     }
   };
 

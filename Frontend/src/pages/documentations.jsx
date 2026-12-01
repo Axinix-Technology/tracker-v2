@@ -625,7 +625,7 @@ export default function Documentations() {
                   code={`{
   "title": "Complete Design Guidelines",
   "status": "To Do", // 'To Do', 'In Progress', 'In Review', 'Completed', 'Backlogs'
-  "priorityLevel": "High", // 'Low', 'Medium', 'High', 'Weekly Priority'
+  "priorityLevel": "High", // 'Low', 'Medium', 'High', 'Critical'
   "userStory": "Create tokens and theme configurations...",
   "clientId": "client_id",
   "projectTypeId": "project_type_id",

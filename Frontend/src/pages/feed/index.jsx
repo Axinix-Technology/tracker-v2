@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
-import PostCard from '../../components/Feeds/PostCard';
+import PostCard, { normalizeFeedPost } from '../../components/Feeds/PostCard';
 import FeedComposer from '../../components/Feeds/FeedComposer';
 import useGenericAPI from '../../components/useGenericAPI';
 import { FiSearch, FiStar, FiAtSign, FiFileText, FiHash, FiUsers, FiFilter, FiLoader, FiPlus, FiX, FiPaperclip, FiMenu, FiChevronDown, FiChevronRight, FiRefreshCw, FiEdit2 } from 'react-icons/fi';
@@ -67,6 +67,7 @@ export default function Feeds() {
   const searchDebounceRef = useRef(null);
 
   const { readPaginated, create, update, loading } = useGenericAPI();
+  const setNormalizedPosts = (data) => setPosts((data || []).map(normalizeFeedPost));
 
   useEffect(() => {
     fetchInitialData();
@@ -94,30 +95,28 @@ export default function Feeds() {
     try {
       const response = await readPaginated('feed_posts', 1, 10, {
         populateFields: 'author,group,channel',
-        sort: '-createdAt'
+        sort: '-created_at'
       });
       if (response?.data) {
-        setPosts(response.data);
+        setNormalizedPosts(response.data);
       }
     } catch (err) {
       console.error('Failed to fetch posts', err);
-      toast.error("Failed to fetch posts");
     }
   };
 
   const fetchStarredPosts = async () => {
     try {
       const response = await readPaginated('feed_posts', 1, 10, {
-        filter: JSON.stringify({ bookmarkedBy: user?.id }),
+        filter: JSON.stringify({ bookmarked_by: user?.id }),
         populateFields: 'author,group,channel',
-        sort: '-createdAt'
+        sort: '-created_at'
       });
       if (response?.data) {
-        setPosts(response.data);
+        setNormalizedPosts(response.data);
       }
     } catch (err) {
       console.error('Failed to fetch starred posts', err);
-      toast.error("Failed to fetch starred posts");
     }
   };
 
@@ -126,14 +125,13 @@ export default function Feeds() {
       const response = await readPaginated('feed_posts', 1, 10, {
         filter: JSON.stringify({ mentions: user?.id }),
         populateFields: 'author,group,channel',
-        sort: '-createdAt'
+        sort: '-created_at'
       });
       if (response?.data) {
-        setPosts(response.data);
+        setNormalizedPosts(response.data);
       }
     } catch (err) {
       console.error('Failed to fetch mention posts', err);
-      toast.error("Failed to fetch mention posts");
     }
   };
 
@@ -142,14 +140,13 @@ export default function Feeds() {
       const response = await readPaginated('feed_posts', 1, 10, {
         filter: JSON.stringify({ author: user?.id }),
         populateFields: 'author,group,channel',
-        sort: '-createdAt'
+        sort: '-created_at'
       });
       if (response?.data) {
-        setPosts(response.data);
+        setNormalizedPosts(response.data);
       }
     } catch (err) {
       console.error('Failed to fetch my feeds', err);
-      toast.error("Failed to fetch my feeds");
     }
   };
 
@@ -158,62 +155,58 @@ export default function Feeds() {
       const response = await readPaginated('feed_posts', 1, 10, {
         filter: JSON.stringify({ followers: user?.id }),
         populateFields: 'author,group,channel',
-        sort: '-createdAt'
+        sort: '-created_at'
       });
       if (response?.data) {
-        setPosts(response.data);
+        setNormalizedPosts(response.data);
       }
     } catch (err) {
       console.error('Failed to fetch following posts', err);
-      toast.error("Failed to fetch following posts");
     }
   };
 
   const fetchBroadcastPosts = async () => {
     try {
       const response = await readPaginated('feed_posts', 1, 10, {
-        filter: JSON.stringify({ isBroadcast: true }),
+        filter: JSON.stringify({ is_broadcast: true }),
         populateFields: 'author,group,channel',
-        sort: '-createdAt'
+        sort: '-created_at'
       });
       if (response?.data) {
-        setPosts(response.data);
+        setNormalizedPosts(response.data);
       }
     } catch (err) {
       console.error('Failed to fetch pinned posts', err);
-      toast.error("Failed to fetch pinned posts");
     }
   };
 
   const fetchDraft = async () => {
     try {
       const response = await readPaginated('feed_posts', 1, 10, {
-        filter: JSON.stringify({ isDraft: true, author: user?.id }),
+        filter: JSON.stringify({ is_draft: true, author: user?.id }),
         populateFields: 'author,group,channel',
-        sort: '-createdAt'
+        sort: '-created_at'
       });
       if (response?.data) {
-        setPosts(response.data);
+        setNormalizedPosts(response.data);
       }
     } catch (err) {
       console.error('Failed to fetch draft posts', err);
-      toast.error("Failed to fetch draft posts");
     }
   }
 
   const fetchSearchPost = async (id) => {
     try {
       const response = await readPaginated('feed_posts', 1, 10, {
-        filter: JSON.stringify({ $or: [{ group: id }, { channel: id }] }),
+        filter: JSON.stringify({ "|": [{ group: id }, { channel: id }] }),
         populateFields: 'author,group,channel',
-        sort: '-createdAt'
+        sort: '-created_at'
       });
       if (response?.data) {
-        setPosts(response.data);
+        setNormalizedPosts(response.data);
       }
     } catch (error) {
       console.error("Failed to fetch search posts", error);
-      toast.error("Failed to filter posts");
     }
   };
 
@@ -227,14 +220,34 @@ export default function Feeds() {
 
   const fetchInitialData = async () => {
     try {
+      const normalizeTarget = (item) => ({
+        ...item,
+        _id: item._id ?? item.id,
+        id: item.id ?? item._id,
+      });
+
       const gRes = await readPaginated('feed_groups', 1, 100, { sort: 'name' });
-      if (gRes?.data) setGroups(gRes.data);
+      if (gRes?.data) setGroups(gRes.data.map(normalizeTarget));
 
       const cRes = await readPaginated('feed_channels', 1, 100, { sort: 'name' });
-      if (cRes?.data) setChannels(cRes.data);
+      if (cRes?.data) setChannels(cRes.data.map(normalizeTarget));
 
       const eRes = await readPaginated('employees', 1, 100);
-      if (eRes?.data) setEmployees(eRes.data);
+      if (eRes?.data) {
+        setEmployees(
+          eRes.data.map((emp) => ({
+            ...emp,
+            _id: emp._id ?? emp.id,
+            id: emp.id ?? emp._id,
+            basicInfo: {
+              ...(emp.basicInfo || {}),
+              firstName: emp.basicInfo?.firstName || emp.firstName || emp.first_name || emp.username || 'User',
+              lastName: emp.basicInfo?.lastName || emp.lastName || emp.last_name || '',
+              profileImage: emp.basicInfo?.profileImage || emp.profileImage || emp.profile_image || null,
+            },
+          }))
+        );
+      }
     } catch (err) {
       console.error('Failed to fetch initial data', err);
     }
@@ -249,33 +262,30 @@ export default function Feeds() {
       const payload = {
         content: postContent,
         subject: postSubject,
-        postType: postType,
+        post_type: postType,
         author: user?.id,
-        mentions: postMentions,
-        isDraft: true
+        is_draft: true,
+        ...(postMentions.length > 0 ? { mentions: postMentions } : {}),
       };
 
       if (postType === 'Announcement') {
         const expiry = new Date();
         expiry.setDate(expiry.getDate() + Number(expiryDays));
-        payload.expiryDate = expiry.toISOString();
+        payload.expiry_date = expiry.toISOString();
       }
 
       if (postType === 'Poll') {
         const filteredOpts = pollOptions.filter(opt => opt.trim() !== '');
-        payload.pollOptions = filteredOpts.map(opt => ({ optionText: opt, votes: [] }));
+        payload.poll_options = filteredOpts.map(opt => ({ optionText: opt, votes: [] }));
       }
 
       if (targetType === 'Group' && targetId) {
         payload.group = targetId;
-        payload.isBroadcast = true;
-        const groupChannels = channels.filter(c => c.groups && c.groups.some(gId => gId.toString() === targetId.toString()));
-        payload.channels = groupChannels.map(c => c._id);
+        payload.is_broadcast = true;
       }
 
       if (targetType === 'Channel' && targetId) {
         payload.channel = targetId;
-        payload.channels = [targetId];
       }
 
       if (editDraftId) {
@@ -283,8 +293,9 @@ export default function Feeds() {
         toast.success('Draft updated successfully!');
       } else {
         const res = await create('feed_posts', payload);
-        if (res?.data?._id) {
-          setEditDraftId(res.data._id);
+        const createdId = res?.data?._id ?? res?.data?.id;
+        if (createdId) {
+          setEditDraftId(createdId);
         }
         toast.success('Draft saved successfully!');
       }
@@ -325,15 +336,15 @@ export default function Feeds() {
       const payload = {
         content: postContent,
         subject: postSubject,
-        postType: postType,
+        post_type: postType,
         author: user?.id,
-        mentions: postMentions
+        ...(postMentions.length > 0 ? { mentions: postMentions } : {}),
       };
 
       if (postType === 'Announcement') {
         const expiry = new Date();
         expiry.setDate(expiry.getDate() + Number(expiryDays));
-        payload.expiryDate = expiry.toISOString();
+        payload.expiry_date = expiry.toISOString();
       }
 
       if (postType === 'Poll') {
@@ -342,28 +353,25 @@ export default function Feeds() {
           toast.error("Please add at least 2 poll options");
           return;
         }
-        payload.pollOptions = filteredOpts.map(opt => ({ optionText: opt, votes: [] }));
+        payload.poll_options = filteredOpts.map(opt => ({ optionText: opt, votes: [] }));
       }
 
       if (targetType === 'Group' && targetId) {
         payload.group = targetId;
-        payload.isBroadcast = true;
-        const groupChannels = channels.filter(c => c.groups && c.groups.some(gId => gId.toString() === targetId.toString()));
-        payload.channels = groupChannels.map(c => c._id);
+        payload.is_broadcast = true;
       }
 
       if (targetType === 'Channel' && targetId) {
         payload.channel = targetId;
-        payload.channels = [targetId];
       }
 
       if (editDraftId) {
-        payload.isDraft = false;
+        payload.is_draft = false;
         await update('feed_posts', editDraftId, payload);
         toast.success('Post published successfully!');
         setEditDraftId(null);
       } else {
-        payload.isDraft = false;
+        payload.is_draft = false;
         await create('feed_posts', payload, 'Post created successfully!');
       }
       localStorage.removeItem('feed-post-draft');
@@ -820,7 +828,9 @@ export default function Feeds() {
           <div className="flex p-3 md:p-4 gap-4">
             {/* Main Feed Column */}
             <div className="flex-1 min-w-0 space-y-3">
+              {/* Hidden for now: No J.A.R.V.I.S inside WorkHub
               <JarvisFeedSummarizer posts={posts} />
+              */}
 
               <FeedComposer
                 user={user}

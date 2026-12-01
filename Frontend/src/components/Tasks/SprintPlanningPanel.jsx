@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 
 const PRIORITY_STYLES = {
-  "Weekly Priority": { bg: "var(--module-hr-light)",       text: "var(--module-hr)" },
+  "Critical": { bg: "var(--module-hr-light)",       text: "var(--module-hr)" },
   "High":            { bg: "var(--tracker-danger-light)",  text: "var(--tracker-danger)" },
   "Medium":          { bg: "var(--tracker-warning-light)", text: "var(--tracker-warning)" },
   "Low":             { bg: "var(--tracker-success-light)", text: "var(--tracker-success)" },

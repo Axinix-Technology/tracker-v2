@@ -4,6 +4,7 @@ from rest_framework.test import APIClient
 from users.models import Role
 from tickets.models import Ticket, TicketComment, TicketParticipant, TicketStatusHistory
 from tasks.models import Task
+from control_plane.licensing import ensure_test_tenant_and_license
 
 User = get_user_model()
 
@@ -27,6 +28,8 @@ class TicketLifecycleAndSecurityTestCase(TestCase):
             password="BobPassword123!",
             role=self.role_emp
         )
+
+        ensure_test_tenant_and_license(tenant_id="axinix", users=[self.alice, self.bob])
 
         self.client = APIClient()
 
@@ -163,12 +166,13 @@ class TicketLifecycleAndSecurityTestCase(TestCase):
             linked_task=task
         )
 
-        # Resolve the ticket
-        res = self.client.post(
-            f"/api/populate/update/ticket/{ticket.id}/",
-            {"ticket_status": "Resolved"},
-            format="json"
-        )
+        # Resolve the ticket (execute on_commit callbacks registered for bi-directional task sync)
+        with self.captureOnCommitCallbacks(execute=True):
+            res = self.client.post(
+                f"/api/populate/update/ticket/{ticket.id}/",
+                {"ticket_status": "Resolved"},
+                format="json"
+            )
         self.assertEqual(res.status_code, 200)
 
         ticket.refresh_from_db()

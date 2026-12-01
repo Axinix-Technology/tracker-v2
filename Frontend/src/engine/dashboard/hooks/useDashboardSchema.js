@@ -12,6 +12,7 @@ import { useAuth } from '../../../context/authProvider';
 import { useUserRole } from '../../../hooks/useUserRole';
 import axiosInstance from '../../../api/axiosInstance';
 import { hydrateWidgets } from '../data/DataEngine';
+import { fetchDashboardStats } from '../data/fetchDashboardStats';
 import { DATA_STATUS } from '../registry/widgetManifest';
 
 // Static fixtures — Phase 1 fallback
@@ -58,22 +59,15 @@ export function useDashboardSchema(initialDateRange = { range: '7d' }) {
     return getFixtureForRole(userRole);
   }, [userRole]);
 
-  // Step 2: Fetch live data from /dashboard/stats with date range
+  // Step 2: Fetch live data via Populate API
   const fetchData = useCallback(async (rangeOpts) => {
     try {
-      const params = new URLSearchParams();
-      if (rangeOpts?.startDate) params.set('startDate', rangeOpts.startDate);
-      if (rangeOpts?.endDate) params.set('endDate', rangeOpts.endDate);
-      if (rangeOpts?.range) params.set('range', rangeOpts.range);
-
-      const qs = params.toString() ? `?${params.toString()}` : '';
-      const res = await axiosInstance.get(`/dashboard/stats${qs}`);
-      return res.data?.data || null;
+      return await fetchDashboardStats({ ...rangeOpts, userId });
     } catch (err) {
       console.error('[DashboardEngine] Data fetch error:', err.message);
       return null; // Graceful degradation — widgets show EMPTY, layout survives
     }
-  }, []);
+  }, [userId]);
 
   // Combined load — schema and stats are independent.
   const load = useCallback(async (rangeOverride) => {

@@ -140,6 +140,12 @@ class PayrollRun(models.Model):
 
     class Meta:
         db_table = "payroll_runs"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["month", "year", "status"],
+                name="uniq_payroll_run_month_year_status",
+            )
+        ]
         indexes = [
             models.Index(fields=["status", "year", "month"]),
             models.Index(fields=["status", "run_status", "created_at"]),
@@ -202,7 +208,7 @@ class Payroll(models.Model):
     PAYROLL_STATUS_CHOICES = [
         ("Draft", "Draft"),
         ("Processing", "Processing"),
-        ("Processed", "Processed"),
+        ("Computed", "Computed"),
         ("Approved", "Approved"),
         ("Paid", "Paid"),
     ]

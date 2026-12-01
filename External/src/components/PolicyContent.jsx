@@ -102,7 +102,7 @@ export function PolicyContent({
             <p className="text-muted">Our compliance and legal operations desk is at your disposal.</p>
           </div>
         </div>
-        <Link to="/contact/create" className="w-full sm:w-auto">
+        <Link to="/contact" className="w-full sm:w-auto">
           <Button size="sm" variant="gold" className="w-full sm:w-auto text-xs font-semibold gap-1.5">
             <span>Contact Legal Desk</span>
             <ArrowRight size={13} />

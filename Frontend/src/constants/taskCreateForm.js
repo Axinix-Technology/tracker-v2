@@ -78,7 +78,7 @@ export function buildTaskCreateFields(selectedClient) {
         { _id: "Low", name: "Low" },
         { _id: "Medium", name: "Medium" },
         { _id: "High", name: "High" },
-        { _id: "Weekly Priority", name: "Weekly Priority" },
+        { _id: "Critical", name: "Critical" },
       ],
     },
     {
