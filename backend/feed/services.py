@@ -90,6 +90,23 @@ class FeedPostService(BaseService):
             except FeedGroup.DoesNotExist:
                 raise NotFoundError(f"Group with ID {group_id} not found.")
 
+        # Normalize camelCase payload keys from web/mobile clients
+        for src_key, dst_key in (
+            ("postType", "post_type"),
+            ("expiryDate", "expiry_date"),
+            ("isDraft", "is_draft"),
+            ("isBroadcast", "is_broadcast"),
+            ("pollOptions", "poll_options"),
+        ):
+            if src_key in data:
+                data[dst_key] = data.pop(src_key)
+
+        # Pop M2M mentions before scalar validation and apply post-create
+        raw_mentions = data.pop("mentions", None)
+        if isinstance(raw_mentions, list):
+            context.metadata["_pending_mentions"] = [int(m) for m in raw_mentions if str(m).isdigit()]
+        data.pop("channels", None)
+
         data["comments_count"] = 0
         data["views_count"] = 0
         data["reactions"] = data.get("reactions", [])
@@ -99,6 +116,12 @@ class FeedPostService(BaseService):
 
         return data
 
+    def after_create(self, context, instance):
+        pending_mentions = context.metadata.get("_pending_mentions")
+        if pending_mentions:
+            instance.mentions.set(pending_mentions)
+        return instance
+
     def before_update(self, context, instance, data):
         user = getattr(context, "user", None)
         is_admin = getattr(user, "is_superadmin", False)
@@ -107,6 +130,21 @@ class FeedPostService(BaseService):
         data.pop("author", None)
         data.pop("author_id", None)
         data.pop("created_at", None)
+        data.pop("channels", None)
+
+        for src_key, dst_key in (
+            ("postType", "post_type"),
+            ("expiryDate", "expiry_date"),
+            ("isDraft", "is_draft"),
+            ("isBroadcast", "is_broadcast"),
+            ("pollOptions", "poll_options"),
+        ):
+            if src_key in data:
+                data[dst_key] = data.pop(src_key)
+
+        raw_mentions = data.pop("mentions", None)
+        if isinstance(raw_mentions, list):
+            context.metadata["_pending_mentions"] = [int(m) for m in raw_mentions if str(m).isdigit()]
 
         # If mutating content, subject, attachments, or channel/group: must be author or superadmin
         content_fields = {"content", "subject", "attachments", "group", "channel", "is_broadcast", "poll_options"}

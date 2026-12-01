@@ -23,6 +23,7 @@ import {
   Layers,
   Loader2,
 } from 'lucide-react';
+import { Input } from './ui/Input';
 import { populateHelper } from '../api/populateHelper';
 import { Button } from './ui/Button';
 
@@ -223,12 +224,12 @@ export function WorkhubModuleCalculator() {
               </div>
 
               <div className="w-full md:w-72">
-                <input
+                <Input
                   type="text"
                   placeholder="Search live module catalog..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-gold transition-colors"
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-0"
                 />
               </div>
             </div>
@@ -321,9 +322,11 @@ export function WorkhubModuleCalculator() {
                       <div className="pt-3 border-t border-slate-200/60 dark:border-white/5 flex items-center justify-between text-xs">
                         <div>
                           <span className="font-bold text-slate-900 dark:text-white text-sm">
-                            ₹{price.toFixed(0)}
+                            {mod.currency ? `${mod.currency} ${price.toFixed(0)}` : `${price.toFixed(0)}`}
                           </span>
-                          <span className="text-slate-400"> /user/mo</span>
+                          <span className="text-slate-400">
+                            {mod.currency ? ' /user/mo' : ' /user/mo (currency unconfirmed)'}
+                          </span>
                         </div>
 
                         {features.length > 0 && (

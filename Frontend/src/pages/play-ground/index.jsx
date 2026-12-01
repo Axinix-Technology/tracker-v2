@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
-import * as XLSX from "xlsx";
-import { saveAs } from "file-saver";
+import toast from "react-hot-toast";
 import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
+import { downloadBackendExcel } from "../../utils/excelExport.js";
 
 // ColumnVisibility component (unchanged)
 function ColumnVisibility({ columns, selectedCols, toggleColumn }) {
@@ -77,25 +77,7 @@ export default function ExcelColumnExtractor() {
       const fileType = file.name.split(".").pop().toLowerCase();
 
       reader.onload = (evt) => {
-        if (fileType === "xlsx" || fileType === "xls") {
-          // Handle Excel
-          const wb = XLSX.read(evt.target.result, { type: "binary" });
-          const ws = wb.Sheets[wb.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
-          if (rows.length < 2) return;
-
-          const headers = rows[1]; // second row as header
-          const dataRows = rows.slice(2);
-          const json = dataRows.map((row) => {
-            const obj = {};
-            headers.forEach((h, i) => {
-              obj[h] = row[i] ?? "";
-            });
-            return obj;
-          });
-
-          mergeData(json, headers);
-        } else if (fileType === "json") {
+        if (fileType === "json") {
           // Handle JSON
           try {
             const json = JSON.parse(evt.target.result);
@@ -103,17 +85,15 @@ export default function ExcelColumnExtractor() {
 
             const headers = Object.keys(json[0]);
             mergeData(json, headers);
-          } catch (error) {
-            alert(`Invalid JSON file: ${file.name}, ${error}`);
+          } catch {
+            toast.error(`Invalid JSON file: ${file.name}`);
           }
         } else {
-          alert("Unsupported file type. Please upload Excel or JSON.");
+          toast.error("Unsupported file type. Please upload JSON.");
         }
       };
 
-      if (fileType === "xlsx" || fileType === "xls")
-        reader.readAsBinaryString(file);
-      else reader.readAsText(file);
+      reader.readAsText(file);
     });
   };
 
@@ -144,23 +124,24 @@ export default function ExcelColumnExtractor() {
     }
   };
 
-  // Export filtered data
-  const exportExcel = () => {
+  // Export filtered data via backend
+  const exportExcel = async () => {
     const filtered = data.map((row) => {
       const obj = {};
       selectedCols.forEach((c) => (obj[c] = row[c]));
       return obj;
     });
 
-    const ws = XLSX.utils.json_to_sheet(filtered);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Filtered");
-    const wbout = XLSX.write(wb, { type: "array", bookType: "xlsx" });
-
-    saveAs(
-      new Blob([wbout], { type: "application/octet-stream" }),
-      "filtered.xlsx"
-    );
+    try {
+      await downloadBackendExcel({
+        columns: selectedCols.map((c) => ({ header: c, key: c })),
+        data: filtered,
+        filename: "filtered",
+        sheetName: "Filtered",
+      });
+    } catch {
+      toast.error("Failed to export Excel");
+    }
   };
 
   // Filtered + paginated data

@@ -12,6 +12,7 @@
 - [Billing](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/Billing/MODULE_BRAIN.md) — Client Invoicing & Accounting suite: quotations, revisions, order acknowledgements, invoices, payments, journals, ledgers, period closures.
 - [Common](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/Common/) — Shared utilities, system constants, and base exceptions.
 - [ControlPlane](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/ControlPlane/MODULE_BRAIN.md) — Multi-Tenant Control Plane: organization directories, user logins, database provisioning logs, and [Modular Entitlements Audit](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/ControlPlane/MODULAR_ENTITLEMENTS_AUDIT.md).
+- [Contributions](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/Contributions/MODULE_BRAIN.md) — Work Contributions, Multi-Factor Point Weighting, In-Progress Follow-Up Lifecycle & Shareholder Equity Distribution.
 - [Core](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/Core/) — Django Populate Core pipeline (10-stage execution engine, ABAC, and audit logger).
 - [CRM](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/CRM/MODULE_BRAIN.md) — Customer Relationship Management: leads, contacts, opportunities, deal pipelines, and client meetings.
 - [Dashboard](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/Dashboard/) — Dynamic role-based dashboard layouts, widget schemas, and KPI aggregation.
@@ -26,6 +27,11 @@
 - [Tickets](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/Tickets/MODULE_BRAIN.md) — Client Support & Ticketing: SLA resolution, activity logs, participants, and status transitions.
 - [Users](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/Users/MODULE_BRAIN.md) — Identity, RBAC security, password PBKDF2 hashing, and privilege escalation guards.
 - [_SYSTEM](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/_SYSTEM/) — Cross-module database relationships and shared master configurations.
+
+## Project-Wide Engineering Knowledge (Axinix Standard)
+
+- [Known Bug Recipes](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/engine_core/known_bug_recipes/index.md) — Reusable regression recipes (`empty_state_flash_race_condition`, `main_thread_button_press_stutter`, `read_only_model_policy_trap`, `soft_delete_index_trap`, `transaction_lock_contention`, `vite_dynamic_import_navigation_lag`).
+- [Skills](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/engine_core/skills/index.md) — Verified Axinix engineering procedures (`axinix_core_integration`, `backend_python_env`, `dirty_field_mutation_pattern`, `dual_layer_navigation_caching`, `ui_micro_animations_and_transitions`, `vite_chunk_splitting_and_streaming`).
 
 ---
 

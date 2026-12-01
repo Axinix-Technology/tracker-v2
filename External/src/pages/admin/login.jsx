@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { Lock, Mail, ShieldCheck, ArrowRight, AlertCircle, Sparkles } from 'lucide-react';
 import { useAdminAuth } from '../../context/AdminAuthContext';
 import { useToast } from '../../context/ToastContext';
+import { Input } from '../../components/ui/Input';
 
 export default function AdminLoginPage() {
   const [username, setUsername] = useState('admin');
@@ -66,39 +67,29 @@ export default function AdminLoginPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Admin Username or Email
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="admin or admin@axinix.com"
-                  required
-                  className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-gold transition-colors"
-                />
-                <Mail size={16} className="absolute left-3.5 top-3 text-slate-500" />
-              </div>
-            </div>
+            <Input
+              label="Admin Username or Email"
+              labelClassName="normal-case tracking-normal text-slate-300"
+              icon={Mail}
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="admin or admin@axinix.com"
+              required
+              className="py-2.5 bg-slate-950 border-slate-800 rounded-xl text-white placeholder-slate-500 focus:ring-0"
+            />
 
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Admin Password
-              </label>
-              <div className="relative">
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                  className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-gold transition-colors"
-                />
-                <Lock size={16} className="absolute left-3.5 top-3 text-slate-500" />
-              </div>
-            </div>
+            <Input
+              label="Admin Password"
+              labelClassName="normal-case tracking-normal text-slate-300"
+              icon={Lock}
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              required
+              className="py-2.5 bg-slate-950 border-slate-800 rounded-xl text-white placeholder-slate-500 focus:ring-0"
+            />
 
             <button
               type="submit"

@@ -20,8 +20,14 @@ if (-not $Force) {
 
 Write-Host "🚀 Triggering Vercel redeploy..." -ForegroundColor Cyan
 
+$deployHookUrl = $env:VERCEL_DEPLOY_HOOK_URL
+if (-not $deployHookUrl) {
+  Write-Host "❌ Missing VERCEL_DEPLOY_HOOK_URL environment variable." -ForegroundColor Red
+  exit 1
+}
+
 $response = Invoke-WebRequest `
-  -Uri "https://api.vercel.com/v1/integrations/deploy/prj_UdXVQYNkXFhYLyfkSA0qPDcA9WU6/M1yqwixl80" `
+  -Uri $deployHookUrl `
   -Method GET `
   -UseBasicParsing
 

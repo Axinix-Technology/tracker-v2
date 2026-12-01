@@ -106,16 +106,33 @@ export default function SalaryStructuresTab() {
       setLoading(true);
       const [sRes, eRes] = await Promise.all([
         PayrollService.getStructures({
-          sort: { employeeId: 1, version: -1 }, limit: 500,
-          populateFields: { employeeId: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage,professionalInfo.empId,professionalInfo.designation,professionalInfo.department" }
+          sort: { employee: 1, version: -1 }, limit: 500,
+          populate: ["employee"]
         }),
         EmployeeService.getEmployees({
-          filter: { status: "Active" },
-          fields: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage,professionalInfo.empId,professionalInfo.designation,professionalInfo.department"
+          filter: { is_active: true },
+          populate: ["basicInfo", "professionalInfo", "department", "designation"]
         })
       ]);
-      setStructures(sRes.data || []);
-      setEmployees(eRes.data || []);
+      setStructures((sRes.data || []).map((s) => ({
+        ...s,
+        _id: s._id ?? s.id,
+        employeeId: s.employee || s.employee_id,
+      })));
+      setEmployees((eRes.data || []).map((emp) => ({
+        ...emp,
+        _id: emp._id ?? emp.id,
+        basicInfo: {
+          ...(emp.basicInfo || {}),
+          firstName: emp.basicInfo?.firstName || emp.firstName || emp.first_name || emp.username || emp.email?.split("@")[0] || "Employee",
+          lastName: emp.basicInfo?.lastName || emp.lastName || emp.last_name || "",
+        },
+        professionalInfo: {
+          ...(emp.professionalInfo || {}),
+          department: emp.department || emp.professionalInfo?.department || null,
+          designation: emp.designation || emp.professionalInfo?.designation || null,
+        },
+      })));
     } catch {
       toast.error("Failed to load salary structures");
     } finally {

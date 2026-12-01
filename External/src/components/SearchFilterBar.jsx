@@ -1,5 +1,6 @@
 import React from 'react';
 import { Search } from 'lucide-react';
+import { Input } from './ui/Input';
 
 export function SearchFilterBar({
   search = '',
@@ -14,15 +15,15 @@ export function SearchFilterBar({
   return (
     <div className="space-y-6 mb-10">
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="relative w-full sm:max-w-md">
-          <input
+        <div className="w-full sm:max-w-md">
+          <Input
             type="text"
+            icon={Search}
             placeholder={searchPlaceholder}
             value={search}
             onChange={(e) => onSearchChange?.(e.target.value)}
-            className="w-full bg-card/90 backdrop-blur-md border border-border/80 rounded-xl py-2.5 pl-10 pr-4 text-xs sm:text-sm text-foreground focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold transition-all shadow-sm"
+            className="bg-card/90 backdrop-blur-md border-border/80 rounded-xl py-2.5 text-xs sm:text-sm shadow-sm"
           />
-          <Search size={16} className="absolute left-3.5 top-3 text-muted" />
         </div>
 
         {typeof count === 'number' && (

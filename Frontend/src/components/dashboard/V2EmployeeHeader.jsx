@@ -104,7 +104,7 @@ export default function V2EmployeeHeader({ attendance: propAttendance, refresh }
       const checkRes = await read('attendances', {
         filter: {
           employee: user.id || user._id,
-          date: { $gte: `${todayStr}T00:00:00.000Z`, $lte: `${todayStr}T23:59:59.999Z` },
+          date: todayStr,
         },
         limit: 1,
       });

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import ProfileImage from "@components/Common/ProfileImage";
 import { useCapability } from "@hooks/useCapability";
+import { computePayrollRunStats, getPayrollRunStatus } from "../../utils/payrollMetrics";
 import ProfessionalPayslipVoucher from "./ProfessionalPayslipVoucher";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -58,16 +59,40 @@ export default function PayrollRunsTab() {
       setLoading(true);
       const [rRes, eRes] = await Promise.all([
         PayrollService.getRuns({
-          sort: { createdAt: -1 }, limit: 100,
-          populateFields: { initiatedBy: "basicInfo.firstName,basicInfo.lastName", approvedBy: "basicInfo.firstName,basicInfo.lastName" }
+          sort: { created_at: -1 }, limit: 100,
+          populate: ["initiated_by", "approved_by"]
         }),
         EmployeeService.getEmployees({
-          filter: { status: "Active" },
-          fields: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage,professionalInfo.empId,professionalInfo.department,professionalInfo.designation"
+          filter: { is_active: true },
+          populate: ["basicInfo", "professionalInfo", "department", "designation"]
         })
       ]);
-      setRuns(rRes.data || []);
-      setEmployees(eRes.data || []);
+      setRuns((rRes.data || []).map((r) => ({
+        ...r,
+        _id: r._id ?? r.id,
+        runStatus: r.runStatus ?? r.run_status,
+        totalEmployees: r.totalEmployees ?? r.total_employees ?? 0,
+        processedCount: r.processedCount ?? r.processed_count ?? 0,
+        failedCount: r.failedCount ?? r.failed_count ?? 0,
+        totalGross: r.totalGross ?? r.total_gross ?? 0,
+        totalNet: r.totalNet ?? r.total_net ?? 0,
+        initiatedBy: r.initiated_by || r.initiatedBy || null,
+        approvedBy: r.approved_by || r.approvedBy || null,
+      })));
+      setEmployees((eRes.data || []).map((emp) => ({
+        ...emp,
+        _id: emp._id ?? emp.id,
+        basicInfo: {
+          ...(emp.basicInfo || {}),
+          firstName: emp.basicInfo?.firstName || emp.firstName || emp.first_name || emp.username || emp.email?.split("@")[0] || "Employee",
+          lastName: emp.basicInfo?.lastName || emp.lastName || emp.last_name || "",
+        },
+        professionalInfo: {
+          ...(emp.professionalInfo || {}),
+          department: emp.department || emp.professionalInfo?.department || null,
+          designation: emp.designation || emp.professionalInfo?.designation || null,
+        },
+      })));
     } catch {
       toast.error("Failed to load payroll runs");
     } finally {
@@ -79,11 +104,11 @@ export default function PayrollRunsTab() {
 
   const handleApprove = async (runId) => {
     try {
-      await PayrollService.updateRun(runId, { status: "Approved" });
+      await PayrollService.updateRun(runId, { run_status: "Approved" });
       toast.success("Payroll run approved successfully");
       fetchRuns();
       if (selectedRun && selectedRun._id === runId) {
-        setSelectedRun(prev => ({ ...prev, status: "Approved" }));
+        setSelectedRun(prev => ({ ...prev, runStatus: "Approved", run_status: "Approved" }));
       }
     } catch (e) {
       toast.error(e.response?.data?.message || "Approve failed");
@@ -92,23 +117,18 @@ export default function PayrollRunsTab() {
 
   const handlePay = async (runId) => {
     try {
-      await PayrollService.updateRun(runId, { status: "Paid" });
+      await PayrollService.updateRun(runId, { run_status: "Paid" });
       toast.success("Marked as Paid — all employee payslips generated!");
       fetchRuns();
       if (selectedRun && selectedRun._id === runId) {
-        setSelectedRun(prev => ({ ...prev, status: "Paid" }));
+        setSelectedRun(prev => ({ ...prev, runStatus: "Paid", run_status: "Paid" }));
       }
     } catch (e) {
       toast.error(e.response?.data?.message || "Pay failed");
     }
   };
 
-  const stats = [
-    { label: "Total Runs", value: runs.length },
-    { label: "Processing", value: runs.filter(r => r.status === "Processing").length },
-    { label: "Pending Approval", value: runs.filter(r => r.status === "Computed").length },
-    { label: "Paid", value: runs.filter(r => r.status === "Paid").length },
-  ];
+  const stats = computePayrollRunStats(runs);
 
   if (loading && runs.length === 0) return (
     <div className="flex items-center justify-center h-48 pay-card">
@@ -242,11 +262,11 @@ export default function PayrollRunsTab() {
                   <p className="text-[10px] font-semibold text-ink-subtle uppercase tracking-wider">Net Payout</p>
                   <p className="pay-amount-lg font-bold text-[17px]">₹{fmt(run.totalNet)}</p>
                 </div>
-                <span className={STATUS_CHIP[run.status] || STATUS_CHIP.Draft}>{run.status}</span>
+                <span className={STATUS_CHIP[getPayrollRunStatus(run)] || STATUS_CHIP.Draft}>{getPayrollRunStatus(run)}</span>
               </div>
             </div>
 
-            {run.status === "Processing" && run.totalEmployees > 0 && (
+            {getPayrollRunStatus(run) === "Processing" && run.totalEmployees > 0 && (
               <div className="mt-3">
                 <div className="flex items-center justify-between mb-1 text-[11px] text-ink-muted">
                   <span>Processing calculations…</span>
@@ -273,7 +293,7 @@ export default function PayrollRunsTab() {
               </button>
 
               <div className="flex items-center gap-2">
-                {run.status === "Computed" && canApprove && (
+                {getPayrollRunStatus(run) === "Computed" && canApprove && (
                   <button
                     onClick={() => handleApprove(run._id)}
                     className="tracker-btn-accent flex items-center gap-1.5 text-[12px] py-1.5 px-3.5 shadow-xs"
@@ -281,7 +301,7 @@ export default function PayrollRunsTab() {
                     <CheckCircle2 size={13} /> Approve Run
                   </button>
                 )}
-                {run.status === "Approved" && canPay && (
+                {getPayrollRunStatus(run) === "Approved" && canPay && (
                   <button
                     onClick={() => handlePay(run._id)}
                     className="tracker-btn-brand flex items-center gap-1.5 text-[12px] py-1.5 px-3.5 shadow-xs"
@@ -548,16 +568,18 @@ function PayrollRunDetailView({ run, canApprove, canPay, onApprove, onPay, onVie
 
   useEffect(() => {
     PayrollService.getPayrolls({
-      filter: { payrollRunId: run._id },
-      populateFields: {
-        employeeId: "basicInfo,professionalInfo,accountDetails,personalDocuments,authInfo.workEmail",
-        salaryStructureId: "version,effectiveFrom,effectiveTo,ctc,components"
-      },
+      filter: { payroll_run: run._id ?? run.id },
+      populate: ["employee", "salary_structure"],
       limit: 1000
-    }).then(r => setPayrolls(r.data || []))
+    }).then(r => setPayrolls((r.data || []).map((p) => ({
+      ...p,
+      _id: p._id ?? p.id,
+      employeeId: p.employee || p.employee_id,
+      salaryStructureId: p.salary_structure || p.salary_structure_id,
+    }))))
       .catch(() => toast.error("Failed to load payroll records"))
       .finally(() => setLoading(false));
-  }, [run._id]);
+  }, [run._id, run.id]);
 
   const filtered = payrolls.filter(p => {
     if (!search) return true;
@@ -597,7 +619,7 @@ function PayrollRunDetailView({ run, canApprove, canPay, onApprove, onPay, onVie
         </div>
 
         <div className="flex items-center gap-2">
-          {run.status === "Computed" && canApprove && (
+          {getPayrollRunStatus(run) === "Computed" && canApprove && (
             <button
               onClick={onApprove}
               className="tracker-btn-accent flex items-center gap-1.5 text-[13px] py-2 px-4 shadow-sm"
@@ -606,7 +628,7 @@ function PayrollRunDetailView({ run, canApprove, canPay, onApprove, onPay, onVie
             </button>
           )}
 
-          {run.status === "Approved" && canPay && (
+          {getPayrollRunStatus(run) === "Approved" && canPay && (
             <button
               onClick={onPay}
               className="tracker-btn-brand flex items-center gap-1.5 text-[13px] py-2 px-4 shadow-sm"
@@ -633,7 +655,7 @@ function PayrollRunDetailView({ run, canApprove, canPay, onApprove, onPay, onVie
         </div>
         <div className="pay-card p-3.5">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">Batch Status</p>
-          <p className="text-[20px] font-bold text-ink mt-0.5">{run.status}</p>
+          <p className="text-[20px] font-bold text-ink mt-0.5">{getPayrollRunStatus(run)}</p>
         </div>
       </div>
 
@@ -642,7 +664,7 @@ function PayrollRunDetailView({ run, canApprove, canPay, onApprove, onPay, onVie
         <div className="flex items-center justify-between flex-wrap gap-3">
           <h3 className="text-[14px] font-bold text-ink flex items-center gap-2">
             <Users size={16} className="text-brand-solid" />
-            Processed Employee Payslips ({payrolls.length})
+            Computed Employee Payslips ({payrolls.length})
           </h3>
 
           <div className="relative w-72">

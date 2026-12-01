@@ -2,10 +2,12 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import { useAuth } from "@providers/AuthProvider";
 import { useNavigate } from "react-router-dom";
 import { useGenericAPI } from "@hooks/useGenericAPI";
+import { usePendingApprovals } from "@hooks/usePendingApprovals";
 import axiosInstance from "@api/axiosInstance";
 import toast from "react-hot-toast";
 import ProfileImage from "@components/Common/ProfileImage";
 import { getBrowserLocation } from "@utils/geolocation";
+import { buildCheckInPayload, shouldRenderDayMetricsGrid } from "@utils/attendanceHelpers";
 import {
   LogIn, LogOut, CheckCircle, XCircle,
   Clock, TrendingUp, Zap, ChevronLeft, ChevronRight, Plus, MapPin,
@@ -19,7 +21,24 @@ import {
    ════════════════════════════════ */
 const fmt12 = (d) => {
   if (!d) return "—";
-  return new Date(d).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+  const s = String(d).trim();
+  if (/^\d{2}:\d{2}(:\d{2})?/.test(s) && !s.includes("T")) {
+    return new Date(`1970-01-01T${s.slice(0, 8)}`).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+  }
+  const dt = new Date(s);
+  return isNaN(dt.getTime()) ? s : dt.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+};
+
+const parseAttTime = (timeVal, dateVal) => {
+  if (!timeVal) return null;
+  const s = String(timeVal).trim();
+  if (/^\d{2}:\d{2}(:\d{2})?/.test(s) && !s.includes("T")) {
+    const day = dateVal ? String(dateVal).slice(0, 10) : getLocalDateString();
+    const dt = new Date(`${day}T${s.slice(0, 8)}`);
+    return isNaN(dt.getTime()) ? null : dt;
+  }
+  const dt = new Date(s);
+  return isNaN(dt.getTime()) ? null : dt;
 };
 
 const fmtHM = (hrs) => {
@@ -73,7 +92,7 @@ const isFuture = (d) => new Date(d) > new Date() && !isToday(d);
 const isWeekend = (d) => [0, 6].includes(new Date(d).getDay());
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const TARGET = 8;
+const DEFAULT_TARGET_HOURS = 8;
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -161,10 +180,26 @@ const AttendancePage = () => {
   const [deptFilter, setDeptFilter]     = useState("all");
 
   // ── Approvals Queue States ──
-  const [pendingApprovals, setPendingApprovals] = useState([]);
-  const [approvalsLoading, setApprovalsLoading] = useState(false);
   const [selectedApproval, setSelectedApproval] = useState(null);
-  const [approvalActionBusy, setApprovalActionBusy] = useState(false);
+  const [targetHours, setTargetHours] = useState(DEFAULT_TARGET_HOURS);
+  const TARGET = targetHours;
+
+  useEffect(() => {
+    axiosInstance.post('/populate/read/attendance_policies', { limit: 1, filter: { status: 1 } })
+      .then((res) => {
+        const pol = res.data?.data?.[0];
+        if (pol?.full_day_threshold_hours) setTargetHours(Number(pol.full_day_threshold_hours));
+      })
+      .catch(() => {});
+  }, []);
+
+  const {
+    pendingApprovals,
+    loading: approvalsLoading,
+    actionBusy: approvalActionBusy,
+    fetchPendingApprovals,
+    resolveApproval,
+  } = usePendingApprovals(canViewTeam);
 
   /* Clock ticking */
   useEffect(() => {
@@ -178,14 +213,16 @@ const AttendancePage = () => {
     if (todayRec.punches && todayRec.punches.length > 0) {
       let totalMs = 0;
       todayRec.punches.forEach(p => {
-        const start = new Date(p.checkIn);
-        const end = p.checkOut ? new Date(p.checkOut) : now;
-        totalMs += Math.max(0, end - start);
+        const start = parseAttTime(p.checkIn, todayRec.date);
+        const end = p.checkOut ? parseAttTime(p.checkOut, todayRec.date) : now;
+        if (start && end) totalMs += Math.max(0, end - start);
       });
       return totalMs / 3_600_000;
     }
-    const end = todayRec.checkOut ? new Date(todayRec.checkOut) : now;
-    return Math.max(0, (end - new Date(todayRec.checkIn)) / 3_600_000);
+    const start = parseAttTime(todayRec.checkIn, todayRec.date);
+    const end = todayRec.checkOut ? parseAttTime(todayRec.checkOut, todayRec.date) : now;
+    if (!start || !end) return 0;
+    return Math.max(0, (end - start) / 3_600_000);
   }, [todayRec, now]);
 
   // Determine active view days list
@@ -201,51 +238,71 @@ const AttendancePage = () => {
     }
   }, [viewType, selectedMonth, selectedYear, weekOffset, selectedDayOffset]);
 
-  /* Fetch today's personal record */
+const normalizeAttendance = (r) => {
+  if (!r) return null;
+  return {
+    ...r,
+    _id: r._id ?? r.id,
+    id: r.id ?? r._id,
+    checkIn: r.checkIn ?? r.check_in ?? null,
+    checkOut: r.checkOut ?? r.check_out ?? null,
+    workHours: r.workHours ?? r.work_hours ?? 0,
+    overtimeHours: r.overtimeHours ?? r.overtime_hours ?? 0,
+    employee: r.employee ?? r.employee_id ?? null,
+    employeeId: r.employee_id ?? r.employee?._id ?? r.employee?.id ?? r.employee ?? null,
+  };
+};
+
+/* Fetch today's personal record (only needed when viewing a past/future range without today) */
   const fetchTodayRecord = useCallback(async () => {
     if (!user?.id) return;
     try {
       const todayStr = getLocalDateString();
-      const res = await read('attendances', {
+      const res = await axiosInstance.post('/populate/read/attendances', {
         filter: {
           employee: user.id,
-          date: {
-            $gte: `${todayStr}T00:00:00.000Z`,
-            $lte: `${todayStr}T23:59:59.999Z`
-          }
-        }
+          date: todayStr,
+        },
+        limit: 1,
       });
-      const recs = res?.data || [];
+      const recs = (res?.data?.data || []).map(normalizeAttendance);
       setTodayRec(recs.length > 0 ? recs[0] : null);
     } catch (e) {
       console.error(e);
     }
-  }, [user?.id, read]);
+  }, [user?.id]);
 
-  /* Fetch range records for personal calendar */
+  /* Fetch range records for personal calendar (and derive todayRec when today is in range) */
   const fetchAll = useCallback(async () => {
     if (!user?.id) return;
     try {
       const days = activeDaysList;
       const startLocalDate = getLocalDateString(days[0]);
       const endLocalDate = getLocalDateString(days[days.length - 1]);
+      const todayStr = getLocalDateString();
 
-      const res = await read('attendances', {
+      const res = await axiosInstance.post('/populate/read/attendances', {
         filter: {
           employee: user.id,
-          date: {
-            $gte: `${startLocalDate}T00:00:00.000Z`,
-            $lte: `${endLocalDate}T23:59:59.999Z`
-          },
+          date__gte: startLocalDate,
+          date__lte: endLocalDate,
         },
       });
-      setRecords(res?.data || []);
+      const list = (res?.data?.data || []).map(normalizeAttendance);
+      setRecords(list);
+
+      if (todayStr >= startLocalDate && todayStr <= endLocalDate) {
+        const match = list.find((r) => String(r.date || '').slice(0, 10) === todayStr) || null;
+        setTodayRec(match);
+      } else {
+        fetchTodayRecord();
+      }
     } catch (e) {
       console.error(e);
     } finally {
       setPageLoading(false);
     }
-  }, [user?.id, activeDaysList, read]);
+  }, [user?.id, activeDaysList, fetchTodayRecord]);
 
   /* Fetch Team Live Presence */
   const fetchTeamPresence = useCallback(async () => {
@@ -256,38 +313,32 @@ const AttendancePage = () => {
       const [attRes, empRes] = await Promise.all([
         axiosInstance.post('/populate/read/attendances', {
           filter: {
-            date: {
-              $gte: `${todayStr}T00:00:00.000Z`,
-              $lte: `${todayStr}T23:59:59.999Z`
-            }
+            date: todayStr,
           },
           populateFields: {
-            employee: 'basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage,professionalInfo.designation,professionalInfo.department'
+            employee: 'first_name,last_name,username,email'
           },
           limit: 500
         }),
         axiosInstance.post('/populate/read/employees', {
-          fields: 'basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage,professionalInfo.designation,professionalInfo.department',
-          populateFields: {
-            'professionalInfo.department': 'name',
-            'professionalInfo.designation': 'title'
-          },
-          filter: { 'professionalInfo.isActive': { $ne: false } },
+          populate: ['basicInfo', 'professionalInfo', 'department', 'designation'],
+          filter: { is_active: true },
           limit: 500
         })
       ]);
 
-      const attendances = attRes.data?.data || [];
+      const attendances = (attRes.data?.data || []).map(normalizeAttendance);
       const allEmployees = empRes.data?.data || [];
 
       const attMap = {};
       attendances.forEach(a => {
-        const empId = a.employee?._id || a.employee;
+        const empId = a.employeeId || a.employee?._id || a.employee?.id || a.employee;
         if (empId) attMap[String(empId)] = a;
       });
 
       const presenceList = allEmployees.map(emp => {
-        const att = attMap[String(emp._id)];
+        const empId = emp._id ?? emp.id;
+        const att = attMap[String(empId)];
         const hasIn = Boolean(att?.checkIn);
         const hasOut = Boolean(att?.checkOut);
         const isOnline = hasIn && !hasOut;
@@ -298,16 +349,23 @@ const AttendancePage = () => {
         else if (isOnline) status = 'Checked In';
         else if (hasIn && hasOut) status = 'Completed Shift';
 
+        const firstName = emp.basicInfo?.firstName || emp.firstName || emp.first_name || emp.username || emp.email?.split('@')[0] || 'Employee';
+        const lastName = emp.basicInfo?.lastName || emp.lastName || emp.last_name || '';
+        const profileImage = emp.basicInfo?.profileImage || emp.profileImage || emp.profile_image || null;
+
         return {
           _id: emp._id,
           employee: emp,
+          firstName,
+          lastName,
+          profileImage,
           attendance: att,
           status,
           checkIn: att?.checkIn,
           checkOut: att?.checkOut,
           workHours: att?.workHours,
-          department: emp.professionalInfo?.department?.name || emp.professionalInfo?.department || 'General',
-          designation: emp.professionalInfo?.designation?.title || emp.professionalInfo?.designation || 'Staff'
+          department: emp.department?.name || emp.professionalInfo?.department?.name || emp.professionalInfo?.department || 'General',
+          designation: emp.designation?.title || emp.designation?.name || emp.professionalInfo?.designation?.title || emp.professionalInfo?.designation || 'Staff'
         };
       });
 
@@ -319,77 +377,49 @@ const AttendancePage = () => {
     }
   }, [canViewTeam]);
 
-  /* Fetch Pending Approvals */
-  const fetchPendingApprovals = useCallback(async () => {
-    if (!canViewTeam) return;
-    try {
-      setApprovalsLoading(true);
-      const [leavesRes, regsRes] = await Promise.all([
-        axiosInstance.post('/populate/read/leaves', {
-          filter: { status: 'Pending' },
-          populateFields: {
-            employeeId: 'basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage,professionalInfo.designation'
-          },
-          limit: 100
-        }),
-        axiosInstance.post('/populate/read/regularizations', {
-          filter: { status: 'Pending' },
-          populateFields: {
-            employeeId: 'basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage,professionalInfo.designation'
-          },
-          limit: 100
-        })
-      ]);
-
-      const leaves = (leavesRes.data?.data || []).map(l => ({ ...l, requestType: 'Leave' }));
-      const regularizations = (regsRes.data?.data || []).map(r => ({ ...r, requestType: 'Regularization' }));
-      setPendingApprovals([...leaves, ...regularizations]);
-    } catch (e) {
-      console.error('Failed to fetch pending approvals', e);
-    } finally {
-      setApprovalsLoading(false);
-    }
-  }, [canViewTeam]);
-
   useEffect(() => {
     if (!user?.id || authLoading) return;
-    fetchTodayRecord();
     fetchAll();
-    if (canViewTeam) {
-      fetchTeamPresence();
-      fetchPendingApprovals();
-    }
-  }, [user?.id, authLoading, canViewTeam, fetchTodayRecord, fetchAll, fetchTeamPresence, fetchPendingApprovals]);
+  }, [user?.id, authLoading, fetchAll]);
+
+  useEffect(() => {
+    if (!user?.id || authLoading || !canViewTeam) return;
+    fetchTeamPresence();
+    fetchPendingApprovals();
+  }, [user?.id, authLoading, canViewTeam, fetchTeamPresence, fetchPendingApprovals]);
 
   /* Check in handler */
   const handleCheckIn = async () => {
     if (!user || actionBusy) return;
     setActionBusy(true);
     try {
-      const locRes = await getBrowserLocation();
-      if (locRes.status === 'DENIED') {
-        toast.error("Location permission is blocked. Please allow location access in your browser to check in.");
-        return;
+      const locRes = await getBrowserLocation().catch(() => ({ status: 'DENIED', location: null }));
+      const todayStr = getLocalDateString();
+      const checkInBody = buildCheckInPayload({
+        employee: user.id,
+        date: todayStr,
+        status: "Present",
+        locRes,
+      });
+      let existingId = todayRec?._id || todayRec?.id;
+
+      if (!existingId) {
+        const lookup = await axiosInstance.post('/populate/read/attendances', {
+          filter: { employee: user.id, date: todayStr },
+          limit: 1,
+        });
+        const found = lookup?.data?.data?.[0];
+        existingId = found?._id || found?.id || null;
       }
 
-      const loc = locRes.location || { latitude: 0, longitude: 0 };
-
-      if (todayRec?._id) {
-        await update('attendances', todayRec._id, {
-          checkIn: new Date().toISOString(),
-          location: loc,
+      if (existingId) {
+        await update('attendances', existingId, {
+          punchAction: checkInBody.punchAction,
+          status: checkInBody.status,
+          ...(checkInBody.location ? { location: checkInBody.location } : {}),
         }, "Checked in!");
       } else {
-        await create('attendances', {
-          employee: user.id,
-          employeeName: user.name,
-          date: getLocalDateString(),
-          checkIn: new Date().toISOString(),
-          status: "Present",
-          managerId: user.managerId,
-          workType: "fixed",
-          location: loc,
-        }, "Checked in!");
+        await create('attendances', checkInBody, "Checked in!");
       }
       await fetchTodayRecord();
       await fetchAll();
@@ -406,17 +436,12 @@ const AttendancePage = () => {
     if (!todayRec || actionBusy) return;
     setActionBusy(true);
     try {
-      const locRes = await getBrowserLocation();
-      if (locRes.status === 'DENIED') {
-        toast.error("Location permission is blocked. Please allow location access in your browser to check out.");
-        return;
-      }
+      const locRes = await getBrowserLocation().catch(() => ({ location: null }));
+      const loc = locRes?.location || {};
 
-      const loc = locRes.location || { latitude: 0, longitude: 0 };
-
-      await update('attendances', todayRec._id, {
-        checkOut: new Date().toISOString(),
-        location: loc,
+      await update('attendances', todayRec._id || todayRec.id, {
+        punchAction: "check_out",
+        ...(loc?.latitude != null ? { location: loc } : {}),
       }, "Checked out!");
       await fetchTodayRecord();
       await fetchAll();
@@ -430,23 +455,8 @@ const AttendancePage = () => {
 
   /* Handle Quick Approval / Rejection */
   const handleQuickApproval = async (reqItem, status, comment = "") => {
-    setApprovalActionBusy(true);
-    try {
-      const model = reqItem.requestType === "Leave" ? "leaves" : "regularizations";
-      await axiosInstance.put(`/populate/update/${model}/${reqItem._id}`, {
-        status: status === "Approved" ? "Approved" : "Rejected",
-        approverComment: comment || (status === "Approved" ? "Approved by reviewer" : "Rejected by reviewer"),
-        approvedAt: new Date().toISOString()
-      });
-      toast.success(`${reqItem.requestType} request ${status.toLowerCase()}`);
-      setSelectedApproval(null);
-      await fetchPendingApprovals();
-    } catch (e) {
-      console.error(e);
-      toast.error(e.response?.data?.message || `Failed to ${status.toLowerCase()} request`);
-    } finally {
-      setApprovalActionBusy(false);
-    }
+    const ok = await resolveApproval(reqItem, status, comment);
+    if (ok) setSelectedApproval(null);
   };
 
   /* Stats calculation for personal view */
@@ -461,18 +471,20 @@ const AttendancePage = () => {
         if (r.punches && r.punches.length > 0) {
           let totalMs = 0;
           r.punches.forEach(p => {
-            const start = new Date(p.checkIn);
-            const end = p.checkOut ? new Date(p.checkOut) : new Date();
-            totalMs += Math.max(0, end - start);
+            const start = parseAttTime(p.checkIn, r.date);
+            const end = p.checkOut ? parseAttTime(p.checkOut, r.date) : new Date();
+            if (start && end) totalMs += Math.max(0, end - start);
           });
           return acc + totalMs / 3_600_000;
         }
-        const end = r.checkOut ? new Date(r.checkOut) : new Date();
-        return acc + Math.max(0, (end - new Date(r.checkIn)) / 3_600_000);
+        const start = parseAttTime(r.checkIn, r.date);
+        const end = r.checkOut ? parseAttTime(r.checkOut, r.date) : new Date();
+        return acc + (start && end ? Math.max(0, (end - start) / 3_600_000) : 0);
       }
       if (typeof r.workHours === 'number') return acc + r.workHours;
-      const end = r.checkOut ? new Date(r.checkOut) : new Date(r.checkIn);
-      return acc + Math.max(0, (end - new Date(r.checkIn)) / 3_600_000);
+      const start = parseAttTime(r.checkIn, r.date);
+      const end = r.checkOut ? parseAttTime(r.checkOut, r.date) : start;
+      return acc + (start && end ? Math.max(0, (end - start) / 3_600_000) : 0);
     }, 0);
   }, [records]);
 
@@ -491,18 +503,20 @@ const AttendancePage = () => {
       if (r.punches && r.punches.length > 0) {
         let totalMs = 0;
         r.punches.forEach(p => {
-          const start = new Date(p.checkIn);
-          const end = p.checkOut ? new Date(p.checkOut) : new Date();
-          totalMs += Math.max(0, end - start);
+          const start = parseAttTime(p.checkIn, r.date);
+          const end = p.checkOut ? parseAttTime(p.checkOut, r.date) : new Date();
+          if (start && end) totalMs += Math.max(0, end - start);
         });
         return totalMs / 3_600_000;
       }
-      const end = r.checkOut ? new Date(r.checkOut) : new Date();
-      return Math.max(0, (end - new Date(r.checkIn)) / 3_600_000);
+      const start = parseAttTime(r.checkIn, r.date);
+      const end = r.checkOut ? parseAttTime(r.checkOut, r.date) : new Date();
+      return start && end ? Math.max(0, (end - start) / 3_600_000) : 0;
     }
     if (typeof r.workHours === 'number') return r.workHours;
-    const end = r.checkOut ? new Date(r.checkOut) : new Date(r.checkIn);
-    return Math.max(0, (end - new Date(r.checkIn)) / 3_600_000);
+    const start = parseAttTime(r.checkIn, r.date);
+    const end = r.checkOut ? parseAttTime(r.checkOut, r.date) : start;
+    return start && end ? Math.max(0, (end - start) / 3_600_000) : 0;
   };
 
   const dayStatus = (d) => {
@@ -561,7 +575,7 @@ const AttendancePage = () => {
   const filteredTeamPresence = useMemo(() => {
     return teamPresence.filter(p => {
       const matchesSearch = !teamSearch || 
-        `${p.employee?.basicInfo?.firstName || ""} ${p.employee?.basicInfo?.lastName || ""}`.toLowerCase().includes(teamSearch.toLowerCase()) ||
+        `${p.firstName || ""} ${p.lastName || ""}`.toLowerCase().includes(teamSearch.toLowerCase()) ||
         p.designation.toLowerCase().includes(teamSearch.toLowerCase());
       const matchesDept = deptFilter === "all" || p.department === deptFilter;
       return matchesSearch && matchesDept;
@@ -919,7 +933,8 @@ const AttendancePage = () => {
                     </div>
                   </div>
 
-                  {/* Day Key Metrics Grid */}
+                  {/* Day Key Metrics Grid (hidden when viewing Today to avoid repeating the Today & KPI cards) */}
+                  {shouldRenderDayMetricsGrid(isToday(d)) && (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div className="bg-surface-1 p-3 rounded-xl border border-hairline-soft">
                       <span className="text-[11px] font-semibold text-ink-subtle uppercase block mb-0.5">Clock In</span>
@@ -941,13 +956,14 @@ const AttendancePage = () => {
                     </div>
                     <div className="bg-surface-1 p-3 rounded-xl border border-hairline-soft flex items-center justify-between">
                       <div>
-                        <span className="text-[11px] font-semibold text-ink-subtle uppercase block mb-0.5">Target (8h)</span>
+                        <span className="text-[11px] font-semibold text-ink-subtle uppercase block mb-0.5">Target ({TARGET}h)</span>
                         <span className={`text-xs font-bold ${hrs >= TARGET ? "text-emerald-600" : "text-ink-muted"}`}>
                           {hrs >= TARGET ? "Goal Met ✓" : `${Math.round(((hrs || 0) / TARGET) * 100)}%`}
                         </span>
                       </div>
                     </div>
                   </div>
+                  )}
 
                   {/* Punch Sessions Stream */}
                   <div className="bg-surface-1 p-4 rounded-xl border border-hairline-soft space-y-3">
@@ -1134,15 +1150,15 @@ const AttendancePage = () => {
                 className="bg-surface rounded-xl border border-hairline p-4 flex items-start gap-3 shadow-xs hover:border-[var(--module-hr)] transition-all"
               >
                 <ProfileImage
-                  profileImage={member.employee?.basicInfo?.profileImage}
-                  firstName={member.employee?.basicInfo?.firstName}
-                  lastName={member.employee?.basicInfo?.lastName}
+                  profileImage={member.profileImage}
+                  firstName={member.firstName}
+                  lastName={member.lastName}
                   px={36}
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1">
                     <h3 className="text-[13px] font-semibold text-ink truncate">
-                      {member.employee?.basicInfo?.firstName} {member.employee?.basicInfo?.lastName}
+                      {member.firstName} {member.lastName}
                     </h3>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                       member.status === "Checked In" ? "bg-[var(--tracker-success-light)] text-[var(--tracker-success)]" :
@@ -1196,19 +1212,23 @@ const AttendancePage = () => {
             <div className="space-y-3">
               {pendingApprovals.map(reqItem => {
                 const emp = reqItem.employeeId;
-                const empName = emp?.basicInfo ? `${emp.basicInfo.firstName || ""} ${emp.basicInfo.lastName || ""}`.trim() : (reqItem.employeeName || "Employee");
+                const empName = (
+                  emp?.basicInfo
+                    ? `${emp.basicInfo.firstName || ""} ${emp.basicInfo.lastName || ""}`.trim()
+                    : `${emp?.first_name || ""} ${emp?.last_name || ""}`.trim()
+                ) || reqItem.employeeName || emp?.username || emp?.email || "Employee";
                 const isReg = reqItem.requestType === "Regularization";
 
                 return (
                   <div
-                    key={reqItem._id}
+                    key={reqItem._id || reqItem.id}
                     className="bg-surface rounded-xl border border-hairline p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs hover:border-[var(--module-hr)] transition-all"
                   >
                     <div className="flex items-start gap-3">
                       <ProfileImage
                         profileImage={emp?.basicInfo?.profileImage}
-                        firstName={emp?.basicInfo?.firstName}
-                        lastName={emp?.basicInfo?.lastName}
+                        firstName={emp?.basicInfo?.firstName || emp?.first_name || empName}
+                        lastName={emp?.basicInfo?.lastName || emp?.last_name}
                         px={36}
                       />
                       <div>
@@ -1217,9 +1237,27 @@ const AttendancePage = () => {
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isReg ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300" : "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"}`}>
                             {reqItem.requestType}
                           </span>
+                          {!isReg && reqItem.leaveName && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-subtle text-ink-muted border border-hairline">
+                              {reqItem.leaveName}
+                            </span>
+                          )}
+                          {!isReg && reqItem.totalDays != null && (
+                            <span className="text-[11px] font-medium text-ink-muted">
+                              {reqItem.totalDays} {reqItem.totalDays === 1 ? "day" : "days"}
+                            </span>
+                          )}
+                          {!isReg && reqItem.availableBalance != null && (
+                            <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                              Balance: {reqItem.availableBalance}d
+                            </span>
+                          )}
                         </div>
                         <p className="text-[11.5px] text-ink-subtle mt-0.5">
                           Date: <strong className="text-ink">{new Date(reqItem.requestDate || reqItem.startDate).toLocaleDateString()}</strong>
+                          {!isReg && reqItem.endDate && reqItem.endDate !== reqItem.startDate && (
+                            <> – <strong className="text-ink">{new Date(reqItem.endDate).toLocaleDateString()}</strong></>
+                          )}
                           {reqItem.reason && ` · Reason: "${reqItem.reason}"`}
                         </p>
                         {isReg && (
@@ -1262,6 +1300,7 @@ const AttendancePage = () => {
         <DayDetailsDrawer 
           date={detailDate}
           record={detailRecord}
+          targetHours={TARGET}
           currentUserId={user?.id}
           onClose={() => setDetailDate(null)}
           onRegularizationSubmitted={() => {
@@ -1277,7 +1316,8 @@ const AttendancePage = () => {
 /* ══════════════════════════════════════════════════════════════════
    SLIDE-OVER DRAWER WITH INLINE REGULARIZATION (Zero Popup Law)
    ══════════════════════════════════════════════════════════════════ */
-function DayDetailsDrawer({ date, record, currentUserId, onClose, onRegularizationSubmitted }) {
+function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, currentUserId, onClose, onRegularizationSubmitted }) {
+  const TARGET = targetHours;
   if (!date) return null;
   const isWeekendDay = isWeekend(date);
   const status = record ? record.status : isWeekendDay ? "Weekend" : "Absent";
@@ -1290,10 +1330,12 @@ function DayDetailsDrawer({ date, record, currentUserId, onClose, onRegularizati
   const [reason, setReason]           = useState("");
   const [isSubmittingReg, setIsSubmittingReg] = useState(false);
 
-  const hrs = record?.workHours != null 
-    ? record.workHours 
-    : record?.checkIn 
-      ? Math.max(0, (new Date(record.checkOut || new Date()) - new Date(record.checkIn)) / 3600000) 
+  const startDt = parseAttTime(record?.checkIn, record?.date || date);
+  const endDt = record?.checkOut ? parseAttTime(record.checkOut, record?.date || date) : new Date();
+  const hrs = record?.workHours != null && Number(record.workHours) > 0
+    ? Number(record.workHours)
+    : startDt && endDt
+      ? Math.max(0, (endDt - startDt) / 3600000)
       : 0;
 
   const handleCreateRegularization = async (e) => {

@@ -118,8 +118,8 @@ const Profile = () => {
         'professionalInfo.designation': 'title,description',
         'professionalInfo.department': 'name,head',
         'professionalInfo.role': 'name',
-        'professionalInfo.reportingManager': 'basicInfo.firstName,basicInfo.lastName,basicInfo.email',
-        'professionalInfo.teamLead': 'basicInfo.firstName,basicInfo.lastName,basicInfo.email'
+        'professionalInfo.reportingManager': 'id,first_name,last_name,username,email,profile_image,emp_id',
+        'professionalInfo.teamLead': 'id,first_name,last_name,username,email,profile_image,emp_id'
       };
 
       const userId = user.id || user._id || user.userId;
@@ -145,7 +145,7 @@ const Profile = () => {
           }
           if (user.name) {
             searchFilters.push({ 'authInfo.workEmail': user.name });
-            searchFilters.push({ 'basicInfo.firstName': user.name.split(' ')[0] });
+            searchFilters.push({ 'first_name__icontains': user.name.split(' ')[0] });
           }
           if (user.employeeId) {
             searchFilters.push({ _id: user.employeeId });

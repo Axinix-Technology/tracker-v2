@@ -1,4 +1,5 @@
 import logging
+import secrets
 from django.contrib.auth.hashers import make_password
 from django.db.models import Q
 from populate_core.registry import BaseService, register_service
@@ -14,7 +15,7 @@ logger = logging.getLogger(__name__)
 @register_service("user")
 class UserService(BaseService):
     def check_permission(self, context):
-        is_super = getattr(context.user, "is_superadmin", False)
+        is_super = getattr(context, "is_superadmin", False)
         if is_super:
             return True
 
@@ -44,7 +45,7 @@ class UserService(BaseService):
         return None
 
     def get_policy_scope(self, context):
-        is_super = getattr(context.user, "is_superadmin", False)
+        is_super = getattr(context, "is_superadmin", False)
         if is_super:
             return Q()
         return Q(is_deleted=False)
@@ -52,7 +53,7 @@ class UserService(BaseService):
     def get_forbidden_fields(self, context):
         # Never project or return passwords in responses
         forbidden = ["password"]
-        is_super = getattr(context.user, "is_superadmin", False)
+        is_super = getattr(context, "is_superadmin", False)
         if not is_super:
             # Prevent privilege escalation and tamper with system flags
             forbidden.extend([
@@ -68,7 +69,7 @@ class UserService(BaseService):
         return forbidden
 
     def before_create(self, context, data):
-        is_super = getattr(context.user, "is_superadmin", False)
+        is_super = getattr(context, "is_superadmin", False)
         if not is_super:
             raise AuthorizationError(
                 "Only superadmin users can create employee accounts.",
@@ -76,13 +77,26 @@ class UserService(BaseService):
                 status_code=403
             )
 
-        # 1. Password Hashing
+        # Enforce seat limit against active organization license
+        tenant_id = getattr(context, "tenant_id", None) or getattr(context.user, "tenant_id", None)
+        if tenant_id and tenant_id not in ("default", "admin"):
+            from control_plane.models import Tenant
+            from control_plane.licensing import LicenseEnforcement
+            tenant_obj = Tenant.objects.using("default").filter(tenant_id=tenant_id).first()
+            if tenant_obj:
+                LicenseEnforcement.validate_access(
+                    tenant=tenant_obj,
+                    action=context.action,
+                    model_name="user",
+                    seat_increment=1,
+                )
+
+        # 1. Password Hashing (never use a hardcoded static default password)
         raw_password = data.get("password")
         if raw_password:
             data["password"] = make_password(str(raw_password).strip())
         else:
-            # Default unusable/temporary password if omitted
-            data["password"] = make_password("Axinix@Temp123")
+            data["password"] = make_password(secrets.token_urlsafe(20))
 
         # 2. Defaults and Sanitization
         data["status"] = data.get("status", 1)
@@ -96,13 +110,34 @@ class UserService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
-        is_super = getattr(context.user, "is_superadmin", False)
+        is_super = getattr(context, "is_superadmin", False)
         if not is_super:
             raise AuthorizationError(
                 "Modifying user records requires administrative privileges.",
                 code="ADMIN_REQUIRED",
                 status_code=403
             )
+
+        # Enforce seat limit if re-activating an inactive/deleted user
+        was_inactive = (not instance.is_active) or instance.is_deleted or instance.status != 1
+        will_be_active = (
+            data.get("is_active", instance.is_active)
+            and not data.get("is_deleted", instance.is_deleted)
+            and data.get("status", instance.status) == 1
+        )
+        if was_inactive and will_be_active:
+            tenant_id = getattr(context, "tenant_id", None) or getattr(context.user, "tenant_id", None)
+            if tenant_id and tenant_id not in ("default", "admin"):
+                from control_plane.models import Tenant
+                from control_plane.licensing import LicenseEnforcement
+                tenant_obj = Tenant.objects.using("default").filter(tenant_id=tenant_id).first()
+                if tenant_obj:
+                    LicenseEnforcement.validate_access(
+                        tenant=tenant_obj,
+                        action=context.action,
+                        model_name="user",
+                        seat_increment=1,
+                    )
 
         # Handle password update
         if "password" in data:

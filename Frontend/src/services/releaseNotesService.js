@@ -7,51 +7,82 @@
 import axiosInstance from '../api/axiosInstance';
 
 const STORAGE_KEY_PREFIX = 'tracker_seen_release_';
+const SESSION_CACHE_KEY = 'tracker_release_notes_cache_v1';
+const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
-let cachedReleases = [];
+let cachedReleases = null;
+let inflightPromise = null;
 
 /**
  * Fetch all published release notes dynamically from the database via the Populate API.
+ * Cached in memory + sessionStorage for 30 minutes so page reloads don't re-fetch.
+ * @param {{ force?: boolean }} [options]
  * @returns {Promise<Array>}
  */
-export async function fetchReleaseNotes() {
-  try {
-    const res = await axiosInstance.post('/populate/read/release_notes', {
-      filter: { isPublished: true, metaStatus: { $ne: 'deleted' } },
-      sort: { releaseDate: -1, createdAt: -1 },
-      limit: 50,
-    }).catch(() => axiosInstance.get('/populate/read/release_notes', {
-      params: {
-        filter: JSON.stringify({ isPublished: true, metaStatus: { $ne: 'deleted' } }),
-        sort: JSON.stringify({ releaseDate: -1, createdAt: -1 }),
-        limit: 50,
-      },
-    }));
-
-    const dbList = res?.data?.data;
-    if (Array.isArray(dbList) && dbList.length > 0) {
-      cachedReleases = dbList.map((item) => ({
-        _id: item._id,
-        version: item.version,
-        releaseDate: item.releaseDate ? item.releaseDate.split('T')[0] : '',
-        title: item.title,
-        tagline: item.tagline || '',
-        type: item.type || 'Platform Update',
-        isLatest: Boolean(item.isLatest),
-        categories: {
-          features: item.categories?.features || [],
-          improvements: item.categories?.improvements || [],
-          security: item.categories?.security || [],
-          fixes: item.categories?.fixes || [],
-        },
-      }));
+export async function fetchReleaseNotes({ force = false } = {}) {
+  if (!force) {
+    if (Array.isArray(cachedReleases)) {
       return cachedReleases;
     }
-  } catch (err) {
-    console.debug('[releaseNotesService] Error fetching release notes from Populate API:', err.message);
+    try {
+      const raw = sessionStorage.getItem(SESSION_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.data) && Date.now() - (parsed.ts || 0) < CACHE_TTL_MS) {
+          cachedReleases = parsed.data;
+          return cachedReleases;
+        }
+      }
+    } catch (_) {
+      // Ignore malformed cache
+    }
   }
 
-  return cachedReleases || [];
+  if (inflightPromise && !force) {
+    return inflightPromise;
+  }
+
+  inflightPromise = (async () => {
+    try {
+      const res = await axiosInstance.post('/populate/read/release_notes', {
+        filter: { is_published: true, meta_status: { $ne: 'deleted' } },
+        sort: { release_date: -1, created_at: -1 },
+        limit: 50,
+      });
+
+      const dbList = res?.data?.data;
+      const normalized = Array.isArray(dbList)
+        ? dbList.map((item) => ({
+            _id: item._id,
+            version: item.version,
+            releaseDate: item.releaseDate ? item.releaseDate.split('T')[0] : '',
+            title: item.title,
+            tagline: item.tagline || '',
+            type: item.type || 'Platform Update',
+            isLatest: Boolean(item.isLatest),
+            categories: {
+              features: item.categories?.features || [],
+              improvements: item.categories?.improvements || [],
+              security: item.categories?.security || [],
+              fixes: item.categories?.fixes || [],
+            },
+          }))
+        : [];
+
+      cachedReleases = normalized;
+      try {
+        sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: normalized }));
+      } catch (_) {}
+      return normalized;
+    } catch (err) {
+      console.debug('[releaseNotesService] Error fetching release notes from Populate API:', err.message);
+      return cachedReleases || [];
+    } finally {
+      inflightPromise = null;
+    }
+  })();
+
+  return inflightPromise;
 }
 
 export function getCachedReleases() {

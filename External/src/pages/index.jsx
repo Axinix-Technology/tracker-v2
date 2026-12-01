@@ -2,7 +2,6 @@ import React from 'react';
 import { HeroBanner } from '../components/HeroBanner';
 import { AlternatingFeatureShowcase } from '../components/features';
 import { ComparisonSection } from '../components/ComparisonSection';
-import { RoiCalculator } from '../components/RoiCalculator';
 import { ContentSection } from '../components/ContentSection';
 import { WhyChooseUsGrid } from '../components/WhyChooseUsGrid';
 import { TestimonialSlider } from '../components/TestimonialSlider';
@@ -21,11 +20,6 @@ export default function HomePage() {
       {/* 5. Interactive Before vs. After Operational Switcher */}
       <ScrollReveal direction="pop">
         <ComparisonSection />
-      </ScrollReveal>
-
-      {/* 6. Live Interactive Business Savings & ROI Calculator */}
-      <ScrollReveal direction="pop">
-        <RoiCalculator />
       </ScrollReveal>
 
       {/* 7. Why Choose AXINIX: 4 Core Pillars */}

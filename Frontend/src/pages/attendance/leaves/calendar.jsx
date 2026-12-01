@@ -63,44 +63,60 @@ const LeaveCalendar = () => {
     const fetchData = async () => {
       setLoading(true);
       try {
-        const startDate = `${year}-${String(month + 1).padStart(2, "0")}-01T00:00:00.000Z`;
-        const endDate = `${year}-${String(month + 1).padStart(2, "0")}-${String(daysCount).padStart(2, "0")}T23:59:59.999Z`;
+        const startDate = `${year}-${String(month + 1).padStart(2, "0")}-01`;
+        const endDate = `${year}-${String(month + 1).padStart(2, "0")}-${String(daysCount).padStart(2, "0")}`;
 
         const [leaveRes, holidayRes, typeRes, empRes] = await Promise.all([
-          read("leaves", {
+          axiosInstance.post("/populate/read/leaves", {
             filter: {
-              $or: [
-                { startDate: { $gte: startDate, $lte: endDate } },
-                { endDate: { $gte: startDate, $lte: endDate } },
-                { startDate: { $lte: startDate }, endDate: { $gte: endDate } }
-              ],
-              status: { $in: ["Approved", "Pending"] }
+              startDate__lte: endDate,
+              endDate__gte: startDate,
+              status__in: ["Approved", "Pending"]
             },
-            populateFields: { employee: "basicInfo.firstName,basicInfo.lastName", leaveType: "name" },
+            populate: ["employeeId", "leaveTypeId"],
             limit: 5000,
-          }),
-          read("holidays", {
-            filter: { date: { $gte: startDate, $lte: endDate } },
+          }).then(r => r.data),
+          axiosInstance.post("/populate/read/holidays", {
+            filter: { date__gte: startDate, date__lte: endDate },
             limit: 100,
-          }),
-          read("leave_types", { limit: 50 }),
-          read("employees", {
-            fields: "basicInfo.firstName,basicInfo.lastName,professionalInfo.department",
-            populateFields: { "professionalInfo.department": "name" },
+          }).then(r => r.data),
+          axiosInstance.post("/populate/read/leave_types", { limit: 50 }).then(r => r.data),
+          axiosInstance.post("/populate/read/employees", {
+            populate: ["basicInfo", "professionalInfo", "department"],
             limit: 500,
-            filter: { "professionalInfo.isActive": { $ne: false } }
-          })
+            filter: { is_active: true }
+          }).then(r => r.data)
         ]);
 
-        setLeaves(leaveRes?.data || []);
-        setHolidays(holidayRes?.data || []);
-        setleave_types(typeRes?.data || []);
-        setEmployees(empRes?.data || []);
+        const normalizedLeaves = (leaveRes?.data || []).map((l) => ({
+          ...l,
+          _id: l._id ?? l.id,
+          employee: l.employeeId || l.employee || l.employeeId_id,
+          leaveType: l.leaveTypeId || l.leaveType || l.leaveTypeId_id,
+        }));
+        const normalizedEmps = (empRes?.data || []).map((emp) => ({
+          ...emp,
+          _id: emp._id ?? emp.id,
+          basicInfo: {
+            ...(emp.basicInfo || {}),
+            firstName: emp.basicInfo?.firstName || emp.firstName || emp.first_name || emp.username || emp.email?.split("@")[0] || "Employee",
+            lastName: emp.basicInfo?.lastName || emp.lastName || emp.last_name || "",
+          },
+          professionalInfo: {
+            ...(emp.professionalInfo || {}),
+            department: emp.department || emp.professionalInfo?.department || null,
+          },
+        }));
+
+        setLeaves(normalizedLeaves);
+        setHolidays((holidayRes?.data || []).map((h) => ({ ...h, _id: h._id ?? h.id })));
+        setleave_types((typeRes?.data || []).map((t) => ({ ...t, _id: t._id ?? t.id })));
+        setEmployees(normalizedEmps);
       } catch (e) { console.error(e); }
       finally { setLoading(false); }
     };
     fetchData();
-  }, [month, year, read, daysCount]);
+  }, [month, year, daysCount]);
 
   // Fetch leave balance ledger for current user
   const fetchLedger = async () => {

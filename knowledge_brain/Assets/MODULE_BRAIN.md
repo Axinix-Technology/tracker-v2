@@ -94,3 +94,12 @@ All requests route through `/api/populate/:action/:model/`:
 | **Send for Repair** | POST | `/api/populate/create/asset_repair/` | `{"asset": 1, "vendor_name": "Dell Center", "repair_description": "Keyboard fix"}` |
 | **Report Incident** | POST | `/api/populate/create/asset_incident/` | `{"asset": 1, "incident_type": "Damage", "description": "Liquid spill"}` |
 | **Query Stock Ledger**| POST| `/api/populate/read/asset_stock_ledger/` | `{"filter": {"asset": 1}}` (Read-only) |
+
+---
+
+## Frontend Dedicated URL Routes
+- `pages/assets/vendors/{index.jsx, form.jsx}`: Vendor directory and dirty-patch create/edit form (`/assets/vendors`, `/assets/vendors/form`).
+- `pages/assets/invoices/{index.jsx, form.jsx}`: Asset vendor invoice list and create page (`/assets/invoices`, `/assets/invoices/form`).
+- `pages/assets/grn/{index.jsx, form.jsx, [id].jsx}`: GRN/PO list, purchase order creation form (`/assets/grn/form`), and print view page (`/assets/grn/:id`).
+- `pages/assets/register/{index.jsx, form.jsx}`: Asset register grid and dedicated asset creation page (`/assets/register`, `/assets/register/form`).
+

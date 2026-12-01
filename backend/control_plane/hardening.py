@@ -1,0 +1,175 @@
+import hashlib
+import json
+import os
+import re
+from typing import Any
+
+from django.conf import settings
+from django.core.cache import cache
+from django.http import JsonResponse
+from django.utils.deprecation import MiddlewareMixin
+
+from populate_core.registry.model_registry import ModelRegistry
+
+_POPULATE_READ_ONE_RE = re.compile(r"^/(?:api/)?populate/read/([^/]+)/([^/]+)/?$")
+_POPULATE_UPDATE_ONE_RE = re.compile(r"^/(?:api/)?populate/update/([^/]+)/([^/]+)/?$")
+_IDEMPOTENT_PATHS_RE = re.compile(r"^/(?:api/)?(?:populate/bulk[-_]create/[^/]+|platform/licenses/activate)/?$")
+
+_DISALLOWED_UPLOAD_EXTENSIONS = frozenset({
+    ".exe", ".dll", ".bat", ".cmd", ".sh", ".ps1", ".vbs", ".js", ".mjs",
+    ".php", ".py", ".rb", ".pl", ".cgi", ".jar", ".msi", ".scr",
+})
+
+
+def compute_etag_for_instance(model_name: str, instance: Any) -> str:
+    updated = getattr(instance, "updated_at", None)
+    if updated is not None:
+        raw = f"{model_name}:{instance.pk}:{updated.isoformat().replace('Z', '+00:00')}"
+    else:
+        raw = f"{model_name}:{instance.pk}:{getattr(instance, 'status', '')}:{getattr(instance, 'lifecycle_status', '')}"
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:20]
+    return f'W/"{digest}"'
+
+
+def _compute_etag_from_payload(model_name: str, obj_id: str, item: dict[str, Any]) -> str:
+    updated = item.get("updated_at") or item.get("updatedAt") or ""
+    if updated:
+        raw = f"{model_name}:{obj_id}:{str(updated).replace('Z', '+00:00')}"
+    else:
+        raw = f"{model_name}:{obj_id}:{item.get('status', '')}:{item.get('lifecycle_status', '')}"
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:20]
+    return f'W/"{digest}"'
+
+
+class ApiHardeningMiddleware(MiddlewareMixin):
+    """
+    Production API hardening middleware:
+    1. Upload type/size guard on multipart uploads (rejects executable scripts/binaries).
+    2. ETag emission on single-record Populate GETs and If-Match (412) / expected_version (409)
+       optimistic concurrency enforcement on single-record Populate updates.
+    3. Idempotency-Key caching for POST bulk-create and license activation endpoints.
+    """
+
+    def process_request(self, request):
+        path = request.path or ""
+        method = (request.method or "").upper()
+
+        # 1. Multipart upload validation (extension + max size)
+        if request.FILES:
+            max_bytes = getattr(settings, "FILE_UPLOAD_MAX_MEMORY_SIZE", 10 * 1024 * 1024)
+            for _field, uploaded in request.FILES.items():
+                ext = os.path.splitext(getattr(uploaded, "name", "") or "")[1].lower()
+                if ext in _DISALLOWED_UPLOAD_EXTENSIONS:
+                    return JsonResponse(
+                        {
+                            "success": False,
+                            "error": {
+                                "code": "INVALID_UPLOAD_TYPE",
+                                "message": f"File extension '{ext}' is not permitted.",
+                            },
+                        },
+                        status=400,
+                    )
+                if getattr(uploaded, "size", 0) > max_bytes:
+                    return JsonResponse(
+                        {
+                            "success": False,
+                            "error": {
+                                "code": "UPLOAD_TOO_LARGE",
+                                "message": "Uploaded file exceeds maximum allowed size.",
+                            },
+                        },
+                        status=413,
+                    )
+
+        # 2. Idempotency-Key replay check for bulk-create and license activation
+        if method == "POST" and _IDEMPOTENT_PATHS_RE.match(path):
+            idemp_key = (request.META.get("HTTP_IDEMPOTENCY_KEY") or "").strip()
+            if idemp_key:
+                auth_hint = hashlib.sha256((request.META.get("HTTP_AUTHORIZATION") or "anon").encode("utf-8")).hexdigest()[:16]
+                cache_key = f"idemp:{auth_hint}:{path}:{idemp_key}"
+                cached = cache.get(cache_key)
+                if cached is not None:
+                    resp = JsonResponse(cached["body"], status=cached["status"])
+                    resp["X-Idempotent-Replayed"] = "true"
+                    return resp
+                request._idempotency_cache_key = cache_key
+
+        # 3. Optimistic concurrency check (If-Match -> 412, expected_updated_at -> 409)
+        if method in ("PATCH", "PUT", "POST"):
+            m = _POPULATE_UPDATE_ONE_RE.match(path)
+            if m:
+                model_name, obj_id = m.group(1), m.group(2)
+                if_match = (request.META.get("HTTP_IF_MATCH") or "").strip()
+                expected_updated = None
+                if not if_match and request.content_type and "json" in request.content_type:
+                    try:
+                        body_json = json.loads(request.body.decode("utf-8") or "{}")
+                        if isinstance(body_json, dict):
+                            expected_updated = body_json.get("expected_updated_at")
+                    except Exception:
+                        pass
+
+                if (if_match and if_match != "*") or expected_updated:
+                    meta = ModelRegistry.get(model_name)
+                    model_cls = getattr(meta, "model_class", None) if meta else None
+                    if model_cls is not None:
+                        instance = model_cls.objects.filter(pk=obj_id).first()
+                        if instance is not None:
+                            current_etag = compute_etag_for_instance(model_name, instance)
+                            if if_match and if_match != "*" and if_match != current_etag:
+                                return JsonResponse(
+                                    {
+                                        "success": False,
+                                        "error": {
+                                            "code": "PRECONDITION_FAILED",
+                                            "message": "Resource ETag mismatch (concurrent modification detected).",
+                                            "current_etag": current_etag,
+                                        },
+                                    },
+                                    status=412,
+                                )
+                            if expected_updated:
+                                actual_updated = getattr(instance, "updated_at", None)
+                                actual_iso = actual_updated.isoformat() if actual_updated else ""
+                                if str(expected_updated) != actual_iso:
+                                    return JsonResponse(
+                                        {
+                                            "success": False,
+                                            "error": {
+                                                "code": "CONFLICT",
+                                                "message": "Resource version conflict (updated_at mismatch).",
+                                                "current_updated_at": actual_iso,
+                                            },
+                                        },
+                                        status=409,
+                                    )
+        return None
+
+    def process_response(self, request, response):
+        path = request.path or ""
+        method = (request.method or "").upper()
+
+        # Emit ETag on single-record Populate GET
+        if method == "GET" and response.status_code == 200:
+            m = _POPULATE_READ_ONE_RE.match(path)
+            if m and hasattr(response, "content"):
+                try:
+                    payload = json.loads(response.content.decode("utf-8"))
+                    data = payload.get("data")
+                    if isinstance(data, dict) and data.get("id") is not None:
+                        response["ETag"] = _compute_etag_from_payload(m.group(1), m.group(2), data)
+                except Exception:
+                    pass
+
+        # Cache successful Idempotency-Key responses
+        cache_key = getattr(request, "_idempotency_cache_key", None)
+        if cache_key and 200 <= response.status_code < 300 and hasattr(response, "content"):
+            try:
+                body = json.loads(response.content.decode("utf-8"))
+                cache.set(cache_key, {"status": response.status_code, "body": body}, timeout=86400)
+                response["X-Idempotent-Replayed"] = "false"
+            except Exception:
+                pass
+
+        return response

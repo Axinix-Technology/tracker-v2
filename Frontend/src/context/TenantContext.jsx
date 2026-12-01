@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { useAuth } from "./authProvider";
 
-const TenantContext = createContext();
+export const TenantContext = createContext();
 
 export const TenantProvider = ({ children }) => {
   const { user } = useAuth();

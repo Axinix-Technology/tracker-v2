@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Sparkles, Save, Edit, Layers, Compass, CheckCircle2 } from 'lucide-react';
 import { apiClient } from '../../../api/client';
 import { useToast } from '../../../context/ToastContext';
+import { Input } from '../../ui/Input';
+import { Textarea } from '../../ui/Textarea';
 
 export function AdminHeroBannersTab() {
   const [loading, setLoading] = useState(true);
@@ -107,71 +109,67 @@ export function AdminHeroBannersTab() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Eyebrow Badge Text</label>
-            <input
-              type="text"
-              value={hero.badge || ''}
-              onChange={(e) => handleFieldChange('home_hero', 'badge', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
+          <Input
+            label="Eyebrow Badge Text"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            type="text"
+            value={hero.badge || ''}
+            onChange={(e) => handleFieldChange('home_hero', 'badge', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
 
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Gradient Highlight Text</label>
-            <input
-              type="text"
-              value={hero.content?.highlight || ''}
-              onChange={(e) => handleNestedChange('home_hero', 'highlight', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
+          <Input
+            label="Gradient Highlight Text"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            type="text"
+            value={hero.content?.highlight || ''}
+            onChange={(e) => handleNestedChange('home_hero', 'highlight', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
 
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-300 mb-1">Main Headline</label>
-            <input
-              type="text"
-              value={hero.title || ''}
-              onChange={(e) => handleFieldChange('home_hero', 'title', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold font-medium"
-            />
-          </div>
+          <Input
+            containerClassName="sm:col-span-2"
+            label="Main Headline"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            type="text"
+            value={hero.title || ''}
+            onChange={(e) => handleFieldChange('home_hero', 'title', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white font-medium focus:ring-0"
+          />
 
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-300 mb-1">Subtitle / Descriptive Paragraph</label>
-            <textarea
-              rows={3}
-              value={hero.subtitle || ''}
-              onChange={(e) => handleFieldChange('home_hero', 'subtitle', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
+          <Textarea
+            containerClassName="sm:col-span-2"
+            label="Subtitle / Descriptive Paragraph"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            rows={3}
+            value={hero.subtitle || ''}
+            onChange={(e) => handleFieldChange('home_hero', 'subtitle', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
 
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Primary CTA Button Label</label>
-            <input
-              type="text"
-              value={hero.content?.primaryAction?.label || ''}
-              onChange={(e) => {
-                const prev = hero.content?.primaryAction || {};
-                handleNestedChange('home_hero', 'primaryAction', { ...prev, label: e.target.value });
-              }}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
+          <Input
+            label="Primary CTA Button Label"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            type="text"
+            value={hero.content?.primaryAction?.label || ''}
+            onChange={(e) => {
+              const prev = hero.content?.primaryAction || {};
+              handleNestedChange('home_hero', 'primaryAction', { ...prev, label: e.target.value });
+            }}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
 
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Secondary CTA Button Label</label>
-            <input
-              type="text"
-              value={hero.content?.secondaryAction?.label || ''}
-              onChange={(e) => {
-                const prev = hero.content?.secondaryAction || {};
-                handleNestedChange('home_hero', 'secondaryAction', { ...prev, label: e.target.value });
-              }}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
+          <Input
+            label="Secondary CTA Button Label"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            type="text"
+            value={hero.content?.secondaryAction?.label || ''}
+            onChange={(e) => {
+              const prev = hero.content?.secondaryAction || {};
+              handleNestedChange('home_hero', 'secondaryAction', { ...prev, label: e.target.value });
+            }}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
         </div>
       </div>
 
@@ -198,51 +196,49 @@ export function AdminHeroBannersTab() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-300 mb-1">Banner Headline</label>
-            <input
-              type="text"
-              value={cta.title || ''}
-              onChange={(e) => handleFieldChange('home_cta', 'title', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
+          <Input
+            containerClassName="sm:col-span-2"
+            label="Banner Headline"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            type="text"
+            value={cta.title || ''}
+            onChange={(e) => handleFieldChange('home_cta', 'title', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
 
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-300 mb-1">Banner Description</label>
-            <textarea
-              rows={2}
-              value={cta.subtitle || ''}
-              onChange={(e) => handleFieldChange('home_cta', 'subtitle', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
+          <Textarea
+            containerClassName="sm:col-span-2"
+            label="Banner Description"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            rows={2}
+            value={cta.subtitle || ''}
+            onChange={(e) => handleFieldChange('home_cta', 'subtitle', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
 
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Button 1 Label</label>
-            <input
-              type="text"
-              value={cta.content?.primaryAction?.label || ''}
-              onChange={(e) => {
-                const prev = cta.content?.primaryAction || {};
-                handleNestedChange('home_cta', 'primaryAction', { ...prev, label: e.target.value });
-              }}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
+          <Input
+            label="Button 1 Label"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            type="text"
+            value={cta.content?.primaryAction?.label || ''}
+            onChange={(e) => {
+              const prev = cta.content?.primaryAction || {};
+              handleNestedChange('home_cta', 'primaryAction', { ...prev, label: e.target.value });
+            }}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
 
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Button 2 Label</label>
-            <input
-              type="text"
-              value={cta.content?.secondaryAction?.label || ''}
-              onChange={(e) => {
-                const prev = cta.content?.secondaryAction || {};
-                handleNestedChange('home_cta', 'secondaryAction', { ...prev, label: e.target.value });
-              }}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
+          <Input
+            label="Button 2 Label"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            type="text"
+            value={cta.content?.secondaryAction?.label || ''}
+            onChange={(e) => {
+              const prev = cta.content?.secondaryAction || {};
+              handleNestedChange('home_cta', 'secondaryAction', { ...prev, label: e.target.value });
+            }}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
         </div>
       </div>
 
@@ -264,35 +260,33 @@ export function AdminHeroBannersTab() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-300 mb-1">Copyright Line</label>
-            <input
-              type="text"
-              value={footer.content?.copyright || ''}
-              onChange={(e) => handleNestedChange('footer_meta', 'copyright', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
+          <Input
+            containerClassName="sm:col-span-2"
+            label="Copyright Line"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            type="text"
+            value={footer.content?.copyright || ''}
+            onChange={(e) => handleNestedChange('footer_meta', 'copyright', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
 
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Support Hotline</label>
-            <input
-              type="text"
-              value={footer.content?.supportHotline || ''}
-              onChange={(e) => handleNestedChange('footer_meta', 'supportHotline', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
+          <Input
+            label="Support Hotline"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            type="text"
+            value={footer.content?.supportHotline || ''}
+            onChange={(e) => handleNestedChange('footer_meta', 'supportHotline', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
 
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Office Hours</label>
-            <input
-              type="text"
-              value={footer.content?.officeHours || ''}
-              onChange={(e) => handleNestedChange('footer_meta', 'officeHours', e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-gold"
-            />
-          </div>
+          <Input
+            label="Office Hours"
+            labelClassName="normal-case tracking-normal text-slate-300"
+            type="text"
+            value={footer.content?.officeHours || ''}
+            onChange={(e) => handleNestedChange('footer_meta', 'officeHours', e.target.value)}
+            className="px-3 py-1.5 text-xs bg-slate-950 border-slate-800 rounded-lg text-white focus:ring-0"
+          />
         </div>
       </div>
     </div>

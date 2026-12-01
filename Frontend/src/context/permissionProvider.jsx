@@ -1,6 +1,12 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "./authProvider";
 import axiosInstance from "../api/axiosInstance";
+import {
+  getNavCacheScope,
+  getCachedSidebar,
+  setCachedSidebar,
+  clearCachedSidebar,
+} from "../utils/navigationCache";
 
 /** Parses a raw context response object into the shape used by provider state */
 const parseContext = (ctx) => {
@@ -15,6 +21,8 @@ const parseContext = (ctx) => {
     role: ctx.user?.role || null,
     userProfile: ctx.user || null,
     isSuperAdmin: ctx.user?.role?.isSuperAdmin || false,
+    license: ctx.license || null,
+    enabledModules: ctx.enabled_modules || [],
     loading: false,
     error: null
   };
@@ -27,6 +35,8 @@ export const PermissionContext = createContext({
   uiCapabilities: [],
   role: null,
   isSuperAdmin: false,
+  license: null,
+  enabledModules: [],
   loading: true,
   error: null,
   can: () => false,
@@ -46,9 +56,23 @@ export const PermissionProvider = ({ children }) => {
       if (cached) {
         const parsedCtx = JSON.parse(cached);
         const parsed = parseContext(parsedCtx);
-        if (parsed) {
+        if (parsed && parsed.navigation && parsed.navigation.length > 0) {
           return { ...parsed, loading: false };
         }
+      }
+      const swrNav = getCachedSidebar(getNavCacheScope(user));
+      if (swrNav && swrNav.length > 0) {
+        return {
+          permissions: {},
+          navigation: swrNav,
+          capabilities: [],
+          uiCapabilities: [],
+          role: user?.role || null,
+          userProfile: user || null,
+          isSuperAdmin: Boolean(user?.isSuperAdmin || user?.is_superadmin || user?.role?.isSuperAdmin),
+          loading: false,
+          error: null
+        };
       }
     } catch (_) {}
 
@@ -84,7 +108,8 @@ export const PermissionProvider = ({ children }) => {
     }
 
     try {
-      const res = await axiosInstance.get("/auth/me/context");
+      const isPlatformUser = user?.plane === "platform" || user?.userType === "platform_admin";
+      const res = await axiosInstance.get(isPlatformUser ? "/platform/auth/me/context" : "/auth/me/context");
       const ctx = res.data?.data;
 
       const parsed = parseContext(ctx);
@@ -93,6 +118,7 @@ export const PermissionProvider = ({ children }) => {
         setState(parsed);
         try {
           sessionStorage.setItem("cached_user_context", JSON.stringify(ctx));
+          setCachedSidebar(getNavCacheScope(ctx.user || user), parsed.navigation || []);
         } catch (_) {}
       }
     } catch (err) {
@@ -116,6 +142,7 @@ export const PermissionProvider = ({ children }) => {
       // User logged out — clear everything
       try {
         sessionStorage.removeItem("cached_user_context");
+        clearCachedSidebar();
       } catch (_) {}
       setState({
         permissions: {},

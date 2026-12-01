@@ -1,6 +1,8 @@
 import { useState, useCallback } from 'react';
 import axiosInstance from '../api/axiosInstance';
 import toast from 'react-hot-toast';
+import { getUserFriendlyError } from '../utils/formatters';
+import { markApiErrorToast } from '../utils/toastGuard';
 
 export const useGenericAPI = () => {
   const [loading, setLoading] = useState(false);
@@ -22,9 +24,10 @@ export const useGenericAPI = () => {
         throw new Error(response.data.message || 'Operation failed');
       }
     } catch (err) {
-      const message = err.response?.data?.message || err.response?.data?.traceId || err.message || errorMessage || 'Operation failed';
+      const message = getUserFriendlyError(err, errorMessage || 'Operation failed');
       setError(message);
-      toast.error(message);
+      toast.error(message, { id: `api-err:${message}` });
+      markApiErrorToast();
       throw err;
     } finally {
       setLoading(false);

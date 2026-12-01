@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { Mail, Send } from 'lucide-react';
 import AxiosInstance from '../../../api/axiosInstance';
 import SearchBar from '../../../components/Common/SearchBar';
+import { getUserFriendlyError } from '../../../utils/formatters';
 
 const AgentManagement = () => {
   const [agents, setAgents] = useState([]);
@@ -41,11 +43,11 @@ const AgentManagement = () => {
         sendInvite: true
       });
       if (response.data.success) {
-        alert('Invitation sent successfully!');
+        toast.success('Invitation sent successfully!');
         fetchAgents(); // Refresh to update invite status
       }
     } catch (error) {
-      alert('Failed to send invitation: ' + (error.response?.data?.message || error.message));
+      toast.error(getUserFriendlyError(error, 'Failed to send invitation'));
     } finally {
       setInviteLoading(prev => ({ ...prev, [agentId]: false }));
     }

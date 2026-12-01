@@ -29,7 +29,7 @@ const Repairs = () => {
         limit: 1000,
         populateFields: {
           assetId: "name,assetId,serialNumber,make,model",
-          createdBy: "basicInfo.firstName,basicInfo.lastName"
+          createdBy: "id,first_name,last_name,username,email,profile_image,emp_id"
         }
       });
       // Sort by creation date descending

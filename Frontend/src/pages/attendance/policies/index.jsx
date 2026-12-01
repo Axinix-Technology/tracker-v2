@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import axiosInstance from '../../../api/axiosInstance.js';
+import { getUserFriendlyError } from '../../../utils/formatters.js';
 import { usePermissions } from '../../../hooks/usePermissions.js';
 import AttendancePolicyEditor from '@components/Attendance/AttendancePolicyEditor.jsx';
 import AttendancePreviewModal from '@components/Attendance/AttendancePreviewModal.jsx';
@@ -45,9 +47,9 @@ export default function attendance_policiesPage() {
       setShowEditor(false);
       setEditingPolicy(null);
       fetchPolicies();
+      toast.success('Attendance policy saved');
     } catch (err) {
-      console.error('Failed to save policy:', err);
-      alert('Error saving policy: ' + (err.response?.data?.message || err.message));
+      toast.error(getUserFriendlyError(err, 'Failed to save attendance policy'));
     }
   };
 

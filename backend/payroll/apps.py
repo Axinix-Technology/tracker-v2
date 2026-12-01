@@ -5,3 +5,9 @@ class PayrollConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'payroll'
 
+    def ready(self):
+        try:
+            import payroll.services  # noqa: F401
+        except ImportError:
+            pass
+

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import axiosInstance from '@api/axiosInstance';
 import {
     CheckCircleIcon,
@@ -1549,9 +1550,9 @@ const RoleAccessPolicy = () => {
         try {
             await axiosInstance.post('/config/refresh-policy');
             await refreshPermissions();
-            alert('Policy Cache Refreshed!');
+            toast.success('Policy Cache Refreshed!');
         } catch {
-            alert('Refresh Failed');
+            toast.error('Refresh Failed');
         }
     };
 

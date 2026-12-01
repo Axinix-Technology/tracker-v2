@@ -15,6 +15,7 @@ class PlatformLoginView(APIView):
     Generates signed platform JWT containing plane='platform'.
     """
     permission_classes = [AllowAny]
+    throttle_scope = "auth_login"
 
     def post(self, request):
         username = request.data.get("username") or request.data.get("email")

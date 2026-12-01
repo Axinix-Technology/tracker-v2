@@ -1,16 +1,15 @@
 import { useState, useEffect, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import axiosInstance from "@api/axiosInstance";
 import PageLoader from "@components/Common/PageLoader";
 import StatCard from "@components/Common/StatCard";
-import FloatingCard from "@components/Common/FloatingCard";
 import TableGenerator from "@components/Common/TableGenerator";
 import {
   TrendingUp, Plus, Kanban, ListFilter, Search,
-  Calendar, CheckCircle2, XCircle, Clock,
-  ArrowRight, Award, RefreshCw, DollarSign, Filter
+  CheckCircle2, Clock, RefreshCw, DollarSign, Award
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { formatDisplayCurrency, getUserFriendlyError } from "@utils/formatters";
 
 const OPPORTUNITY_STAGES = ['New', 'Discovery', 'Proposal', 'Negotiation', 'Won', 'Lost'];
 
@@ -23,63 +22,32 @@ const STAGE_CONFIGS = {
   'Lost': { color: 'border-t-rose-500 bg-rose-50/20 text-rose-700 dark:text-rose-300', dot: 'bg-rose-500', defaultProb: 0 },
 };
 
-const fmtCurrency = (n) => {
-  if (!n && n !== 0) return "₹0";
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
-};
+const fmtCurrency = (n) => formatDisplayCurrency(n, "INR", 0);
 
 export default function OpportunitiesPage() {
+  const navigate = useNavigate();
   const [viewMode, setViewMode] = useState("kanban"); // kanban | table
   const [opportunities, setOpportunities] = useState([]);
-  const [clients, setClients] = useState([]);
-  const [employees, setEmployees] = useState([]);
-  const [quotations, setQuotations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [draggedOverStage, setDraggedOverStage] = useState(null);
 
-  // Form Modal State
-  const [modalOpen, setModalOpen] = useState(false);
-  const [selectedOpp, setSelectedOpp] = useState(null);
-  const [formData, setFormData] = useState({
-    name: "",
-    accountId: "",
-    stage: "New",
-    expectedValue: 0,
-    probability: 10,
-    expectedCloseDate: "",
-    ownerId: "",
-    quotationId: "",
-    notes: "",
-    lostReason: ""
-  });
-  const [saving, setSaving] = useState(false);
-
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [oppsRes, clientsRes, empsRes, quotesRes] = await Promise.all([
-        axiosInstance.post("/populate/read/opportunities", {
-          limit: 1000,
-          populate: [
-            { path: "accountId", select: "name email Status" },
-            { path: "ownerId", select: "basicInfo.firstName basicInfo.lastName email" },
-            { path: "quotationId", select: "quotationNumber grandTotal status" }
-          ],
-          sort: { createdAt: -1 }
-        }),
-        axiosInstance.post("/populate/read/clients", { limit: 1000, select: "name _id Status" }),
-        axiosInstance.post("/populate/read/employees", { limit: 1000, select: "basicInfo _id" }),
-        axiosInstance.post("/populate/read/quotations", { limit: 1000, select: "quotationNumber grandTotal clientId status" })
-      ]);
+      const oppsRes = await axiosInstance.post("/populate/read/opportunities", {
+        limit: 1000,
+        populate: [
+          { path: "accountId", select: "name email Status" },
+          { path: "ownerId", select: "id first_name last_name username email" },
+          { path: "quotationId", select: "quotationNumber grandTotal status" }
+        ],
+        sort: { createdAt: -1 }
+      });
 
       setOpportunities(oppsRes.data?.data || []);
-      setClients(clientsRes.data?.data || []);
-      setEmployees(empsRes.data?.data || []);
-      setQuotations(quotesRes.data?.data || []);
     } catch (err) {
-      console.error("Error fetching opportunities data:", err);
-      toast.error("Failed to load opportunities");
+      toast.error(getUserFriendlyError(err, "Failed to load opportunities"));
     } finally {
       setLoading(false);
     }
@@ -88,82 +56,6 @@ export default function OpportunitiesPage() {
   useEffect(() => {
     fetchData();
   }, []);
-
-  const openFormModal = (opp = null, defaultStage = "New") => {
-    setSelectedOpp(opp);
-    if (opp) {
-      setFormData({
-        name: opp.name || "",
-        accountId: opp.accountId?._id || opp.accountId || "",
-        stage: opp.stage || "New",
-        expectedValue: opp.expectedValue || 0,
-        probability: opp.probability ?? STAGE_CONFIGS[opp.stage]?.defaultProb ?? 10,
-        expectedCloseDate: opp.expectedCloseDate ? new Date(opp.expectedCloseDate).toISOString().split("T")[0] : "",
-        ownerId: opp.ownerId?._id || opp.ownerId || "",
-        quotationId: opp.quotationId?._id || opp.quotationId || "",
-        notes: opp.notes || "",
-        lostReason: opp.lostReason || ""
-      });
-    } else {
-      setFormData({
-        name: "",
-        accountId: "",
-        stage: defaultStage,
-        expectedValue: 0,
-        probability: STAGE_CONFIGS[defaultStage]?.defaultProb || 10,
-        expectedCloseDate: "",
-        ownerId: "",
-        quotationId: "",
-        notes: "",
-        lostReason: ""
-      });
-    }
-    setModalOpen(true);
-  };
-
-  const handleSaveOpportunity = async (e) => {
-    e.preventDefault();
-    if (!formData.name.trim()) {
-      toast.error("Please enter a deal/opportunity name");
-      return;
-    }
-    if (!formData.accountId) {
-      toast.error("Please select a client account");
-      return;
-    }
-
-    try {
-      setSaving(true);
-      const payload = {
-        name: formData.name.trim(),
-        accountId: formData.accountId,
-        stage: formData.stage,
-        expectedValue: Number(formData.expectedValue) || 0,
-        probability: Number(formData.probability) || 0,
-        expectedCloseDate: formData.expectedCloseDate ? new Date(formData.expectedCloseDate) : undefined,
-        ownerId: formData.ownerId || undefined,
-        quotationId: formData.quotationId || undefined,
-        notes: formData.notes,
-        lostReason: formData.stage === "Lost" ? formData.lostReason : undefined
-      };
-
-      if (selectedOpp?._id) {
-        await axiosInstance.put(`/populate/update/opportunities/${selectedOpp._id}`, payload);
-        toast.success("Opportunity updated successfully");
-      } else {
-        await axiosInstance.post("/populate/create/opportunities", payload);
-        toast.success("Opportunity created successfully");
-      }
-
-      setModalOpen(false);
-      setSelectedOpp(null);
-      fetchData();
-    } catch (err) {
-      toast.error(err.response?.data?.message || err.message || "Failed to save opportunity");
-    } finally {
-      setSaving(false);
-    }
-  };
 
   // Drag & Drop handlers
   const handleDragStart = (e, oppId) => {
@@ -184,7 +76,7 @@ export default function OpportunitiesPage() {
     const oppDoc = opportunities.find(o => o._id === oppId);
     if (oppDoc && oppDoc.stage !== targetStage) {
       if (targetStage === "Lost" && !oppDoc.lostReason) {
-        openFormModal(oppDoc, "Lost");
+        navigate(`/crm/opportunities/form?id=${oppId}&stage=Lost`);
         return;
       }
 
@@ -194,7 +86,7 @@ export default function OpportunitiesPage() {
         toast.success(`Deal moved to ${targetStage}`);
         fetchData();
       } catch (err) {
-        toast.error(err.response?.data?.message || "Failed to advance deal stage");
+        toast.error(getUserFriendlyError(err, "Failed to advance deal stage"));
       }
     }
   };
@@ -275,7 +167,7 @@ export default function OpportunitiesPage() {
           </div>
 
           <button
-            onClick={() => openFormModal()}
+            onClick={() => navigate("/crm/opportunities/form")}
             className="flex items-center gap-1.5 px-3 py-1.5 tracker-btn-brand text-[12px] font-semibold cursor-pointer"
           >
             <Plus className="h-4 w-4" /> New Opportunity
@@ -345,7 +237,7 @@ export default function OpportunitiesPage() {
                         key={opp._id}
                         draggable
                         onDragStart={(e) => handleDragStart(e, opp._id)}
-                        onClick={() => openFormModal(opp)}
+                        onClick={() => navigate(`/crm/opportunities/form?id=${opp._id}`)}
                         className="p-3 bg-surface-1 hover:bg-surface-2 border border-hairline-soft rounded-tracker-md shadow-xs cursor-grab active:cursor-grabbing transition group"
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -406,181 +298,14 @@ export default function OpportunitiesPage() {
                 </span>
               ),
               name: (row) => (
-                <span className="font-bold text-ink hover:text-brand cursor-pointer" onClick={() => openFormModal(row.oppData)}>
+                <span className="font-bold text-ink hover:text-brand cursor-pointer" onClick={() => navigate(`/crm/opportunities/form?id=${row._id}`)}>
                   {row.name}
                 </span>
               )
             }}
-            onEdit={(row) => openFormModal(row.oppData)}
+            onEdit={(row) => navigate(`/crm/opportunities/form?id=${row._id}`)}
           />
         </div>
-      )}
-
-      {/* ─── OPPORTUNITY CREATE / EDIT MODAL ─── */}
-      {modalOpen && (
-        <FloatingCard
-          title={selectedOpp ? `Edit Deal: ${selectedOpp.name}` : "Create New Opportunity"}
-          onClose={() => setModalOpen(false)}
-        >
-          <form onSubmit={handleSaveOpportunity} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2">
-                <label className="text-[11px] font-bold text-ink-subtle uppercase tracking-wider">Opportunity / Deal Name *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Enterprise Cloud ERP Migration"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="lmx-input mt-1"
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-bold text-ink-subtle uppercase tracking-wider">Client Account *</label>
-                <select
-                  required
-                  value={formData.accountId}
-                  onChange={(e) => setFormData({ ...formData, accountId: e.target.value })}
-                  className="lmx-input mt-1"
-                >
-                  <option value="">Select Customer Account...</option>
-                  {clients.map(c => (
-                    <option key={c._id} value={c._id}>{c.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-[11px] font-bold text-ink-subtle uppercase tracking-wider">Sales Owner</label>
-                <select
-                  value={formData.ownerId}
-                  onChange={(e) => setFormData({ ...formData, ownerId: e.target.value })}
-                  className="lmx-input mt-1"
-                >
-                  <option value="">Assign Sales Rep...</option>
-                  {employees.map(emp => (
-                    <option key={emp._id} value={emp._id}>
-                      {emp.basicInfo?.firstName} {emp.basicInfo?.lastName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-[11px] font-bold text-ink-subtle uppercase tracking-wider">Deal Stage</label>
-                <select
-                  value={formData.stage}
-                  onChange={(e) => {
-                    const stg = e.target.value;
-                    setFormData({
-                      ...formData,
-                      stage: stg,
-                      probability: STAGE_CONFIGS[stg]?.defaultProb ?? formData.probability
-                    });
-                  }}
-                  className="lmx-input mt-1"
-                >
-                  {OPPORTUNITY_STAGES.map(s => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-[11px] font-bold text-ink-subtle uppercase tracking-wider">Probability (%)</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={formData.probability}
-                  onChange={(e) => setFormData({ ...formData, probability: e.target.value })}
-                  className="lmx-input mt-1"
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-bold text-ink-subtle uppercase tracking-wider">Expected Value (₹)</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={formData.expectedValue}
-                  onChange={(e) => setFormData({ ...formData, expectedValue: e.target.value })}
-                  className="lmx-input mt-1"
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-bold text-ink-subtle uppercase tracking-wider">Target Close Date</label>
-                <input
-                  type="date"
-                  value={formData.expectedCloseDate}
-                  onChange={(e) => setFormData({ ...formData, expectedCloseDate: e.target.value })}
-                  className="lmx-input mt-1"
-                />
-              </div>
-
-              <div className="col-span-2">
-                <label className="text-[11px] font-bold text-ink-subtle uppercase tracking-wider">Linked Quotation</label>
-                <select
-                  value={formData.quotationId}
-                  onChange={(e) => setFormData({ ...formData, quotationId: e.target.value })}
-                  className="lmx-input mt-1"
-                >
-                  <option value="">No Quotation Linked</option>
-                  {quotations.map(q => (
-                    <option key={q._id} value={q._id}>
-                      {q.quotationNumber} — ₹{(q.grandTotal || 0).toLocaleString()} ({q.status})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {formData.stage === "Lost" && (
-                <div className="col-span-2">
-                  <label className="text-[11px] font-bold text-rose-600 uppercase tracking-wider">Lost Reason *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Budget constraints / Selected competitor X"
-                    value={formData.lostReason}
-                    onChange={(e) => setFormData({ ...formData, lostReason: e.target.value })}
-                    className="lmx-input mt-1 border-rose-300 focus:border-rose-500"
-                  />
-                </div>
-              )}
-
-              <div className="col-span-2">
-                <label className="text-[11px] font-bold text-ink-subtle uppercase tracking-wider">Notes & Next Actions</label>
-                <textarea
-                  value={formData.notes}
-                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  className="lmx-input mt-1 min-h-[80px]"
-                  placeholder="Key decision makers, requirements, objections, or strategy..."
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 pt-4 border-t border-hairline">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="tracker-btn-secondary px-5"
-                disabled={saving}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="tracker-btn-brand px-6 flex items-center gap-2"
-              >
-                <CheckCircle2 size={16} />
-                <span>{saving ? "Saving..." : (selectedOpp ? "Update Opportunity" : "Create Opportunity")}</span>
-              </button>
-            </div>
-          </form>
-        </FloatingCard>
       )}
     </div>
   );

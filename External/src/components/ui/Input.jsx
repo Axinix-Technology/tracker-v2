@@ -8,6 +8,8 @@ export const Input = forwardRef(function Input(
     helperText,
     icon: Icon,
     className = '',
+    containerClassName = '',
+    labelClassName = '',
     required = false,
     id,
     ...props
@@ -17,10 +19,18 @@ export const Input = forwardRef(function Input(
   const inputId = id || props.name || Math.random().toString(36).substr(2, 6);
 
   return (
-    <div className="w-full flex flex-col gap-1.5">
+    <div className={cn('w-full flex flex-col gap-1.5', containerClassName)}>
       {label && (
-        <label htmlFor={inputId} className="text-xs font-medium text-muted uppercase tracking-wider flex items-center justify-between">
-          <span>{label} {required && <span className="text-red-400">*</span>}</span>
+        <label
+          htmlFor={inputId}
+          className={cn(
+            'text-xs font-medium text-muted uppercase tracking-wider flex items-center justify-between',
+            labelClassName
+          )}
+        >
+          <span>
+            {label} {required && <span className="text-red-400">*</span>}
+          </span>
         </label>
       )}
       <div className="relative flex items-center">
@@ -32,6 +42,7 @@ export const Input = forwardRef(function Input(
         <input
           ref={ref}
           id={inputId}
+          required={required}
           className={cn(
             'w-full px-3.5 py-2.5 rounded bg-card/60 border text-foreground placeholder:text-muted/60 text-sm transition-all duration-150',
             'focus:outline-none focus:ring-1 focus:ring-gold focus:border-gold',
@@ -51,3 +62,4 @@ export const Input = forwardRef(function Input(
   );
 });
 
+export default Input;

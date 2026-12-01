@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Mail, Phone, Building, Calendar, MessageSquare, Search, CheckCircle, Clock, Trash2 } from 'lucide-react';
 import { apiClient } from '../../../api/client';
 import { useToast } from '../../../context/ToastContext';
+import { Input } from '../../ui/Input';
 
 export function AdminInquiriesTab() {
   const [inquiries, setInquiries] = useState([]);
@@ -79,11 +80,10 @@ export function AdminInquiriesTab() {
             <button
               key={s}
               onClick={() => setStatusFilter(s)}
-              className={`px-3 py-1 text-xs rounded-lg transition-colors font-medium ${
-                statusFilter === s
+              className={`px-3 py-1 text-xs rounded-lg transition-colors font-medium ${statusFilter === s
                   ? 'bg-gold text-slate-950 font-semibold'
                   : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
-              }`}
+                }`}
             >
               {s}
             </button>
@@ -91,16 +91,14 @@ export function AdminInquiriesTab() {
         </div>
       </div>
 
-      <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs">
-        <Search size={14} className="text-slate-400 shrink-0" />
-        <input
-          type="text"
-          placeholder="Search inquiries by lead name, email, company or service..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="bg-transparent w-full text-white placeholder-slate-500 focus:outline-none"
-        />
-      </div>
+      <Input
+        type="text"
+        icon={Search}
+        placeholder="Search inquiries by lead name, email, company or service..."
+        value={searchTerm}
+        onChange={(e) => setSearchTerm(e.target.value)}
+        className="py-1.5 text-xs bg-slate-900 border-slate-800 rounded-lg text-white placeholder-slate-500 focus:ring-0"
+      />
 
       {filtered.length === 0 ? (
         <div className="py-12 text-center text-slate-500 text-sm border border-dashed border-slate-800 rounded-xl">
@@ -116,13 +114,12 @@ export function AdminInquiriesTab() {
                 <div
                   key={item.id}
                   onClick={() => setSelectedInquiry(item)}
-                  className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                    isSelected
+                  className={`p-4 rounded-xl border cursor-pointer transition-all ${isSelected
                       ? 'bg-slate-900 border-gold shadow-lg shadow-gold/10'
                       : isNew
-                      ? 'bg-slate-900/90 border-slate-700 hover:border-slate-600'
-                      : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700'
-                  }`}
+                        ? 'bg-slate-900/90 border-slate-700 hover:border-slate-600'
+                        : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700'
+                    }`}
                 >
                   <div className="flex items-start justify-between gap-2 mb-1.5">
                     <div className="flex items-center gap-2">
@@ -212,11 +209,10 @@ export function AdminInquiriesTab() {
                       <button
                         key={st}
                         onClick={() => handleStatusChange(selectedInquiry.id, st)}
-                        className={`flex-1 py-1.5 text-xs rounded-lg font-medium transition-colors border ${
-                          selectedInquiry.status === st
+                        className={`flex-1 py-1.5 text-xs rounded-lg font-medium transition-colors border ${selectedInquiry.status === st
                             ? 'bg-gold text-slate-950 border-gold font-semibold'
                             : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-white'
-                        }`}
+                          }`}
                       >
                         {st}
                       </button>

@@ -49,9 +49,23 @@ export default defineConfig({
       }
     }
   },
+  optimizeDeps: {
+    include: [
+      'react',
+      'react-dom',
+      'react-router-dom',
+      'lucide-react',
+      'axios',
+      'clsx',
+      'tailwind-merge',
+      'react-hot-toast',
+      'recharts',
+      'date-fns',
+    ],
+  },
   build: {
     sourcemap: false,
-    chunkSizeWarningLimit: 600,
+    chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -64,7 +78,13 @@ export default defineConfig({
               return 'vendor-router';
             }
             if (normalized.includes('/lucide-react/')) {
-              return 'vendor-icons';
+              return 'vendor-icons-lucide';
+            }
+            if (normalized.includes('/@iconify/') || normalized.includes('/iconify/')) {
+              return 'vendor-icons-iconify';
+            }
+            if (normalized.includes('/recharts/') || normalized.includes('/d3-') || normalized.includes('/victory/')) {
+              return 'vendor-charts';
             }
             if (normalized.includes('/axios/') || normalized.includes('/js-cookie/') || normalized.includes('/jwt-decode/')) {
               return 'vendor-network';
@@ -73,9 +93,12 @@ export default defineConfig({
               if (normalized.includes('/state.') || normalized.includes('/state/')) {
                 return 'vendor-geo-states';
               }
+              if (normalized.includes('/city.') || normalized.includes('/city/')) {
+                return 'vendor-geo-cities';
+              }
               return 'vendor-geo-countries';
             }
-            if (normalized.includes('/xlsx/') || normalized.includes('/file-saver/')) {
+            if (normalized.includes('/file-saver/')) {
               return 'vendor-excel';
             }
             if (normalized.includes('/react-quill-new/')) {

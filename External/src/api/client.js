@@ -85,6 +85,7 @@ export function sanitizePayload(payload) {
 }
 
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const INTEGRATION_KEY = (import.meta.env.VITE_WORKHUB_INTEGRATION_KEY || '').trim();
 
 async function request(endpoint, options = {}) {
   const requestId = generateCorrelationId();
@@ -93,6 +94,7 @@ async function request(endpoint, options = {}) {
   const headers = {
     'Content-Type': 'application/json',
     'x-request-id': requestId,
+    ...(INTEGRATION_KEY ? { 'X-Integration-Key': INTEGRATION_KEY } : {}),
     ...(options.headers || {}),
   };
 

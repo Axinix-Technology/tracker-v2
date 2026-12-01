@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from populate_core.models import AccessPolicy
 from users.models import Role
+from control_plane.licensing import ensure_test_tenant_and_license
 from feed.models import FeedGroup, FeedChannel, FeedPost, FeedComment, TeamMessage
 
 User = get_user_model()
@@ -27,6 +28,11 @@ class FeedCollaborationTestCase(TestCase):
         self.alice, _ = User.objects.get_or_create(username="alice", defaults={"email": "alice@example.com", "role": self.role_emp})
         self.bob, _ = User.objects.get_or_create(username="bob", defaults={"email": "bob@example.com", "role": self.role_emp})
         self.charlie, _ = User.objects.get_or_create(username="charlie", defaults={"email": "charlie@example.com", "role": self.role_emp})
+
+        ensure_test_tenant_and_license(
+            tenant_id="axinix",
+            users=[self.admin_user, self.alice, self.bob, self.charlie],
+        )
 
         self.client = APIClient()
 

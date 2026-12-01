@@ -2,8 +2,68 @@ import datetime
 import uuid
 import re
 from django.db import models, transaction
+from django.db.models import Q
 from django.utils import timezone
 from populate_core.registry import BaseService, register_service
+from populate_core.response.exceptions import AuthorizationError, ValidationError
+
+
+def _standard_check_permission(context):
+    user = getattr(context, "user", None)
+    if getattr(context, "is_superadmin", False) or getattr(user, "is_superadmin", False):
+        return True
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    return None
+
+
+def _visible_task_ids_for_user(user):
+    from .models import Task
+    return list(
+        Task.objects.filter(
+            Q(lifecycle_status=1)
+            & (
+                Q(assigneeId=user)
+                | Q(assignedTo=user)
+                | Q(createdBy=user)
+                | Q(followers=user)
+                | Q(assigneeId__professionalInfo__reporting_manager=user)
+                | Q(assigneeId__professionalInfo__team_lead=user)
+                | Q(createdBy__professionalInfo__reporting_manager=user)
+                | Q(createdBy__professionalInfo__team_lead=user)
+            )
+        )
+        .values_list("id", flat=True)
+        .distinct()
+    )
+
+
+def _can_user_see_task(user, task):
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superadmin", False):
+        return True
+    from populate_core.models import AccessPolicy
+    role_id = getattr(user, "role_id", None)
+    if role_id:
+        for pol in AccessPolicy.objects.filter(role_id=role_id, model_name__in=["task", "tasks"], status=1):
+            actions = pol.actions or []
+            if "all" in actions or "*" in actions:
+                return True
+    from .models import Task
+    return Task.objects.filter(
+        Q(pk=task.pk, lifecycle_status=1)
+        & (
+            Q(assigneeId=user)
+            | Q(assignedTo=user)
+            | Q(createdBy=user)
+            | Q(followers=user)
+            | Q(assigneeId__professionalInfo__reporting_manager=user)
+            | Q(assigneeId__professionalInfo__team_lead=user)
+            | Q(createdBy__professionalInfo__reporting_manager=user)
+            | Q(createdBy__professionalInfo__team_lead=user)
+        )
+    ).exists()
 
 
 # ============================================================================
@@ -13,11 +73,10 @@ from populate_core.registry import BaseService, register_service
 @register_service("task_type")
 class TaskTypeService(BaseService):
     def check_permission(self, context):
-        if context.action == "read" and getattr(context.user, "is_authenticated", False):
-            return True
-        if getattr(context.user, "is_superadmin", False):
-            return True
-        return None
+        return _standard_check_permission(context)
+
+    def get_policy_scope(self, context):
+        return Q(status=1)
 
     def before_create(self, context, data):
         if not data.get("name"):
@@ -33,11 +92,10 @@ class TaskTypeService(BaseService):
 @register_service("sprint")
 class SprintService(BaseService):
     def check_permission(self, context):
-        if context.action == "read" and getattr(context.user, "is_authenticated", False):
-            return True
-        if getattr(context.user, "is_superadmin", False):
-            return True
-        return None
+        return _standard_check_permission(context)
+
+    def get_policy_scope(self, context):
+        return Q(status=1)
 
     def before_create(self, context, data):
         if not data.get("name"):
@@ -81,11 +139,10 @@ class SprintService(BaseService):
 @register_service("milestone")
 class MilestoneService(BaseService):
     def check_permission(self, context):
-        if context.action == "read" and getattr(context.user, "is_authenticated", False):
-            return True
-        if getattr(context.user, "is_superadmin", False):
-            return True
-        return None
+        return _standard_check_permission(context)
+
+    def get_policy_scope(self, context):
+        return Q(status_code=1)
 
     def before_create(self, context, data):
         if not data.get("title"):
@@ -112,9 +169,17 @@ class MilestoneService(BaseService):
 @register_service("task")
 class TaskService(BaseService):
     def check_permission(self, context):
-        if getattr(context.user, "is_authenticated", False):
-            return True
-        return None
+        return _standard_check_permission(context)
+
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return Q(lifecycle_status=1)
+
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "task.all"):
+            return Q(lifecycle_status=1)
+
+        return Q(lifecycle_status=1, id__in=_visible_task_ids_for_user(context.user))
 
     def before_create(self, context, data):
         if not data.get("title") and data.get("name"):
@@ -129,15 +194,58 @@ class TaskService(BaseService):
         if "estimated_hours" in data and "estimatedHours" not in data:
             data["estimatedHours"] = data.pop("estimated_hours")
 
-        from .models import Task
-        # Auto-generate sequential Jira issue key (e.g. AXN-1, AXN-2)
-        last_task = Task.objects.order_by("-id").first()
-        next_num = (last_task.id + 1) if last_task else 1
-        data["task_key"] = data.get("task_key") or f"AXN-{next_num}"
+        from .models import Task, TaskKeyCounter
+        from control_plane.models import Tenant
+
+        tenant_id = (
+            data.get("tenant_id")
+            or getattr(context, "tenant_id", None)
+            or getattr(getattr(context, "user", None), "tenant_id", None)
+            or "default"
+        )
+        data["tenant_id"] = tenant_id
+
+        prefix = (
+            Tenant.objects.filter(tenant_id=tenant_id)
+            .values_list("task_key_prefix", flat=True)
+            .first()
+            or "AXN"
+        )
+        if not re.match(r"^[A-Z0-9]{2,10}$", prefix):
+            raise ValidationError("Tenant task_key_prefix must be 2-10 uppercase letters or digits.")
+
+        # Lock per-tenant counter row (never whole table). Handle cold-start safely without InnoDB gap-lock deadlocks.
+        from django.db import IntegrityError, OperationalError
+        for attempt in range(4):
+            try:
+                counter = TaskKeyCounter.objects.select_for_update().filter(tenant_id=tenant_id).first()
+                if counter is None:
+                    max_num = 0
+                    for existing_key in Task.objects.filter(tenant_id=tenant_id).exclude(task_key__isnull=True).values_list("task_key", flat=True):
+                        m = re.search(r"-(\d+)$", str(existing_key))
+                        if m:
+                            max_num = max(max_num, int(m.group(1)))
+                    try:
+                        with transaction.atomic():
+                            TaskKeyCounter.objects.create(tenant_id=tenant_id, last_number=max_num)
+                    except IntegrityError:
+                        pass
+                    counter = TaskKeyCounter.objects.select_for_update().get(tenant_id=tenant_id)
+                break
+            except OperationalError:
+                if attempt == 3:
+                    raise
+        for existing_key in Task.objects.filter(tenant_id=tenant_id).exclude(task_key__isnull=True).values_list("task_key", flat=True):
+            m = re.search(r"-(\d+)$", str(existing_key))
+            if m and int(m.group(1)) > counter.last_number:
+                counter.last_number = int(m.group(1))
+        counter.last_number += 1
+        counter.save(update_fields=["last_number", "updated_at"])
+        data["task_key"] = f"{prefix}-{counter.last_number}"
 
         # Prevent circular self-parenting on create
-        if data.get("parentTask_id") and data.get("parentTask_id") == next_num:
-            data.pop("parentTask_id")
+        if data.get("parentTask_id") and data.get("parentTask_id") == counter.last_number:
+            pass  # id is not assigned yet; ancestor walk runs on update
 
         now_iso = timezone.now().isoformat()
         initial_stage = data.get("status", "Backlogs")
@@ -178,6 +286,8 @@ class TaskService(BaseService):
             data["status"] = data.pop("stage")
         if "estimated_hours" in data and "estimatedHours" not in data:
             data["estimatedHours"] = data.pop("estimated_hours")
+        # Resolve parent task id from any field alias sent by the client
+        parent_id = data.get("parentTask_id") or data.get("parentTask") or data.get("parent_id")
         if data.get("linkedTicketId") or data.get("linkedTicketId_id"):
             data["isFromTicket"] = True
             tck_id = data.get("linkedTicketId_id") or data.get("linkedTicketId")
@@ -206,8 +316,22 @@ class TaskService(BaseService):
                 }
             except Exception:
                 pass
-        if parent_id and str(parent_id) == str(instance.id):
-            raise ValueError("A task cannot be its own parent.")
+        if parent_id is not None:
+            parent_pk = parent_id.id if hasattr(parent_id, "id") else int(parent_id)
+            if parent_pk == instance.id:
+                raise ValidationError("A task cannot be its own parent.")
+            from .models import Task
+            visited = {instance.id}
+            curr = parent_pk
+            depth = 0
+            while curr is not None:
+                if curr in visited:
+                    raise ValidationError("Circular parentTask dependency detected.")
+                visited.add(curr)
+                depth += 1
+                if depth > 20:
+                    raise ValidationError("Maximum task hierarchy depth (20) exceeded.")
+                curr = Task.objects.filter(pk=curr).values_list("parentTask_id", flat=True).first()
 
         new_status = data.get("status")
         if new_status and new_status != instance.status:
@@ -284,11 +408,11 @@ class TaskService(BaseService):
                     from tickets.models import Ticket
                     Ticket.objects.filter(id=instance.linkedTicketId_id).update(ticket_status="Resolved", resolved_at=timezone.now())
 
-                # Notify followers
+                # Notify followers (only if they can see the task)
                 followers = list(instance.followers.all())
                 sender = getattr(context, "user", None)
                 for f in followers:
-                    if f != sender:
+                    if f != sender and _can_user_see_task(f, instance):
                         Notification.objects.create(
                             recipient=f,
                             sender=sender,
@@ -311,21 +435,66 @@ class TaskService(BaseService):
 @register_service("time_tracker_session")
 class TimeTrackerSessionService(BaseService):
     def check_permission(self, context):
-        if getattr(context.user, "is_authenticated", False):
-            return True
-        return None
+        return _standard_check_permission(context)
+
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return Q(lifecycle_status=1)
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "time_tracker_session.all"):
+            return Q(lifecycle_status=1)
+        return Q(userId=context.user, lifecycle_status=1)
+
+    def get_forbidden_fields(self, context):
+        if getattr(context, "is_superadmin", False):
+            return []
+        if getattr(context, "action", "") == "create":
+            return []
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "time_tracker_session.all"):
+            return []
+        return ["employeeHourlyRate", "productionCost", "employee_hourly_rate", "production_cost"]
+
+    def after_read(self, context, data):
+        if getattr(context, "is_superadmin", False):
+            return data
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "time_tracker_session.all"):
+            return data
+        hidden = ("employeeHourlyRate", "productionCost", "employee_hourly_rate", "production_cost")
+        if isinstance(data, dict):
+            for k in hidden:
+                data.pop(k, None)
+        elif isinstance(data, list):
+            for row in data:
+                if isinstance(row, dict):
+                    for k in hidden:
+                        row.pop(k, None)
+        return data
+
+    def _derive_hourly_rate(self, user_id):
+        from decimal import Decimal, ROUND_HALF_UP
+        try:
+            from payroll.models import SalaryStructure
+            ss = SalaryStructure.objects.filter(employee_id=user_id, status=1).order_by("-version").first()
+            if ss and ss.ctc:
+                return (Decimal(ss.ctc) / Decimal("1920")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        except Exception:
+            pass
+        return Decimal("0.00")
 
     def before_create(self, context, data):
-        task_id = data.get("taskId") or data.get("taskId_id")
-        if not task_id:
-            raise ValueError("TimeTrackerSession requires a valid taskId.")
+        task_ref = data.get("taskId") or data.get("taskId_id")
+        if not task_ref:
+            raise ValidationError("TimeTrackerSession requires a valid taskId.")
+        task_id = task_ref.id if hasattr(task_ref, "id") else task_ref
 
         from .models import Task, TimeTrackerSession
 
         user = getattr(context, "user", None)
-        user_id = data.get("userId") or data.get("userId_id") or (user.id if user else None)
+        user_id = getattr(user, "id", None) if user else None
         if not user_id:
-            raise ValueError("TimeTrackerSession requires a valid userId.")
+            raise ValidationError("TimeTrackerSession requires an authenticated user.")
         data["userId_id"] = user_id
 
         task = Task.objects.filter(id=task_id).first()
@@ -351,7 +520,11 @@ class TimeTrackerSessionService(BaseService):
             session.pauses = pauses
             session.save()
 
-        data["startTime"] = data.get("startTime") or now
+        # Server is source of truth: ignore client-sent startTime, employeeHourlyRate, productionCost
+        from decimal import Decimal
+        data["startTime"] = now
+        data["employeeHourlyRate"] = self._derive_hourly_rate(user_id)
+        data["productionCost"] = Decimal("0.00")
         data["status"] = "active"
         data["lifecycle_status"] = 1
         return data
@@ -395,9 +568,16 @@ class TimeTrackerSessionService(BaseService):
             net_worked_seconds = max(0, gross_seconds - total_pause_sec)
             data["duration"] = net_worked_seconds
 
-            rate = float(data.get("employeeHourlyRate", instance.employeeHourlyRate or 0.0))
-            if rate > 0:
-                data["productionCost"] = round((net_worked_seconds / 3600.0) * rate, 2)
+            data.pop("employeeHourlyRate", None)
+            data.pop("employee_hourly_rate", None)
+            data.pop("productionCost", None)
+            data.pop("production_cost", None)
+            from decimal import Decimal, ROUND_HALF_UP
+            rate = Decimal(str(instance.employeeHourlyRate or "0.00"))
+            if rate > Decimal("0.00"):
+                data["productionCost"] = (
+                    (Decimal(net_worked_seconds) / Decimal("3600")) * rate
+                ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
         return data
 
@@ -443,9 +623,20 @@ class TimeTrackerSessionService(BaseService):
 @register_service("employee_task_queue")
 class EmployeeTaskQueueService(BaseService):
     def check_permission(self, context):
-        if getattr(context.user, "is_authenticated", False):
-            return True
-        return None
+        return _standard_check_permission(context)
+
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return Q(status=1)
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "employee_task_queue.all"):
+            return Q(status=1)
+        user = context.user
+        return Q(status=1) & (
+            Q(employeeId=user)
+            | Q(employeeId__professionalInfo__reporting_manager=user)
+            | Q(employeeId__professionalInfo__team_lead=user)
+        )
 
     def before_update(self, context, instance, data):
         new_queue = data.get("queue")
@@ -468,9 +659,20 @@ class EmployeeTaskQueueService(BaseService):
 @register_service("employee_task_queue_request")
 class EmployeeTaskQueueRequestService(BaseService):
     def check_permission(self, context):
-        if getattr(context.user, "is_authenticated", False):
-            return True
-        return None
+        return _standard_check_permission(context)
+
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return Q(lifecycle_status=1)
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "employee_task_queue_request.all"):
+            return Q(lifecycle_status=1)
+        user = context.user
+        return Q(lifecycle_status=1) & (
+            Q(employeeId=user)
+            | Q(employeeId__professionalInfo__reporting_manager=user)
+            | Q(employeeId__professionalInfo__team_lead=user)
+        )
 
     def before_create(self, context, data):
         if not data.get("taskId") and not data.get("taskId_id"):
@@ -489,11 +691,29 @@ class EmployeeTaskQueueRequestService(BaseService):
 @register_service("comments_thread")
 class CommentsThreadService(BaseService):
     def check_permission(self, context):
-        if getattr(context.user, "is_authenticated", False):
-            return True
-        return None
+        return _standard_check_permission(context)
+
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return Q(status=1)
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "comments_thread.all") or PolicyEngine.has_capability(context, "task.all"):
+            return Q(status=1)
+        return Q(status=1, taskId_id__in=_visible_task_ids_for_user(context.user))
+
+    def before_create(self, context, data):
+        task_ref = data.get("taskId") or data.get("taskId_id")
+        if task_ref:
+            from .models import Task
+            tid = task_ref.id if hasattr(task_ref, "id") else task_ref
+            task = Task.objects.filter(pk=tid, lifecycle_status=1).first()
+            if task and not _can_user_see_task(context.user, task) and not getattr(context, "is_superadmin", False):
+                raise AuthorizationError("Not authorized to comment on this task.", code="FORBIDDEN", status_code=403)
+        return data
 
     def before_update(self, context, instance, data):
+        if not getattr(context, "is_superadmin", False) and not _can_user_see_task(context.user, instance.taskId):
+            raise AuthorizationError("Not authorized to comment on this task.", code="FORBIDDEN", status_code=403)
         incoming_comments = data.get("comments")
         if incoming_comments is not None:
             now_iso = timezone.now().isoformat()
@@ -524,7 +744,7 @@ class CommentsThreadService(BaseService):
                     users_to_notify = User.objects.filter(username__in=mentioned_usernames)
                     sender = getattr(context, "user", None)
                     for user in users_to_notify:
-                        if user != sender:
+                        if user != sender and _can_user_see_task(user, instance.taskId):
                             Notification.objects.create(
                                 recipient=user,
                                 sender=sender,
@@ -547,20 +767,48 @@ class CommentsThreadService(BaseService):
 @register_service("todo")
 class TodoService(BaseService):
     def check_permission(self, context):
-        if getattr(context.user, "is_authenticated", False):
-            return True
-        return None
+        return _standard_check_permission(context)
+
+    def get_policy_scope(self, context):
+        # Todos are private to their owner for everyone, including admins
+        return Q(employeeId=context.user, status=1)
+
+    def after_read(self, context, data):
+        uid = getattr(context.user, "id", None)
+        if not uid:
+            return [] if isinstance(data, list) else data
+        def _is_owner(row):
+            if not isinstance(row, dict):
+                return True
+            emp = row.get("employeeId_id") or row.get("employeeId")
+            if isinstance(emp, dict):
+                emp = emp.get("id")
+            return emp == uid
+        if isinstance(data, list):
+            return [r for r in data if _is_owner(r)]
+        if isinstance(data, dict) and not _is_owner(data):
+            if getattr(context, "record_id", None) or getattr(context, "id", None):
+                raise AuthorizationError("Todos are private to their owner.", code="FORBIDDEN", status_code=403)
+        return data
 
     def before_create(self, context, data):
         if not data.get("text"):
             raise ValueError("Todo text is required.")
-        if not data.get("employeeId") and not data.get("employeeId_id"):
-            user = getattr(context, "user", None)
-            if user:
-                data["employeeId_id"] = user.id
-            else:
-                raise ValueError("employeeId is required.")
+        user = getattr(context, "user", None)
+        if user and getattr(user, "id", None):
+            data["employeeId_id"] = user.id
+        else:
+            raise ValueError("employeeId is required.")
         return data
+
+    def before_update(self, context, instance, data):
+        if instance.employeeId_id != getattr(context.user, "id", None):
+            raise AuthorizationError("Todos are private to their owner.", code="FORBIDDEN", status_code=403)
+        return data
+
+    def before_delete(self, context, instance):
+        if instance.employeeId_id != getattr(context.user, "id", None):
+            raise AuthorizationError("Todos are private to their owner.", code="FORBIDDEN", status_code=403)
 
 
 # ============================================================================
@@ -570,30 +818,24 @@ class TodoService(BaseService):
 @register_service("daily_activity")
 class DailyActivityService(BaseService):
     def check_permission(self, context):
-        if context.is_superadmin:
-            return True
-
-        if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
-            return False
-
-        # Authenticated team members can log and read their daily activities
-        if context.action in ("read", "create", "report", "statistics", "aggregate"):
-            return True
-
-        # Defer updates and deletions to PolicyEngine (prevent arbitrary tampering/deletion)
-        return None
+        return _standard_check_permission(context)
 
     def get_policy_scope(self, context):
-        if context.is_superadmin:
+        if getattr(context, "is_superadmin", False):
             return models.Q(lifecycle_status=1)
 
         from populate_core.policy.engine import PolicyEngine
-        # Scrum masters, leads, and PMs with read capability see all team activities
-        if PolicyEngine.has_capability(context, "daily_activity.read") or PolicyEngine.has_capability(context, "daily_activity.all"):
+        # Only explicit .all capability grants org-wide access (never .read)
+        if PolicyEngine.has_capability(context, "daily_activity.all"):
             return models.Q(lifecycle_status=1)
 
-        # Standard employee fallback: view own or assigned activities
-        return models.Q(lifecycle_status=1) & (models.Q(user=context.user) | models.Q(assigned_to=context.user))
+        user = context.user
+        return models.Q(lifecycle_status=1) & (
+            models.Q(user=user)
+            | models.Q(assigned_to=user)
+            | models.Q(user__professionalInfo__reporting_manager=user)
+            | models.Q(user__professionalInfo__team_lead=user)
+        )
 
     def before_create(self, context, data):
         target_user = data.get("user") or data.get("user_id")

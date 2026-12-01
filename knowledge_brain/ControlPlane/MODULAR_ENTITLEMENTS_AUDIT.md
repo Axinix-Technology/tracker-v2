@@ -84,7 +84,7 @@ We established a strict physical and logical decoupling:
 ### 4. `backend/populate_core/policy/engine.py`
 - **Platform Plane Check**:
   - `is_root_admin`: Full bypass on platform models.
-  - `management_viewer`: Read/query allowed; mutations blocked with HTTP 403 `READ_ONLY_ROLE`.
+  - Read-only / permission-scoped platform roles: Resolved from `PlatformRole.permissions` (`_platform_role_allows_read` in `policy_patch.py`); mutations blocked cleanly without hardcoded role-ID string checks.
   - Client users: Blocked with HTTP 403 `PLATFORM_ACCESS_FORBIDDEN`.
 - **Client Plane Check**:
   - Core models: Allowed for active tenants.

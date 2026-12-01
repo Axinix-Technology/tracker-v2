@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from populate_core.models import AccessPolicy
 from users.models import Role
+from control_plane.licensing import ensure_test_tenant_and_license
 from assets.models import (
     AssetCategory,
     AssetVendor,
@@ -45,6 +46,8 @@ class AssetLifecycleTestCase(TestCase):
         self.admin = User.objects.create_user(username="admin_it", email="admin_it@example.com", is_superuser=True)
         self.alice = User.objects.create_user(username="alice_dev", email="alice@example.com", role=self.role_emp)
         self.bob = User.objects.create_user(username="bob_qa", email="bob@example.com", role=self.role_emp)
+
+        ensure_test_tenant_and_license(tenant_id="axinix", users=[self.admin, self.alice, self.bob])
 
         self.client = APIClient()
 
@@ -115,7 +118,7 @@ class AssetLifecycleTestCase(TestCase):
             ],
             "paid_amount": 900.00
         }, format="json")
-        self.assertEqual(res_po.status_code, 201)
+        self.assertEqual(res_po.status_code, 201, getattr(res_po, "data", None))
         po_item = res_po.data["data"]
         po_id = po_item[0]["id"] if isinstance(po_item, list) else po_item["id"]
         po = AssetPurchase.objects.get(id=po_id)

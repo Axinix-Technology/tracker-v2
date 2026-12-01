@@ -11,6 +11,9 @@ This module contains models and services for HR management, employee lifecycle t
 | `HRPolicy` | `hr_policies` | `master` | `hr_policies`, `hrpolicy` | `title`, `category`, `content`, `version`, `status`, `departments`, `roles`, `acknowledgments` | Centralized corporate governance policies with role/department scoping and employee acknowledgments |
 | `UserOverride` | `user_overrides` | `master` | `user_overrides`, `useroverride` | `user`, `overrides`, `status` | Granular per-user UI visibility capability overrides (allow/deny) for frontends |
 
+### App Registration (`backend/hr/apps.py`)
+- `HrConfig.ready()` eagerly imports `hr.services` so `@register_service(...)` decorators bind reliably on startup before populate requests execute.
+
 ## Legacy Node.js Backend Models
 | Model | File | Key Fields / Ref | Notes |
 |---|---|---|---|

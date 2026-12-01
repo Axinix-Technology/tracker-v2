@@ -26,6 +26,15 @@ export default function SeoHead({
     // 1. Dynamic Title
     document.title = fullTitle;
 
+    // 1b. Enforce non-indexable policy on private WorkHub SaaS host
+    let robotsMeta = document.querySelector('meta[name="robots"]');
+    if (!robotsMeta) {
+      robotsMeta = document.createElement('meta');
+      robotsMeta.setAttribute('name', 'robots');
+      document.head.appendChild(robotsMeta);
+    }
+    robotsMeta.setAttribute('content', 'noindex, nofollow, noarchive, nosnippet');
+
     // 2. Canonical Tag
     let canonicalTag = document.querySelector('link[rel="canonical"]');
     if (!canonicalTag) {

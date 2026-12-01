@@ -6,17 +6,24 @@ import toast from 'react-hot-toast';
 
 // ── Semantic status helpers (no raw color strings) ──────────────────────────
 const STATUS_META = {
-  ACTIVE:    { label: 'Active',    dot: 'bg-[var(--tracker-success)]',  chip: 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]',  pulse: true },
-  SUSPENDED: { label: 'Suspended', dot: 'bg-[var(--tracker-danger)]',   chip: 'bg-[var(--tracker-danger-light)]  text-[var(--tracker-danger)]',   pulse: false },
-  PAST_DUE:  { label: 'Past Due',  dot: 'bg-[var(--tracker-warning)]',  chip: 'bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]',  pulse: false },
-  CANCELED:  { label: 'Canceled',  dot: 'bg-[var(--tracker-ink-tertiary)]', chip: 'bg-[var(--tracker-surface-1)] text-[var(--tracker-ink-muted)]', pulse: false },
+  ACTIVE:      { label: 'Active',      dot: 'bg-[var(--tracker-success)]',      chip: 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]',  pulse: true },
+  TRIAL:       { label: 'Trial',       dot: 'bg-[var(--tracker-info)]',         chip: 'bg-[var(--tracker-info-light)]    text-[var(--tracker-info)]',     pulse: true },
+  GRACE:       { label: 'Grace',       dot: 'bg-[var(--tracker-warning)]',      chip: 'bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]',  pulse: false },
+  MISSING:     { label: 'No License',  dot: 'bg-[var(--tracker-warning)]',      chip: 'bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]',  pulse: false },
+  EXPIRED:     { label: 'Expired',     dot: 'bg-[var(--tracker-danger)]',       chip: 'bg-[var(--tracker-danger-light)]  text-[var(--tracker-danger)]',   pulse: false },
+  SUSPENDED:   { label: 'Suspended',   dot: 'bg-[var(--tracker-danger)]',       chip: 'bg-[var(--tracker-danger-light)]  text-[var(--tracker-danger)]',   pulse: false },
+  REVOKED:     { label: 'Revoked',     dot: 'bg-[var(--tracker-danger)]',       chip: 'bg-[var(--tracker-danger-light)]  text-[var(--tracker-danger)]',   pulse: false },
+  DEACTIVATED: { label: 'Deactivated', dot: 'bg-[var(--tracker-ink-tertiary)]', chip: 'bg-[var(--tracker-surface-1)]     text-[var(--tracker-ink-muted)]',pulse: false },
+  PAST_DUE:    { label: 'Past Due',    dot: 'bg-[var(--tracker-warning)]',      chip: 'bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]',  pulse: false },
+  CANCELED:    { label: 'Canceled',    dot: 'bg-[var(--tracker-ink-tertiary)]', chip: 'bg-[var(--tracker-surface-1)]     text-[var(--tracker-ink-muted)]',pulse: false },
 };
 
 const PAYMENT_META = {
-  Paid:    { chip: 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]' },
-  PastDue: { chip: 'bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]' },
-  Unpaid:  { chip: 'bg-[var(--tracker-danger-light)]  text-[var(--tracker-danger)]'  },
-  Trial:   { chip: 'bg-[var(--tracker-info-light)]    text-[var(--tracker-info)]'    },
+  Paid:       { chip: 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]' },
+  PastDue:    { chip: 'bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]' },
+  Unpaid:     { chip: 'bg-[var(--tracker-danger-light)]  text-[var(--tracker-danger)]'  },
+  Unlicensed: { chip: 'bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]' },
+  Trial:      { chip: 'bg-[var(--tracker-info-light)]    text-[var(--tracker-info)]'    },
 };
 
 function StatusChip({ status }) {
@@ -89,14 +96,53 @@ export default function TenantManagementPage() {
     setLoading(true);
     try {
       const [tenantRes, moduleRes] = await Promise.all([
-        axiosInstance.get('/admin/tenants'),
-        axiosInstance.get('/admin/modules').catch(() => ({ data: { modules: [] } }))
+        axiosInstance.post('/populate/read/tenants', { limit: 100 }),
+        axiosInstance.post('/populate/read/modules', { limit: 100 }).catch(() => ({ data: { data: [] } }))
       ]);
 
-      const fetchedTenants = tenantRes.data?.tenants || tenantRes.data?.data || [];
+      const rawTenants = tenantRes.data?.tenants || tenantRes.data?.data || [];
+
+      const licenseEntries = await Promise.all(
+        rawTenants.map(async (t) => {
+          const tSlug = t.tenantId || t.tenant_id || t.subdomain || t.slug;
+          if (!tSlug) return null;
+          try {
+            const r = await axiosInstance.get(`/platform/licenses/${encodeURIComponent(tSlug)}/`);
+            return r.data?.data || null;
+          } catch {
+            return null;
+          }
+        })
+      );
+
+      const fetchedTenants = rawTenants.map((t, idx) => {
+        const tid = t._id ?? t.id;
+        const tSlug = t.tenantId || t.tenant_id || t.subdomain || t.slug;
+        const lic = licenseEntries[idx];
+        return {
+          ...t,
+          _id: tid,
+          tenantId: tSlug,
+          slug: t.subdomain || tSlug,
+          dbName: t.databaseName || t.database_name || t.dbName,
+          enabledModules: lic?.enabledModules || t.enabledModules || t.enabled_modules || [],
+          licenseExpiredAt: lic?.expiresAt || t.licenseExpiredAt || null,
+          licenseStatus: lic?.hasLicense ? (lic.status || 'Active') : 'Missing',
+          licenseKey: lic?.licenseKey || null,
+          settings: {
+            ...(t.settings || {}),
+            maxUsers: lic?.seatLimit ?? t.settings?.maxUsers ?? 50,
+          },
+        };
+      });
       setTenants(fetchedTenants);
 
-      let fetchedModules = tenantRes.data?.availableModules || moduleRes.data?.modules || [];
+      const rawModules = moduleRes.data?.modules || moduleRes.data?.data || [];
+      let fetchedModules = rawModules.map((m) => ({
+        ...m,
+        _id: m.id ?? m._id,
+        moduleId: m.module_id || m.moduleId,
+      }));
       if (!fetchedModules || fetchedModules.length === 0) {
         fetchedModules = [
           { moduleId: 'core',        name: 'Core Platform',       description: 'Settings, roles, security, sessions' },
@@ -113,7 +159,7 @@ export default function TenantManagementPage() {
       }
       setAvailableModules(fetchedModules);
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to load tenant control plane data');
+      toast.error(err.response?.data?.error?.message || err.response?.data?.error || 'Failed to load tenant control plane data');
     } finally {
       setLoading(false);
     }
@@ -144,36 +190,40 @@ export default function TenantManagementPage() {
   const handleUpdateStatus = async () => {
     if (!selectedTenant) return;
     try {
-      await axiosInstance.put(`/admin/tenants/${selectedTenant._id}/status`, { status: targetStatus });
+      await axiosInstance.put(`/populate/update/tenants/${selectedTenant._id}`, { status: targetStatus });
       toast.success(`${selectedTenant.name} → ${targetStatus}`);
       setStatusModalOpen(false);
       fetchData();
-    } catch (err) { toast.error(err.response?.data?.error || 'Failed to update status'); }
+    } catch (err) { toast.error(err.response?.data?.error?.message || err.response?.data?.error || 'Failed to update status'); }
   };
 
   const handleUpdateModules = async () => {
     if (!selectedTenant) return;
     try {
-      await axiosInstance.put(`/admin/tenants/${selectedTenant._id}/modules`, { enabledModules: selectedModules });
+      await axiosInstance.put(`/populate/update/tenants/${selectedTenant._id}`, { enabled_modules: selectedModules });
       toast.success(`Module licensing updated for ${selectedTenant.name}`);
       setModuleModalOpen(false);
       fetchData();
-    } catch (err) { toast.error(err.response?.data?.error || 'Failed to update modules'); }
+    } catch (err) { toast.error(err.response?.data?.error?.message || err.response?.data?.error || 'Failed to update modules'); }
   };
 
   const handleUpdateSubscription = async () => {
     if (!selectedTenant) return;
     try {
-      await axiosInstance.put(`/admin/tenants/${selectedTenant._id}/subscription`, {
-        billingCycle: subBillingCycle,
-        licenseExpiredAt: subExpiry ? new Date(subExpiry).toISOString() : null,
-        paymentStatus: subPaymentStatus,
-        maxUsers: Number(subMaxUsers) || 50,
+      const validDays = subExpiry
+        ? Math.max(1, Math.ceil((new Date(subExpiry).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+        : (subBillingCycle === 'Monthly' ? 30 : 365);
+      await axiosInstance.post('/platform/licenses/issue/', {
+        tenant_id: selectedTenant.tenant_id || selectedTenant.slug,
+        plan: selectedTenant.plan || 'Enterprise',
+        seat_limit: Number(subMaxUsers) || 50,
+        valid_days: validDays,
+        enabled_modules: selectedTenant.enabledModules || [],
       });
-      toast.success(`Subscription updated for ${selectedTenant.name}`);
+      toast.success(`License issued / updated for ${selectedTenant.name}`);
       setSubModalOpen(false);
       fetchData();
-    } catch (err) { toast.error(err.response?.data?.error || 'Failed to update subscription'); }
+    } catch (err) { toast.error(err.response?.data?.error?.message || err.response?.data?.error || 'Failed to update license'); }
   };
 
   const openSubModal = (tenant) => {
@@ -295,11 +345,13 @@ export default function TenantManagementPage() {
                 </tr>
               ) : (
                 filteredTenants.map(tenant => {
-                  const status = (tenant.status || 'Active').toUpperCase();
-                  const paymentStatus = tenant.paymentStatus || 'Paid';
+                  const licStatus = (tenant.licenseStatus || 'Missing').toUpperCase();
+                  const tenantStatus = (tenant.status || 'Active').toUpperCase();
+                  const effectiveStatus = tenantStatus !== 'ACTIVE' ? tenantStatus : licStatus;
+                  const paymentStatus = tenant.paymentStatus || (licStatus === 'MISSING' ? 'Unlicensed' : licStatus === 'TRIAL' ? 'Trial' : 'Paid');
                   const expiryStr = tenant.licenseExpiredAt
                     ? new Date(tenant.licenseExpiredAt).toLocaleDateString()
-                    : 'No limit';
+                    : (licStatus === 'MISSING' ? 'Not issued' : 'No limit');
                   const maxUsers = tenant.settings?.maxUsers || 50;
                   const moduleCount = Array.isArray(tenant.enabledModules) ? tenant.enabledModules.length : '—';
 
@@ -332,9 +384,9 @@ export default function TenantManagementPage() {
                         <div className="text-[10px] font-mono text-[var(--tracker-ink-subtle)] mt-1">{maxUsers} users max</div>
                       </td>
 
-                      {/* Lifecycle status */}
+                      {/* Lifecycle / License status */}
                       <td className="px-3 py-2">
-                        <StatusChip status={status} />
+                        <StatusChip status={effectiveStatus} />
                       </td>
 
                       {/* Module count */}

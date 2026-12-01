@@ -7,6 +7,8 @@ import {
 } from "lucide-react";
 import SearchBar from "./SearchBar";
 import ColumnVisibilityDropdown from "./ColumnVisibilityDropdown";
+import DataStateView from "../ui/DataStateView";
+import { formatDisplayNumber } from "../../utils/formatters";
 
 /* -------------------- Helpers -------------------- */
 
@@ -89,32 +91,60 @@ const formatValueForExport = (v) => {
   return String(v);
 };
 
-const exportToExcel = (columns, data, title, customExport = {}) => {
-  const headers = columns.map(formatColumnName);
+const exportToExcel = async (columns, data, title, customExport = {}) => {
+  const { downloadBackendExcel } = await import("../../utils/excelExport.js");
+  const columnDefs = columns.map((col) => ({
+    header: formatColumnName(col),
+    key: col,
+  }));
   const rows = data.map((row) =>
-    columns.map((col) => {
-      if (customExport && typeof customExport[col] === "function") {
-        return customExport[col](row);
-      }
-      return formatValueForExport(row[col]);
-    })
+    columns.reduce((acc, col) => {
+      acc[col] =
+        customExport && typeof customExport[col] === "function"
+          ? customExport[col](row)
+          : formatValueForExport(row[col]);
+      return acc;
+    }, {})
   );
 
-  const csvContent = [headers, ...rows]
-    .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
-    .join("\n");
-
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${title || "table-export"}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  try {
+    await downloadBackendExcel({
+      columns: columnDefs,
+      data: rows,
+      filename: title || "table-export",
+      sheetName: (title || "Report").slice(0, 31),
+    });
+  } catch {
+    const headers = columns.map(formatColumnName);
+    const csvRows = data.map((row) =>
+      columns.map((col) =>
+        customExport && typeof customExport[col] === "function"
+          ? customExport[col](row)
+          : formatValueForExport(row[col])
+      )
+    );
+    const csvContent = [headers, ...csvRows]
+      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${title || "table-export"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 };
 
-const printTable = (columns, data, title, customExport = {}) => {
-  const headers = columns.map(formatColumnName).map((h) => `<th>${h}</th>`).join("");
+const escapeHtml = (str = "") =>
+  String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+const printTable = (columns, data, title, customExport = {}, printContext = {}) => {
+  const headers = columns.map(formatColumnName).map((h) => `<th>${escapeHtml(h)}</th>`).join("");
   const bodyRows = data
     .map((row) =>
       `<tr>${columns.map((col) => {
@@ -124,26 +154,38 @@ const printTable = (columns, data, title, customExport = {}) => {
         } else {
           textVal = formatValueForExport(row[col]);
         }
-        if (textVal === "") return "<td>-</td>";
-        return `<td>${String(textVal)}</td>`;
+        if (textVal === "" || textVal === null || textVal === undefined) return "<td>-</td>";
+        return `<td>${escapeHtml(textVal)}</td>`;
       }).join("")}</tr>`
     )
     .join("");
 
+  const generatedAt = new Date().toLocaleString("en-IN");
+  const metaParts = [`Generated: ${generatedAt}`, `Records: ${data.length}`];
+  if (printContext.dateRange) metaParts.push(`Date Range: ${escapeHtml(printContext.dateRange)}`);
+  if (printContext.search) metaParts.push(`Search: "${escapeHtml(printContext.search)}"`);
+  if (printContext.filters) metaParts.push(`Filters: ${escapeHtml(printContext.filters)}`);
+
   const html = `
-    <html><head><title>${title || "Table"}</title>
+    <html><head><title>${escapeHtml(title || "Table")}</title>
     <style>
       body { font-family: Inter, sans-serif; font-size: 13px; color: #1A1D2E; }
-      h2 { color: #7C3AED; margin-bottom: 16px; }
+      h2 { color: #7C3AED; margin-bottom: 4px; }
+      .meta { font-size: 11px; color: #475569; margin-bottom: 14px; }
       table { border-collapse: collapse; width: 100%; }
       th { background: #EDE9FE; color: #7C3AED; padding: 10px 14px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 2px solid #7C3AED; }
       td { padding: 10px 14px; border-bottom: 1px solid #E2E5F0; }
       tr:nth-child(even) td { background: #F0F2FA; }
     </style></head>
-    <body><h2>${title || "Table"}</h2><table><thead><tr>${headers}</tr></thead><tbody>${bodyRows}</tbody></table></body>
+    <body>
+      <h2>${escapeHtml(title || "Table")}</h2>
+      <div class="meta">${metaParts.join(" &nbsp;|&nbsp; ")}</div>
+      <table><thead><tr>${headers}</tr></thead><tbody>${bodyRows}</tbody></table>
+    </body>
     </html>`;
 
   const win = window.open("", "_blank");
+  if (!win) return;
   win.document.write(html);
   win.document.close();
   win.print();
@@ -156,6 +198,10 @@ const ROWS_PER_PAGE = 15;
 const TableGenerator = ({
   title,
   data,
+  loading = false,
+  error = null,
+  onRetry = null,
+  printContext = {},
   customRender = {},
   customColumns = [],
   hiddenColumns = [],
@@ -169,6 +215,7 @@ const TableGenerator = ({
 }) => {
   const [tableData, setTableData] = useState([]);
   const [filteredData, setFilteredData] = useState([]);
+  const [activeSearch, setActiveSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [sortConfig, setSortConfig] = useState({ key: null, direction: "asc" });
   const [hiddenCols, setHiddenCols] = useState(hiddenColumns);
@@ -250,7 +297,12 @@ const TableGenerator = ({
         <div className="flex items-center gap-2 flex-wrap">
           {/* Print */}
           <button
-            onClick={() => printTable(visibleDataCols, sortedData, title, customExport)}
+            onClick={() =>
+              printTable(visibleDataCols, sortedData, title, customExport, {
+                ...printContext,
+                search: activeSearch || printContext.search,
+              })
+            }
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-tracker-md border border-hairline bg-surface text-[12px] font-semibold text-ink-muted hover:bg-surface-2 hover:text-ink transition-colors cursor-pointer"
             title="Print"
           >
@@ -283,20 +335,19 @@ const TableGenerator = ({
             data={tableData}
             searchFields={visibleDataCols}
             placeholder="Search records..."
-            onFilter={(d) => { setFilteredData(d); setCurrentPage(1); }}
+            onFilter={(d, term = "") => { setFilteredData(d); setActiveSearch(term); setCurrentPage(1); }}
           />
         </div>
       </div>
 
-      {paginatedData.length === 0 ? (
-        <div className="text-center py-14 bg-surface">
-          <div className="w-12 h-12 rounded-xl bg-surface-1 border border-hairline flex items-center justify-center mx-auto mb-2 text-ink-subtle">
-            <span className="text-xl">🔍</span>
-          </div>
-          <div className="text-ink text-sm font-semibold mb-0.5">No records found</div>
-          <div className="text-ink-muted text-xs">Try adjusting your search or filters</div>
-        </div>
-      ) : (
+      <DataStateView
+        loading={loading}
+        error={error}
+        isEmpty={paginatedData.length === 0}
+        onRetry={onRetry}
+        emptyTitle="No records found"
+        emptyDescription="Try adjusting your search or filters"
+      >
         <>
           {/* ── Table with Sticky Header & Scrollable Body ── */}
           <div
@@ -361,7 +412,13 @@ const TableGenerator = ({
                         ) : isDateString(row[col]) ? (
                           <span className="text-ink-muted text-[11px]">{formatIndianDate(row[col])}</span>
                         ) : (
-                          <span className="text-ink">{typeof row[col] === "object" && row[col] !== null ? formatValueForExport(row[col]) : String(row[col] ?? "-")}</span>
+                          <span className="text-ink">
+                            {typeof row[col] === "object" && row[col] !== null
+                              ? formatValueForExport(row[col])
+                              : typeof row[col] === "number"
+                                ? formatDisplayNumber(row[col])
+                                : String(row[col] ?? "-")}
+                          </span>
                         )}
                       </td>
                     ))}
@@ -428,7 +485,7 @@ const TableGenerator = ({
             </div>
           </div>
         </>
-      )}
+      </DataStateView>
     </div>
   );
 };

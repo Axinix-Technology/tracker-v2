@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Briefcase,
@@ -14,14 +14,18 @@ import {
   Users,
   Compass,
   CheckCircle2,
-  Send
+  Send,
+  X
 } from 'lucide-react';
 import { PageBanner } from '../../components/PageBanner';
 import { ContentSection } from '../../components/ContentSection';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/Input';
 import { CtaBanner } from '../../components/CtaBanner';
+import { apiClient } from '../../api/client';
+import { useToast } from '../../context/ToastContext';
 
 const OPEN_POSITIONS = [
   {
@@ -120,13 +124,108 @@ const PERKS = [
 ];
 
 export default function CareersPage() {
+  const { showToast } = useToast();
   const [selectedDept, setSelectedDept] = useState('All');
+  const [liveJobs, setLiveJobs] = useState([]);
+  const [loadingJobs, setLoadingJobs] = useState(true);
+  const [applyingJob, setApplyingJob] = useState(null);
+  const [submittingApp, setSubmittingApp] = useState(false);
+  const [appSubmittedId, setAppSubmittedId] = useState(null);
+  const [appForm, setAppForm] = useState({
+    first_name: '',
+    last_name: '',
+    email: '',
+    phone: '',
+    linkedin_url: '',
+    resume_url: '',
+  });
 
-  const departments = ['All', 'Engineering', 'DevOps & Cloud', 'Product & Design', 'Client Architecture'];
+  useEffect(() => {
+    let active = true;
+    async function loadVacancies() {
+      try {
+        setLoadingJobs(true);
+        const res = await apiClient.populateRead('job_openings', {
+          limit: 50,
+          populateFields: { department: 'name', designation: 'title' },
+        });
+        const rows = res?.data?.data || res?.data || [];
+        if (active && Array.isArray(rows) && rows.length > 0) {
+          const mapped = rows
+            .filter((j) => !j.status || j.status === 'Published')
+            .map((j) => ({
+              id: j._id || j.id,
+              title: j.title,
+              department: j.department?.name || j.department || 'General',
+              location: j.location || 'Remote / Hybrid',
+              type: j.job_type || 'Full-Time',
+              experience: j.experience_range || '',
+              description: j.description || j.requirements || 'Join our team and contribute to high-impact enterprise systems.',
+              skills: j.requirements
+                ? String(j.requirements).split(/[,\n]/).map((s) => s.trim()).filter(Boolean).slice(0, 6)
+                : [],
+              openings: j.openings || 1,
+              featured: (j.openings || 1) > 1,
+              isLiveHrms: true,
+            }));
+          setLiveJobs(mapped);
+        }
+      } catch (err) {
+        console.warn('Could not load live HRMS vacancies:', err?.message || err);
+      } finally {
+        if (active) setLoadingJobs(false);
+      }
+    }
+    loadVacancies();
+    return () => { active = false; };
+  }, []);
 
-  const filteredRoles = OPEN_POSITIONS.filter(
+  const displayedJobs = liveJobs.length > 0 ? liveJobs : OPEN_POSITIONS;
+  const departments = ['All', ...Array.from(new Set(displayedJobs.map((r) => r.department).filter(Boolean)))];
+
+  const filteredRoles = displayedJobs.filter(
     role => selectedDept === 'All' || role.department === selectedDept
   );
+
+  const handleOpenApply = (job) => {
+    setApplyingJob(job);
+    setAppSubmittedId(null);
+    setAppForm({
+      first_name: '',
+      last_name: '',
+      email: '',
+      phone: '',
+      linkedin_url: '',
+      resume_url: '',
+    });
+  };
+
+  const handleApplySubmit = async (e) => {
+    e.preventDefault();
+    if (!appForm.first_name.trim() || !appForm.email.trim()) {
+      showToast('Please enter your first name and email address.', 'error');
+      return;
+    }
+    try {
+      setSubmittingApp(true);
+      const res = await apiClient.populateCreate('candidate', {
+        first_name: appForm.first_name.trim(),
+        last_name: appForm.last_name.trim(),
+        email: appForm.email.trim(),
+        phone: appForm.phone.trim(),
+        linkedin_url: appForm.linkedin_url.trim(),
+        resume_url: appForm.resume_url.trim(),
+        job_opening: applyingJob.id,
+      });
+      const created = res?.data?.data || res?.data || {};
+      setAppSubmittedId(created.application_id || res?.requestId || 'SUBMITTED');
+      showToast('Application submitted directly to HRMS!', 'success');
+    } catch (err) {
+      showToast(err?.message || 'Failed to submit application.', 'error');
+    } finally {
+      setSubmittingApp(false);
+    }
+  };
 
   return (
     <div className="w-full">
@@ -195,6 +294,9 @@ export default function CareersPage() {
 
         {/* Job Listings Grid */}
         <div className="space-y-4 max-w-5xl mx-auto">
+          {loadingJobs && liveJobs.length === 0 ? (
+            <div className="py-10 text-center text-xs text-muted">Loading open positions from HRMS...</div>
+          ) : null}
           {filteredRoles.map(job => (
             <Card
               key={job.id}
@@ -242,15 +344,27 @@ export default function CareersPage() {
 
               {/* Action Button */}
               <div className="shrink-0 flex items-center">
-                <Link
-                  to={`/contact?subject=${encodeURIComponent(`Job Application: ${job.title}`)}&service=Careers`}
-                  className="w-full sm:w-auto"
-                >
-                  <Button variant="gold" size="md" className="w-full sm:w-auto gap-2 group-hover:shadow-gold/30">
+                {job.isLiveHrms ? (
+                  <Button
+                    variant="gold"
+                    size="md"
+                    onClick={() => handleOpenApply(job)}
+                    className="w-full sm:w-auto gap-2 group-hover:shadow-gold/30"
+                  >
                     <span>Apply Now</span>
                     <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
                   </Button>
-                </Link>
+                ) : (
+                  <Link
+                    to={`/contact?subject=${encodeURIComponent(`Job Application: ${job.title}`)}&service=Careers`}
+                    className="w-full sm:w-auto"
+                  >
+                    <Button variant="gold" size="md" className="w-full sm:w-auto gap-2 group-hover:shadow-gold/30">
+                      <span>Apply Now</span>
+                      <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
+                    </Button>
+                  </Link>
+                )}
               </div>
             </Card>
           ))}
@@ -292,6 +406,108 @@ export default function CareersPage() {
         primaryAction={{ label: 'Contact Talent Team', to: '/contact?subject=Talent%20Inquiry' }}
         secondaryAction={{ label: 'Explore Our Solutions', to: '/solutions' }}
       />
+
+      {/* HRMS Job Application Modal */}
+      {applyingJob && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-card border border-border rounded-2xl shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-border flex items-center justify-between">
+              <div>
+                <p className="text-[11px] uppercase tracking-wider text-gold font-semibold">HRMS Application</p>
+                <h3 className="text-lg font-serif font-bold text-foreground">{applyingJob.title}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setApplyingJob(null)}
+                className="text-muted hover:text-foreground p-1"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {appSubmittedId ? (
+              <div className="p-6 text-center space-y-4">
+                <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
+                <h4 className="text-lg font-bold text-foreground">Application Received!</h4>
+                <p className="text-xs text-muted">
+                  Your application for <b className="text-foreground">{applyingJob.title}</b> has been sent to our HRMS recruitment team.
+                </p>
+                <div className="text-xs font-mono text-gold bg-deep/10 dark:bg-deep/60 py-2 px-3 rounded-lg inline-block">
+                  Reference: {appSubmittedId}
+                </div>
+                <div>
+                  <Button variant="gold" size="md" onClick={() => setApplyingJob(null)}>
+                    Close
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleApplySubmit} className="p-6 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Input
+                    label="First Name"
+                    name="first_name"
+                    required
+                    placeholder="Enter first name"
+                    value={appForm.first_name}
+                    onChange={(e) => setAppForm((p) => ({ ...p, first_name: e.target.value }))}
+                  />
+                  <Input
+                    label="Last Name"
+                    name="last_name"
+                    placeholder="Enter last name"
+                    value={appForm.last_name}
+                    onChange={(e) => setAppForm((p) => ({ ...p, last_name: e.target.value }))}
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Input
+                    label="Email Address"
+                    name="email"
+                    type="email"
+                    required
+                    placeholder="Enter email address"
+                    value={appForm.email}
+                    onChange={(e) => setAppForm((p) => ({ ...p, email: e.target.value }))}
+                  />
+                  <Input
+                    label="Phone Number"
+                    name="phone"
+                    type="tel"
+                    placeholder="Enter phone number"
+                    value={appForm.phone}
+                    onChange={(e) => setAppForm((p) => ({ ...p, phone: e.target.value }))}
+                  />
+                </div>
+                <Input
+                  label="LinkedIn / Portfolio URL"
+                  name="linkedin_url"
+                  type="url"
+                  placeholder="https://linkedin.com/in/..."
+                  value={appForm.linkedin_url}
+                  onChange={(e) => setAppForm((p) => ({ ...p, linkedin_url: e.target.value }))}
+                />
+                <Input
+                  label="Resume / CV Link"
+                  name="resume_url"
+                  type="url"
+                  placeholder="https://drive.google.com/..."
+                  value={appForm.resume_url}
+                  onChange={(e) => setAppForm((p) => ({ ...p, resume_url: e.target.value }))}
+                />
+                <div className="pt-2 flex justify-end gap-2">
+                  <Button type="button" variant="outline" size="md" onClick={() => setApplyingJob(null)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" variant="gold" size="md" isLoading={submittingApp}>
+                    Submit Application
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

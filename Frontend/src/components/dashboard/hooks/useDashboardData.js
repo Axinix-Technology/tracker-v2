@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import axiosInstance from '@api/axiosInstance';
+import { fetchDashboardStats } from '../../../engine/dashboard/data/fetchDashboardStats';
 
 /**
  * Fetches dashboard data based on the single stats aggregation endpoint.
@@ -23,8 +23,7 @@ export function useDashboardData({ enabledWidgets, userId }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await axiosInstance.get('/dashboard/stats');
-      const data = res.data?.data;
+      const data = await fetchDashboardStats({ userId });
       setDashboardData(data);
 
       // Build V1-compatible stats object to prevent crashing V1 widgets if active

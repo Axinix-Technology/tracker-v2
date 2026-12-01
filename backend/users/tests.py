@@ -1,6 +1,7 @@
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
+from control_plane.licensing import ensure_test_tenant_and_license
 from users.models import Role
 
 User = get_user_model()
@@ -37,6 +38,8 @@ class UserSecurityTestCase(TestCase):
             password="BobPassword123!",
             role=self.role_emp
         )
+
+        ensure_test_tenant_and_license(tenant_id="axinix", users=[self.admin, self.alice, self.bob])
 
         self.client = APIClient()
 

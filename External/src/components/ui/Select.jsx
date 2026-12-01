@@ -1,57 +1,314 @@
-import React, { forwardRef } from 'react';
+import React, { useState, useRef, useEffect, useMemo, forwardRef } from 'react';
+import { ChevronDown, Check, Search, X } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
+/**
+ * Modern Custom-Styled Select Component with Full Keyboard Navigation
+ * Ported from Billing-ERP Select.jsx and adapted to External theme tokens.
+ * Supports: ArrowDown, ArrowUp, Enter, Space, Escape, Tab, and optional search.
+ */
 export const Select = forwardRef(function Select(
   {
     label,
+    name,
+    value,
+    onChange,
     options = [],
+    placeholder = '-- Choose Option --',
+    searchable = false,
+    searchPlaceholder = 'Search...',
     error,
     helperText,
-    className = '',
+    disabled = false,
     required = false,
+    className = '',
+    containerClassName = '',
     id,
-    ...props
   },
   ref
 ) {
-  const selectId = id || props.name || Math.random().toString(36).substr(2, 6);
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+
+  const dropdownRef = useRef(null);
+  const triggerRef = useRef(null);
+  const searchInputRef = useRef(null);
+  const optionsListRef = useRef(null);
+  const itemRefs = useRef([]);
+
+  const selectId = id || name || undefined;
+
+  // Normalize options into { value, label, disabled }
+  const normalizedOptions = useMemo(() => {
+    return options.map((opt) => {
+      if (typeof opt === 'object' && opt !== null) {
+        return {
+          value: String(opt.value ?? opt.id ?? ''),
+          label: String(opt.label ?? opt.name ?? opt.value ?? ''),
+          disabled: Boolean(opt.disabled),
+        };
+      }
+      return {
+        value: String(opt),
+        label: String(opt),
+        disabled: false,
+      };
+    });
+  }, [options]);
+
+  const selectedOption = useMemo(() => {
+    return normalizedOptions.find((opt) => opt.value === String(value ?? ''));
+  }, [normalizedOptions, value]);
+
+  const filteredOptions = useMemo(() => {
+    if (!searchTerm.trim()) return normalizedOptions;
+    const term = searchTerm.toLowerCase();
+    return normalizedOptions.filter((opt) => opt.label.toLowerCase().includes(term));
+  }, [normalizedOptions, searchTerm]);
+
+  // Click outside listener
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsOpen(false);
+        setSearchTerm('');
+        setHighlightedIndex(-1);
+      }
+    };
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      if (searchable) {
+        setTimeout(() => searchInputRef.current?.focus(), 50);
+      }
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isOpen, searchable]);
+
+  // Sync highlightedIndex when dropdown opens
+  useEffect(() => {
+    if (isOpen) {
+      const idx = filteredOptions.findIndex((opt) => opt.value === String(value ?? ''));
+      setHighlightedIndex(idx >= 0 ? idx : 0);
+    } else {
+      setHighlightedIndex(-1);
+    }
+  }, [isOpen, value, filteredOptions]);
+
+  // Scroll highlighted item into view
+  useEffect(() => {
+    if (isOpen && highlightedIndex >= 0 && itemRefs.current[highlightedIndex]) {
+      itemRefs.current[highlightedIndex].scrollIntoView({
+        block: 'nearest',
+        behavior: 'smooth',
+      });
+    }
+  }, [highlightedIndex, isOpen]);
+
+  const setTriggerRefs = (node) => {
+    triggerRef.current = node;
+    if (typeof ref === 'function') {
+      ref(node);
+    } else if (ref) {
+      ref.current = node;
+    }
+  };
+
+  const handleSelect = (opt) => {
+    if (!opt || opt.disabled) return;
+    onChange?.({ target: { name, value: opt.value } }, opt);
+    setIsOpen(false);
+    setSearchTerm('');
+    setHighlightedIndex(-1);
+    triggerRef.current?.focus();
+  };
+
+  // Keyboard navigation handler
+  const handleKeyDown = (e) => {
+    if (disabled) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!isOpen) {
+        setIsOpen(true);
+      } else {
+        setHighlightedIndex((prev) => {
+          let next = prev + 1;
+          while (next < filteredOptions.length && filteredOptions[next].disabled) {
+            next++;
+          }
+          return next < filteredOptions.length ? next : prev;
+        });
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!isOpen) {
+        setIsOpen(true);
+      } else {
+        setHighlightedIndex((prev) => {
+          let next = prev - 1;
+          while (next >= 0 && filteredOptions[next].disabled) {
+            next--;
+          }
+          return next >= 0 ? next : prev;
+        });
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (isOpen) {
+        if (highlightedIndex >= 0 && highlightedIndex < filteredOptions.length) {
+          handleSelect(filteredOptions[highlightedIndex]);
+        }
+      } else {
+        setIsOpen(true);
+      }
+    } else if (e.key === ' ' && !searchable) {
+      e.preventDefault();
+      if (isOpen) {
+        if (highlightedIndex >= 0 && highlightedIndex < filteredOptions.length) {
+          handleSelect(filteredOptions[highlightedIndex]);
+        }
+      } else {
+        setIsOpen(true);
+      }
+    } else if (e.key === 'Escape') {
+      if (isOpen) {
+        e.preventDefault();
+        setIsOpen(false);
+        setSearchTerm('');
+        setHighlightedIndex(-1);
+        triggerRef.current?.focus();
+      }
+    } else if (e.key === 'Tab') {
+      if (isOpen) {
+        setIsOpen(false);
+        setSearchTerm('');
+        setHighlightedIndex(-1);
+      }
+    }
+  };
 
   return (
-    <div className="w-full flex flex-col gap-1.5">
+    <div
+      className={cn('w-full flex flex-col gap-1.5 relative', containerClassName)}
+      ref={dropdownRef}
+      onKeyDown={handleKeyDown}
+    >
       {label && (
-        <label htmlFor={selectId} className="text-xs font-medium text-muted uppercase tracking-wider flex items-center justify-between">
-          <span>{label} {required && <span className="text-red-400">*</span>}</span>
+        <label
+          htmlFor={selectId}
+          className="text-xs font-medium text-muted uppercase tracking-wider flex items-center justify-between"
+        >
+          <span>
+            {label} {required && <span className="text-red-400">*</span>}
+          </span>
         </label>
       )}
-      <div className="relative">
-        <select
-          ref={ref}
-          id={selectId}
+
+      {/* Trigger Button with Focus & Keyboard support */}
+      <div
+        id={selectId}
+        ref={setTriggerRefs}
+        tabIndex={disabled ? -1 : 0}
+        onClick={() => !disabled && setIsOpen(!isOpen)}
+        className={cn(
+          'w-full flex items-center justify-between px-3.5 py-2.5 bg-card/60 border rounded text-sm transition-all duration-150 cursor-pointer select-none outline-none',
+          disabled
+            ? 'opacity-50 cursor-not-allowed border-border/40'
+            : 'hover:border-border focus:border-gold focus:ring-1 focus:ring-gold',
+          error
+            ? 'border-red-500 focus:ring-red-400 focus:border-red-500'
+            : isOpen
+            ? 'border-gold ring-1 ring-gold'
+            : 'border-border/60',
+          className
+        )}
+        role="combobox"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+      >
+        <span className={cn('truncate', selectedOption ? 'text-foreground font-medium' : 'text-muted/60')}>
+          {selectedOption ? selectedOption.label : placeholder}
+        </span>
+        <ChevronDown
           className={cn(
-            'w-full px-3.5 py-2.5 rounded bg-card/60 border text-foreground text-sm transition-all duration-150 appearance-none cursor-pointer',
-            'focus:outline-none focus:ring-1 focus:ring-gold focus:border-gold',
-            error ? 'border-red-500 focus:ring-red-400 focus:border-red-500' : 'border-border/60 hover:border-border',
-            className
+            'w-4 h-4 text-muted transition-transform duration-200 shrink-0 ml-2',
+            isOpen && 'rotate-180 text-gold'
           )}
-          {...props}
-        >
-          {options.map((opt, idx) => {
-            const isObj = typeof opt === 'object' && opt !== null;
-            const value = isObj ? opt.value : opt;
-            const text = isObj ? opt.label : opt;
-            return (
-              <option key={idx} value={value} className="bg-navy text-foreground">
-                {text}
-              </option>
-            );
-          })}
-        </select>
-        <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-          </svg>
-        </div>
+        />
       </div>
+
+      {/* Custom Dropdown Floating Menu */}
+      {isOpen && !disabled && (
+        <div className="absolute left-0 right-0 top-full z-50 mt-1 bg-card border border-border rounded-xl shadow-2xl overflow-hidden backdrop-blur-md">
+          {/* Optional Search Bar */}
+          {searchable && (
+            <div className="p-2 border-b border-border/60 relative">
+              <Search className="w-3.5 h-3.5 text-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                placeholder={searchPlaceholder}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-8 pr-7 py-1.5 bg-background border border-border/60 rounded-lg text-xs text-foreground placeholder:text-muted/60 focus:outline-none focus:border-gold"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Options List with WAI-ARIA listbox */}
+          <div
+            ref={optionsListRef}
+            role="listbox"
+            className="max-h-56 overflow-y-auto p-1 space-y-0.5"
+          >
+            {filteredOptions.length > 0 ? (
+              filteredOptions.map((opt, idx) => {
+                const isSelected = selectedOption?.value === opt.value;
+                const isHighlighted = highlightedIndex === idx;
+
+                return (
+                  <div
+                    key={opt.value}
+                    ref={(el) => (itemRefs.current[idx] = el)}
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => handleSelect(opt)}
+                    onMouseEnter={() => setHighlightedIndex(idx)}
+                    className={cn(
+                      'flex items-center justify-between px-3 py-2 text-xs rounded-lg cursor-pointer transition-colors',
+                      isSelected
+                        ? 'bg-gold/15 text-gold font-semibold'
+                        : isHighlighted
+                        ? 'bg-grey dark:bg-white/10 text-foreground font-medium'
+                        : opt.disabled
+                        ? 'text-muted/50 cursor-not-allowed'
+                        : 'text-foreground/90 hover:bg-grey/70 dark:hover:bg-white/5 hover:text-foreground'
+                    )}
+                  >
+                    <span className="truncate">{opt.label}</span>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-gold shrink-0 ml-2" />}
+                  </div>
+                );
+              })
+            ) : (
+              <div className="px-3 py-4 text-center text-xs text-muted">
+                No matching options
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {error ? (
         <p className="text-xs text-red-400 font-medium tracking-wide">{error}</p>
       ) : helperText ? (
@@ -61,3 +318,4 @@ export const Select = forwardRef(function Select(
   );
 });
 
+export default Select;

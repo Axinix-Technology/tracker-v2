@@ -21,26 +21,27 @@ import {
 import toast from 'react-hot-toast';
 import axiosInstance from '@api/axiosInstance';
 import FormPageLayout from '@components/Forms/FormPageLayout';
+import { buildDirtyPatch } from '@utils/formPatch';
+import { getUserFriendlyError } from '@utils/formatters';
 
 const DEFAULT_COMPANY_STATE = {
   _id: '',
-  companyName: 'Workhub',
-  legalName: 'Axinix Technologies Pvt. Ltd.',
-  tagline: 'Make New Generation Applications',
-  aboutText:
-    "Axinix Technologies Pvt. Ltd. is a conglomerate with the vision 'Leverage Technology to Enable Outcomes that Matter', focuses on cutting-edge technology areas in Biometric, IoT, Cloud, & IT System Integration solutions and IT infrastructure management services.",
+  companyName: '',
+  legalName: '',
+  tagline: '',
+  aboutText: '',
   logoUrl: '',
-  website: 'www.axinixtech.com',
-  hrEmail: 'hr@axinixtech.com',
-  itEmail: 'it@axinixtech.com',
-  payrollEmail: 'payroll@axinixtech.com',
-  contactEmail: 'prism@axinixtech.com',
+  website: '',
+  hrEmail: '',
+  itEmail: '',
+  payrollEmail: '',
+  contactEmail: '',
   address: {
-    street: 'Headquarters, Main Road',
-    city: 'coimbatore',
-    state: 'Tamil Nadu',
-    country: 'India',
-    zip: '641001'
+    street: '',
+    city: '',
+    state: '',
+    country: '',
+    zip: ''
   },
   isDefault: true
 };
@@ -49,6 +50,7 @@ export default function CompanySettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [company, setCompany] = useState(DEFAULT_COMPANY_STATE);
+  const baselineRef = useRef(null);
 
   // File Upload States
   const [logoFile, setLogoFile] = useState(null);
@@ -63,10 +65,10 @@ export default function CompanySettingsPage() {
       const list = res.data?.data || [];
       if (list.length > 0) {
         const doc = list[0];
-        setCompany({
+        const loaded = {
           _id: doc._id || '',
-          companyName: doc.companyName || 'Workhub',
-          legalName: doc.legalName || 'Axinix Technologies Pvt. Ltd.',
+          companyName: doc.companyName || '',
+          legalName: doc.legalName || '',
           tagline: doc.tagline || '',
           aboutText: doc.aboutText || '',
           logoUrl: doc.logoUrl || '',
@@ -83,7 +85,10 @@ export default function CompanySettingsPage() {
             zip: doc.address?.zip || ''
           },
           isDefault: doc.isDefault ?? true
-        });
+        };
+        setCompany(loaded);
+        const { _id: _omit, ...baseRest } = loaded;
+        baselineRef.current = structuredClone(baseRest);
         if (doc.logoUrl && !doc.logoUrl.startsWith('data:')) {
           setLogoMode('upload');
         }
@@ -210,14 +215,22 @@ export default function CompanySettingsPage() {
           toast.success('Company profile & logo created successfully');
         }
       } else {
-        // Submit standard JSON payload
+        // Submit dirty-field JSON patch on update
         if (_id) {
-          const res = await axiosInstance.put(`/populate/update/company/${_id}`, payload);
+          const patch = buildDirtyPatch(baselineRef.current || {}, payload);
+          if (Object.keys(patch).length === 0) {
+            toast('No changes detected to update.');
+            setSaving(false);
+            return;
+          }
+          const res = await axiosInstance.put(`/populate/update/company/${_id}`, patch);
           responseData = res.data?.data || res.data;
+          baselineRef.current = structuredClone(payload);
           toast.success('Company profile updated successfully');
         } else {
           const res = await axiosInstance.post('/populate/create/company', payload);
           responseData = res.data?.data || res.data;
+          baselineRef.current = structuredClone(payload);
           toast.success('Company profile created successfully');
         }
       }
@@ -234,8 +247,7 @@ export default function CompanySettingsPage() {
         handleClearFile();
       }
     } catch (err) {
-      console.error('Failed to save company settings:', err);
-      toast.error(err?.response?.data?.message || 'Failed to save company settings');
+      toast.error(getUserFriendlyError(err, 'Failed to save company settings'));
     } finally {
       setSaving(false);
     }
@@ -443,7 +455,7 @@ export default function CompanySettingsPage() {
                             handleClearFile();
                             handleChange('logoUrl', e.target.value);
                           }}
-                          placeholder="https://example.com/logo.png"
+                          placeholder="Enter HTTPS image URL"
                           className="lmx-input text-xs pl-8"
                         />
                       </div>
@@ -474,9 +486,12 @@ export default function CompanySettingsPage() {
 
             {/* Right 2 Columns: Core Identity Fields */}
             <div className="lg:col-span-2 tracker-card-plain p-5 sm:p-6 space-y-4">
-              <div className="flex items-center gap-2 text-sm font-bold text-ink mb-2 pb-2 border-b border-border">
-                <Briefcase className="w-4 h-4 text-accent" />
-                Core Corporate Identity
+              <div className="flex items-center justify-between gap-2 text-sm font-bold text-ink mb-2 pb-2 border-b border-border">
+                <span className="flex items-center gap-2">
+                  <Briefcase className="w-4 h-4 text-accent" />
+                  Core Corporate Identity
+                </span>
+                <span className="text-[11px] font-normal text-ink-muted"><span className="text-rose-500 font-bold">*</span> Required</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -489,7 +504,7 @@ export default function CompanySettingsPage() {
                     required
                     value={company.companyName}
                     onChange={e => handleChange('companyName', e.target.value)}
-                    placeholder="e.g. Workhub"
+                    placeholder="Enter company display name"
                     className="lmx-input text-xs"
                   />
                 </div>
@@ -500,7 +515,7 @@ export default function CompanySettingsPage() {
                     type="text"
                     value={company.legalName}
                     onChange={e => handleChange('legalName', e.target.value)}
-                    placeholder="e.g. Axinix Technologies Pvt. Ltd."
+                    placeholder="Enter registered legal name"
                     className="lmx-input text-xs"
                   />
                 </div>
@@ -515,7 +530,7 @@ export default function CompanySettingsPage() {
                     type="text"
                     value={company.tagline}
                     onChange={e => handleChange('tagline', e.target.value)}
-                    placeholder="e.g. Make New Generation Applications"
+                    placeholder="Enter corporate tagline"
                     className="lmx-input text-xs"
                   />
                 </div>
@@ -530,7 +545,7 @@ export default function CompanySettingsPage() {
                       type="text"
                       value={company.website}
                       onChange={e => handleChange('website', e.target.value)}
-                      placeholder="www.axinixtech.com"
+                      placeholder="Enter website URL"
                       className="lmx-input text-xs pl-9"
                     />
                   </div>
@@ -570,7 +585,7 @@ export default function CompanySettingsPage() {
                   type="email"
                   value={company.hrEmail}
                   onChange={e => handleChange('hrEmail', e.target.value)}
-                  placeholder="hr@axinixtech.com"
+                  placeholder="Enter HR email address"
                   className="lmx-input text-xs"
                 />
               </div>
@@ -581,7 +596,7 @@ export default function CompanySettingsPage() {
                   type="email"
                   value={company.itEmail}
                   onChange={e => handleChange('itEmail', e.target.value)}
-                  placeholder="it@axinixtech.com"
+                  placeholder="Enter IT support email"
                   className="lmx-input text-xs"
                 />
               </div>
@@ -592,7 +607,7 @@ export default function CompanySettingsPage() {
                   type="email"
                   value={company.payrollEmail}
                   onChange={e => handleChange('payrollEmail', e.target.value)}
-                  placeholder="payroll@axinixtech.com"
+                  placeholder="Enter payroll email"
                   className="lmx-input text-xs"
                 />
               </div>
@@ -603,7 +618,7 @@ export default function CompanySettingsPage() {
                   type="email"
                   value={company.contactEmail}
                   onChange={e => handleChange('contactEmail', e.target.value)}
-                  placeholder="prism@axinixtech.com"
+                  placeholder="Enter general contact email"
                   className="lmx-input text-xs"
                 />
               </div>

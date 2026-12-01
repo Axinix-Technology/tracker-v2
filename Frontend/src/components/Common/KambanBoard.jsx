@@ -21,7 +21,7 @@ const PRIORITY_TOKENS = {
   "Low": { bar: "bg-[var(--tracker-success)]", bg: "bg-[var(--tracker-success-light)]", count: "bg-[var(--tracker-success-light)] text-[var(--tracker-success)]" },
   "Medium": { bar: "bg-[var(--tracker-warning)]", bg: "bg-[var(--tracker-warning-light)]", count: "bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]" },
   "High": { bar: "bg-[var(--tracker-danger)]", bg: "bg-[var(--tracker-danger-light)]", count: "bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]" },
-  "Weekly Priority": { bar: "bg-[var(--module-hr)]", bg: "bg-[var(--module-hr-light)]", count: "bg-[var(--module-hr-light)] text-[var(--module-hr)]" },
+  "Critical": { bar: "bg-[var(--module-hr)]", bg: "bg-[var(--module-hr-light)]", count: "bg-[var(--module-hr-light)] text-[var(--module-hr)]" },
 };
 
 const FALLBACK_TOKEN = { bar: "bg-accent", bg: "bg-[var(--module-accent-light)]", count: "bg-[var(--module-accent-light)] text-[var(--module-accent)]" };
@@ -69,14 +69,13 @@ const PRIORITY_CELL = {
   High: { bg: "rgba(194,65,12,0.10)", text: "var(--tracker-warning)", dot: "🟠" },
   Medium: { bg: "rgba(161,98,7,0.10)", text: "var(--tracker-warning)", dot: "🟡" },
   Low: { bg: "rgba(22,101,52,0.10)", text: "var(--tracker-success)", dot: "🟢" },
-  "Weekly Priority": { bg: "rgba(109,40,217,0.10)", text: "var(--module-hr)", dot: "🟣" },
 };
 
 /* ── Task Card ── */
 const TaskCard = ({ task, groupBy, draggingId, onDragStart, onCardClick, onCardUpdate, onContextMenu }) => {
   const assignees = task.assignedTo || [];
   const date = task.endDate || task.dueDate;
-  const isOverdue = date && new Date(date) < new Date() && task.status !== "Completed";
+  const isOverdue = date && new Date(date) < new Date() && !["Done", "Closed"].includes(task.status);
   const priority = task.priorityLevel;
   const typeName = task.taskTypeId?.name || task.type?.name || "";
   const typeAbbr = typeName.split(" ").map(w => w[0]).join("").toUpperCase().slice(0, 2);
@@ -89,7 +88,6 @@ const TaskCard = ({ task, groupBy, draggingId, onDragStart, onCardClick, onCardU
     High: { bg: "#fff7ed", text: "#ea580c", dot: "🟠" },
     Medium: { bg: "#fefce8", text: "#ca8a04", dot: "🟡" },
     Low: { bg: "#f0fdf4", text: "#16a34a", dot: "🟢" },
-    "Weekly Priority": { bg: "#faf5ff", text: "#9333ea", dot: "🟣" }
   }[priority] || { bg: "#f8fafc", text: "#64748b", dot: "⚪" };
 
   return (
@@ -222,7 +220,7 @@ const KanbanBoard = ({
     [...new Set(data.map((t) => t.projectTypeId?.name).filter(Boolean))].map((n) => ({ value: n, label: n })),
     [data]);
 
-  const priorityOptions = ["Low", "Medium", "High", "Weekly Priority"].map((p) => ({ value: p, label: p }));
+  const priorityOptions = ["Low", "Medium", "High", "Critical"].map((p) => ({ value: p, label: p }));
   const clientOptions = clients.map((c) => ({ value: c._id, label: c.name || "Unnamed" }));
   const followerOptions = employees.map((e) => ({
     value: e._id,
@@ -356,7 +354,7 @@ const KanbanBoard = ({
                     "Low": "#10b981",
                     "Medium": "#f59e0b",
                     "High": "#ef4444",
-                    "Weekly Priority": "#8b5cf6",
+                    "Critical": "#8b5cf6",
                   })[col.id] || "var(--module-accent)"
                 }}>
                   <span className="text-[14.5px] font-bold tracking-wide">{col.title}</span>

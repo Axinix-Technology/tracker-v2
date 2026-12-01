@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Shield, Settings2, CalendarRange, Globe, Landmark, Clock, RefreshCw,
@@ -7,6 +7,8 @@ import {
 import toast from 'react-hot-toast';
 import axiosInstance from '@api/axiosInstance';
 import FormPageLayout from '@components/Forms/FormPageLayout';
+import { buildDirtyPatch } from '@utils/formPatch';
+import { getUserFriendlyError } from '@utils/formatters';
 
 const TIMEZONES = [
   'Asia/Kolkata', 'UTC', 'GMT', 'Europe/London', 'America/New_York', 'America/Los_Angeles', 'Asia/Singapore'
@@ -86,6 +88,8 @@ export default function general_settingsPage() {
   const [rulesLoading, setRulesLoading] = useState(false);
   const [selectedRule, setSelectedRule] = useState(null);
   const [showRuleModal, setShowRuleModal] = useState(false);
+  const baselineSettingsRef = useRef(null);
+  const baselineRuleRef = useRef(null);
 
   const fetchSettings = () => {
     setLoading(true);
@@ -94,7 +98,7 @@ export default function general_settingsPage() {
         const list = res.data?.data || [];
         if (list.length > 0) {
           const doc = list[0];
-          setSettings({
+          const loaded = {
             _id: doc._id,
             organization: doc.organization || { companyName: '', branding: { primaryColor: '#6366F1' } },
             localization: doc.localization || { timezone: 'Asia/Kolkata', currency: 'INR' },
@@ -134,7 +138,10 @@ export default function general_settingsPage() {
               }
             },
             cron: doc.cron || []
-          });
+          };
+          const { _id: _omit, ...baseRest } = loaded;
+          baselineSettingsRef.current = structuredClone(baseRest);
+          setSettings(loaded);
         }
       })
       .catch(err => {
@@ -192,24 +199,36 @@ export default function general_settingsPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const { _id, ...payload } = settings;
+    if (settings._id) {
+      const patch = buildDirtyPatch(baselineSettingsRef.current || {}, payload);
+      if (Object.keys(patch).length === 0) {
+        toast('No changes detected to update.');
+        return;
+      }
+      setSaving(true);
+      try {
+        await axiosInstance.put(`/populate/update/general_settings/${settings._id}`, patch);
+        toast.success('General settings updated successfully');
+        fetchSettings();
+      } catch (err) {
+        toast.error(getUserFriendlyError(err, 'Failed to save general settings'));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     setSaving(true);
     try {
-      const { _id, ...payload } = settings;
-      if (settings._id) {
-        await axiosInstance.put(`/populate/update/general_settings/${settings._id}`, payload);
-        toast.success('General settings updated successfully');
-      } else {
-        const res = await axiosInstance.post('/populate/create/general_settings', payload);
-        toast.success('General settings initialized');
-        if (res.data?.data?._id) {
-          setSettings(s => ({ ...s, _id: res.data.data._id }));
-        }
+      const res = await axiosInstance.post('/populate/create/general_settings', payload);
+      toast.success('General settings initialized');
+      if (res.data?.data?._id) {
+        setSettings(s => ({ ...s, _id: res.data.data._id }));
       }
-      // Re-fetch to clear plain-text serviceAccountKey and display save placeholder
       fetchSettings();
     } catch (err) {
-      console.error('Failed to save settings:', err);
-      toast.error(err?.response?.data?.message || 'Failed to save general settings');
+      toast.error(getUserFriendlyError(err, 'Failed to save general settings'));
     } finally {
       setSaving(false);
     }
@@ -248,12 +267,15 @@ export default function general_settingsPage() {
   };
 
   const openEditRule = (rule) => {
-    setSelectedRule({
+    const normalized = {
       ...rule,
       conditionGroups: rule.conditionGroups || { operator: 'AND', conditions: [] },
       recipients: rule.recipients || { fields: [], roles: [], customResolvers: [], queries: [] },
       template: rule.template || { title: '', message: '', type: 'system', path: '', icon: '', priority: 'normal', category: '' }
-    });
+    };
+    const { _id: _omit, ...baseRest } = normalized;
+    baselineRuleRef.current = structuredClone(baseRest);
+    setSelectedRule(normalized);
     setShowRuleModal(true);
   };
 
@@ -261,7 +283,13 @@ export default function general_settingsPage() {
     e.preventDefault();
     try {
       if (selectedRule._id) {
-        await axiosInstance.put(`/populate/update/notificationrules/${selectedRule._id}`, selectedRule);
+        const { _id, ...ruleBody } = selectedRule;
+        const patch = buildDirtyPatch(baselineRuleRef.current || {}, ruleBody);
+        if (Object.keys(patch).length === 0) {
+          toast('No changes detected to update.');
+          return;
+        }
+        await axiosInstance.put(`/populate/update/notificationrules/${_id}`, patch);
         toast.success('Notification rule updated successfully');
       } else {
         await axiosInstance.post('/populate/create/notificationrules', selectedRule);
@@ -270,8 +298,7 @@ export default function general_settingsPage() {
       setShowRuleModal(false);
       fetchRules();
     } catch (err) {
-      console.error('Failed to save rule:', err);
-      toast.error(err?.response?.data?.message || 'Failed to save rule');
+      toast.error(getUserFriendlyError(err, 'Failed to save rule'));
     }
   };
 
@@ -378,12 +405,20 @@ export default function general_settingsPage() {
                           <p className="text-xs text-ink-muted">Configure branding rules and regional defaults</p>
                         </div>
                       </div>
-                      <Link
-                        to="/settings/company"
-                        className="tracker-btn-brand text-xs px-3 py-1.5 inline-flex items-center gap-1.5"
-                      >
-                        Company Profile Settings &rarr;
-                      </Link>
+                      <div className="flex items-center gap-2">
+                        <Link
+                          to="/settings/external-integration"
+                          className="px-3 py-1.5 rounded-lg border border-hairline hover:bg-surface-1 text-xs font-semibold text-ink inline-flex items-center gap-1.5"
+                        >
+                          External Website Integration &rarr;
+                        </Link>
+                        <Link
+                          to="/settings/company"
+                          className="tracker-btn-brand text-xs px-3 py-1.5 inline-flex items-center gap-1.5"
+                        >
+                          Company Profile Settings &rarr;
+                        </Link>
+                      </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>

@@ -14,9 +14,11 @@ export const NotificationProvider = ({ children }) => {
   const [activeSlaAlert, setActiveSlaAlert] = useState(null);
   const { user } = useAuth();
 
+  const isPlatformUser = user?.plane === "platform" || user?.userType === "platform_admin";
+
   // 1️⃣ Establish socket connection
   useEffect(() => {
-    if (!user?.id) {
+    if (!user?.id || isPlatformUser) {
       if (socket) {
         socket.disconnect();
         setSocket(null);
@@ -24,6 +26,9 @@ export const NotificationProvider = ({ children }) => {
       return;
     }
 
+    if (import.meta.env.VITE_ENABLE_WEBSOCKET !== 'true') {
+      return;
+    }
     const isDev = import.meta.env.DEV;
     const socketUrl = isDev ? window.location.origin : (import.meta.env.VITE_API_BASE_URL || window.location.origin);
 
@@ -70,13 +75,13 @@ export const NotificationProvider = ({ children }) => {
 
   // 2️⃣ Fetch saved notifications from backend when user logs in
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || isPlatformUser) return;
     const fetchNotifications = async () => {
       try {
         const filter = { recipient: user.id };
         const res = await axiosInstance.post('/populate/read/notifications', {
           filter,
-          populateFields: { "sender": "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage" }
+          populateFields: { "sender": "first_name,last_name,username" }
         });
         const data = res.data?.data || [];
         setNotifications(data);

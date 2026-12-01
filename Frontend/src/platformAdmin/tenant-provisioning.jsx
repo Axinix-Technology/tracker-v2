@@ -406,15 +406,18 @@ export default function TenantProvisioningPage() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3">
+        <p className="text-[11px] text-[var(--tracker-ink-muted)]">
+          <span className="text-red-500 font-bold">*</span> Required
+        </p>
 
         {/* 1. Organization & Subscription */}
         <Section step={1} title="Organization & Subscription">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Organization Name" required>
-              <Input name="name" required placeholder="AcroCorp Industries" value={formData.name} onChange={handleChange} />
+              <Input name="name" required placeholder="Enter organization name" value={formData.name} onChange={handleChange} />
             </Field>
             <Field label="Tenant Slug / Subdomain" required hint="Lowercase alphanumeric only">
-              <Input name="slug" required mono placeholder="acrocorp" value={formData.slug} onChange={handleChange} />
+              <Input name="slug" required mono placeholder="Enter tenant slug (lowercase)" value={formData.slug} onChange={handleChange} />
             </Field>
             <Field label="Billing Cycle" required>
               <Select name="billingCycle" value={formData.billingCycle} onChange={handleChange}>
@@ -461,17 +464,17 @@ export default function TenantProvisioningPage() {
         <Section step={2} title="Owner Account Credentials">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Owner Name">
-              <Input name="ownerName" placeholder="John Doe" value={formData.ownerName} onChange={handleChange} />
+              <Input name="ownerName" placeholder="Enter owner full name" value={formData.ownerName} onChange={handleChange} />
             </Field>
             <Field label="Owner Email" required>
-              <Input name="ownerEmail" type="email" required placeholder="admin@acrocorp.com" value={formData.ownerEmail} onChange={handleChange} />
+              <Input name="ownerEmail" type="email" required placeholder="Enter owner work email" value={formData.ownerEmail} onChange={handleChange} />
             </Field>
             <Field label="Phone">
-              <Input name="phone" type="tel" placeholder="+91 98765 43210" value={formData.phone} onChange={handleChange} />
+              <Input name="phone" type="tel" placeholder="Enter phone number" value={formData.phone} onChange={handleChange} />
             </Field>
             <Field label="Initial Super Admin Password" required>
               <div className="relative">
-                <Input name="password" type={showPassword ? 'text' : 'password'} required mono placeholder="SuperAdminSecret123!" value={formData.password} onChange={handleChange} />
+                <Input name="password" type={showPassword ? 'text' : 'password'} required mono placeholder="Enter initial admin password" value={formData.password} onChange={handleChange} />
                 <button
                   type="button"
                   onClick={() => setShowPassword(v => !v)}

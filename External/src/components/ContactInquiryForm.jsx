@@ -48,7 +48,10 @@ export function ContactInquiryForm({ defaultService, defaultIndustry }) {
 
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [submittedInquiry, setSubmittedInquiry] = useState(null);
+  const [honeypot, setHoneypot] = useState('');
+  const [formLoadedAt] = useState(() => Date.now());
 
   useEffect(() => {
     const rawService = searchParams.get('service') || '';
@@ -112,6 +115,14 @@ export function ContactInquiryForm({ defaultService, defaultIndustry }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitError('');
+
+    // Spam protection: honeypot field or instantaneous bot submission (< 1.2s)
+    if (honeypot.trim() !== '' || Date.now() - formLoadedAt < 1200) {
+      setSubmitError('Submission blocked by anti-spam verification. Please wait a moment and try again.');
+      return;
+    }
+
     if (!validateForm()) {
       showToast('Please correct the highlighted fields.', 'error');
       return;
@@ -126,6 +137,8 @@ export function ContactInquiryForm({ defaultService, defaultIndustry }) {
         phone: formData.phone,
         industry: formData.industry,
         service_needed: formData.service,
+        budget: formData.budget,
+        source_website: typeof window !== 'undefined' ? window.location.origin : '',
         message: formData.message,
       });
       setSubmittedInquiry({
@@ -136,13 +149,9 @@ export function ContactInquiryForm({ defaultService, defaultIndustry }) {
       showToast('Your inquiry has been submitted and saved to our system!', 'success');
     } catch (err) {
       console.error('Inquiry submission error:', err);
-      // Even if network error, display confirmation with local reference so user is not blocked
-      setSubmittedInquiry({
-        ...formData,
-        referenceId: `INQ-${Date.now().toString().slice(-6)}`,
-        submittedAt: new Date().toLocaleString(),
-      });
-      showToast('Inquiry recorded successfully!', 'success');
+      const errMsg = err?.message || 'Unable to submit your inquiry right now. Please try again or email us directly.';
+      setSubmitError(errMsg);
+      showToast(errMsg, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -222,6 +231,24 @@ export function ContactInquiryForm({ defaultService, defaultIndustry }) {
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {/* Honeypot field for bot trap */}
+          <div className="hidden" aria-hidden="true">
+            <label htmlFor="website_url">Website</label>
+            <input
+              id="website_url"
+              name="website_url"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={honeypot}
+              onChange={(e) => setHoneypot(e.target.value)}
+            />
+          </div>
+          {submitError && (
+            <div role="alert" className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-400">
+              {submitError}
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label="Your Name"

@@ -4,7 +4,7 @@ from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 from populate_core.registry import BaseService, register_service
-from populate_core.response.exceptions import AuthorizationError
+from populate_core.response.exceptions import AuthorizationError, ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -30,11 +30,11 @@ class SalaryStructureService(BaseService):
             return Q()
 
         from populate_core.policy.engine import PolicyEngine
-        # Finance/HR managers with read capability see all active structures
-        if PolicyEngine.has_capability(context, "salary_structure.read") or PolicyEngine.has_capability(context, "salary_structure.all"):
+        # Only roles with explicit .all capability see all active salary structures
+        if PolicyEngine.has_capability(context, "salary_structure.all"):
             return Q(status=1)
 
-        # Standard employee fallback: only see their own salary structure
+        # Standard employee/manager fallback: only see their own salary structure
         return Q(employee=context.user, status=1)
 
     def before_create(self, context, data):
@@ -54,7 +54,12 @@ class SalaryStructureService(BaseService):
         data["effective_from"] = eff_from
         data["created_by_id"] = getattr(context.user, "id", None)
 
-        # 1. Versioning: Find latest version and increment
+        # 1. Lock only the target employee's User row by pk to serialize versioning without table locks
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        User.objects.select_for_update().only("id").get(pk=emp_id)
+
+        # 2. Versioning: Find latest version and increment
         latest = SalaryStructure.objects.filter(employee_id=emp_id).order_by("-version").first()
         data["version"] = (latest.version + 1) if latest else 1
 
@@ -172,11 +177,11 @@ class PayrollService(BaseService):
             return Q()
 
         from populate_core.policy.engine import PolicyEngine
-        # Finance/HR managers with payroll read capability see all payslips
-        if PolicyEngine.has_capability(context, "payroll.read") or PolicyEngine.has_capability(context, "payroll.all"):
+        # Only roles with explicit .all capability see all payslips
+        if PolicyEngine.has_capability(context, "payroll.all"):
             return Q(status=1)
 
-        # Authenticated employees only see their own payslips
+        # Authenticated employees/managers only see their own payslips
         return Q(employee=context.user, status=1)
 
     def before_create(self, context, data):
@@ -204,25 +209,50 @@ class PayrollService(BaseService):
         if existing and existing.payroll_status in ["Approved", "Paid"]:
             raise ValueError(f"Payroll for employee #{data['employee_id']} for {month}/{year} is already {existing.payroll_status}. Recomputation blocked.")
 
+        from decimal import Decimal
         data["processed_by_id"] = getattr(context.user, "id", None)
         data["processed_at"] = timezone.now()
-        data["payroll_status"] = data.get("payroll_status", "Draft")
+        # Server is source of truth: never trust client-supplied status or financial totals on create
+        data.pop("payrollStatus", None)
+        data["payroll_status"] = "Draft"
+        data["gross_salary"] = Decimal("0.00")
+        data["net_salary"] = Decimal("0.00")
+        data["overtime_pay"] = Decimal("0.00")
+        data["pf_employer_contribution"] = Decimal("0.00")
+        data["esi_employer_contribution"] = Decimal("0.00")
+        data["earned_breakdown"] = {}
+        data["deduction_breakdown"] = {}
         data["status"] = 1
         return data
 
     def before_update(self, context, instance, data):
-        # Frozen field protection: once Approved, financial figures cannot be edited
+        if instance.payroll_status == "Paid":
+            raise ValidationError("Cannot modify or transition a Paid payroll record.")
+
+        # Frozen field protection: once Approved, financial & attendance figures cannot be edited
         if instance.payroll_status in ["Approved", "Paid"]:
             frozen_fields = [
                 "gross_salary", "net_salary", "earned_breakdown", "deduction_breakdown",
-                "working_days", "present_days", "lop_days", "overtime_pay"
+                "working_days", "present_days", "lop_days", "leave_days",
+                "overtime_hours", "overtime_pay",
+                "pf_employer_contribution", "esi_employer_contribution",
             ]
             for f in frozen_fields:
                 if f in data and str(data[f]) != str(getattr(instance, f, None)):
-                    raise ValueError(f"Field '{f}' is frozen because payroll is already {instance.payroll_status}.")
+                    raise ValidationError(f"Field '{f}' is frozen because payroll is already {instance.payroll_status}.")
 
+        valid_transitions = {
+            "Draft": ["Processing", "Computed"],
+            "Processing": ["Computed"],
+            "Computed": ["Approved"],
+            "Approved": ["Paid"],
+            "Paid": [],
+        }
         new_status = data.get("payroll_status")
         if new_status and new_status != instance.payroll_status:
+            allowed = valid_transitions.get(instance.payroll_status, [])
+            if new_status not in allowed:
+                raise ValidationError(f"Invalid payroll status transition from {instance.payroll_status} to {new_status}.")
             now = timezone.now()
             if new_status == "Approved":
                 data["approved_by_id"] = getattr(context.user, "id", None)
@@ -259,11 +289,15 @@ class ExpenseService(BaseService):
             return Q()
 
         from populate_core.policy.engine import PolicyEngine
-        if PolicyEngine.has_capability(context, "expense.read") or PolicyEngine.has_capability(context, "expense.all"):
+        if PolicyEngine.has_capability(context, "expense.all"):
             return Q(status=1)
 
-        # Standard employees can view their own submitted reimbursement expenses
-        return Q(employee=context.user, status=1)
+        # Employees see their own expenses; managers/team leads see their direct reports' expenses
+        return (
+            Q(employee=context.user)
+            | Q(employee__professionalInfo__reporting_manager=context.user)
+            | Q(employee__professionalInfo__team_lead=context.user)
+        ) & Q(status=1)
 
     def before_create(self, context, data):
         target_emp = data.get("employee") or data.get("employee_id") or data.get("employeeId")

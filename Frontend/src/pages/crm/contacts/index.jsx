@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import axiosInstance from "@api/axiosInstance";
 import TableGenerator from "@components/Common/TableGenerator";
 import FloatingCard from "@components/Common/FloatingCard";
 import FormRenderer from "@components/Common/FormRenderer";
 import toast from "react-hot-toast";
+import { getUserFriendlyError } from "@utils/formatters";
 
 // ── Helpers ──────────────────────────────────────────────────
 const initials = (name = "") =>
@@ -33,16 +34,6 @@ const MILESTONE_STATUS_META = {
   "In Progress": "bg-blue-100   text-blue-700",
   Completed: "bg-green-100  text-green-700",
   "On Hold": "bg-amber-100  text-amber-700",
-};
-
-const getLeadScore = (client) => {
-  let score = 0;
-  if (client.leadStatus === 'Qualified') score += 20;
-  if (client.leadStatus === 'Proposal') score += 40;
-  if (client.leadStatus === 'Negotiation') score += 60;
-  if (client.leadStatus === 'Closed Won') score += 100;
-  score += Math.min((client.milestones?.length || 0) * 10, 30);
-  return Math.min(score, 100);
 };
 
 // ── Avatar ─────────────────────────────────────────────────────
@@ -188,54 +179,13 @@ const SearchBar = ({ value, onChange }) => (
 
 // ── Main page ──────────────────────────────────────────────────
 const CRMContacts = () => {
+  const navigate = useNavigate();
   const [contacts, setContacts] = useState([]);
-  const [modelOpen, setModelOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [selectedContact, setSelectedContact] = useState(null);
   const [historyFormOpen, setHistoryFormOpen] = useState(false);
-  const [formOpen, setFormOpen] = useState(false);
   const [query, setQuery] = useState("");
-
-  const contactFields = [
-    { name: "firstName", label: "First Name", type: "text", required: true },
-    { name: "lastName", label: "Last Name", type: "text" },
-    { name: "companyName", label: "Company Name", type: "text" },
-    { name: "email", label: "Email", type: "text" },
-    { name: "phone", label: "Phone", type: "text" },
-    { name: "designation", label: "Designation", type: "text" },
-    { name: "source", label: "Source", type: "text" },
-    {
-      name: "leadTypeId",
-      label: "Lead Type",
-      type: "AutoComplete",
-      source: "/populate/read/lead_types"
-    },
-    {
-      name: "referenceTypeId",
-      label: "Reference Type",
-      type: "AutoComplete",
-      source: "/populate/read/reference_types"
-    },
-    { name: "notes", label: "Notes", type: "textarea" },
-    {
-      name: "assignedTo",
-      label: "Assigned Sales Rep",
-      type: "AutoComplete",
-      source: "/populate/read/employees"
-    },
-    {
-      name: "status",
-      label: "Status",
-      type: "select",
-      options: [
-        { value: "New", label: "New" },
-        { value: "Contacted", label: "Contacted" },
-        { value: "Qualified", label: "Qualified" },
-        { value: "Converted", label: "Converted" },
-        { value: "Lost", label: "Lost" }
-      ],
-      defaultValue: "New"
-    }
-  ];
 
   const historyFields = [
     {
@@ -269,39 +219,28 @@ const CRMContacts = () => {
 
   const fetchContacts = async () => {
     try {
+      setLoading(true);
+      setError(null);
       const res = await axiosInstance.post("/populate/read/contacts", { limit: 1000 });
       setContacts(res.data?.data || []);
     } catch (err) {
-      console.error("Error fetching contacts:", err);
+      const msg = getUserFriendlyError(err, "Failed to load contacts.");
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
     }
   };
 
   const [searchParams] = useSearchParams();
 
   useEffect(() => {
-    fetchContacts();
     if (searchParams.get("create") === "true" || searchParams.get("new") === "true") {
-      setSelectedContact(null);
-      setFormOpen(true);
+      navigate("/crm/contacts/form", { replace: true });
+      return;
     }
-  }, [searchParams]);
-
-  const handleContactSubmit = async (formData) => {
-    try {
-      if (selectedContact) {
-        await axiosInstance.put(`/populate/update/contacts/${selectedContact._id}`, formData);
-        toast.success("Contact updated successfully");
-      } else {
-        await axiosInstance.post("/populate/create/contacts", formData);
-        toast.success("Contact created successfully");
-      }
-      setFormOpen(false);
-      setSelectedContact(null);
-      fetchContacts();
-    } catch (err) {
-      console.error("Error saving contact:", err);
-    }
-  };
+    fetchContacts();
+  }, [searchParams, navigate]);
 
   const handleHistorySubmit = async (formData) => {
     try {
@@ -403,10 +342,7 @@ const CRMContacts = () => {
         <div className="flex items-center gap-3">
           <SearchBar value={query} onChange={setQuery} />
           <button
-            onClick={() => {
-              setSelectedContact(null);
-              setFormOpen(true);
-            }}
+            onClick={() => navigate("/crm/contacts/form")}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg shadow hover:bg-blue-700 transition text-sm font-semibold"
           >
             Add New Contact
@@ -425,7 +361,11 @@ const CRMContacts = () => {
       </div>
 
       <TableGenerator
+        title="CRM Contacts"
         data={filtered}
+        loading={loading}
+        error={error}
+        onRetry={fetchContacts}
         hiddenColumns={["_id", "contactData"]}
         customRender={{
           status: (row) => (
@@ -467,27 +407,8 @@ const CRMContacts = () => {
             </div>
           )
         }}
-        onEdit={(row) => {
-          setSelectedContact(row.contactData);
-          setFormOpen(true);
-        }}
+        onEdit={(row) => navigate(`/crm/contacts/form?id=${row._id}`)}
       />
-
-      {formOpen && (
-        <FloatingCard
-          title={selectedContact ? `Edit Contact: ${selectedContact.firstName}` : "Add New Contact"}
-          onClose={() => {
-            setFormOpen(false);
-            setSelectedContact(null);
-          }}
-        >
-          <FormRenderer
-            fields={contactFields}
-            defaultValue={selectedContact}
-            onSubmit={handleContactSubmit}
-          />
-        </FloatingCard>
-      )}
 
       {historyFormOpen && (
         <FloatingCard

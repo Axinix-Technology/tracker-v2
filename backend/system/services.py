@@ -261,3 +261,94 @@ class ProductService(BaseService):
         data["lifecycle_status"] = 1
         return data
 
+
+# ============================================================================
+# 9. WEBSITE INQUIRY SERVICE (EXTERNAL WEBSITE -> CRM LEAD BRIDGE)
+# ============================================================================
+
+@register_service("website_inquiry")
+class WebsiteInquiryService(BaseService):
+    def check_permission(self, context):
+        if context.is_superadmin:
+            return True
+
+        req = getattr(context, "request", None)
+        integration = getattr(req, "external_integration", None) if req else None
+
+        if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
+            if context.action == "create":
+                if integration and not integration.crm_inquiries_enabled:
+                    return False
+                return True
+            return False
+
+        return None
+
+    def get_policy_scope(self, context):
+        return Q()
+
+    def before_create(self, context, data):
+        if not data.get("full_name"):
+            raise ValueError("full_name is required for website_inquiry.")
+        if not data.get("email"):
+            raise ValueError("email is required for website_inquiry.")
+        if not data.get("message"):
+            raise ValueError("message is required for website_inquiry.")
+
+        req = getattr(context, "request", None)
+        integration = getattr(req, "external_integration", None) if req else None
+        if integration and not data.get("source_website"):
+            data["source_website"] = integration.website_base_url
+
+        data["status"] = data.get("status", "New")
+        return data
+
+    def after_create(self, context, instance):
+        req = getattr(context, "request", None)
+        integration = getattr(req, "external_integration", None) if req else None
+
+        try:
+            from crm.models import Contact
+            parts = str(instance.full_name or "").strip().split(None, 1)
+            first_name = parts[0] if parts else "Lead"
+            last_name = parts[1] if len(parts) > 1 else ""
+            lead_source = (
+                integration.default_lead_source
+                if integration and integration.default_lead_source
+                else "External Website"
+            )
+            note_lines = [
+                f"Source: {instance.source_website or lead_source}",
+                f"Industry: {instance.industry or 'N/A'}",
+                f"Service: {instance.service_needed or 'N/A'}",
+                f"Budget: {instance.budget or 'N/A'}",
+                f"Requirements: {instance.message}",
+            ]
+            contact = Contact.objects.create(
+                first_name=first_name,
+                last_name=last_name,
+                company_name=instance.company or "",
+                email=instance.email,
+                phone=instance.phone or "",
+                source=lead_source,
+                status="New",
+                notes="\n".join(note_lines),
+                meta_status="active",
+                lifecycle_status=1,
+            )
+            instance.linked_contact_id = contact.id
+            instance.save(update_fields=["linked_contact_id", "updated_at"])
+        except Exception as exc:
+            logger.warning("Could not auto-create CRM Contact for WebsiteInquiry #%s: %s", instance.id, exc)
+
+        if integration:
+            try:
+                from control_plane.models import ExternalIntegration
+                ExternalIntegration.objects.using("default").filter(pk=integration.pk).update(
+                    total_inquiries_received=models.F("total_inquiries_received") + 1,
+                    last_sync_at=timezone.now(),
+                )
+            except Exception as exc:
+                logger.warning("Failed updating integration inquiry stats: %s", exc)
+
+

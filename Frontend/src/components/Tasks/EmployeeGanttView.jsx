@@ -34,7 +34,7 @@ const UtilizationBadge = ({ percent }) => {
 };
 
 const PRIORITY_COLORS = {
-  "Weekly Priority": "var(--module-hr)",
+  "Critical": "var(--module-hr)",
   "High": "var(--tracker-danger)",
   "Medium": "var(--tracker-warning)",
   "Low": "var(--tracker-success)",

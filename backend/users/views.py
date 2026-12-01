@@ -14,6 +14,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
+    throttle_scope = "auth_login"
 
     def post(self, request):
         username = (
@@ -54,10 +55,44 @@ class LoginView(APIView):
         )
 
         # Construct JWT payload matching Frontend jwtDecode expectations
+        user_full_name = f"{user.first_name} {user.last_name}".strip() or user.username
+
+        # Resolve tenant ID & tenant slug
+        from control_plane.models import UserLogin, Tenant
+        from control_plane.licensing import LicenseEnforcement
+        from populate_core.response.exceptions import PopulateEngineError
+
+        user_login = UserLogin.objects.using("default").filter(email__iexact=user.email, is_active=True).select_related("tenant").first()
+        tenant = user_login.tenant if user_login and user_login.tenant else None
+        if not tenant:
+            populate_cfg = getattr(settings, "POPULATE_CONFIG", {}) or {}
+            if populate_cfg.get("ENABLE_TENANT", False):
+                return Response(
+                    {"success": False, "error": {"code": "TENANT_UNBOUND", "message": "User account is not bound to an active organization."}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            tenant = Tenant.objects.using("default").filter(tenant_id="axinix").first() or Tenant.objects.using("default").first()
+
+        if tenant:
+            try:
+                LicenseEnforcement.evaluate_license_state(tenant)
+            except PopulateEngineError as lic_err:
+                # Suspended/Revoked/Deactivated block login; Expired/Grace still surface license state so UI locks cleanly
+                if lic_err.code in ("LICENSE_REVOKED", "LICENSE_SUSPENDED", "LICENSE_DEACTIVATED"):
+                    return Response(
+                        {"success": False, "error": {"code": lic_err.code, "message": lic_err.message}},
+                        status=lic_err.status_code,
+                    )
+
+        tenant_id = tenant.tenant_id if tenant else "axinix"
+        tenant_slug = tenant.subdomain if tenant and tenant.subdomain else "axinix"
+        license_summary = LicenseEnforcement.serialize_status(tenant) if tenant else {"hasLicense": False, "status": "Missing", "isReadOnly": True}
+
         jwt_payload = {
             "id": user.id,
             "username": user.username,
             "email": user.email,
+            "name": user_full_name,
             "role": role_name,
             "roleId": user.role.id if user.role else None,
             "isSuperAdmin": is_super,
@@ -65,8 +100,9 @@ class LoginView(APIView):
             "userType": "superadmin" if is_super else "employee",
             "firstName": user.first_name,
             "lastName": user.last_name,
-            "tenantSlug": "admin",
-            "tenantId": "default",
+            "mustChangePassword": bool(getattr(user, "must_change_password", False)),
+            "tenantSlug": tenant_slug,
+            "tenantId": tenant_id,
             "exp": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=7),
             "iat": datetime.datetime.now(datetime.timezone.utc),
         }
@@ -91,11 +127,17 @@ class LoginView(APIView):
             "id": user.id,
             "username": user.username,
             "email": user.email,
+            "name": user_full_name,
             "first_name": user.first_name,
             "last_name": user.last_name,
+            "firstName": user.first_name,
+            "lastName": user.last_name,
             "role": role_data,
             "is_superadmin": is_super,
             "isSuperAdmin": is_super,
+            "tenantId": tenant_id,
+            "tenantSlug": tenant_slug,
+            "license": license_summary,
         }
 
         # Dual envelope: works for both React Frontend and DRF clients
@@ -105,11 +147,13 @@ class LoginView(APIView):
             "accessToken": access_token,
             "refreshToken": refresh_token,
             "token": drf_token.key,
+            "license": license_summary,
             "data": {
                 "token": drf_token.key,
                 "accessToken": access_token,
                 "refreshToken": refresh_token,
                 "user": user_data,
+                "license": license_summary,
             }
         })
 
@@ -140,28 +184,50 @@ class ProfileView(APIView):
 class UserContextView(APIView):
     """
     GET /api/auth/me/context
-    Returns user profile, role, permissions map, and capabilities.
+    Returns user profile, role, permissions map, capabilities, and navigation.
     """
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         user = request.user
-        role_obj = user.role
-        role_name = role_obj.name if role_obj else "SuperAdmin"
-        is_super = getattr(user, "is_superadmin", False)
+        if getattr(user, "plane", "client") == "platform":
+            from control_plane.auth_views import PlatformContextView
+            return PlatformContextView().get(request)
 
-        # Resolve tenant enabled_modules
-        tenant_id = (
-            getattr(request, "tenant_id", None)
-            or getattr(user, "tenant_id", None)
-            or getattr(getattr(user, "tenant", None), "tenant_id", None)
+        role_obj = getattr(user, "role", None)
+        role_name = role_obj.name if role_obj else "SuperAdmin"
+        is_super = bool(
+            getattr(user, "is_superadmin", False)
+            or getattr(user, "is_superuser", False)
+            or (role_obj and getattr(role_obj, "is_superadmin", False))
         )
-        enabled_modules = []
-        if tenant_id:
-            from control_plane.models import Tenant
-            t = Tenant.objects.filter(tenant_id=tenant_id).first()
-            if t:
-                enabled_modules = t.enabled_modules or []
+
+        # Resolve tenant, enabled_modules & license summary
+        from control_plane.models import UserLogin, Tenant
+        from control_plane.licensing import LicenseEnforcement
+
+        if getattr(user, "_cross_tenant_mismatch", False):
+            return Response(
+                {"success": False, "error": {"code": "CROSS_TENANT_ACCESS_DENIED", "message": "Cross-tenant access denied."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        bound_tid = getattr(user, "tenant_id", None)
+        tenant = Tenant.objects.using("default").filter(tenant_id=bound_tid).first() if bound_tid and bound_tid not in ("default", "admin") else None
+        if not tenant:
+            user_login = UserLogin.objects.using("default").filter(email__iexact=user.email, is_active=True).select_related("tenant").first()
+            tenant = user_login.tenant if user_login and user_login.tenant else None
+
+        if not tenant:
+            return Response(
+                {"success": False, "error": {"code": "TENANT_UNBOUND", "message": "User is not bound to an active organization."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        license_summary = LicenseEnforcement.serialize_status(tenant)
+        enabled_modules = license_summary.get("enabledModules") if license_summary.get("hasLicense") else (tenant.enabled_modules or [])
+        tenant_id = tenant.tenant_id
+        tenant_slug = tenant.subdomain or tenant.tenant_id
 
         from populate_core.registry.model_registry import ModelRegistry
         from control_plane.registry import is_model_entitled, is_platform_model
@@ -184,6 +250,9 @@ class UserContextView(APIView):
 
         user_full_name = f"{user.first_name} {user.last_name}".strip() or user.username
 
+        from users.navigation import get_user_navigation
+        nav_tree = get_user_navigation(user, enabled_modules=enabled_modules, is_superadmin=is_super)
+
         return Response({
             "success": True,
             "data": {
@@ -191,21 +260,26 @@ class UserContextView(APIView):
                     "id": user.id,
                     "name": user_full_name,
                     "email": user.email,
-                    "profileImage": user.profile_image,
-                    "empId": user.emp_id or "EMP001",
-                    "department": user.department.name if user.department else None,
-                    "designation": user.designation.title if user.designation else None,
+                    "profileImage": getattr(user, "profile_image", None),
+                    "empId": getattr(user, "emp_id", None) or "EMP001",
+                    "department": user.department.name if getattr(user, "department", None) else None,
+                    "designation": user.designation.title if getattr(user, "designation", None) else None,
                     "role": {
                         "id": role_obj.id if role_obj else 1,
                         "name": role_name,
                         "level": 1,
                         "isSuperAdmin": is_super,
-                    }
+                    },
+                    "tenantId": tenant_id,
+                    "tenantSlug": tenant_slug,
                 },
+                "tenantId": tenant_id,
+                "tenantSlug": tenant_slug,
                 "enabled_modules": enabled_modules,
+                "license": license_summary,
                 "capabilities": [],
                 "permissions": permissions,
-                "navigation": [],
+                "navigation": nav_tree,
                 "_v": 1,
                 "_cachedAt": datetime.datetime.now(datetime.timezone.utc).isoformat()
             }
@@ -224,6 +298,7 @@ class LogoutView(APIView):
 
 class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_scope = "auth_password"
 
     def post(self, request):
         current_password = request.data.get("currentPassword") or request.data.get("oldPassword")
@@ -242,7 +317,8 @@ class ChangePasswordView(APIView):
             )
 
         request.user.set_password(new_password)
-        request.user.save(update_fields=["password"])
+        request.user.must_change_password = False
+        request.user.save(update_fields=["password", "must_change_password"])
 
         return Response({
             "success": True,

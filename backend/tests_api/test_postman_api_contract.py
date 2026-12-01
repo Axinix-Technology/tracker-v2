@@ -5,6 +5,7 @@ from django.test import TestCase
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from users.models import Role, Client
+from control_plane.licensing import ensure_test_tenant_and_license
 
 User = get_user_model()
 logger = logging.getLogger("api_test")
@@ -81,6 +82,11 @@ class PostmanApiContractTestCase(TestCase):
         self.test_client_account, _ = Client.objects.get_or_create(
             name="Acme Corporation",
             defaults={"email": "billing@acme.com", "status": 1}
+        )
+
+        ensure_test_tenant_and_license(
+            tenant_id="axinix",
+            users=[self.admin, self.john],
         )
 
         self.client = APIClient()

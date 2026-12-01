@@ -10,10 +10,11 @@ import {
   FileSpreadsheet, ArrowUpRight, CheckCircle2, Clock, ShieldCheck
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { computeTaskCompletionMetrics } from '../../utils/taskMetrics';
 
 /* ── Status & Priority Color Tokens ── */
 const COLOR_TOKENS = {
-  'Completed': { bg: '#ecfdf5', text: '#059669', border: '#a7f3d0', dot: '#10b981' },
+  'Done': { bg: '#ecfdf5', text: '#059669', border: '#a7f3d0', dot: '#10b981' },
   'Approved': { bg: '#ecfdf5', text: '#059669', border: '#a7f3d0', dot: '#10b981' },
   'In Progress': { bg: '#eff6ff', text: '#2563eb', border: '#bfdbfe', dot: '#3b82f6' },
   'In Review': { bg: '#faf5ff', text: '#9333ea', border: '#e9d5ff', dot: '#a855f7' },
@@ -24,7 +25,6 @@ const COLOR_TOKENS = {
   'Critical': { bg: '#fef2f2', text: '#dc2626', border: '#fecaca', dot: '#ef4444' },
   'Medium': { bg: '#fffbeb', text: '#d97706', border: '#fde68a', dot: '#f59e0b' },
   'Low': { bg: '#f0fdf4', text: '#16a34a', border: '#bbf7d0', dot: '#22c55e' },
-  'Weekly Priority': { bg: '#faf5ff', text: '#9333ea', border: '#e9d5ff', dot: '#a855f7' },
 };
 
 const PALETTE = ['#0ea5e9', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#14b8a6', '#f97316'];
@@ -154,21 +154,18 @@ const TaskReports = () => {
       taskType: { type: 'summary', groupBy: 'taskTypeId', populate: ['taskTypeId'] },
       projectType: { type: 'summary', groupBy: 'projectTypeId', populate: ['projectTypeId'] },
       monthly: { type: 'summary', groupBy: 'createdAt', dateGrouping: 'month' },
-      completion: { type: 'summary', groupBy: 'status', filter: { status: { $in: ['Completed', 'Approved'] } } }
+      completion: { type: 'summary', groupBy: 'status', filter: { status: { $in: ['Done', 'Approved', 'Closed'] } } }
     };
     return configs[type] || configs.status;
   };
 
   const safeReportData = useMemo(() => Array.isArray(reportData) ? reportData : [], [reportData]);
 
-  const totalTasks = useMemo(() => safeReportData.reduce((sum, item) => sum + (item.count || 0), 0), [safeReportData]);
-  const avgTasksPerGroup = useMemo(() => totalTasks / (safeReportData.length || 1), [totalTasks, safeReportData]);
-  const completedTasks = useMemo(() =>
-    safeReportData.filter(item => ['Completed', 'Approved'].includes(item._id || item.name))
-      .reduce((sum, item) => sum + (item.count || 0), 0),
+  const { totalTasks, completedTasks, completionRate } = useMemo(
+    () => computeTaskCompletionMetrics(safeReportData),
     [safeReportData]
   );
-  const completionRate = useMemo(() => totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0, [completedTasks, totalTasks]);
+  const avgTasksPerGroup = useMemo(() => totalTasks / (safeReportData.length || 1), [totalTasks, safeReportData]);
 
   /* Filtered data for table search */
   const displayReportData = useMemo(() => {

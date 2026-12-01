@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import axiosInstance from '../../api/axiosInstance';
+import { getUserFriendlyError } from '../../utils/formatters';
 import DepartmentAllocation from '../../components/reports/DepartmentAllocation';
 import ReportDataGrid from '../../components/reports/ReportDataGrid';
 import { fetchDepartments } from '../../components/reports/reportCatalog';
@@ -47,6 +49,24 @@ export default function CRMReports() {
       businessQuestion: 'Which commercial quotes were converted to orders this month?',
       endpoint: '/populate/report/companies',
       description: 'Quotation success rate, deal sizes, and negotiation status.'
+    },
+    {
+      id: 'website-inquiries',
+      code: 'C-03',
+      label: 'External Website Inquiries & Leads',
+      audience: 'Sales & Marketing',
+      businessQuestion: 'Which customer requests arrived from connected external websites and what is their status?',
+      endpoint: '/populate/report/website_inquiries',
+      description: 'Inbound customer inquiries by industry, requested service, budget, and conversion status.'
+    },
+    {
+      id: 'crm-contacts',
+      code: 'C-04',
+      label: 'CRM Contacts & Lead Sources',
+      audience: 'Sales Operations',
+      businessQuestion: 'How are leads distributed across external website and direct sources?',
+      endpoint: '/populate/report/contacts',
+      description: 'Prospect and lead directory including auto-created external website inquiries.'
     }
   ];
 
@@ -103,8 +123,7 @@ export default function CRMReports() {
       link.click();
       link.remove();
     } catch (err) {
-      console.error('CSV Export Error:', err);
-      alert('Failed to download CSV report.');
+      toast.error(getUserFriendlyError(err, 'Failed to download CSV report.'));
     }
   };
 

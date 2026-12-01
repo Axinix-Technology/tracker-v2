@@ -9,3 +9,8 @@ class NotificationsConfig(AppConfig):
             import notifications.services  # noqa: F401
         except ImportError:
             pass
+        try:
+            from notifications.fcm_v1 import apply_fcm_v1_patch
+            apply_fcm_v1_patch()
+        except Exception:
+            pass

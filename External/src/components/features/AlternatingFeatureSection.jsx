@@ -146,8 +146,10 @@ export function AlternatingFeatureSection({
               {visualPanel || (
                 <div className="w-full h-full min-h-[240px] sm:min-h-[300px] flex items-center justify-center relative rounded-xl sm:rounded-2xl overflow-hidden shadow-lg border border-white/10 group">
                   <img
-                    src={feature?.image || (reverse ? '/hero_concept_1.jpg' : '/hero_concept_2.jpg')}
+                    src={feature?.image || (reverse ? '/hero_concept_1.webp' : '/hero_concept_2.webp')}
                     alt={feature?.title || 'Feature preview'}
+                    width={960}
+                    height={536}
                     className="w-full h-full object-cover rounded-xl sm:rounded-2xl transition-transform duration-700 ease-out group-hover:scale-105"
                     loading="lazy"
                   />

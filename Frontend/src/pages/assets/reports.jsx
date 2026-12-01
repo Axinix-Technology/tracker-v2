@@ -57,7 +57,7 @@ const Reports = () => {
         limit: 2000,
         populateFields: {
           assetId: "name,assetId",
-          performedBy: "basicInfo.firstName,basicInfo.lastName"
+          performedBy: "id,first_name,last_name,username,email,profile_image,emp_id"
         }
       });
       // Sort ledger descending by transaction date

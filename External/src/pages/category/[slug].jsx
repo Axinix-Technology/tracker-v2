@@ -1,16 +1,35 @@
 import React from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { PageBanner } from '../../components/PageBanner';
 import { ContentSection } from '../../components/ContentSection';
 import { CategoryShowcase } from '../../components/CategoryShowcase';
+import { EmptyState } from '../../components/EmptyState';
+import { Button } from '../../components/ui/Button';
 import { CtaBanner } from '../../components/CtaBanner';
 import { CATEGORIES } from '../../api/data';
 
 export default function CategoryDetailPage() {
   const { slug } = useParams();
 
-  const currentCategory =
-    CATEGORIES.find(c => c.slug === slug || c.id === slug) || CATEGORIES[0];
+  const currentCategory = CATEGORIES.find((c) => c.slug === slug || c.id === slug);
+
+  if (!currentCategory) {
+    return (
+      <ContentSection containerClassName="max-w-xl text-center py-20">
+        <EmptyState
+          title="Category Not Located"
+          description={`The product category "${slug}" does not exist in our catalog.`}
+          action={
+            <Link to="/products">
+              <Button variant="gold" size="md">
+                ← Return to Products
+              </Button>
+            </Link>
+          }
+        />
+      </ContentSection>
+    );
+  }
 
   return (
     <div className="w-full">
@@ -39,4 +58,3 @@ export default function CategoryDetailPage() {
     </div>
   );
 }
-

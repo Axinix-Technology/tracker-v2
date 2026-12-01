@@ -10,6 +10,9 @@ class SocketService {
   }
 
   connect(userId, token) {
+    if (import.meta.env.VITE_ENABLE_WEBSOCKET !== 'true') {
+      return;
+    }
     if (this.socket?.connected) return;
 
     const isDev = import.meta.env.DEV;

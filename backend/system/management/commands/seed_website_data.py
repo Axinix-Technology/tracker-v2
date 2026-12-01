@@ -283,25 +283,25 @@ class Command(BaseCommand):
             {
                 "slug": "hrms",
                 "title": "HRMS & Payroll",
-                "subtitle": "People operations, biometric attendance, and automated payroll without paperwork.",
-                "description": "Modern human resource management suite delivering biometric attendance sync, automated salary calculation, leave approvals, employee self-service portals, and compliance reporting.",
+                "subtitle": "People operations, web and mobile attendance, salary structures, and digital payslip workflows.",
+                "description": "Modern human resource management suite delivering web and mobile attendance tracking, versioned salary structures, leave approvals, employee self-service portals, and digital payslip vouchers.",
                 "badge": "HR Suite",
                 "icon": "Briefcase",
                 "features": [
                     "Employee Digital Profiles & Document Vault",
-                    "Biometric & Geofenced Mobile Attendance",
+                    "Web & Mobile Multi-Punch Attendance Tracking",
                     "Tiered Leave Management & Approvals",
-                    "One-Click Automated Payroll & Payslips",
-                    "Statutory Deductions & Compliance (PF, ESI, Tax)",
+                    "Versioned Salary Structures & Payroll Runs",
+                    "Expense Reimbursements & Digital Payslip Vouchers",
                     "Performance Reviews & KPI Appraisals"
                 ],
                 "benefits": [
-                    "Generate payroll in minutes with zero mathematical errors",
-                    "Eliminate attendance disputes with biometric timestamps",
+                    "Track salary revisions with full version history",
+                    "Eliminate attendance disputes with server-stamped punch timestamps",
                     "Self-service mobile dashboard for leave requests and payslips",
-                    "Encrypted employee document storage with audit history"
+                    "Role-scoped employee compensation and document privacy"
                 ],
-                "mock_metrics": {"kpi1": "100% Compliant", "kpi2": "0 Payroll Errors", "kpi3": "Self-Serve App"},
+                "mock_metrics": {"kpi1": "Versioned CTC", "kpi2": "Approval Audit", "kpi3": "Self-Serve App"},
                 "order": 4,
             },
             {

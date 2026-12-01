@@ -76,17 +76,21 @@ export function TestimonialSlider({ testimonials = TESTIMONIALS, autoPlay = true
         </button>
 
         {/* Dot Indicators */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           {testimonials.map((_, i) => (
             <button
               key={i}
               type="button"
               onClick={() => setActive(i)}
-              className={`h-2 rounded-full transition-all ${
-                active === i ? 'bg-gold w-7' : 'bg-muted/40 hover:bg-muted w-2'
-              }`}
+              className="min-w-[24px] min-h-[24px] p-1 flex items-center justify-center"
               aria-label={`Go to testimonial ${i + 1}`}
-            />
+            >
+              <span
+                className={`h-2 rounded-full transition-all block ${
+                  active === i ? 'bg-gold w-7' : 'bg-muted/40 hover:bg-muted w-2'
+                }`}
+              />
+            </button>
           ))}
         </div>
 

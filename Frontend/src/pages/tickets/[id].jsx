@@ -586,10 +586,10 @@ const TicketDetailPage = () => {
       const populateFields = {
         clientId: "name",
         type: "name,color,icon",
-        createdBy: "basicInfo.firstName,basicInfo.lastName",
-        assignedTo: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
+        createdBy: "id,first_name,last_name,username,email,profile_image,emp_id",
+        assignedTo: "id,first_name,last_name,username,email,profile_image,emp_id",
         "comments": "ticketId,message,comment,commentedBy,commenterModel,isPublic,createdAt,updatedAt,commentedAt,attachments",
-        "comments.commentedBy": "basicInfo.firstName,basicInfo.lastName,name,basicInfo.profileImage",
+        "comments.commentedBy": "id,first_name,last_name,username,email,profile_image,emp_id",
         "comments.attachments": "filename,originalName,mimetype,size,path",
         attachments: "filename,originalName,mimetype,size,uploadedBy,uploadedByModel,path",
         linkedTaskId: "title,status",
@@ -612,7 +612,7 @@ const TicketDetailPage = () => {
     try {
       const res = await axiosInstance.post("/populate/read/ticket_participants", {
         filter: { ticketId: id },
-        populateFields: { userId: "basicInfo.firstName,basicInfo.lastName,name" },
+        populateFields: { userId: "id,first_name,last_name,username,email,profile_image,emp_id" },
       });
       setParticipants(res.data.data || []);
     } catch (e) { console.error(e); }
@@ -622,7 +622,7 @@ const TicketDetailPage = () => {
     try {
       const res = await axiosInstance.post("/populate/read/ticket_activity_logs", {
         filter: { ticketId: id },
-        populateFields: { performedBy: "basicInfo.firstName,basicInfo.lastName,name" },
+        populateFields: { performedBy: "id,first_name,last_name,username,email,profile_image,emp_id" },
         sort: { createdAt: -1 },
       });
       setactivity_logs(res.data.data || []);
@@ -647,7 +647,7 @@ const TicketDetailPage = () => {
     const fetchEmployees = async () => {
       try {
         const res = await axiosInstance.post("/populate/read/employees", {
-          fields: "basicInfo.firstName,basicInfo.lastName",
+          fields: "id,first_name,last_name,username,email,profile_image,emp_id",
         });
         setEmployees(res.data.data || []);
       } catch (e) { console.error(e); }

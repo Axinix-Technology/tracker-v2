@@ -18,24 +18,12 @@ import {
   Archive, RotateCcw, CheckCircle2, AlertCircle, Building2, User, Table
 } from "lucide-react";
 import toast from "react-hot-toast";
-
-const STATUS_COLS = [
-  { id: "Backlogs", title: "Backlogs" },
-  { id: "To Do", title: "To Do" },
-  { id: "In Progress", title: "In Progress" },
-  { id: "In Review", title: "In Review" },
-  { id: "Approved", title: "Approved" },
-  { id: "Completed", title: "Completed" },
-];
-const PRIORITY_COLS = [
-  { id: "Low", title: "Low" },
-  { id: "Medium", title: "Medium" },
-  { id: "High", title: "High" },
-  { id: "Weekly Priority", title: "Weekly Priority" },
-];
-
-const PRIORITIES = ["Low", "Medium", "High", "Weekly Priority"];
-const STATUSES = ["Backlogs", "To Do", "In Progress", "In Review", "Approved", "Completed"];
+import {
+  TASK_STATUS_COLS as STATUS_COLS,
+  TASK_PRIORITY_COLS as PRIORITY_COLS,
+  TASK_PRIORITIES as PRIORITIES,
+  TASK_STATUSES as STATUSES,
+} from "../../utils/taskMetrics";
 
 const TasksPage = () => {
   const { user } = useAuth();
@@ -115,14 +103,14 @@ const TasksPage = () => {
             clientId: "name",
             projectTypeId: "name",
             taskTypeId: "name",
-            createdBy: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
-            assignedTo: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
+            createdBy: "id,first_name,last_name,username,email,profile_image,emp_id",
+            assignedTo: "id,first_name,last_name,username,email,profile_image,emp_id",
             linkedTicketId: "title",
           },
           limit: 1000,
         }),
         axiosInstance.post("/populate/read/employees", {
-          fields: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
+          fields: "id,first_name,last_name,username,email,profile_image,emp_id",
         }),
         axiosInstance.post("/populate/read/task_types"),
         axiosInstance.post("/populate/read/clients", { fields: "name" }),
@@ -237,7 +225,7 @@ const TasksPage = () => {
       'In Progress': 'var(--module-project)',
       'In Review': 'var(--module-hr)',
       'Approved': 'var(--tracker-success)',
-      'Completed': 'var(--tracker-success)'
+      'Done': 'var(--tracker-success)'
     }[s] || 'var(--ink-subtle)',
   })), []);
 
@@ -247,7 +235,7 @@ const TasksPage = () => {
       'Low': 'var(--tracker-success)',
       'Medium': 'var(--tracker-warning)',
       'High': 'var(--tracker-danger)',
-      'Weekly Priority': 'var(--module-hr)'
+      'Critical': 'var(--module-hr)'
     }[p] || 'var(--ink-subtle)',
   })), []);
 
@@ -269,14 +257,14 @@ const TasksPage = () => {
       label: "All Assignees",
       type: "member",
       model: "employees",
-      fetchFields: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
+      fetchFields: "id,first_name,last_name,username,email,profile_image,emp_id",
     },
     {
       key: "createdBy",
       label: "Created By",
       type: "member",
       model: "employees",
-      fetchFields: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
+      fetchFields: "id,first_name,last_name,username,email,profile_image,emp_id",
     },
     {
       key: "client",

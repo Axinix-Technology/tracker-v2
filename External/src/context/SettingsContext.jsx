@@ -1,15 +1,13 @@
 import React, { createContext, useContext, useState } from 'react';
 
 const defaultSettings = {
-  phone: '+91 98765 43210',
-  email: 'contact@axinix.tech',
-  address: 'Level 4, Cyber Towers, Tech Corridor, Bangalore, India',
-  wa: 'https://wa.me/919876543210',
-  fb: 'https://facebook.com/axinixtech',
-  ig: 'https://instagram.com/axinixtech',
+  phone: '+9179047 363420',
+  email: 'axinixtechnologies@gmail.com',
+  address: 'Coimbatore, India',
+  wa: 'https://wa.me/917904736342',
+  fb: 'https://facebook.com/axinixtechnologies',
+  ig: 'https://instagram.com/axinixtechnologies',
   li: 'https://linkedin.com/company/axinix-technologies',
-  yt: 'https://youtube.com/@axinixtechnologies',
-  map: 'https://maps.google.com',
 };
 
 const SettingsContext = createContext();

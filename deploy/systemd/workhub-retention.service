@@ -1,0 +1,12 @@
+[Unit]
+Description=Workhub Daily Storage Retention & Cold-Tier Archival Worker
+After=network.target mysql.service
+
+[Service]
+Type=oneshot
+User=www-data
+WorkingDirectory=/opt/workhub/current/backend
+EnvironmentFile=/etc/workhub/backend.env
+ExecStart=/opt/workhub/current/backend/.venv/bin/python manage.py run_retention_cycle
+StandardOutput=journal
+StandardError=journal

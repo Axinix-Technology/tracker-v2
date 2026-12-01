@@ -38,8 +38,8 @@ const Allocations = () => {
         limit: 1000,
         populateFields: {
           assetId: "name,assetId,serialNumber,make,model,condition",
-          employeeId: "basicInfo.firstName,basicInfo.lastName,professionalInfo.empId",
-          managerId: "basicInfo.firstName,basicInfo.lastName"
+          employeeId: "id,first_name,last_name,username,email,profile_image,emp_id",
+          managerId: "id,first_name,last_name,username,email,profile_image,emp_id"
         }
       });
       // Sort by creation date descending

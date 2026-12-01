@@ -43,8 +43,8 @@ const TaskModal = ({ task, onClose, onUpdate }) => {
   const fetchTaskWithPopulation = async () => {
     try {
       const populateFields = {
-        'assignedTo': 'basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage',
-        'createdBy': 'basicInfo.firstName,basicInfo.lastName',
+        'assignedTo': 'id,first_name,last_name,username,email,profile_image,emp_id',
+        'createdBy': 'id,first_name,last_name,username,email,profile_image,emp_id',
         'clientId': 'name,milestones'
       };
       const response = await axiosInstance.post(`/populate/read/tasks/${task._id}`, {
@@ -58,7 +58,7 @@ const TaskModal = ({ task, onClose, onUpdate }) => {
           taskData.assignedTo.map(async (userId) => {
             try {
               const userResponse = await axiosInstance.post(`/populate/read/employees/${userId}`, {
-                fields: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage"
+                fields: "id,first_name,last_name,username,email,profile_image,emp_id"
               });
               return userResponse.data.data;
             } catch (error) {
@@ -79,7 +79,7 @@ const TaskModal = ({ task, onClose, onUpdate }) => {
 
   const fetchEmployees = async () => {
     try {
-      const response = await axiosInstance.post('/populate/read/employees', { fields: "basicInfo.firstName,basicInfo.lastName" });
+      const response = await axiosInstance.post('/populate/read/employees', { fields: "id,first_name,last_name,username,email,profile_image,emp_id" });
       setEmployees(response.data.data || []);
     } catch (error) {
       console.error('Error fetching employees:', error);
@@ -93,7 +93,7 @@ const TaskModal = ({ task, onClose, onUpdate }) => {
       if (!threadId) return;
 
       const populateFields = {
-        "comments.commentedBy": "basicInfo.firstName,basicInfo.lastName"
+        "comments.commentedBy": "id,first_name,last_name,username,email,profile_image,emp_id"
       };
       const url = `/populate/read/comments_threads/${threadId}`;
       const response = await axiosInstance.post(url, { populateFields });
@@ -103,7 +103,7 @@ const TaskModal = ({ task, onClose, onUpdate }) => {
           if (typeof comment.commentedBy === 'string') {
             try {
               const userResponse = await axiosInstance.post(`/populate/read/employees/${comment.commentedBy}`, {
-                fields: "basicInfo.firstName,basicInfo.lastName"
+                fields: "id,first_name,last_name,username,email,profile_image,emp_id"
               });
               return {
                 ...comment,
@@ -170,7 +170,7 @@ const TaskModal = ({ task, onClose, onUpdate }) => {
       await updateTaskById(task._id, { assignedTo: updatedAssigned });
 
       const userResponse = await axiosInstance.post(`/populate/read/employees/${userId}`, {
-        fields: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage"
+        fields: "id,first_name,last_name,username,email,profile_image,emp_id"
       });
       const newUser = userResponse.data.data;
 

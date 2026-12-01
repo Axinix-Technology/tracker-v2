@@ -1,19 +1,21 @@
-import { useState } from "react";
-import { BadgeDollarSign, Play, Users, Receipt, Calendar } from "lucide-react";
+import { useState, useEffect } from "react";
+import { BadgeDollarSign, Play, Users, Receipt } from "lucide-react";
 import { useCapability } from "@hooks/useCapability";
 import PayrollRunsTab from "@components/payroll/PayrollRunsTab";
 import SalaryStructuresTab from "@components/payroll/SalaryStructuresTab";
 import MyPayslipsTab from "@components/payroll/MyPayslipsTab";
-import PeriodClosuresTab from "@components/payroll/PeriodClosuresTab";
 
-export default function PayrollPage() {
+export default function PayrollPage({ initialTab = "" }) {
   const { isSuperAdmin, hasAnyCapability } = useCapability();
-  const [active, setActive] = useState("");
+  const [active, setActive] = useState(initialTab);
+
+  useEffect(() => {
+    if (initialTab) setActive(initialTab);
+  }, [initialTab]);
 
   const visibleTabs = [
     (isSuperAdmin || hasAnyCapability(['payroll_runs:view', 'payroll_runs:create', 'payroll_runs:approve'])) && { key: "runs", label: "Payroll Runs", icon: Play },
     (isSuperAdmin || hasAnyCapability(['salary_structures:view', 'salary_structures:create', 'salary_structures:update'])) && { key: "structures", label: "Salary Structures", icon: Users },
-    (isSuperAdmin || hasAnyCapability(['period_closures:view', 'period_closures:create', 'period_closures:update'])) && { key: "closures", label: "Period Closures", icon: Calendar },
     { key: "payslips", label: "My Payslips", icon: Receipt },
   ].filter(Boolean);
 
@@ -52,7 +54,6 @@ export default function PayrollPage() {
 
       {resolvedActive === "runs" && <PayrollRunsTab />}
       {resolvedActive === "structures" && <SalaryStructuresTab />}
-      {resolvedActive === "closures" && <PeriodClosuresTab />}
       {resolvedActive === "payslips" && <MyPayslipsTab />}
     </div>
   );

@@ -1,9 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { Icon } from "@iconify/react";
 import { ChevronsLeft, ChevronsRight, Sparkles } from "lucide-react";
+import routes from "~react-pages";
 import { usePermission } from "../context/permissionProvider";
 import { triggerReleaseNotesModal, getLatestRelease } from "../services/releaseNotesService";
+import { preloadRouteByPath } from "../utils/routePreloader";
 
 const getIconifyName = (iconName) => {
   if (!iconName) return "ic:baseline-help-outline";
@@ -26,6 +28,19 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
   const { navigation, loading: permLoading } = usePermission();
   const [expandedItems, setExpandedItems] = useState(new Set());
   const [isHovered, setIsHovered] = useState(false);
+  const hoverPrefetchRef = useRef(null);
+
+  const handleLinkHoverStart = (routePath) => {
+    if (!routePath || routePath === '#') return;
+    clearTimeout(hoverPrefetchRef.current);
+    hoverPrefetchRef.current = setTimeout(() => {
+      preloadRouteByPath(routes, routePath);
+    }, 55);
+  };
+
+  const handleLinkHoverEnd = () => {
+    clearTimeout(hoverPrefetchRef.current);
+  };
 
   // On desktop, the sidebar is expanded if it is pinned open OR hovered
   // On mobile, it's expanded only when isOpen is true (and it slides in)
@@ -184,6 +199,8 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
         ) : (
           <Link
             to={item.mainRoute || '#'}
+            onMouseEnter={() => handleLinkHoverStart(item.mainRoute)}
+            onMouseLeave={handleLinkHoverEnd}
             title={!isExpandedView ? item.title : undefined}
             className={contentClass}
             style={contentStyle}

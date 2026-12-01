@@ -10,10 +10,58 @@ import toast from 'react-hot-toast';
 
 dayjs.extend(relativeTime);
 
+const normalizeAuthor = (a) => {
+  if (!a || typeof a !== 'object') return a;
+  const firstName =
+    a.basicInfo?.firstName ||
+    a.firstName ||
+    a.first_name ||
+    a.username ||
+    (a.email ? a.email.split('@')[0] : '') ||
+    'User';
+  const lastName = a.basicInfo?.lastName || a.lastName || a.last_name || '';
+  const profileImage = a.basicInfo?.profileImage || a.profileImage || a.profile_image || null;
+  return {
+    ...a,
+    _id: a._id ?? a.id,
+    id: a.id ?? a._id,
+    basicInfo: {
+      ...(a.basicInfo || {}),
+      firstName,
+      lastName,
+      profileImage,
+    },
+  };
+};
+
+export const normalizeFeedPost = (p) => {
+  if (!p) return {};
+  return {
+    ...p,
+    _id: p._id ?? p.id,
+    id: p.id ?? p._id,
+    postType: p.postType ?? p.post_type ?? 'General',
+    isBroadcast: p.isBroadcast ?? p.is_broadcast ?? false,
+    pollOptions: p.pollOptions ?? p.poll_options ?? [],
+    isEdited: p.isEdited ?? p.is_edited ?? false,
+    isDeleted: p.isDeleted ?? p.is_deleted ?? false,
+    isDraft: p.isDraft ?? p.is_draft ?? false,
+    expiryDate: p.expiryDate ?? p.expiry_date ?? null,
+    author: normalizeAuthor(p.author),
+    createdAt: p.createdAt ?? p.created_at,
+    updatedAt: p.updatedAt ?? p.updated_at,
+    viewedBy: p.viewedBy ?? p.viewed_by ?? [],
+    viewsCount: p.viewsCount ?? p.views_count ?? 0,
+    commentsCount: p.commentsCount ?? p.comments_count ?? 0,
+    bookmarkedBy: p.bookmarkedBy ?? p.bookmarked_by ?? [],
+    pinnedBy: p.pinnedBy ?? p.pinned_by ?? [],
+  };
+};
+
 export default function PostCard({ post, onRefresh, onEditDraft }) {
   const { user } = useAuth();
   const { update, create, readPaginated, remove } = useGenericAPI();
-  const [localPost, setLocalPost] = useState(post);
+  const [localPost, setLocalPost] = useState(() => normalizeFeedPost(post));
   const [showComments, setShowComments] = useState(false);
   const [showViews, setShowViews] = useState(false);
   const [showReactions, setShowReactions] = useState(false);
@@ -60,7 +108,7 @@ export default function PostCard({ post, onRefresh, onEditDraft }) {
   // 1. Mark as viewed
   useEffect(() => {
     const hasViewed = localPost.viewedBy?.some(v => v.employee?._id === user?.id || v.employee === user?.id || v === user?.id);
-    if (user?.id && localPost && !hasViewed) {
+    if (user?.id && localPost._id && !hasViewed) {
       const markViewed = async () => {
         try {
           const newViewRecord = { employee: user.id, viewedAt: new Date().toISOString() };
@@ -68,8 +116,8 @@ export default function PostCard({ post, onRefresh, onEditDraft }) {
           const updatedViewsCount = (localPost.viewsCount || 0) + 1;
           setLocalPost(prev => ({ ...prev, viewedBy: updatedViewedBy, viewsCount: updatedViewsCount }));
           await update('feed_posts', localPost._id, {
-            viewedBy: updatedViewedBy,
-            viewsCount: updatedViewsCount
+            viewed_by: updatedViewedBy,
+            views_count: updatedViewsCount
           });
         } catch (error) {
           console.error("Failed to mark post as viewed", error);
@@ -145,7 +193,17 @@ export default function PostCard({ post, onRefresh, onEditDraft }) {
         sort: 'createdAt',
         populateFields: 'author'
       });
-      if (res?.data) setComments(res.data);
+      if (res?.data) {
+        setComments(
+          res.data.map((c) => ({
+            ...c,
+            _id: c._id ?? c.id,
+            id: c.id ?? c._id,
+            createdAt: c.createdAt ?? c.created_at,
+            author: normalizeAuthor(c.author),
+          }))
+        );
+      }
     } catch (err) {
       console.error("Failed to fetch comments", err);
     }
@@ -322,7 +380,7 @@ export default function PostCard({ post, onRefresh, onEditDraft }) {
     }
   };
 
-  const isAuthor = localPost.author?._id === user?.id || localPost.author === user?.id;
+  const isAuthor = localPost.author?._id === user?.id || localPost.author?.id === user?.id || localPost.author === user?.id;
   const authorName = localPost.author?.basicInfo?.firstName || 'Unknown User';
   const authorLastName = localPost.author?.basicInfo?.lastName || '';
   const getLabel = (obj) => {
@@ -340,12 +398,37 @@ export default function PostCard({ post, onRefresh, onEditDraft }) {
     General: { bg: 'bg-surface-2 text-ink-muted border-hairline', icon: '💬' }
   };
   const badge = postTypeBadge[localPost.postType] || postTypeBadge.General;
+  const isAnnouncement = localPost.postType === 'Announcement';
 
   // Aggregated reaction emojis for display
   const reactionEmojis = [...new Set((localPost.reactions || []).map(r => r.reactionType))];
 
   return (
-    <div className={`tracker-card-plain overflow-hidden hover:border-[var(--module-accent)] transition-all duration-200 ${isPinned ? 'ring-2 ring-amber-400/50' : ''}`}>
+    <div
+      className={`tracker-card-plain overflow-hidden transition-all duration-200 ${
+        isAnnouncement
+          ? 'border-amber-500/40 border-l-4 border-l-amber-500 bg-amber-500/[0.03] hover:border-amber-500/60'
+          : 'hover:border-[var(--module-accent)]'
+      } ${isPinned ? 'ring-2 ring-amber-400/50' : ''}`}
+    >
+      {isAnnouncement && (
+        <div className="bg-amber-500/10 px-3 py-1 text-[11px] text-amber-700 dark:text-amber-300 font-semibold flex items-center justify-between border-b border-amber-500/20">
+          <span className="flex items-center gap-1.5">
+            <span>📢</span>
+            <span>Announcement</span>
+            {localPost.isBroadcast && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-200 uppercase tracking-wide">
+                Broadcast
+              </span>
+            )}
+          </span>
+          {localPost.expiryDate && (
+            <span className="text-[10px] font-medium opacity-90">
+              Expires {dayjs(localPost.expiryDate).fromNow()}
+            </span>
+          )}
+        </div>
+      )}
       {isPinned && (
         <div className="bg-amber-500/10 px-4 py-1.5 text-xs text-amber-700 dark:text-amber-400 font-medium flex items-center gap-1.5 border-b border-amber-500/20">
           <BiPin className="text-amber-500" /> Pinned post

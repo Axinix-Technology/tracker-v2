@@ -1,6 +1,6 @@
 {
   "name": "workhub-tracker-v2-root",
-  "version": "4.3.1",
+  "version": "4.5.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,6 +13,8 @@
     "verify:backend": "node scripts/verify-deploy-version.mjs --target=backend",
     "verify:frontend": "node scripts/verify-deploy-version.mjs --target=frontend",
     "verify:system": "node scripts/verify/run.js --system",
-    "verify:api": "node scripts/verify/check-api-contract.js"
+    "verify:api": "node scripts/verify/check-api-contract.js",
+    "test:backend": "node scripts/run-all-tests.mjs --backend-only",
+    "test:all": "node scripts/run-all-tests.mjs"
   }
 }

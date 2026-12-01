@@ -11,6 +11,7 @@ import {
   setNestedValue,
   stripMetaFields,
 } from "@utils/formPatch";
+import { getUserFriendlyError } from "@utils/formatters";
 
 // Resolve Country Name -> ISO Code
 const getCountryCode = (countryName) => {
@@ -54,9 +55,9 @@ export const FormLabel = ({ label, required, focused, htmlFor, className = "" })
 /* ════════════════════════════════════════════
    UNIFIED FORM FIELD WRAPPER
 ════════════════════════════════════════════ */
-export const FormField = ({ label, required, focused, children, className = "" }) => (
+export const FormField = ({ label, required, focused, htmlFor, children, className = "" }) => (
   <div className={`flex flex-col w-full ${className}`}>
-    <FormLabel label={label} required={required} focused={focused} />
+    <FormLabel label={label} required={required} focused={focused} htmlFor={htmlFor} />
     <div className="relative w-full">{children}</div>
   </div>
 );
@@ -64,7 +65,7 @@ export const FormField = ({ label, required, focused, children, className = "" }
 /* ════════════════════════════════════════════
    SEARCHABLE DROPDOWN (replaces MUI Autocomplete)
 ════════════════════════════════════════════ */
-const SearchableSelect = ({ options = [], value, onChange, multiple, labelField, fieldName, placeholder, label, required, onOpen }) => {
+const SearchableSelect = ({ options = [], value, onChange, multiple, labelField, fieldName, placeholder, label, required, onOpen, fieldId }) => {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [isFocused, setIsFocused] = useState(false);
@@ -202,8 +203,9 @@ const SearchableSelect = ({ options = [], value, onChange, multiple, labelField,
 
   return (
     <div ref={ref} className="relative w-full" onKeyDown={handleKeyDown}>
-      <FormField label={label} required={required} focused={open || isFocused}>
+      <FormField label={label} required={required} focused={open || isFocused} htmlFor={fieldId}>
         <button
+          id={fieldId}
           type="button"
           onClick={handleOpen}
           onFocus={() => setIsFocused(true)}
@@ -684,12 +686,19 @@ const CustomDatePicker = ({ value, onChange, label, required, maxDate: maxDatePr
 ════════════════════════════════════════════ */
 const validateField = (field, value, formData) => {
   if (field.type === "section" || field.type === "heading") return null;
-  const v = field.validate;
-  if (!v) return null;
+  const v = field.validate || {};
   const str = (value ?? "").toString();
 
-  // Required check (handled separately by HTML, but useful for submit gate)
-  if (field.required && (!str || str.trim() === "")) return v.message || `${field.label || field.name} is required`;
+  // Required check (handled even when field.validate is not explicitly defined)
+  if (field.required) {
+    const isEmpty =
+      value === null ||
+      value === undefined ||
+      (Array.isArray(value) ? value.length === 0 : str.trim() === "");
+    if (isEmpty) return v.message || `${field.label || field.name} is required`;
+  }
+
+  if (!field.validate) return null;
 
   // Skip further validation if field is empty and not required
   if (!str || str.trim() === "") return null;
@@ -928,6 +937,7 @@ const FormRenderer = ({
     const options = dynamicOptions[field.name] || field.options || [];
     const isFocused = focusedField === field.name;
     const filled = value !== undefined && value !== null && value !== "";
+    const fieldId = `field-${String(field.name || "").replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 
     const inputCls = `
       w-full h-[36px] px-3 py-1.5 rounded-[var(--tracker-radius-md)] text-[12px]
@@ -1143,25 +1153,42 @@ const FormRenderer = ({
 
     /* ── Textarea ── */
     if (field.type === "textarea") {
+      const fieldError = fieldErrors[field.name];
       return (
-        <FormField label={field.label} required={field.required} focused={isFocused}>
+        <FormField label={field.label} required={field.required} focused={isFocused} htmlFor={fieldId}>
           <textarea
+            id={fieldId}
             rows={field.rows || 3}
-            value={value || ""}
+            value={value ?? ""}
             placeholder={field.placeholder || `Enter ${field.label || ""}...`}
-            onChange={(e) => onFieldChange(e.target.value)}
+            onChange={(e) => {
+              onFieldChange(e.target.value);
+              if (fieldError) {
+                setFieldErrors(prev => ({ ...prev, [field.name]: validateField(field, e.target.value, formData) }));
+              }
+            }}
             onFocus={() => setFocusedField(field.name)}
-            onBlur={() => setFocusedField(null)}
+            onBlur={() => {
+              setFocusedField(null);
+              if (field.required || field.validate) {
+                setFieldErrors(prev => ({ ...prev, [field.name]: validateField(field, value, formData) }));
+              }
+            }}
             className={`
               w-full px-3.5 py-2.5 rounded-[var(--tracker-radius-md)] text-[13px] resize-none
               bg-[var(--tracker-surface)]
               border transition-all duration-200 outline-none
               text-[var(--tracker-ink)] placeholder:text-[var(--tracker-ink-subtle)]
-              ${isFocused
-                ? 'border-[var(--brand-solid)] ring-3 ring-[var(--brand-solid)]/15 shadow-xs'
-                : 'border-[var(--tracker-border)] hover:border-[var(--tracker-ink-subtle)] hover:bg-[var(--tracker-surface-1)]/20'}
+              ${fieldError
+                ? 'border-red-400 dark:border-red-500 ring-2 ring-red-500/10'
+                : isFocused
+                  ? 'border-[var(--brand-solid)] ring-3 ring-[var(--brand-solid)]/15 shadow-xs'
+                  : 'border-[var(--tracker-border)] hover:border-[var(--tracker-ink-subtle)] hover:bg-[var(--tracker-surface-1)]/20'}
             `}
           />
+          {fieldError && (
+            <p className="mt-1 text-[10.5px] font-medium text-red-500 dark:text-red-400 animate-fade-in">{fieldError}</p>
+          )}
         </FormField>
       );
     }
@@ -1345,11 +1372,12 @@ const FormRenderer = ({
       };
 
       return (
-        <FormField label={field.label} required={field.required} focused={isFocused}>
+        <FormField label={field.label} required={field.required} focused={isFocused} htmlFor={fieldId}>
           <div className="relative w-full">
             <input
+              id={fieldId}
               type={showPassword ? "text" : "password"}
-              value={typeof value === 'object' && value !== null ? JSON.stringify(value) : (value || "")}
+              value={typeof value === 'object' && value !== null ? JSON.stringify(value) : (value ?? "")}
               placeholder={field.placeholder || `Enter ${field.label || ""}...`}
               onChange={(e) => {
                 onFieldChange(e.target.value);
@@ -1415,10 +1443,11 @@ const FormRenderer = ({
     /* ── Default Text/Number/Email/etc ── */
     const fieldError = fieldErrors[field.name];
     return (
-      <FormField label={field.label} required={field.required} focused={isFocused}>
+      <FormField label={field.label} required={field.required} focused={isFocused} htmlFor={fieldId}>
         <input
+          id={fieldId}
           type={field.type || "text"}
-          value={typeof value === 'object' && value !== null ? JSON.stringify(value) : (value || "")}
+          value={typeof value === 'object' && value !== null ? JSON.stringify(value) : (value ?? "")}
           placeholder={field.placeholder || `Enter ${field.label || ""}...`}
           maxLength={field.validate?.maxLength || undefined}
           onChange={(e) => {
@@ -1436,7 +1465,7 @@ const FormRenderer = ({
           onFocus={() => setFocusedField(field.name)}
           onBlur={() => {
             setFocusedField(null);
-            if (field.validate) {
+            if (field.required || field.validate) {
               const err = validateField(field, value, formData);
               setFieldErrors(prev => ({ ...prev, [field.name]: err }));
             }
@@ -1460,7 +1489,7 @@ const FormRenderer = ({
     const currentVisible = fieldsByTab && activeTab ? (fieldsByTab[activeTab] || fields) : fields;
     for (const field of currentVisible) {
       if (field.hidden || !isFieldVisible(field, formData)) continue;
-      if (field.validate) {
+      if (field.required || field.validate) {
         const val = getNestedValue(formData, field.name);
         const err = validateField(field, val, formData);
         if (err) errors[field.name] = err;
@@ -1478,15 +1507,21 @@ const FormRenderer = ({
     const changedKeys = Object.keys(changedFields);
 
     let payload = cleanData;
-    if (isEdit && changedKeys.length > 0) {
+    if (isEdit) {
+      if (changedKeys.length === 0) {
+        toast("No changes detected to update.");
+        return;
+      }
       const patch = buildDirtyPatch(
         baselineRef.current || data,
         formData,
         changedKeys
       );
-      if (Object.keys(patch).length > 0) {
-        payload = patch;
+      if (Object.keys(patch).length === 0) {
+        toast("No changes detected to update.");
+        return;
       }
+      payload = patch;
     }
 
     const meta = {
@@ -1508,9 +1543,8 @@ const FormRenderer = ({
         }
       }
     } catch (error) {
-      console.error("FormRenderer submit error:", error);
       if (!error?.queued) {
-        toast.error(error.response?.data?.message || "Failed to save changes");
+        toast.error(getUserFriendlyError(error, "Failed to save changes"));
       }
     } finally {
       setSubmitting(false);
@@ -1518,13 +1552,20 @@ const FormRenderer = ({
   };
 
   /* ═════════ RENDER ═════════ */
+  const renderedFields = visibleFields
+    .filter((f) => !f.hidden && isFieldVisible(f, formData))
+    .sort((a, b) => (a.orderKey ?? 999) - (b.orderKey ?? 999));
+  const hasRequired = renderedFields.some((f) => f.required);
+
   return (
-    <form onSubmit={onSubmitHandler} className="space-y-5">
+    <form onSubmit={onSubmitHandler} className="space-y-4">
+      {hasRequired && (
+        <p className="text-[11px] text-ink-muted">
+          <span className="text-red-500 font-bold">*</span> Required
+        </p>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-3">
-        {visibleFields
-          .filter((f) => !f.hidden && isFieldVisible(f, formData))
-          .sort((a, b) => (a.orderKey ?? 999) - (b.orderKey ?? 999))
-          .map((field) => {
+        {renderedFields.map((field) => {
             const isFullWidth = field.type === 'section' || field.type === 'heading' || field.type === 'multiGroup' || field.type === 'SubForm';
             return (
               <div key={field.name} className={field.gridClass || (isFullWidth ? 'col-span-1 sm:col-span-2 md:col-span-3 xl:col-span-4' : 'col-span-1')}>
@@ -1556,7 +1597,7 @@ const FormRenderer = ({
             const currentVisible = fieldsByTab && activeTab ? (fieldsByTab[activeTab] || fields) : fields;
             for (const field of currentVisible) {
               if (field.hidden || !isFieldVisible(field, formData)) continue;
-              if (field.validate) {
+              if (field.required || field.validate) {
                 const val = getNestedValue(formData, field.name);
                 const err = validateField(field, val, formData);
                 if (err) errors[field.name] = err;

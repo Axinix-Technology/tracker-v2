@@ -114,6 +114,7 @@ class User(AbstractUser):
     doj = models.DateField(blank=True, null=True)
     status = models.SmallIntegerField(default=1, db_index=True)
     is_deleted = models.BooleanField(default=False)
+    must_change_password = models.BooleanField(default=False)
 
     class Meta:
         db_table = "users"

@@ -82,8 +82,8 @@ const TaskDetailPage = () => {
         clientId: "name",
         projectTypeId: "name",
         taskTypeId: "name",
-        createdBy: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
-        assignedTo: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
+        createdBy: "id,first_name,last_name,username,email,profile_image,emp_id",
+        assignedTo: "id,first_name,last_name,username,email,profile_image,emp_id",
         linkedTicketId: "ticketId,title",
       };
       const res = await axiosInstance.post(`/populate/read/tasks/${id}`, {
@@ -110,8 +110,8 @@ const TaskDetailPage = () => {
         clientId: "name",
         projectTypeId: "name",
         taskTypeId: "name",
-        createdBy: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
-        assignedTo: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
+        createdBy: "id,first_name,last_name,username,email,profile_image,emp_id",
+        assignedTo: "id,first_name,last_name,username,email,profile_image,emp_id",
         linkedTicketId: "ticketId,title",
       };
       const res = await axiosInstance.post(`/populate/read/tasks/${id}`, { populateFields });
@@ -125,7 +125,7 @@ const TaskDetailPage = () => {
   const fetchEmployees = async () => {
     try {
       const res = await axiosInstance.post("/populate/read/employees", {
-        fields: "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage",
+        fields: "id,first_name,last_name,username,email,profile_image,emp_id",
       });
       setEmployees(res.data.data || []);
     } catch (e) { console.error(e); }
@@ -158,7 +158,7 @@ const TaskDetailPage = () => {
     const threadId = typeof thread === "object" ? thread._id : thread;
     if (!threadId) return;
     try {
-      const populateFields = { "comments.commentedBy": "basicInfo.firstName,basicInfo.lastName,basicInfo.profileImage" };
+      const populateFields = { "comments.commentedBy": "id,first_name,last_name,username,email,profile_image,emp_id" };
       const res = await axiosInstance.post(`/populate/read/comments_threads/${threadId}`, {
         populateFields
       });
@@ -561,7 +561,7 @@ const TaskDetailPage = () => {
             <div className="space-y-4 pt-4 border-t border-hairline">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5">
-                  <ListTodo size={14} className="text-indigo-500" /> Checklist
+                  <ListTodo size={14} className="text-indigo-500" /> Checklist <span className="text-[10px] font-normal normal-case text-ink-muted">(stored on this device only)</span>
                 </h3>
                 <button
                   onClick={addChecklistItem}
@@ -885,7 +885,7 @@ const TaskDetailPage = () => {
                   <option value="Low">Low</option>
                   <option value="Medium">Medium</option>
                   <option value="High">High</option>
-                  <option value="Weekly Priority">Weekly Priority</option>
+                  <option value="Critical">Critical</option>
                 </select>
                 <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none" />
               </div>
