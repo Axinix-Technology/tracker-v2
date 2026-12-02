@@ -131,20 +131,29 @@ def _load_base_tree() -> List[Dict[str, Any]]:
         elif not pid:
             raw_tree.append(node)
 
-    # Sort each level by order
-    def sort_level(nodes):
+    # Sort each level by order (with cycle guard)
+    def sort_level(nodes, visited=None):
+        if visited is None:
+            visited = set()
         nodes.sort(key=lambda x: x.get("order", 0))
         for n in nodes:
+            nid = str(n.get("_id", ""))
+            if nid and nid in visited:
+                n["children"] = []
+                continue
+            if nid:
+                visited.add(nid)
             if n.get("children"):
-                sort_level(n["children"])
+                sort_level(n["children"], visited)
 
     sort_level(raw_tree)
 
     # Filter out utility screens (Logout, Profile, Search) from sidebar
     filtered_tree = [node for node in raw_tree if node.get("title") not in EXCLUDED_TITLES]
 
-    # Insert Contributions right after Dashboard (or at order 1)
-    filtered_tree.insert(1, CONTRIBUTIONS_NAV)
+    # Insert Contributions only if not already present in sidebar.json
+    if not any((node.get("title") or "").lower() == "contributions" for node in filtered_tree):
+        filtered_tree.insert(1, CONTRIBUTIONS_NAV)
 
     _CACHED_TREE = filtered_tree
     return _CACHED_TREE
@@ -167,7 +176,7 @@ def get_user_navigation(user: Any, enabled_modules: List[str] = None, is_superad
         route_lower = (node.get("mainRoute") or "").lower()
 
         # Core items always visible
-        if title_lower in ("dashboard", "feed", "master data", "settings", "teams", "policies"):
+        if title_lower in ("dashboard", "feed", "master data", "settings", "teams", "policies", "messages", "reports", "j.a.r.v.i.s."):
             filtered.append(node)
             continue
 

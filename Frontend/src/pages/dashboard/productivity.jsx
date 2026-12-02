@@ -26,20 +26,20 @@ import toast from 'react-hot-toast';
 const ProductivityDashboard = () => {
   const [data, setData] = useState({
     clientStats: [],
-    totals: { totalRevenue: 0, totalExpenses: 0, activeClients: 0 },
+    totals: { totalRevenue: 0, totalPaid: 0, totalExpenses: 0, activeClients: 0 },
     loading: true
   });
 
   const fetchStats = async () => {
     try {
       const [clientsRes, oasRes, expensesRes, tasksRes, task_typesRes, paymentsRes, employeesRes] = await Promise.all([
-        axiosInstance.post('/populate/read/clients', { limit: 1000, select: 'name _id Status' }),
-        axiosInstance.post('/populate/read/orderacknowledgments', { filter: { status: 'Approved' }, limit: 1000 }),
-        axiosInstance.post('/populate/read/expenses', { filter: { status: 'approved' }, limit: 1000 }),
-        axiosInstance.post('/populate/read/tasks', { limit: 5000, select: 'clientId actualHours taskTypeId assignedTo' }),
+        axiosInstance.post('/populate/read/clients', { limit: 1000, fields: 'id,name,status' }),
+        axiosInstance.post('/populate/read/order_acknowledgements', { limit: 1000 }),
+        axiosInstance.post('/populate/read/expenses', { limit: 1000 }),
+        axiosInstance.post('/populate/read/tasks', { limit: 5000, fields: 'id,client,actual_hours,task_type,assigned_to' }),
         axiosInstance.post('/populate/read/task_types', { limit: 100 }),
-        axiosInstance.post('/populate/read/payments', { filter: { status: 'Confirmed' }, limit: 1000 }),
-        axiosInstance.post('/populate/read/employees', { limit: 1000, select: 'salaryDetails.ctc' })
+        axiosInstance.post('/populate/read/payments', { limit: 1000 }),
+        axiosInstance.post('/populate/read/employees', { limit: 1000, fields: 'id,salary_details' })
       ]);
 
       const clients = clientsRes.data?.data || [];
@@ -162,10 +162,10 @@ const ProductivityDashboard = () => {
       {/* Top Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         {[
-          { label: 'Committed Revenue', value: '₹' + data.totals.totalRevenue.toLocaleString(), icon: DollarSign, trend: '+12.5%', color: 'brand' },
-          { label: 'Total Paid', value: '₹' + data.totals.totalPaid.toLocaleString(), icon: CheckCircle, trend: '+8.2%', color: 'success' },
-          { label: 'Total Expenses', value: '₹' + data.totals.totalExpenses.toLocaleString(), icon: TrendingUp, trend: '-2.4%', color: 'danger' },
-          { label: 'Active Retainers', value: data.totals.activeClients, icon: Users, trend: '+3', color: 'info' },
+          { label: 'Committed Revenue', value: '₹' + (data.totals.totalRevenue ?? 0).toLocaleString(), icon: DollarSign, trend: '+12.5%', color: 'brand' },
+          { label: 'Total Paid', value: '₹' + (data.totals.totalPaid ?? 0).toLocaleString(), icon: CheckCircle, trend: '+8.2%', color: 'success' },
+          { label: 'Total Expenses', value: '₹' + (data.totals.totalExpenses ?? 0).toLocaleString(), icon: TrendingUp, trend: '-2.4%', color: 'danger' },
+          { label: 'Active Retainers', value: data.totals.activeClients ?? 0, icon: Users, trend: '+3', color: 'info' },
         ].map((stat, i) => (
           <div key={i} className="bg-surface p-6 rounded-tracker-xl border border-hairline shadow-sm hover:shadow-md transition-shadow">
             <div className="flex justify-between items-start mb-4">
@@ -283,12 +283,12 @@ const ProductivityDashboard = () => {
               {data.clientStats.map((client, i) => (
                 <tr key={i} className="hover:bg-canvas/50 transition-colors">
                   <td className="px-6 py-4 text-sm font-bold text-ink">{client.name}</td>
-                  <td className="px-6 py-4 text-sm font-medium text-ink">₹{client.actualPrice.toLocaleString()}</td>
-                  <td className="px-6 py-4 text-sm font-medium text-purple-600">₹{client.devCost.toLocaleString()}</td>
-                  <td className="px-6 py-4 text-sm font-medium text-emerald-600">₹{client.supportCost.toLocaleString()}</td>
-                  <td className="px-6 py-4 text-sm font-bold text-tracker-success">₹{client.getPaid.toLocaleString()}</td>
-                  <td className={`px-6 py-4 text-sm font-bold ${client.balance <= 0 ? 'text-tracker-success' : 'text-tracker-danger'}`}>
-                    ₹{client.balance.toLocaleString()}
+                  <td className="px-6 py-4 text-sm font-medium text-ink">₹{(client.actualPrice ?? 0).toLocaleString()}</td>
+                  <td className="px-6 py-4 text-sm font-medium text-purple-600">₹{(client.devCost ?? 0).toLocaleString()}</td>
+                  <td className="px-6 py-4 text-sm font-medium text-emerald-600">₹{(client.supportCost ?? 0).toLocaleString()}</td>
+                  <td className="px-6 py-4 text-sm font-bold text-tracker-success">₹{(client.getPaid ?? 0).toLocaleString()}</td>
+                  <td className={`px-6 py-4 text-sm font-bold ${(client.balance ?? 0) <= 0 ? 'text-tracker-success' : 'text-tracker-danger'}`}>
+                    ₹{(client.balance ?? 0).toLocaleString()}
                   </td>
                   <td className="px-6 py-4 text-right">
                     <div className="inline-flex items-center gap-2 px-3 py-1 bg-brand/5 rounded-full">

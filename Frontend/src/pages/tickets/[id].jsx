@@ -12,7 +12,7 @@ import {
   FileIcon, FileText, FileSpreadsheet, FileArchive, PlayCircle, Music,
   Users, ChevronLeft, Globe, AlertTriangle, Link2, Activity, Info,
   Pencil, CheckCheck, Eye, Plus, MoreHorizontal, Loader2, Hash,
-  ChevronDown, AtSign, Smile, Bold, Italic, Code, List, RefreshCw, Trash2
+  ChevronDown, AtSign, Smile, Bold, Italic, Code, List, RefreshCw, Trash2, CornerUpLeft
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -229,29 +229,30 @@ const CommentCard = ({
   currentUserId,
   onViewFile,
   onEditComment,
-  onDeleteComment
+  onDeleteComment,
+  onReplyComment
 }) => {
-  const isPublic = comment.isPublic !== false;
+  const isPublic = comment.is_internal !== undefined ? !comment.is_internal : comment.isPublic !== false;
 
-  // Resolve commenter/author details from commentedBy or createdBy
-  const commenter = comment.commentedBy || comment.createdBy;
-  const commenterId = commenter?._id || commenter;
+  // Resolve commenter/author details from author, commentedBy, or createdBy
+  const commenter = comment.author || comment.commentedBy || comment.createdBy;
+  const commenterId = commenter?.id ?? commenter?._id ?? commenter;
   const isMe = String(commenterId) === String(currentUserId);
 
-  const firstName = commenter?.basicInfo?.firstName || "";
-  const lastName = commenter?.basicInfo?.lastName || "";
-  const agentName = commenter?.name || "";
+  const firstName = commenter?.first_name || commenter?.basicInfo?.firstName || "";
+  const lastName = commenter?.last_name || commenter?.basicInfo?.lastName || "";
+  const agentName = commenter?.name || commenter?.username || "";
   const isAgent = commenter?.model === "agents" || comment.commenterModel === "agents";
-  const displayName = isAgent ? agentName : (`${firstName} ${lastName}`.trim() || "Participant");
+  const displayName = (`${firstName} ${lastName}`.trim() || agentName || "Participant");
 
-  const profileImage = commenter?.basicInfo?.profileImage;
+  const profileImage = commenter?.profile_image || commenter?.basicInfo?.profileImage;
 
-  const reads = (commentReads || []).filter(r => String(r.commentId) === String(comment._id));
+  const reads = (commentReads || []).filter(r => String(r.commentId) === String(comment.id ?? comment._id));
   const allRead = reads.length > 0;
 
   // Local State for Inline Edit
   const [isEditing, setIsEditing] = useState(false);
-  const [editMessage, setEditMessage] = useState(comment.message || comment.comment || "");
+  const [editMessage, setEditMessage] = useState(comment.content || comment.message || comment.comment || "");
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -275,9 +276,9 @@ const CommentCard = ({
     return () => clearInterval(interval);
   }, [remainingSec]);
 
-  // Evaluate dynamic capabilities (server-provided, augmented with local countdown)
-  const canEdit = Boolean(comment.canEdit && (remainingSec == null || remainingSec > 0));
-  const canDelete = Boolean(comment.canDelete && (remainingSec == null || remainingSec > 0));
+  // Evaluate dynamic capabilities (server-provided, falling back to author ownership)
+  const canEdit = Boolean((comment.canEdit ?? isMe) && (remainingSec == null || remainingSec > 0));
+  const canDelete = Boolean((comment.canDelete ?? isMe) && (remainingSec == null || remainingSec > 0));
 
   const formatTimer = (seconds) => {
     if (seconds == null) return null;
@@ -292,7 +293,7 @@ const CommentCard = ({
     setIsSaving(true);
     try {
       if (onEditComment) {
-        await onEditComment(comment._id, editMessage);
+        await onEditComment(comment.id ?? comment._id, editMessage);
       }
       setIsEditing(false);
     } catch (e) {
@@ -306,7 +307,7 @@ const CommentCard = ({
     setIsDeleting(true);
     try {
       if (onDeleteComment) {
-        await onDeleteComment(comment._id);
+        await onDeleteComment(comment.id ?? comment._id);
       }
       setShowDeleteConfirm(false);
     } catch (e) {
@@ -354,7 +355,7 @@ const CommentCard = ({
                   <Clock size={9} />{formatTimer(remainingSec)}
                 </span>
               )}
-              {formatRelativeTime(comment.createdAt || comment.commentedAt)}
+              {formatRelativeTime(comment.created_at || comment.createdAt || comment.commentedAt)}
               {isMe && (
                 <span className="ml-0.5">
                   {allRead ? <CheckCheck size={11} className="text-[hsl(213,80%,55%)]" /> : <Check size={11} className="text-[var(--tracker-ink-tertiary)]" />}
@@ -378,7 +379,7 @@ const CommentCard = ({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => { setIsEditing(false); setEditMessage(comment.message || comment.comment || ""); }}
+                  onClick={() => { setIsEditing(false); setEditMessage(comment.content || comment.message || comment.comment || ""); }}
                   disabled={isSaving}
                   className="px-2.5 py-1 rounded-lg text-[11px] font-medium text-[var(--tracker-ink-muted)] hover:bg-[var(--tracker-surface-2)] transition-colors"
                 >
@@ -399,7 +400,7 @@ const CommentCard = ({
             <div
               className="text-[13px] text-[var(--tracker-ink)] leading-relaxed break-words whitespace-pre-wrap"
             >
-              {comment.message?.replace(/<img[^>]*src=["']data:image[^"']*["'][^>]*>/gi, '').replace(/<[^>]*>/g, '') || comment.message || comment.comment}
+              {(comment.content || comment.message || comment.comment || "").replace(/<img[^>]*src=["']data:image[^"']*["'][^>]*>/gi, '').replace(/<[^>]*>/g, '')}
             </div>
           )}
 
@@ -451,14 +452,23 @@ const CommentCard = ({
             </div>
           )}
 
-          {/* Hover action row */}
-          {!isEditing && (canEdit || canDelete) && (
-            <div className="flex items-center gap-1 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-100">
+          {/* Action row */}
+          {!isEditing && (onReplyComment || canEdit || canDelete) && (
+            <div className="flex items-center gap-1.5 mt-1.5 opacity-75 group-hover:opacity-100 transition-opacity duration-100">
+              {onReplyComment && (
+                <button
+                  type="button"
+                  onClick={() => onReplyComment(comment, isPublic)}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold text-[var(--tracker-ink-muted)] hover:text-[var(--module-ticket)] hover:bg-[var(--tracker-surface-2)] transition-colors cursor-pointer"
+                >
+                  <CornerUpLeft size={10} /> Reply
+                </button>
+              )}
               {canEdit && (
                 <button
                   type="button"
                   onClick={() => setIsEditing(true)}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] hover:bg-[var(--tracker-surface-2)] transition-colors"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] hover:bg-[var(--tracker-surface-2)] transition-colors cursor-pointer"
                 >
                   <Pencil size={10} /> Edit
                 </button>
@@ -467,7 +477,7 @@ const CommentCard = ({
                 <button
                   type="button"
                   onClick={() => setShowDeleteConfirm(true)}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold text-[hsl(0,65%,55%)] hover:bg-[hsl(0,80%,96%)] transition-colors"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold text-[hsl(0,65%,55%)] hover:bg-[hsl(0,80%,96%)] transition-colors cursor-pointer"
                 >
                   <Trash2 size={10} /> Delete
                 </button>
@@ -492,9 +502,10 @@ const CommentCard = ({
 
 // ── Activity Log Item ──────────────────────────────────────────────────────────
 const ActivityItem = ({ log }) => {
-  const firstName = log.performedBy?.basicInfo?.firstName || "";
-  const lastName = log.performedBy?.basicInfo?.lastName || "";
-  const name = log.performedBy?.name || `${firstName} ${lastName}`.trim() || "System";
+  const actor = log.performed_by || log.performedBy;
+  const firstName = actor?.first_name || actor?.basicInfo?.firstName || "";
+  const lastName = actor?.last_name || actor?.basicInfo?.lastName || "";
+  const name = `${firstName} ${lastName}`.trim() || actor?.name || actor?.username || "System";
 
   return (
     <div className="flex items-start gap-3">
@@ -509,7 +520,7 @@ const ActivityItem = ({ log }) => {
           <span className="text-[var(--tracker-ink-muted)]">{log.action}</span>
         </p>
         <p className="text-[11px] text-[var(--tracker-ink-subtle)] mt-0.5">
-          {formatRelativeTime(log.createdAt)}
+          {formatRelativeTime(log.created_at || log.createdAt)}
         </p>
       </div>
     </div>
@@ -580,60 +591,73 @@ const TicketDetailPage = () => {
   const isTypingRef = useRef(false);
   const composerRef = useRef(null);
 
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
   // ── Fetch ──────────────────────────────────────────────────────────────────
   const fetchTicketSilently = useCallback(async () => {
+    if (!UUID_RE.test(id || "")) {
+      setTicket(null);
+      return null;
+    }
     try {
       const populateFields = {
-        clientId: "name",
-        type: "name,color,icon",
-        createdBy: "id,first_name,last_name,username,email,profile_image,emp_id",
-        assignedTo: "id,first_name,last_name,username,email,profile_image,emp_id",
-        "comments": "ticketId,message,comment,commentedBy,commenterModel,isPublic,createdAt,updatedAt,commentedAt,attachments",
-        "comments.commentedBy": "id,first_name,last_name,username,email,profile_image,emp_id",
-        "comments.attachments": "filename,originalName,mimetype,size,path",
-        attachments: "filename,originalName,mimetype,size,uploadedBy,uploadedByModel,path",
-        linkedTaskId: "title,status",
+        client: "id,name",
+        product: "id,name",
+        project_type: "id,name",
+        created_by: "id,first_name,last_name,username,email,profile_image,emp_id",
+        assignee: "id,first_name,last_name,username,email,profile_image,emp_id",
+        comments: "id,ticket,author,content,is_internal,created_at",
+        "comments.author": "id,first_name,last_name,username,email,profile_image,emp_id",
+        attachments: "id,file_url,file_name,file_size,uploaded_by,created_at",
+        linked_task: "id,task_key,title,status",
       };
-      const res = await axiosInstance.post(`/populate/read/tickets/${id}`, {
-        populateFields
+      const res = await axiosInstance.post("/populate/read/tickets", {
+        filter: { uuid: id },
+        limit: 1,
+        populateFields,
       });
-      setTicket(res.data.data);
-
-      const readsRes = await axiosInstance.post("/populate/read/ticket_comment_reads", {
-        filter: { commentId: { $in: (res.data.data.comments || []).map(c => c._id) } },
-      });
-      setCommentReads(readsRes.data.data || []);
+      const data = Array.isArray(res.data?.data) ? res.data.data[0] : res.data?.data;
+      setTicket(data || null);
+      return data?.id ?? data?._id ?? null;
     } catch (e) {
       console.error("Ticket fetch error:", e);
+      return null;
     }
   }, [id]);
 
-  const fetchParticipants = useCallback(async () => {
+  const fetchParticipants = useCallback(async (pkArg) => {
+    const resolvedPk = pkArg ?? ticket?.id ?? ticket?._id;
+    if (!resolvedPk) return;
     try {
       const res = await axiosInstance.post("/populate/read/ticket_participants", {
-        filter: { ticketId: id },
-        populateFields: { userId: "id,first_name,last_name,username,email,profile_image,emp_id" },
+        filter: { ticket: resolvedPk },
+        populateFields: { user: "id,first_name,last_name,username,email,profile_image,emp_id" },
       });
       setParticipants(res.data.data || []);
     } catch (e) { console.error(e); }
-  }, [id]);
+  }, [ticket?.id, ticket?._id]);
 
-  const fetchactivity_logs = useCallback(async () => {
+  const fetchactivity_logs = useCallback(async (pkArg) => {
+    const resolvedPk = pkArg ?? ticket?.id ?? ticket?._id;
+    if (!resolvedPk) return;
     try {
       const res = await axiosInstance.post("/populate/read/ticket_activity_logs", {
-        filter: { ticketId: id },
-        populateFields: { performedBy: "id,first_name,last_name,username,email,profile_image,emp_id" },
-        sort: { createdAt: -1 },
+        filter: { ticket: resolvedPk },
+        populateFields: { performed_by: "id,first_name,last_name,username,email,profile_image,emp_id" },
+        sort: { created_at: -1 },
       });
       setactivity_logs(res.data.data || []);
     } catch (e) { console.error(e); }
-  }, [id]);
+  }, [ticket?.id, ticket?._id]);
 
   useEffect(() => {
     if (!id) return;
     const init = async () => {
       setLoading(true);
-      await Promise.all([fetchTicketSilently(), fetchParticipants(), fetchactivity_logs()]);
+      const resolvedPk = await fetchTicketSilently();
+      if (resolvedPk) {
+        await Promise.all([fetchParticipants(resolvedPk), fetchactivity_logs(resolvedPk)]);
+      }
       setLoading(false);
     };
     init();
@@ -730,11 +754,12 @@ const TicketDetailPage = () => {
 
   // ── Actions ────────────────────────────────────────────────────────────────
   const handleUpdate = async (field, value) => {
+    const resolvedPk = ticket?.id ?? ticket?._id ?? id;
     try {
-      await axiosInstance.put(`/populate/update/tickets/${id}`, { [field]: value });
+      await axiosInstance.put(`/populate/update/tickets/${resolvedPk}`, { [field]: value });
       setTicket(prev => ({ ...prev, [field]: value }));
       toast.success("Updated");
-      fetchactivity_logs();
+      fetchactivity_logs(resolvedPk);
     } catch (e) {
       console.error(e);
       toast.error("Update failed");
@@ -742,28 +767,25 @@ const TicketDetailPage = () => {
   };
 
   const handleAssign = async (empId) => {
-    const current = ticket.assignedTo || [];
-    if (current.some(a => (a._id || a) === empId)) return;
-    const updated = [...current.map(a => a._id || a), empId];
-    await handleUpdate("assignedTo", updated);
-    fetchTicketSilently();
-    fetchParticipants();
+    if (!empId || isAssigned(empId)) return;
+    await handleUpdate("assignee", empId);
+    setShowAssignDropdown(false);
+    await fetchTicketSilently();
+    await fetchParticipants();
   };
 
-  const handleUnassign = async (empId) => {
-    const updated = (ticket.assignedTo || [])
-      .map(a => a._id || a)
-      .filter(a => a !== empId);
-    await handleUpdate("assignedTo", updated);
-    fetchTicketSilently();
-    fetchParticipants();
+  const handleUnassign = async () => {
+    await handleUpdate("assignee", null);
+    await fetchTicketSilently();
+    await fetchParticipants();
   };
 
   const handleConvertToTask = async () => {
+    const resolvedPk = ticket?.id ?? ticket?._id ?? id;
     try {
-      await axiosInstance.put(`/populate/update/tickets/${id}`, { pushTaskSync: true });
+      await axiosInstance.put(`/populate/update/tickets/${resolvedPk}`, { pushTaskSync: true });
       fetchTicketSilently();
-      fetchactivity_logs();
+      fetchactivity_logs(resolvedPk);
       toast.success("Converted to task!");
     } catch {
       toast.error("Failed to convert to task");
@@ -811,24 +833,24 @@ const TicketDetailPage = () => {
   const submitComment = async () => {
     const isEmpty = !newComment.trim() || newComment === '<p><br></p>' || newComment === '<p></p>';
     if (isEmpty && selectedFiles.length === 0) return;
+    const resolvedPk = ticket?.id ?? ticket?._id ?? id;
     setIsSubmitting(true);
     try {
-      const attachmentIds = [];
       for (const file of selectedFiles) {
         const fd = new FormData();
-        fd.append("ticketId", id);
+        fd.append("ticket", resolvedPk);
         fd.append("attachments", file);
-        const res = await axiosInstance.post("/populate/create/ticket_attachments", fd, {
+        await axiosInstance.post("/populate/create/ticket_attachments", fd, {
           headers: { "Content-Type": "multipart/form-data" },
         });
-        if (res.data?.data?._id) attachmentIds.push(res.data.data._id);
       }
-      await axiosInstance.post("/populate/create/ticket_comments", {
-        ticketId: id,
-        message: newComment,
-        isPublic: commentType === "public",
-        attachments: attachmentIds,
-      });
+      if (!isEmpty) {
+        await axiosInstance.post("/populate/create/ticket_comments", {
+          ticket: resolvedPk,
+          content: newComment,
+          is_internal: commentType !== "public",
+        });
+      }
       setNewComment("");
       setSelectedFiles([]);
       if (socket && isTypingRef.current) {
@@ -836,7 +858,7 @@ const TicketDetailPage = () => {
         socket.emit("ticket_typing", { ticketId: id, isTyping: false });
       }
       await fetchTicketSilently();
-      await fetchactivity_logs();
+      await fetchactivity_logs(resolvedPk);
       toast.success(commentType === "public" ? "Reply sent" : "Internal note added");
     } catch (e) {
       console.error(e);
@@ -848,12 +870,12 @@ const TicketDetailPage = () => {
 
   const handleEditComment = async (commentId, message) => {
     try {
-      await axiosInstance.put(`/populate/update/ticket_comments/${commentId}`, { message });
+      await axiosInstance.put(`/populate/update/ticket_comments/${commentId}`, { content: message });
       setTicket(prev => {
         if (!prev) return prev;
         const comments = (prev.comments || []).map(c => {
-          if (String(c._id) === String(commentId)) {
-            return { ...c, message, edited: true, editedAt: new Date() };
+          if (String(c.id ?? c._id) === String(commentId)) {
+            return { ...c, content: message, message, edited: true, editedAt: new Date() };
           }
           return c;
         });
@@ -874,7 +896,7 @@ const TicketDetailPage = () => {
       await axiosInstance.delete(`/populate/delete/ticket_comments/${commentId}`);
       setTicket(prev => {
         if (!prev) return prev;
-        const comments = (prev.comments || []).filter(c => String(c._id) !== String(commentId));
+        const comments = (prev.comments || []).filter(c => String(c.id ?? c._id) !== String(commentId));
         return { ...prev, comments };
       });
       toast.success("Comment deleted");
@@ -888,11 +910,11 @@ const TicketDetailPage = () => {
   };
 
   const isAssigned = (empId) =>
-    (ticket?.assignedTo || []).some(a => (a._id || a) === empId);
+    (ticket?.assignee ? [ticket.assignee] : (ticket?.assignedTo || [])).some(a => String(a?.id ?? a?._id ?? a) === String(empId));
 
   // ── Derived ────────────────────────────────────────────────────────────────
   const sortedComments = [...(ticket?.comments || [])].sort(
-    (a, b) => new Date(a.createdAt || a.commentedAt) - new Date(b.createdAt || b.commentedAt)
+    (a, b) => new Date(a.created_at || a.createdAt || a.commentedAt) - new Date(b.created_at || b.createdAt || b.commentedAt)
   );
 
   // ── Loading / Error States ─────────────────────────────────────────────────
@@ -921,7 +943,17 @@ const TicketDetailPage = () => {
     );
   }
 
-  const assignedList = ticket.assignedTo || [];
+  const assignedList = ticket.assignee ? [ticket.assignee] : (ticket.assignedTo || []);
+  const ticketStatusValue = ticket.ticket_status || (typeof ticket.status === "string" ? ticket.status : "Open");
+  const ticketTypeObj = ticket.project_type || ticket.type;
+  const ticketClientObj = ticket.client || ticket.clientId;
+  const ticketCreatorObj = ticket.created_by || ticket.createdBy;
+  const ticketCreatedAt = ticket.created_at || ticket.createdAt;
+  const ticketDueDate = ticket.due_date || ticket.dueDate;
+  const ticketLinkedTask = ticket.linked_task || ticket.linkedTaskId;
+  const creatorName = ticketCreatorObj
+    ? (`${ticketCreatorObj.first_name || ticketCreatorObj.basicInfo?.firstName || ""} ${ticketCreatorObj.last_name || ticketCreatorObj.basicInfo?.lastName || ""}`.trim() || ticketCreatorObj.username || "—")
+    : "—";
 
   // ──────────────────────────────────────────────────────────────────────────
   return (
@@ -929,40 +961,35 @@ const TicketDetailPage = () => {
 
       {/* ── TOP HEADER BAR ─────────────────────────────────────────────────── */}
       <div className="bg-[var(--tracker-surface)] border-b border-[var(--tracker-border)] sticky top-0 z-20">
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
-          <div className="flex items-center justify-between h-14 gap-4">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-5">
+          <div className="flex items-center justify-between h-11 gap-3">
 
-            {/* Left: breadcrumb + title */}
-            <div className="flex items-center gap-3 min-w-0">
+            {/* Left: breadcrumb */}
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 onClick={() => navigate("/Tickets")}
-                className="inline-flex items-center gap-1.5 text-[12px] text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] transition-colors shrink-0"
+                className="inline-flex items-center gap-1.5 text-[12px] text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] transition-colors shrink-0 cursor-pointer"
               >
                 <ChevronLeft size={14} />
                 Tickets
               </button>
               <span className="text-[var(--tracker-border)] select-none">/</span>
-              <span className="text-[11px] font-mono text-[var(--tracker-ink-subtle)] shrink-0">{ticket.ticketId}</span>
-              <span className="text-[var(--tracker-border)] select-none hidden sm:block">/</span>
-              <h1 className="text-[13.5px] font-bold text-[var(--tracker-ink)] truncate hidden sm:block max-w-[280px] lg:max-w-[420px]">
-                {ticket.title}
-              </h1>
+              <span className="text-[11px] font-mono font-semibold text-[var(--tracker-ink-subtle)] shrink-0">{ticket.ticket_id || ticket.ticketId}</span>
             </div>
 
-            {/* Right: status + quick actions */}
+            {/* Right: primary page actions */}
             <div className="flex items-center gap-2 shrink-0">
-              <StatusSelect
-                value={ticket.status}
-                onChange={(v) => handleUpdate("status", v)}
-              />
-              <span className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold ${PRIORITY_CLS[ticket.priority] || PRIORITY_CLS.Medium}`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${PRIORITY_DOT[ticket.priority] || PRIORITY_DOT.Medium}`} />
-                {ticket.priority || "Medium"}
-              </span>
-              {!ticket.linkedTaskId && (
+              <button
+                onClick={() => navigate(`/Tickets/form?id=${ticket.uuid}`)}
+                className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold px-2.5 py-1 rounded-lg bg-[var(--tracker-surface-1)] text-[var(--tracker-ink)] hover:border-[var(--module-ticket)] border border-[var(--tracker-border)] transition-colors cursor-pointer"
+              >
+                <Pencil size={11} />
+                Edit
+              </button>
+              {!ticketLinkedTask && (
                 <button
                   onClick={handleConvertToTask}
-                  className="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-[var(--tracker-surface-2)] text-[var(--tracker-ink-muted)] hover:bg-[var(--tracker-surface-chip)] hover:text-[var(--tracker-ink)] border border-[var(--tracker-border)] transition-all"
+                  className="hidden sm:inline-flex items-center gap-1.5 text-[11.5px] font-semibold px-2.5 py-1 rounded-lg bg-[var(--tracker-surface-2)] text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] border border-[var(--tracker-border)] transition-all cursor-pointer"
                 >
                   <ArrowUpRight size={12} />
                   Convert to Task
@@ -974,13 +1001,13 @@ const TicketDetailPage = () => {
       </div>
 
       {/* ── MAIN CONTENT ───────────────────────────────────────────────────── */}
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] xl:grid-cols-[1fr_360px] gap-6">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 py-3">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] xl:grid-cols-[1fr_320px] gap-4">
 
           {/* ╔═══════════════════════════════════════════════════════════════╗
               ║  LEFT COLUMN — TICKET CONTENT + COMMENTS                     ║
               ╚═══════════════════════════════════════════════════════════════╝ */}
-          <div className="space-y-5">
+          <div className="space-y-4">
 
             {/* ── Ticket Title + Meta ───────────────────────────────────── */}
             <div
@@ -988,31 +1015,25 @@ const TicketDetailPage = () => {
               style={{ boxShadow: "0 1px 4px 0 hsl(var(--module-ticket-hsl,220 90% 56%) / 0.07), 0 0 0 1px hsl(var(--module-ticket-hsl,220 90% 56%) / 0.04)" }}
             >
               {/* Header */}
-              <div className="px-5 pt-5 pb-4 border-b border-[var(--tracker-border-soft)]">
-                <div className="flex items-start justify-between gap-3 mb-3">
+              <div className="px-4 pt-4 pb-3 border-b border-[var(--tracker-border-soft)]">
+                <div className="flex items-start justify-between gap-3 mb-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-mono font-bold text-[var(--tracker-ink-subtle)] bg-[var(--tracker-surface-2)] px-2.5 py-1 rounded-md tracking-widest border border-[var(--tracker-border)]">
-                      {ticket.ticketId}
+                    <span className="text-[10px] font-mono font-bold text-[var(--tracker-ink-subtle)] bg-[var(--tracker-surface-2)] px-2 py-0.5 rounded-md tracking-widest border border-[var(--tracker-border)]">
+                      {ticket.ticket_id || ticket.ticketId}
                     </span>
-                    {ticket.type && (
+                    {ticketTypeObj && (
                       <span
                         className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border"
                         style={{
-                          color: ticket.type.color || "var(--module-ticket)",
-                          background: `${ticket.type.color || "var(--module-ticket)"}18`,
-                          borderColor: `${ticket.type.color || "var(--module-ticket)"}35`,
+                          color: ticketTypeObj.color || "var(--module-ticket)",
+                          background: `${ticketTypeObj.color || "var(--module-ticket)"}18`,
+                          borderColor: `${ticketTypeObj.color || "var(--module-ticket)"}35`,
                         }}
                       >
-                        {ticket.type.name || ticket.type}
+                        {ticketTypeObj.name || ticketTypeObj}
                       </span>
                     )}
                   </div>
-                  <button
-                    onClick={() => navigate(`/Tickets/form?id=${ticket._id}`)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--tracker-ink-muted)] hover:text-[var(--module-ticket)] transition-colors px-2 py-1 rounded-lg hover:bg-[var(--tracker-surface-1)] border border-transparent hover:border-[var(--tracker-border)]"
-                  >
-                    <Pencil size={11} /> Edit
-                  </button>
                 </div>
 
                 <h2 className="text-[19px] font-bold text-[var(--tracker-ink)] leading-snug tracking-tight">
@@ -1020,27 +1041,27 @@ const TicketDetailPage = () => {
                 </h2>
 
                 <div className="flex flex-wrap items-center gap-2.5 mt-3">
-                  {ticket.createdBy && (
+                  {ticketCreatorObj && (
                     <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--tracker-ink-muted)] font-medium">
                       <Avatar
-                        firstName={ticket.createdBy.basicInfo?.firstName}
-                        lastName={ticket.createdBy.basicInfo?.lastName}
+                        firstName={ticketCreatorObj.first_name || ticketCreatorObj.basicInfo?.firstName}
+                        lastName={ticketCreatorObj.last_name || ticketCreatorObj.basicInfo?.lastName}
                         size={18}
                       />
-                      {ticket.createdBy.basicInfo?.firstName} {ticket.createdBy.basicInfo?.lastName}
+                      {creatorName}
                     </span>
                   )}
                   <span className="text-[var(--tracker-border-soft)] select-none">·</span>
                   <span className="inline-flex items-center gap-1 text-[11.5px] text-[var(--tracker-ink-subtle)] font-medium">
                     <CalendarDays size={11} />
-                    {formatRelativeTime(ticket.createdAt)}
+                    {formatRelativeTime(ticketCreatedAt)}
                   </span>
-                  {ticket.clientId && (
+                  {ticketClientObj && (
                     <>
                       <span className="text-[var(--tracker-border-soft)] select-none">·</span>
                       <span className="inline-flex items-center gap-1 text-[11.5px] text-[var(--tracker-ink-subtle)] font-medium">
                         <Tag size={11} />
-                        {ticket.clientId.name}
+                        {ticketClientObj.name}
                       </span>
                     </>
                   )}
@@ -1059,10 +1080,10 @@ const TicketDetailPage = () => {
 
               {/* ── Content Sections: always visible, click-to-edit ── */}
               {[
-                { key: 'userStory',         icon: <Users size={10} className="text-[var(--module-ticket)]" />,       label: 'User Story',           placeholder: 'Click to add user story…',           rows: 4 },
-                { key: 'description',       icon: <Info size={10} className="text-[var(--module-ticket)]" />,        label: 'Engineering Notes',    placeholder: 'Internal notes, root cause, workarounds…', rows: 3 },
-                { key: 'impactAnalysis',    icon: <AlertTriangle size={10} className="text-[hsl(38,85%,45%)]" />,    label: 'Impact Analysis',      placeholder: 'Which areas are affected? Business risk?', rows: 3 },
-                { key: 'acceptanceCriteria',icon: <CheckCheck size={10} className="text-[hsl(142,65%,38%)]" />,      label: 'Acceptance Criteria',  placeholder: 'List specific, testable conditions to close this ticket…', rows: 3 },
+                { key: 'user_story',          icon: <Users size={10} className="text-[var(--module-ticket)]" />,       label: 'User Story',           placeholder: 'Click to add user story…',           rows: 4 },
+                { key: 'description',         icon: <Info size={10} className="text-[var(--module-ticket)]" />,        label: 'Engineering Notes',    placeholder: 'Internal notes, root cause, workarounds…', rows: 3 },
+                { key: 'impact_analysis',     icon: <AlertTriangle size={10} className="text-[hsl(38,85%,45%)]" />,    label: 'Impact Analysis',      placeholder: 'Which areas are affected? Business risk?', rows: 3 },
+                { key: 'acceptance_criteria', icon: <CheckCheck size={10} className="text-[hsl(142,65%,38%)]" />,      label: 'Acceptance Criteria',  placeholder: 'List specific, testable conditions to close this ticket…', rows: 3 },
               ].map(({ key, icon, label, placeholder, rows }) => (
                 <EditableSection
                   key={key}
@@ -1084,23 +1105,28 @@ const TicketDetailPage = () => {
                     Attachments ({ticket.attachments.length})
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {ticket.attachments.map((att, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setViewerFile(att)}
-                        className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] hover:bg-[var(--tracker-surface-2)] hover:border-[var(--module-ticket)] transition-all group w-full text-left cursor-pointer"
-                      >
-                        {getFileIcon(att.mimetype)}
-                        <div className="flex-1 min-w-0 text-left">
-                          <p className="text-[12.5px] font-semibold text-[var(--tracker-ink)] truncate group-hover:text-[var(--module-ticket)]">
-                            {att.originalName}
-                          </p>
-                          <p className="text-[10px] text-[var(--tracker-ink-subtle)]">{formatBytes(att.size)}</p>
-                        </div>
-                        <Download size={13} className="text-[var(--tracker-ink-subtle)] group-hover:text-[var(--module-ticket)] shrink-0" />
-                      </button>
-                    ))}
+                    {ticket.attachments.map((att, idx) => {
+                      const attName = att.file_name || att.originalName || att.filename || "Attachment";
+                      const attSize = att.file_size ?? att.size ?? 0;
+                      const attUrl = att.file_url || att.path;
+                      return (
+                        <button
+                          key={att.id ?? idx}
+                          type="button"
+                          onClick={() => setViewerFile({ ...att, originalName: attName, path: attUrl, size: attSize })}
+                          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] hover:bg-[var(--tracker-surface-2)] hover:border-[var(--module-ticket)] transition-all group w-full text-left cursor-pointer"
+                        >
+                          {getFileIcon(att.mimetype || attName)}
+                          <div className="flex-1 min-w-0 text-left">
+                            <p className="text-[12.5px] font-semibold text-[var(--tracker-ink)] truncate group-hover:text-[var(--module-ticket)]">
+                              {attName}
+                            </p>
+                            <p className="text-[10px] text-[var(--tracker-ink-subtle)]">{formatBytes(attSize)}</p>
+                          </div>
+                          <Download size={13} className="text-[var(--tracker-ink-subtle)] group-hover:text-[var(--module-ticket)] shrink-0" />
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -1292,7 +1318,7 @@ const TicketDetailPage = () => {
                 <div className="space-y-3 pt-1">
                   {sortedComments.map((c, i) => (
                     <CommentCard
-                      key={c._id || i}
+                      key={c.id ?? c._id ?? i}
                       comment={c}
                       commentReads={commentReads}
                       participants={participants}
@@ -1300,6 +1326,10 @@ const TicketDetailPage = () => {
                       onViewFile={setViewerFile}
                       onEditComment={handleEditComment}
                       onDeleteComment={handleDeleteComment}
+                      onReplyComment={(_, isPub) => {
+                        setCommentType(isPub ? "public" : "internal");
+                        composerRef.current?.focus();
+                      }}
                     />
                   ))}
                 </div>
@@ -1346,8 +1376,8 @@ const TicketDetailPage = () => {
 
                     <FieldRow label="Status">
                       <StatusSelect
-                        value={ticket.status}
-                        onChange={(v) => handleUpdate("status", v)}
+                        value={ticketStatusValue}
+                        onChange={(v) => handleUpdate("ticket_status", v)}
                       />
                     </FieldRow>
 
@@ -1365,86 +1395,57 @@ const TicketDetailPage = () => {
 
                     <FieldRow label="Type">
                       <span className="text-[12.5px] font-semibold text-[var(--tracker-ink)]">
-                        {ticket.type?.name || ticket.type || "—"}
+                        {ticketTypeObj?.name || ticketTypeObj || "—"}
+                      </span>
+                    </FieldRow>
+
+                    <FieldRow label="Product">
+                      <span className="text-[12.5px] font-semibold text-[var(--tracker-ink)]">
+                        {ticket.product?.name || "—"}
                       </span>
                     </FieldRow>
 
                     <FieldRow label="Client">
                       <span className="text-[12.5px] font-semibold text-[var(--tracker-ink)]">
-                        {ticket.clientId?.name || "—"}
+                        {ticketClientObj?.name || "—"}
                       </span>
                     </FieldRow>
 
                     <FieldRow label="Due Date">
                       <input
                         type="date"
-                        value={ticket.dueDate ? ticket.dueDate.split("T")[0] : ""}
-                        onChange={(e) => handleUpdate("dueDate", e.target.value)}
+                        value={ticketDueDate ? String(ticketDueDate).split("T")[0] : ""}
+                        onChange={(e) => handleUpdate("due_date", e.target.value || null)}
                         className="text-[12px] px-2 py-1 rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] text-[var(--tracker-ink)] outline-none focus:border-[var(--tracker-border-focus)] transition-colors cursor-pointer"
                       />
                     </FieldRow>
 
-                    <FieldRow label="Est. Delivery">
-                      {ticket.etaEstimatedDelivery ? (
-                        <div className="flex flex-col items-end">
-                          <span className="text-[12.5px] font-bold text-emerald-600 dark:text-emerald-400">
-                            {new Date(ticket.etaEstimatedDelivery).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
-                          </span>
-                          <span className="text-[9.5px] font-medium text-[var(--tracker-ink-muted)]">
-                            {ticket.linkedTaskId?.sprintId ? "Planned · Sprint" : "Adhoc · Queue-based"}
-                          </span>
-                          {ticket.etaComputedAt && (
-                            <span className="text-[9px] text-[var(--tracker-ink-subtle)]">
-                              Calculated {formatRelativeTime(ticket.etaComputedAt)}
+                    {(ticket.etaEstimatedDelivery || ticketLinkedTask) && (
+                      <FieldRow label="Est. Delivery">
+                        {ticket.etaEstimatedDelivery ? (
+                          <div className="flex flex-col items-end">
+                            <span className="text-[12.5px] font-bold text-emerald-600 dark:text-emerald-400">
+                              {new Date(ticket.etaEstimatedDelivery).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                             </span>
-                          )}
-                          <button
-                            onClick={async () => {
-                              try {
-                                await axiosInstance.post(`/tickets/${id}/recalculate-eta`);
-                                toast.success("Recalculation scheduled");
-                                setTimeout(fetchTicketSilently, 1000);
-                              } catch {
-                                toast.error("Recalculation failed");
-                              }
-                            }}
-                            className="text-[10px] font-bold text-[var(--module-ticket)] hover:underline mt-1 flex items-center gap-1 cursor-pointer"
-                          >
-                            <RefreshCw size={9} /> Recalculate
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-end">
-                          <span className="text-[12px] text-[var(--tracker-ink-subtle)]">Not calculated</span>
-                          {ticket.assignedTo?.length > 0 && (
-                            <button
-                              onClick={async () => {
-                                try {
-                                  await axiosInstance.post(`/tickets/${id}/recalculate-eta`);
-                                  toast.success("Recalculation scheduled");
-                                  setTimeout(fetchTicketSilently, 1000);
-                                } catch {
-                                  toast.error("Recalculation failed");
-                                }
-                              }}
-                              className="text-[10px] font-bold text-[var(--module-ticket)] hover:underline mt-1 flex items-center gap-1 cursor-pointer"
-                            >
-                              <RefreshCw size={9} /> Calculate
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </FieldRow>
+                            <span className="text-[9.5px] font-medium text-[var(--tracker-ink-muted)]">
+                              {ticketLinkedTask?.sprintId ? "Planned · Sprint" : "Adhoc · Queue-based"}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-[12px] text-[var(--tracker-ink-subtle)]">Pending</span>
+                        )}
+                      </FieldRow>
+                    )}
 
                     <FieldRow label="Created">
                       <span className="text-[12px] text-[var(--tracker-ink-muted)]">
-                        {formatRelativeTime(ticket.createdAt)}
+                        {formatRelativeTime(ticketCreatedAt)}
                       </span>
                     </FieldRow>
 
                     <FieldRow label="Created by">
                       <span className="text-[12.5px] font-semibold text-[var(--tracker-ink)]">
-                        {ticket.createdBy?.basicInfo?.firstName} {ticket.createdBy?.basicInfo?.lastName || "—"}
+                        {creatorName}
                       </span>
                     </FieldRow>
                   </div>
@@ -1468,20 +1469,24 @@ const TicketDetailPage = () => {
                               Assign to
                             </p>
                             {employees.map((emp) => {
-                              const assigned = isAssigned(emp._id);
+                              const empPk = emp.id ?? emp._id;
+                              const empFn = emp.first_name || emp.basicInfo?.firstName || "";
+                              const empLn = emp.last_name || emp.basicInfo?.lastName || "";
+                              const empName = `${empFn} ${empLn}`.trim() || emp.username || emp.email || "Employee";
+                              const assigned = isAssigned(empPk);
                               return (
                                 <div
-                                  key={emp._id}
-                                  onClick={() => assigned ? handleUnassign(emp._id) : handleAssign(emp._id)}
+                                  key={empPk}
+                                  onClick={() => assigned ? handleUnassign() : handleAssign(empPk)}
                                   className="flex items-center gap-2.5 px-3 py-2 hover:bg-[var(--tracker-surface-1)] cursor-pointer"
                                 >
                                   <Avatar
-                                    firstName={emp.basicInfo?.firstName}
-                                    lastName={emp.basicInfo?.lastName}
+                                    firstName={empFn || empName}
+                                    lastName={empLn}
                                     size={24}
                                   />
-                                  <span className="text-[12.5px] text-[var(--tracker-ink)] flex-1">
-                                    {emp.basicInfo?.firstName} {emp.basicInfo?.lastName}
+                                  <span className="text-[12.5px] text-[var(--tracker-ink)] flex-1 truncate">
+                                    {empName}
                                   </span>
                                   {assigned && <Check size={12} className="text-[var(--module-ticket)] shrink-0" />}
                                 </div>
@@ -1498,17 +1503,18 @@ const TicketDetailPage = () => {
                     ) : (
                       <div className="space-y-2">
                         {assignedList.map((a, idx) => {
-                          const fn = a.basicInfo?.firstName || "";
-                          const ln = a.basicInfo?.lastName || "";
+                          const fn = a.first_name || a.basicInfo?.firstName || "";
+                          const ln = a.last_name || a.basicInfo?.lastName || "";
+                          const displayName = `${fn} ${ln}`.trim() || a.username || a.email || "Assignee";
                           return (
-                            <div key={idx} className="flex items-center gap-2.5 group">
-                              <Avatar firstName={fn} lastName={ln} size={26} />
+                            <div key={a.id ?? a._id ?? idx} className="flex items-center gap-2.5 group">
+                              <Avatar firstName={fn || displayName} lastName={ln} size={26} />
                               <span className="text-[12.5px] font-medium text-[var(--tracker-ink)] flex-1 truncate">
-                                {fn} {ln}
+                                {displayName}
                               </span>
                               <button
-                                onClick={() => handleUnassign(a._id || a)}
-                                className="opacity-0 group-hover:opacity-100 text-[var(--tracker-ink-subtle)] hover:text-red-500 transition-all"
+                                onClick={() => handleUnassign()}
+                                className="opacity-75 group-hover:opacity-100 text-[var(--tracker-ink-subtle)] hover:text-red-500 transition-all cursor-pointer"
                                 title="Unassign"
                               >
                                 <X size={11} />
@@ -1569,17 +1575,18 @@ const TicketDetailPage = () => {
                     </div>
                   ) : (
                     participants.map((p, idx) => {
-                      const fn = p.userId?.basicInfo?.firstName || "";
-                      const ln = p.userId?.basicInfo?.lastName || "";
+                      const u = p.user || p.userId;
+                      const fn = u?.first_name || u?.basicInfo?.firstName || "";
+                      const ln = u?.last_name || u?.basicInfo?.lastName || "";
                       const name = p.userModel === "agents"
-                        ? (p.userId?.name || "Client")
-                        : (`${fn} ${ln}`.trim() || "Participant");
+                        ? (u?.name || "Client")
+                        : (`${fn} ${ln}`.trim() || u?.username || "Participant");
                       return (
-                        <div key={idx} className="flex items-center gap-2.5">
+                        <div key={p.id ?? idx} className="flex items-center gap-2.5">
                           <Avatar
-                            firstName={fn}
+                            firstName={fn || name}
                             lastName={ln}
-                            name={p.userModel === "agents" ? (p.userId?.name || "") : ""}
+                            name={p.userModel === "agents" ? (u?.name || "") : ""}
                             size={32}
                           />
                           <div className="flex-1 min-w-0">

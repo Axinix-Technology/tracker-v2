@@ -229,6 +229,15 @@ class UserContextView(APIView):
         tenant_id = tenant.tenant_id
         tenant_slug = tenant.subdomain or tenant.tenant_id
 
+        from django.core.cache import cache
+        from users.signals import CONTEXT_CACHE_TTL_SECONDS, get_context_version
+
+        ctx_ver = max(get_context_version(tenant_id), get_context_version("global"))
+        cache_key = f"auth_ctx:{tenant_id}:{user.id}:{ctx_ver}"
+        cached_payload = cache.get(cache_key)
+        if cached_payload is not None:
+            return Response({"success": True, "data": cached_payload})
+
         from populate_core.registry.model_registry import ModelRegistry
         from control_plane.registry import is_model_entitled, is_platform_model
 
@@ -253,36 +262,40 @@ class UserContextView(APIView):
         from users.navigation import get_user_navigation
         nav_tree = get_user_navigation(user, enabled_modules=enabled_modules, is_superadmin=is_super)
 
-        return Response({
-            "success": True,
-            "data": {
-                "user": {
-                    "id": user.id,
-                    "name": user_full_name,
-                    "email": user.email,
-                    "profileImage": getattr(user, "profile_image", None),
-                    "empId": getattr(user, "emp_id", None) or "EMP001",
-                    "department": user.department.name if getattr(user, "department", None) else None,
-                    "designation": user.designation.title if getattr(user, "designation", None) else None,
-                    "role": {
-                        "id": role_obj.id if role_obj else 1,
-                        "name": role_name,
-                        "level": 1,
-                        "isSuperAdmin": is_super,
-                    },
-                    "tenantId": tenant_id,
-                    "tenantSlug": tenant_slug,
+        payload = {
+            "user": {
+                "id": user.id,
+                "name": user_full_name,
+                "email": user.email,
+                "profileImage": getattr(user, "profile_image", None),
+                "empId": getattr(user, "emp_id", None) or "EMP001",
+                "department": user.department.name if getattr(user, "department", None) else None,
+                "designation": user.designation.title if getattr(user, "designation", None) else None,
+                "role": {
+                    "id": role_obj.id if role_obj else 1,
+                    "name": role_name,
+                    "level": 1,
+                    "isSuperAdmin": is_super,
                 },
                 "tenantId": tenant_id,
                 "tenantSlug": tenant_slug,
-                "enabled_modules": enabled_modules,
-                "license": license_summary,
-                "capabilities": [],
-                "permissions": permissions,
-                "navigation": nav_tree,
-                "_v": 1,
-                "_cachedAt": datetime.datetime.now(datetime.timezone.utc).isoformat()
-            }
+            },
+            "tenantId": tenant_id,
+            "tenantSlug": tenant_slug,
+            "enabled_modules": enabled_modules,
+            "license": license_summary,
+            "capabilities": [],
+            "permissions": permissions,
+            "navigation": nav_tree,
+            "_v": ctx_ver,
+            "_ttlSeconds": CONTEXT_CACHE_TTL_SECONDS,
+            "_cachedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        }
+        cache.set(cache_key, payload, timeout=CONTEXT_CACHE_TTL_SECONDS)
+
+        return Response({
+            "success": True,
+            "data": payload,
         })
 
 

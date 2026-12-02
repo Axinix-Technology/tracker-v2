@@ -7,6 +7,7 @@ import { generateTicketWithAI } from "@services/ticketAI";
 import JarvisTicketAssist from "../../components/Jarvis/JarvisTicketAssist.jsx";
 import { buildDirtyPatch } from "../../utils/formPatch";
 import { getUserFriendlyError } from "../../utils/formatters";
+import { useNavigationDirection } from "../../context/navigationContext";
 import {
   ChevronLeft, Paperclip, X, Upload, FileIcon, FileText,
   FileSpreadsheet, FileArchive, PlayCircle, Music, ImageIcon,
@@ -67,28 +68,37 @@ const AutoCompleteField = ({ label, required, source, options: staticOpts, value
     }
   }, [source, loaded, value, load]);
 
+  const getOptId = (opt) => opt?.id ?? opt?._id ?? opt;
+
   const getName = (opt) => {
     if (!opt) return "";
-    if (typeof opt === "string") {
-      const found = options.find(o => o._id === opt);
+    if (typeof opt === "string" || typeof opt === "number") {
+      const found = options.find(o => String(getOptId(o)) === String(opt));
       if (found) return getName(found);
-      return opt;
+      return String(opt);
     }
-    return opt.name || opt.title || `${opt?.basicInfo?.firstName || ""} ${opt?.basicInfo?.lastName || ""}`.trim() || "";
+    return (
+      opt.name ||
+      opt.title ||
+      `${opt?.first_name || opt?.basicInfo?.firstName || ""} ${opt?.last_name || opt?.basicInfo?.lastName || ""}`.trim() ||
+      opt.username ||
+      opt.email ||
+      ""
+    );
   };
 
   const filtered = options.filter(o => getName(o).toLowerCase().includes(search.toLowerCase()));
 
   const isSelected = (opt) => {
-    if (multiple) return (value || []).some(v => (v?._id || v) === (opt?._id || opt));
-    return (value?._id || value) === (opt?._id || opt);
+    if (multiple) return (value || []).some(v => String(getOptId(v)) === String(getOptId(opt)));
+    return value != null && String(getOptId(value)) === String(getOptId(opt));
   };
 
   const select = (opt) => {
     if (multiple) {
       const cur = value || [];
-      const exists = cur.some(v => (v?._id || v) === (opt?._id || opt));
-      onChange(exists ? cur.filter(v => (v?._id || v) !== (opt?._id || opt)) : [...cur, opt]);
+      const exists = cur.some(v => String(getOptId(v)) === String(getOptId(opt)));
+      onChange(exists ? cur.filter(v => String(getOptId(v)) !== String(getOptId(opt))) : [...cur, opt]);
     } else {
       onChange(opt);
       setOpen(false);
@@ -98,7 +108,7 @@ const AutoCompleteField = ({ label, required, source, options: staticOpts, value
 
   const remove = (opt, e) => {
     e.stopPropagation();
-    onChange((value || []).filter(v => (v?._id || v) !== (opt?._id || opt)));
+    onChange((value || []).filter(v => String(getOptId(v)) !== String(getOptId(opt))));
   };
 
   const displayLabel = multiple
@@ -205,11 +215,25 @@ const PRIORITY_OPTS = [
 // MAIN FORM PAGE
 // ══════════════════════════════════════════════════════════════════════════════
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const TicketsFormPage = () => {
   const navigate = useNavigate();
+  const { markBackNavigation } = useNavigationDirection();
   const [searchParams] = useSearchParams();
   const editId = searchParams.get("id");
   const isEdit = Boolean(editId);
+  const [resolvedTicketPk, setResolvedTicketPk] = useState(null);
+  const [resolvedTicketUuid, setResolvedTicketUuid] = useState(null);
+  const rawBackTo = searchParams.get("backTo");
+  const safeBackTo =
+    rawBackTo && rawBackTo.startsWith("/") && !rawBackTo.startsWith("//")
+      ? rawBackTo
+      : "/Tickets";
+  const goBack = () => {
+    markBackNavigation();
+    navigate(safeBackTo);
+  };
 
   // ── Form fields ────────────────────────────────────────────────────────────
   const [form, setForm] = useState({
@@ -251,52 +275,62 @@ const TicketsFormPage = () => {
     (async () => {
       try {
         setLoading(true);
-        const res = await axiosInstance.post(`/populate/read/tickets/${editId}`, {
+        if (!UUID_RE.test(editId)) {
+          toast.error("Invalid ticket identifier");
+          goBack();
+          return;
+        }
+        const res = await axiosInstance.post("/populate/read/tickets", {
+          filter: { uuid: editId },
+          limit: 1,
           populateFields: {
-            clientId: "name",
-            productId: "name",
-            type: "name,icon,color",
-            assignedTo: "id,first_name,last_name,username,email,profile_image,emp_id",
-            attachments: "filename,originalName,mimetype,size,path",
+            client: "id,name",
+            product: "id,name",
+            project_type: "id,name",
+            assignee: "id,first_name,last_name,username,email,profile_image,emp_id",
+            attachments: "id,file_name,file_url,file_size",
           }
         });
-        const d = res.data?.data || {};
+        const d = (Array.isArray(res.data?.data) ? res.data.data[0] : res.data?.data) || {};
+        setResolvedTicketPk(d.id ?? d._id ?? null);
+        setResolvedTicketUuid(d.uuid ?? null);
 
         let safeDueDate = "";
-        if (d.dueDate) {
-          const parsed = new Date(d.dueDate);
+        const rawDue = d.due_date || d.dueDate;
+        if (rawDue) {
+          const parsed = new Date(rawDue);
           if (!isNaN(parsed.getTime())) {
             safeDueDate = parsed.toISOString().split("T")[0];
           }
         }
 
         const loadedForm = {
-          clientId: d.clientId || null,
-          product: d.productId || d.product || null,
+          clientId: d.client || d.clientId || null,
+          product: d.product || d.productId || null,
           title: d.title || "",
-          userStory: d.userStory || "",
-          type: d.type || null,
+          userStory: d.user_story || d.userStory || "",
+          type: d.project_type || d.type || null,
           priority: d.priority ? { _id: d.priority, name: d.priority } : null,
           dueDate: safeDueDate,
-          assignedTo: Array.isArray(d.assignedTo) ? (d.assignedTo[0] || null) : (d.assignedTo || null),
-          impactAnalysis: d.impactAnalysis || "",
+          assignedTo: d.assignee || (Array.isArray(d.assignedTo) ? (d.assignedTo[0] || null) : (d.assignedTo || null)),
+          impactAnalysis: d.impact_analysis || d.impactAnalysis || "",
           url: d.url || "",
-          acceptanceCriteria: d.acceptanceCriteria || "",
+          acceptanceCriteria: d.acceptance_criteria || d.acceptanceCriteria || "",
           description: d.description || "",
         };
+        const resolveId = (v) => v?.id ?? v?._id ?? v ?? null;
         baselinePayloadRef.current = {
-          clientId: loadedForm.clientId?._id || loadedForm.clientId || "",
-          productId: loadedForm.product?._id || loadedForm.product || "",
-          product: loadedForm.product?._id || loadedForm.product || "",
+          client: resolveId(loadedForm.clientId),
+          product: resolveId(loadedForm.product),
           title: loadedForm.title.trim(),
-          userStory: loadedForm.userStory || "",
-          type: loadedForm.type?._id || loadedForm.type || "",
-          priority: loadedForm.priority?._id || loadedForm.priority?.name || loadedForm.priority || "",
-          dueDate: loadedForm.dueDate || "",
-          assignedTo: loadedForm.assignedTo ? [loadedForm.assignedTo?._id || loadedForm.assignedTo] : [],
-          impactAnalysis: loadedForm.impactAnalysis || "",
+          user_story: loadedForm.userStory || "",
+          impact_analysis: loadedForm.impactAnalysis || "",
+          acceptance_criteria: loadedForm.acceptanceCriteria || "",
           url: loadedForm.url || "",
-          acceptanceCriteria: loadedForm.acceptanceCriteria || "",
+          project_type: resolveId(loadedForm.type),
+          priority: loadedForm.priority?.id || loadedForm.priority?._id || loadedForm.priority?.name || loadedForm.priority || "",
+          due_date: loadedForm.dueDate || null,
+          assignee: resolveId(loadedForm.assignedTo),
           description: loadedForm.description || "",
         };
         setForm(loadedForm);
@@ -377,7 +411,17 @@ const TicketsFormPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.title.trim()) {
-      toast.error("Title is required");
+      toast.error("Title is required.");
+      return;
+    }
+
+    if (!form.clientId) {
+      toast.error("Please select a Client.");
+      return;
+    }
+
+    if (!form.product) {
+      toast.error("Please select a Product.");
       return;
     }
 
@@ -392,23 +436,24 @@ const TicketsFormPage = () => {
     setSubmitting(true);
     try {
       // Build normalized payload — resolve IDs from autocomplete objects
+      const resolveId = (v) => v?.id ?? v?._id ?? v ?? null;
       const normalizedPayload = {
-        clientId: form.clientId?._id || form.clientId || "",
-        productId: form.product?._id || form.product || "",
-        product: form.product?._id || form.product || "",
+        client: resolveId(form.clientId),
+        product: resolveId(form.product),
         title: form.title.trim(),
-        userStory: form.userStory || "",
-        type: form.type?._id || form.type || "",
-        priority: form.priority?._id || form.priority?.name || form.priority || "",
-        dueDate: form.dueDate || "",
-        assignedTo: form.assignedTo ? [form.assignedTo?._id || form.assignedTo] : [],
-        impactAnalysis: form.impactAnalysis || "",
+        user_story: form.userStory || "",
+        impact_analysis: form.impactAnalysis || "",
+        acceptance_criteria: form.acceptanceCriteria || "",
         url: form.url || "",
-        acceptanceCriteria: form.acceptanceCriteria || "",
+        project_type: resolveId(form.type),
+        priority: form.priority?.id || form.priority?._id || form.priority?.name || form.priority || "Medium",
+        due_date: form.dueDate || null,
+        assignee: resolveId(form.assignedTo),
         description: form.description || "",
       };
 
-      let ticketId = editId;
+      let ticketId = resolvedTicketPk || editId;
+      let ticketUuid = resolvedTicketUuid || editId;
 
       if (isEdit) {
         const patch = buildDirtyPatch(baselinePayloadRef.current || {}, normalizedPayload);
@@ -418,15 +463,16 @@ const TicketsFormPage = () => {
           return;
         }
         if (Object.keys(patch).length > 0) {
-          await axiosInstance.put(`/populate/update/tickets/${editId}`, patch);
+          await axiosInstance.put(`/populate/update/tickets/${ticketId}`, patch);
           toast.success("Ticket updated");
         }
       } else {
         const createPayload = Object.fromEntries(
-          Object.entries(normalizedPayload).filter(([, v]) => v !== "")
+          Object.entries(normalizedPayload).filter(([, v]) => v !== "" && v !== null && v !== undefined)
         );
         const res = await axiosInstance.post("/populate/create/tickets", createPayload);
-        ticketId = res.data?.data?._id;
+        ticketId = res.data?.data?.id ?? res.data?.data?._id;
+        ticketUuid = res.data?.data?.uuid ?? ticketId;
         toast.success("Ticket created");
       }
 
@@ -436,7 +482,7 @@ const TicketsFormPage = () => {
         for (const file of pendingFiles) {
           try {
             const fd = new FormData();
-            fd.append("ticketId", ticketId);
+            fd.append("ticket", ticketId);
             fd.append("attachments", file);
             await axiosInstance.post("/populate/create/ticket_attachments", fd, {
               headers: { "Content-Type": "multipart/form-data" },
@@ -450,7 +496,7 @@ const TicketsFormPage = () => {
         if (uploaded > 0) toast.success(`${uploaded} attachment${uploaded > 1 ? "s" : ""} uploaded`);
       }
 
-      navigate(isEdit ? `/Tickets/${ticketId}` : "/Tickets");
+      navigate(isEdit ? `/Tickets/${ticketUuid}` : safeBackTo);
     } catch (err) {
       toast.error(getUserFriendlyError(err, "Failed to save ticket"));
     } finally {
@@ -513,17 +559,20 @@ const TicketsFormPage = () => {
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => navigate("/Tickets")}
+                onClick={goBack}
                 className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] transition-colors cursor-pointer"
               >
                 <ChevronLeft size={14} />
-                Tickets
+                {safeBackTo.includes("my-tickets") ? "My Tickets" : "Tickets"}
               </button>
               <span className="text-[var(--tracker-border)]">/</span>
               <h1 className="text-[14px] font-bold text-[var(--tracker-ink)]">
                 {isEdit ? "Edit Ticket" : "New Ticket"}
               </h1>
             </div>
+            <span className="text-[11px] text-[var(--tracker-ink-subtle)]">
+              <span className="text-red-500">*</span> Required
+            </span>
           </div>
         </div>
       </div>
@@ -818,11 +867,11 @@ const TicketsFormPage = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3.5">
                 <AutoCompleteField
-                  label="Type"
-                  source="/populate/read/task_types"
+                  label="Project Type"
+                  source="/populate/read/project_types"
                   value={form.type}
                   onChange={v => set("type", v)}
-                  placeholder="Ticket type"
+                  placeholder="Select project type"
                 />
 
                 <AutoCompleteField
@@ -897,7 +946,7 @@ const TicketsFormPage = () => {
             <div className="bg-[var(--tracker-surface)] rounded-2xl border border-[var(--tracker-border)] p-4 shadow-sm flex items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={() => navigate("/Tickets")}
+                onClick={goBack}
                 className="px-4 py-2 rounded-xl text-[12.5px] font-medium text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] hover:bg-[var(--tracker-surface-2)] transition-colors cursor-pointer"
               >
                 Cancel

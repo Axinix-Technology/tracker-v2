@@ -63,22 +63,22 @@ const Register = () => {
       const assetsRes = await axiosInstance.post("/populate/read/assets", {
         limit: 1000,
         populateFields: {
-          categoryId: "name,code",
-          currentAllocatedTo: "id,first_name,last_name,username,email,profile_image,emp_id"
+          category: "id,name,code",
+          current_allocated_to: "id,first_name,last_name,username,email,profile_image,emp_id"
         }
       });
       setAssets(assetsRes.data?.data || []);
 
       // Fetch Categories
       const catsRes = await axiosInstance.post("/populate/read/assets_categories", {
-        filter: { isActive: true },
+        filter: { status: 1 },
         limit: 1000
       });
       setCategories(catsRes.data?.data || []);
 
       // Fetch Active Employees
       const empsRes = await axiosInstance.post("/populate/read/employees", {
-        filter: { status: "Active", isActive: true },
+        filter: { status: 1 },
         limit: 1000
       });
       setEmployees(empsRes.data?.data || []);

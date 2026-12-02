@@ -776,7 +776,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
 
           {/* LEAVE FORM */}
           {formType === "leave" && (
-            <div className="rounded-[var(--tracker-radius-lg)] border border-[var(--tracker-border)] bg-[var(--tracker-surface)] p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="space-y-4 pt-1">
               <div className="flex items-center justify-between pb-2 border-b border-[var(--tracker-border)]">
                 <div className="flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-[var(--brand-solid)]" />
@@ -864,52 +864,20 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
         </div>
 
         {/* ═════════════════════════════════════════════════════════════
-            RIGHT COLUMN: CONTEXT, LIVE QUOTAS & HISTORY (4-5 cols)
+            RIGHT COLUMN: LIVE QUOTAS & HISTORY (4-5 cols)
             ═════════════════════════════════════════════════════════════ */}
-        <div className="lg:col-span-5 xl:col-span-4 space-y-4">
-          
-          {/* Card 1: Live Request Context Card */}
-          <div className="rounded-[var(--tracker-radius-lg)] border border-[var(--tracker-border)] bg-[var(--tracker-surface)] p-4 sm:p-5 shadow-xs space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-[var(--tracker-border)]">
-              <div className="flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-[var(--brand-solid)]" />
-                <h3 className="text-[14px] font-bold text-[var(--tracker-ink)]">
-                  Application Summary
-                </h3>
-              </div>
-              <span className="text-[11px] font-semibold text-[var(--brand-solid)] uppercase tracking-wider">
-                {formType}
+        <div className="lg:col-span-5 xl:col-span-4 lg:border-l lg:border-[var(--tracker-border)] lg:pl-6 space-y-5">
+          {liveForm.totalDays && (
+            <div className="flex items-center justify-between py-2 px-3 rounded-[var(--tracker-radius-sm)] bg-emerald-500/10 border border-emerald-500/20 text-[12px]">
+              <span className="text-[var(--tracker-ink-muted)]">Calculated Duration:</span>
+              <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                {liveForm.totalDays} Day(s)
               </span>
             </div>
+          )}
 
-            <div className="space-y-2 text-[12px]">
-              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-1 p-2 rounded-[var(--tracker-radius-sm)] bg-[var(--tracker-surface-1)]/50">
-                <span className="text-[var(--tracker-ink-muted)]">Applicant:</span>
-                <span className="font-semibold text-[var(--tracker-ink)]">
-                  {userData?.basicInfo ? `${userData.basicInfo.firstName} ${userData.basicInfo.lastName}` : "You"}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-1 p-2 rounded-[var(--tracker-radius-sm)] bg-[var(--tracker-surface-1)]/50">
-                <span className="text-[var(--tracker-ink-muted)]">Approver:</span>
-                <span className="font-semibold text-[var(--tracker-ink)]">
-                  {reportingManagerName}
-                </span>
-              </div>
-
-              {liveForm.totalDays && (
-                <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-1 p-2 rounded-[var(--tracker-radius-sm)] bg-[var(--tracker-surface-1)]/50">
-                  <span className="text-[var(--tracker-ink-muted)]">Calculated Duration:</span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                    {liveForm.totalDays} Day(s)
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Card 2: Active Policy Quotas */}
-          <div className="rounded-[var(--tracker-radius-lg)] border border-[var(--tracker-border)] bg-[var(--tracker-surface)] p-4 sm:p-5 shadow-xs space-y-3.5">
+          {/* Section: Active Policy Quotas */}
+          <div className="space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-[var(--tracker-border)]">
               <div className="flex items-center gap-1.5">
                 <PieChart className="h-4 w-4 text-[var(--brand-solid)]" />

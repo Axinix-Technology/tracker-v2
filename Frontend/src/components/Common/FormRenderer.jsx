@@ -1564,11 +1564,11 @@ const FormRenderer = ({
           <span className="text-red-500 font-bold">*</span> Required
         </p>
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
         {renderedFields.map((field) => {
-            const isFullWidth = field.type === 'section' || field.type === 'heading' || field.type === 'multiGroup' || field.type === 'SubForm';
+            const isFullWidth = field.type === 'section' || field.type === 'heading' || field.type === 'multiGroup' || field.type === 'SubForm' || field.type === 'textarea';
             return (
-              <div key={field.name} className={field.gridClass || (isFullWidth ? 'col-span-1 sm:col-span-2 md:col-span-3 xl:col-span-4' : 'col-span-1')}>
+              <div key={field.name} className={field.gridClass || (isFullWidth ? 'col-span-1 sm:col-span-2' : 'col-span-1')}>
                 {renderField(
                   field,
                   field.external ? field.externalValue : getNestedValue(formData, field.name),
@@ -1580,42 +1580,44 @@ const FormRenderer = ({
           })}
       </div>
 
-      {isLastTab ? (
-        <button
-          type="submit"
-          disabled={submitting}
-          className="tracker-btn-primary w-full h-[44px] text-[14px] cursor-pointer disabled:opacity-60"
-        >
-          {submitting ? "Saving…" : submitButton?.text || "Submit"}
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={() => {
-            // Validate current tab fields before advancing
-            const errors = {};
-            const currentVisible = fieldsByTab && activeTab ? (fieldsByTab[activeTab] || fields) : fields;
-            for (const field of currentVisible) {
-              if (field.hidden || !isFieldVisible(field, formData)) continue;
-              if (field.required || field.validate) {
-                const val = getNestedValue(formData, field.name);
-                const err = validateField(field, val, formData);
-                if (err) errors[field.name] = err;
+      <div className="pt-4 border-t border-line flex justify-end">
+        {isLastTab ? (
+          <button
+            type="submit"
+            disabled={submitting}
+            className="tracker-btn-primary px-6 h-10 text-[14px] whitespace-nowrap cursor-pointer disabled:opacity-60"
+          >
+            {submitting ? "Saving…" : submitButton?.text || "Submit"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              // Validate current tab fields before advancing
+              const errors = {};
+              const currentVisible = fieldsByTab && activeTab ? (fieldsByTab[activeTab] || fields) : fields;
+              for (const field of currentVisible) {
+                if (field.hidden || !isFieldVisible(field, formData)) continue;
+                if (field.required || field.validate) {
+                  const val = getNestedValue(formData, field.name);
+                  const err = validateField(field, val, formData);
+                  if (err) errors[field.name] = err;
+                }
               }
-            }
-            if (Object.keys(errors).length > 0) {
-              setFieldErrors(prev => ({ ...prev, ...errors }));
-              toast.error(Object.values(errors)[0]);
-              return;
-            }
-            onNextTab?.();
-          }}
-          className="tracker-btn-primary w-full h-[44px] text-[14px] cursor-pointer flex items-center justify-center gap-2"
-        >
-          Next
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
-        </button>
-      )}
+              if (Object.keys(errors).length > 0) {
+                setFieldErrors(prev => ({ ...prev, ...errors }));
+                toast.error(Object.values(errors)[0]);
+                return;
+              }
+              onNextTab?.();
+            }}
+            className="tracker-btn-primary px-6 h-10 text-[14px] whitespace-nowrap cursor-pointer flex items-center justify-center gap-2"
+          >
+            Next
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+          </button>
+        )}
+      </div>
 
       {/* 1:1 Image Cropper & Matcher Modal */}
       {croppingField && (

@@ -198,7 +198,11 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
           </div>
         ) : (
           <Link
-            to={item.mainRoute || '#'}
+            to={getTenantRoute(item.mainRoute)}
+            onClick={() => {
+              window.__navStartTime = performance.now();
+              window.__targetRoute = getTenantRoute(item.mainRoute) || item.title || "Page";
+            }}
             onMouseEnter={() => handleLinkHoverStart(item.mainRoute)}
             onMouseLeave={handleLinkHoverEnd}
             title={!isExpandedView ? item.title : undefined}

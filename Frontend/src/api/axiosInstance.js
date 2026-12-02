@@ -266,8 +266,11 @@ axiosInstance.interceptors.response.use(
     }
 
     // Handle session expired or invalid responses
+    const errMsg = typeof errorData?.error === 'string'
+      ? errorData.error
+      : (errorData?.error?.message || errorData?.message || '');
     if (error.response?.status === 403 &&
-      (errorData?.error?.includes('Session expired') || errorData?.error?.includes('Invalid token'))) {
+      (errMsg.includes('Session expired') || errMsg.includes('Invalid token'))) {
       await forceLogout();
       return Promise.reject(error);
     }

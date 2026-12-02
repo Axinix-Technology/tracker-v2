@@ -1,3 +1,4 @@
+import uuid
 from django.db import models
 from django.conf import settings
 from populate_core.registry import register_model
@@ -9,14 +10,20 @@ from populate_core.registry import register_model
 
 @register_model("ticket", table_type="transaction", aliases=["tickets"])
 class Ticket(models.Model):
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, db_index=True)
     ticket_id = models.CharField(max_length=64, unique=True, blank=True, null=True, db_index=True)
     title = models.CharField(max_length=255, db_index=True)
     description = models.TextField(blank=True, null=True)
     user_story = models.TextField(blank=True, null=True)
+    impact_analysis = models.TextField(blank=True, null=True)
+    acceptance_criteria = models.TextField(blank=True, null=True)
+    url = models.CharField(max_length=512, blank=True, null=True)
     client = models.ForeignKey("users.Client", on_delete=models.SET_NULL, null=True, blank=True, related_name="tickets")
+    product = models.ForeignKey("system.Product", on_delete=models.SET_NULL, null=True, blank=True, related_name="tickets")
     project_type = models.ForeignKey("users.ProjectType", on_delete=models.SET_NULL, null=True, blank=True, related_name="tickets")
     priority = models.CharField(max_length=32, default="Medium", db_index=True)
     ticket_status = models.CharField(max_length=64, default="Open", db_index=True)
+    due_date = models.DateField(null=True, blank=True)
     meta_status = models.CharField(max_length=32, default="active", db_index=True)
     status = models.SmallIntegerField(default=1, db_index=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_tickets")

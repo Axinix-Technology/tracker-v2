@@ -91,12 +91,12 @@ export default function HRMSDashboard() {
       setLoading(true);
       const [jobsRes, candRes, onbRes, deptRes, desgRes, rolesRes, empRes] = await Promise.all([
         read("job_openings", { limit: 1000, populateFields: { department: "name", designation: "title" } }),
-        read("candidates", { limit: 1000, populateFields: { jobOpeningId: "title,department,designation" } }),
-        read("onboardings", { limit: 1000, populateFields: { employeeId: "id,first_name,last_name,username,email,profile_image,emp_id", department: "name", designation: "title" } }),
+        read("candidates", { limit: 1000, populateFields: { job_opening: "id,title,department,designation" } }),
+        read("onboardings", { limit: 1000, populateFields: { candidate: "id,first_name,last_name,email", department: "id,name", designation: "id,title" } }),
         read("departments", { limit: 500 }),
         read("designations", { limit: 500 }),
-        read("roles", { limit: 500, filter: { isActive: true } }),
-        read("employees", { limit: 1000, filter: { status: "Active" } })
+        read("roles", { limit: 500, filter: { status: 1 } }),
+        read("employees", { limit: 1000, filter: { status: 1 } })
       ]);
       setjob_openings(jobsRes?.data || []);
       setCandidates(candRes?.data || []);

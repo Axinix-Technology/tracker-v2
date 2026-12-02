@@ -361,43 +361,27 @@ const LeaveCalendar = () => {
       {activeView === "calendar" && (
         <>
 
-      {/* ─── STATS ─── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-surface rounded-tracker-card border border-hairline p-3 flex items-center gap-3 shadow-sm">
-          <div className="h-9 w-9 rounded-[8px] bg-blue-50 dark:bg-blue-950/20 flex items-center justify-center">
-            <Calendar className="h-4.5 w-4.5 text-blue-600 dark:text-blue-400" />
-          </div>
-          <div>
-            <p className="text-[18px] font-semibold text-ink">{stats.approvedCount}</p>
-            <p className="text-[11px] text-ink-subtle">Approved Leaves</p>
-          </div>
+      {/* ─── COMPACT INLINE SUMMARY STRIP ─── */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 py-2 px-1 border-y border-hairline-soft text-xs">
+        <div className="flex items-center gap-2">
+          <Calendar className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+          <span className="text-ink-subtle">Approved Leaves:</span>
+          <span className="font-semibold text-ink tabular-nums">{stats.approvedCount}</span>
         </div>
-        <div className="bg-surface rounded-tracker-card border border-hairline p-3 flex items-center gap-3 shadow-sm">
-          <div className="h-9 w-9 rounded-[8px] bg-amber-50 dark:bg-amber-950/20 flex items-center justify-center">
-            <Clock className="h-4.5 w-4.5 text-amber-600 dark:text-amber-400" />
-          </div>
-          <div>
-            <p className="text-[18px] font-semibold text-ink">{stats.pendingCount}</p>
-            <p className="text-[11px] text-ink-subtle">Pending</p>
-          </div>
+        <div className="flex items-center gap-2">
+          <Clock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+          <span className="text-ink-subtle">Pending:</span>
+          <span className="font-semibold text-ink tabular-nums">{stats.pendingCount}</span>
         </div>
-        <div className="bg-surface rounded-tracker-card border border-hairline p-3 flex items-center gap-3 shadow-sm">
-          <div className="h-9 w-9 rounded-[8px] bg-emerald-50 dark:bg-emerald-950/20 flex items-center justify-center">
-            <Users className="h-4.5 w-4.5 text-emerald-600 dark:text-emerald-400" />
-          </div>
-          <div>
-            <p className="text-[18px] font-semibold text-ink">{stats.uniqueEmployees}</p>
-            <p className="text-[11px] text-ink-subtle">On Leave</p>
-          </div>
+        <div className="flex items-center gap-2">
+          <Users className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+          <span className="text-ink-subtle">On Leave:</span>
+          <span className="font-semibold text-ink tabular-nums">{stats.uniqueEmployees}</span>
         </div>
-        <div className="bg-surface rounded-tracker-card border border-hairline p-3 flex items-center gap-3 shadow-sm">
-          <div className="h-9 w-9 rounded-[8px] bg-purple-50 dark:bg-purple-950/20 flex items-center justify-center">
-            <SunMedium className="h-4.5 w-4.5 text-purple-600 dark:text-purple-400" />
-          </div>
-          <div>
-            <p className="text-[18px] font-semibold text-ink">{stats.holidays}</p>
-            <p className="text-[11px] text-ink-subtle">Holidays</p>
-          </div>
+        <div className="flex items-center gap-2">
+          <SunMedium className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+          <span className="text-ink-subtle">Holidays:</span>
+          <span className="font-semibold text-ink tabular-nums">{stats.holidays}</span>
         </div>
       </div>
 

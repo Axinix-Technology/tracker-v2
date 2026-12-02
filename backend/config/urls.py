@@ -1,4 +1,6 @@
 from django.contrib import admin
+from django.conf import settings
+from django.conf.urls.static import static
 from django.urls import path, include
 from system.export_views import ServerExcelExportView
 from system.health_views import HealthView, VersionView
@@ -17,3 +19,6 @@ urlpatterns = [
     path('api/populate/', include(('populate_core.urls', 'populate'), namespace='populate')),
     path('populate/', include(('populate_core.urls', 'populate-direct'), namespace='populate-direct')),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

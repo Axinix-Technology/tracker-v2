@@ -1,5 +1,8 @@
 import datetime
 import logging
+import os
+import uuid
+from django.core.files.storage import default_storage
 from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -303,6 +306,29 @@ class TicketAttachmentService(BaseService):
         return None
 
     def before_create(self, context, data):
+        # Unwrap QueryDict single-value lists from multipart/form-data requests
+        for key in ("ticket", "ticketId", "attachments", "file", "file_url", "file_name", "file_size"):
+            if isinstance(data.get(key), list) and len(data[key]) == 1:
+                data[key] = data[key][0]
+
+        if "ticket" not in data and data.get("ticketId") is not None:
+            data["ticket"] = data.pop("ticketId")
+        else:
+            data.pop("ticketId", None)
+
+        if isinstance(data.get("ticket"), str) and data["ticket"].isdigit():
+            data["ticket_id"] = int(data.pop("ticket"))
+
+        uploaded = data.pop("attachments", None) or data.pop("file", None)
+        if uploaded is not None and hasattr(uploaded, "read") and hasattr(uploaded, "name"):
+            safe_name = os.path.basename(uploaded.name or "attachment")
+            ticket_folder = str(data.get("ticket_id") or data.get("ticket") or "general")
+            rel_path = f"tickets/{ticket_folder}/{uuid.uuid4().hex}_{safe_name}"
+            saved_path = default_storage.save(rel_path, uploaded)
+            data["file_url"] = default_storage.url(saved_path)
+            data["file_name"] = safe_name[:255]
+            data["file_size"] = int(getattr(uploaded, "size", 0) or 0)
+
         if not data.get("file_url") or not data.get("file_name"):
             raise ValueError("file_url and file_name are required.")
 

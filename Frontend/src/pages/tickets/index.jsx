@@ -149,13 +149,12 @@ const TicketsPage = () => {
     try {
       setLoading(true);
       const tRes = await axiosInstance.post("/populate/read/tickets", {
-        fields: "title,type,priority,status,dueDate,createdAt,updatedAt,isConvertedToTask,userStory,description,ticketId,assignedTo,accountManager,createdBy,createdByModel,linkedTaskId,unreadCommentsCount",
+        fields: "id,uuid,ticket_id,title,project_type,priority,ticket_status,created_at,updated_at,user_story,description,assignee,created_by,linked_task",
         populateFields: {
-          assignedTo: "id,first_name,last_name,username,email,profile_image,emp_id",
-          accountManager: "id,first_name,last_name,username,email,profile_image,emp_id",
-          createdBy: "id,first_name,last_name,username,email,profile_image,emp_id",
-          type: "name,icon,color",
-          linkedTaskId: "title,status",
+          assignee: "id,first_name,last_name,username,email,profile_image,emp_id",
+          created_by: "id,first_name,last_name,username,email,profile_image,emp_id",
+          project_type: "id,name",
+          linked_task: "id,task_key,title,status",
         },
         limit: 500,
       });
@@ -166,12 +165,14 @@ const TicketsPage = () => {
 
   const handlePushToTask = async (ticket) => {
     try {
-      await axiosInstance.put(`/populate/update/tickets/${ticket._id}`, { pushTaskSync: true });
+      await axiosInstance.put(`/populate/update/tickets/${ticket.id ?? ticket._id}`, { pushTaskSync: true });
       fetchAll();
     } catch (e) { console.error(e); }
   };
 
-  const handleEdit = (ticket) => navigate(entityFormPath("/Tickets", ticket._id));
+  const handleEdit = (ticket) => {
+    if (ticket?.uuid) navigate(entityFormPath("/Tickets", ticket.uuid));
+  };
 
   // ── Client-side filtering ────────────────────────────────────────────────────
 
@@ -468,7 +469,7 @@ const TicketsPage = () => {
           customColumns={["unread", "title", "type", "priority", "status", "pendingAction", "assignedTo", "createdBy", "lastResponse"]}
           enableActions
           onEdit={handleEdit}
-          onRowClick={(row) => navigate(`/Tickets/${row._id}`)}
+          onRowClick={(row) => row?.uuid && navigate(`/Tickets/${row.uuid}`)}
         />
       </div>
     </div>

@@ -59,26 +59,26 @@ export default function attendance_policiesPage() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6" data-module="hr">
+    <div className="px-4 py-3 sm:px-6 sm:py-4 max-w-7xl mx-auto space-y-5 bg-canvas min-h-full" data-module="hr">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-hairline-soft">
         <div>
           <h1 className="text-2xl font-bold text-ink tracking-tight">Attendance Rule Configurator</h1>
           <p className="text-sm text-ink-subtle mt-0.5">
             Manage company, branch, department & employee-specific attendance policies
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             onClick={() => handleOpenSandbox(editingPolicy || policies[0])}
-            className="tracker-btn-secondary flex items-center gap-2 cursor-pointer shadow-sm"
+            className="tracker-btn-secondary inline-flex items-center gap-1.5 h-9 px-3.5 text-xs whitespace-nowrap cursor-pointer"
           >
             <span>⚡</span> Test Preview Sandbox
           </button>
           {canManagePolicies && (
             <button
               onClick={() => { setEditingPolicy(null); setShowEditor(true); }}
-              className="tracker-btn-brand flex items-center gap-2 cursor-pointer shadow-md"
+              className="tracker-btn-brand inline-flex items-center gap-1.5 h-9 px-4 text-xs whitespace-nowrap cursor-pointer"
             >
               <span>+</span> New Attendance Policy
             </button>

@@ -7,6 +7,9 @@ import { getUserFriendlyError } from "../../utils/formatters";
 import FormDraftBanner from "../Forms/FormDraftBanner";
 import toast from "react-hot-toast";
 
+const singularizeTitle = (t = "") =>
+  t.replace(/ies$/i, "y").replace(/s$/i, "");
+
 /**
  * List-only master data view. Forms live at `{basePath}/form`.
  */
@@ -23,10 +26,14 @@ const MasterDataListView = ({ config }) => {
     basePath,
     list = {},
     singularName,
-    addLabel = `Add ${title.replace(/s$/, "")}`,
+    readOnly = false,
+    fields = [],
+    tabs = [],
+    addLabel = `Add ${singularName || singularizeTitle(title)}`,
   } = config;
 
-  const itemLabel = (singularName || title.replace(/s$/, "")).toLowerCase();
+  const canCreate = !readOnly && ((fields?.length || 0) > 0 || (tabs?.length || 0) > 0);
+  const itemLabel = (singularName || singularizeTitle(title)).toLowerCase();
 
   const fetchData = async () => {
     try {
@@ -76,23 +83,25 @@ const MasterDataListView = ({ config }) => {
   };
 
   return (
-    <div className="p-3 sm:p-4 space-y-4 bg-canvas-muted dark:bg-canvas min-h-full">
+    <div className="px-4 py-3 sm:px-6 sm:py-4 space-y-3 bg-canvas min-h-full">
       <FormDraftBanner
         model={model}
         formPath={entityFormPath(basePath)}
         label={itemLabel}
       />
-      <div className="flex justify-between items-center gap-3 flex-wrap">
+      <div className="flex justify-between items-center gap-3 flex-wrap pb-3 border-b border-line">
         <div>
-          <h1 className="text-xl font-bold text-ink">{title}</h1>
+          <h1 className="text-xl font-bold text-ink tracking-tight">{title}</h1>
           {subtitle && <p className="text-ink-muted text-xs mt-0.5">{subtitle}</p>}
         </div>
-        <button type="button" onClick={() => goToForm()} className="tracker-btn-accent px-4 py-2">
-          {addLabel}
-        </button>
+        {canCreate && (
+          <button type="button" onClick={() => goToForm()} className="tracker-btn-accent px-4 py-2 whitespace-nowrap">
+            {addLabel}
+          </button>
+        )}
       </div>
 
-      <div className="tracker-card overflow-hidden">
+      <div className="overflow-hidden">
         <TableGenerator
           title={title}
           data={data}
