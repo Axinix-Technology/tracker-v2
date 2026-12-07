@@ -483,10 +483,10 @@ export default function AttendanceReports() {
   if (loading) return <PageLoader />;
 
   return (
-    <div data-module="hr" className="h-full flex flex-col gap-3 overflow-y-auto scrollbar-thin bg-canvas text-ink p-3 sm:p-4" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}>
+    <div data-module="hr" className="h-full flex flex-col gap-3 overflow-y-auto scrollbar-thin bg-canvas text-ink px-4 py-3 sm:px-6 sm:py-4" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}>
 
-      {/* ─── HEADER COMMAND STRIP (Strict 1 Line) ─── */}
-      <div className="flex items-center justify-between gap-3 bg-surface p-2.5 sm:p-3 rounded-tracker-card border border-hairline shadow-xs shrink-0 flex-nowrap overflow-x-auto scrollbar-none">
+      {/* ─── HEADER COMMAND STRIP (Responsive, zero clipping) ─── */}
+      <div className="flex items-center justify-between gap-3 pb-3 border-b border-hairline-soft shrink-0 flex-wrap">
         {/* Title */}
         <div className="flex items-center gap-2 shrink-0">
           <div className="p-1.5 rounded-lg bg-brand/10 text-brand">
@@ -559,7 +559,7 @@ export default function AttendanceReports() {
 
       {/* ─── CONTROLS BAR (Filters & Date Selectors) ─── */}
       {(reportTab === "daily" || reportTab === "matrix") && (
-        <div className="flex items-center justify-between flex-wrap gap-2.5 bg-surface px-3 py-2 rounded-xl border border-hairline-soft shrink-0">
+        <div className="flex items-center justify-between flex-wrap gap-2.5 pb-3 border-b border-hairline-soft shrink-0">
           {/* Date Selector for Daily View */}
           {reportTab === "daily" ? (
             <div className="flex items-center gap-2">

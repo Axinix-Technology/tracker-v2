@@ -491,6 +491,8 @@ const TasksPage = () => {
               customRender={taskTableCustomRender}
               customExport={taskTableCustomExport}
               customColumns={["title", "status", "priorityLevel", "projectTypeId", "clientId", "assignedTo", "createdBy", "dueDate", "createdAt"]}
+              hideSearch
+              hideExport
               enableActions
               onEdit={(task) => navigate(`/tasks/form?id=${task._id}`)}
               onRowClick={(task) => navigate(`/tasks/${task._id}`)}

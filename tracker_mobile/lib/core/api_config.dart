@@ -5,6 +5,8 @@ class ApiConfig {
   // Auth endpoints
   static const String login = '/auth/login';
   static const String googleLogin = '/auth/google';
+  static const String microsoftLogin = '/auth/microsoft';
+  static const String forgotPassword = '/auth/forgot-password';
   static const String logout = '/auth/logout';
   static const String storePushToken = '/auth/store-push-token';
   static const String getMe = '/auth/me';
@@ -21,16 +23,16 @@ class ApiConfig {
   static const String updateTask = '/populate/update/tasks';
 
   // Daily Tracker/Activities endpoints
-  static const String readdaily_activities = '/populate/read/daily_activities';
+  static const String readDailyActivities = '/populate/read/daily_activities';
   static const String createDailyActivity = '/populate/create/daily_activities';
   static const String updateDailyActivity = '/populate/update/daily_activities';
 
   // Client / Project types endpoints
   static const String readClients = '/populate/read/clients';
-  static const String readtask_types = '/populate/read/task_types';
+  static const String readTaskTypes = '/populate/read/task_types';
 
   // attendance
-  static const String readAttanance = '/populate/read/attendance';
+  static const String readAttendance = '/populate/read/attendance';
   static const String checkIn = 'populate/create/attendance';
   static const String checkOut = 'populate/update/attendance';
 

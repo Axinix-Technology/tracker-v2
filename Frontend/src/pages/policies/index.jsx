@@ -56,8 +56,8 @@ export default function PoliciesPage() {
 
   const fetchPolicies = async () => {
     try {
-      const res = await read("hrpolicies", {
-        filter: { status: "Active", metaStatus: "active" }
+      const res = await read("hr_policies", {
+        filter: { status: "Active", meta_status: "active" }
       });
       const data = res?.data || [];
       setPolicies(data);

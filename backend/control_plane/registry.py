@@ -54,6 +54,9 @@ CLIENT_CORE_MODELS: Set[str] = {
     "workflow",
     "service_provider",
     "product",
+    "sidebar",
+    "capability",
+    "hr_policy",
 }
 
 # ============================================================================

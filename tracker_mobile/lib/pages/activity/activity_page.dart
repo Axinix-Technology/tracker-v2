@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api.dart';
@@ -41,8 +41,8 @@ class _ActivityPageState extends State<ActivityPage> {
 
   // Dropdown list data
   List<Map<String, dynamic>> _clients = [];
-  List<Map<String, dynamic>> _project_typesForSelectedClient = [];
-  List<Map<String, dynamic>> _task_types = [];
+  List<Map<String, dynamic>> _projectTypesForSelectedClient = [];
+  List<Map<String, dynamic>> _taskTypes = [];
 
   // Form selections
   Map<String, dynamic>? _selectedClient;
@@ -101,12 +101,12 @@ class _ActivityPageState extends State<ActivityPage> {
         clientList = rawClients['data'] as List;
       }
 
-      final rawtask_types = taskTypeRes.data;
+      final rawtaskTypes = taskTypeRes.data;
       List taskTypeList = [];
-      if (rawtask_types is List) {
-        taskTypeList = rawtask_types;
-      } else if (rawtask_types is Map && rawtask_types['data'] is List) {
-        taskTypeList = rawtask_types['data'] as List;
+      if (rawtaskTypes is List) {
+        taskTypeList = rawtaskTypes;
+      } else if (rawtaskTypes is Map && rawtaskTypes['data'] is List) {
+        taskTypeList = rawtaskTypes['data'] as List;
       }
 
       if (mounted) {
@@ -114,7 +114,7 @@ class _ActivityPageState extends State<ActivityPage> {
           _clients = clientList
               .map((e) => Map<String, dynamic>.from(e))
               .toList();
-          _task_types = taskTypeList
+          _taskTypes = taskTypeList
               .map((e) => Map<String, dynamic>.from(e))
               .toList();
         });
@@ -210,7 +210,7 @@ class _ActivityPageState extends State<ActivityPage> {
         _selectedClient = null;
         _selectedProjectType = null;
         _selectedTaskType = null;
-        _project_typesForSelectedClient = [];
+        _projectTypesForSelectedClient = [];
       });
 
       await _fetchLogs();
@@ -425,11 +425,11 @@ class _ActivityPageState extends State<ActivityPage> {
                             if (client != null &&
                                 client['project_types'] is List) {
                               final pTypes = client['project_types'] as List;
-                              _project_typesForSelectedClient = pTypes
+                              _projectTypesForSelectedClient = pTypes
                                   .map((e) => Map<String, dynamic>.from(e))
                                   .toList();
                             } else {
-                              _project_typesForSelectedClient = [];
+                              _projectTypesForSelectedClient = [];
                             }
                           });
                         },
@@ -461,7 +461,7 @@ class _ActivityPageState extends State<ActivityPage> {
                             borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
                         ),
-                        items: _project_typesForSelectedClient.map((pt) {
+                        items: _projectTypesForSelectedClient.map((pt) {
                           return DropdownMenuItem<Map<String, dynamic>>(
                             value: pt,
                             child: Text(pt['name'] ?? ''),
@@ -498,7 +498,7 @@ class _ActivityPageState extends State<ActivityPage> {
                             borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
                         ),
-                        items: _task_types.map((tt) {
+                        items: _taskTypes.map((tt) {
                           return DropdownMenuItem<Map<String, dynamic>>(
                             value: tt,
                             child: Text(tt['name'] ?? ''),

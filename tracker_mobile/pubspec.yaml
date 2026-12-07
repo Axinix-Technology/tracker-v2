@@ -3,7 +3,7 @@ description: An unfieid platform to manage, HR activities, Internal Tasks and Cl
 
 publish_to: none
 
-version: 4.5.0+1
+version: 4.5.2+1
 
 environment:
   sdk: ^3.10.4
@@ -66,6 +66,7 @@ dependencies:
   google_fonts: ^6.2.1
   google_sign_in: ^6.2.2
 
+  material_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

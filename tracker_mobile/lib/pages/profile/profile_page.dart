@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../providers/auth_provider.dart';
@@ -24,10 +24,10 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
-    _loadnotification_preferences();
+    _loadNotificationPreferences();
   }
 
-  Future<void> _loadnotification_preferences() async {
+  Future<void> _loadNotificationPreferences() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (mounted) {

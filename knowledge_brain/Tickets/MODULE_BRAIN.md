@@ -9,7 +9,7 @@ The **Tickets & Client Support Module** manages customer issue logging, public a
 
 | Model | Table | Description | Key Fields | Relationships |
 | :--- | :--- | :--- | :--- | :--- |
-| **Ticket** | `tickets` | Main customer support issue. | `ticket_id` (`TCK-1`), `title`, `priority`, `ticket_status`, `meta_status`, `resolved_at`, `closed_at`, `status` | Ref: `users.Client`, `users.ProjectType`, `User` (created_by, assignee), `tasks.Task` (linked_task) |
+| **Ticket** | `tickets` | Main customer support issue. | `uuid`, `ticket_id` (`TCK-1`), `title`, `description`, `user_story`, `impact_analysis`, `acceptance_criteria`, `url`, `due_date`, `priority`, `ticket_status`, `meta_status`, `resolved_at`, `closed_at`, `status` | Ref: `users.Client`, `system.Product`, `users.ProjectType`, `User` (created_by, assignee), `tasks.Task` (linked_task) |
 | **TicketComment** | `ticket_comments` | Public discussion & internal developer notes. | `content`, `is_internal`, `status`, `created_at` | Ref: `Ticket`, `User` (author) |
 | **TicketAttachment** | `ticket_attachments` | Uploaded screenshots, documents, and logs. | `file_url`, `file_name`, `file_size`, `status` | Ref: `Ticket`, `User` (uploaded_by) |
 | **TicketActivityLog** | `ticket_activity_logs` | Audit trail of all actions and state changes. | `action` (`created`, `assigned`, `status_changed`, `comment_added`), `details` (JSON) | Ref: `Ticket`, `User` (performed_by) |
@@ -121,3 +121,12 @@ The **Tickets & Client Support Module** manages customer issue logging, public a
   - Unique constraint on `(ticket_id, user_id)`
 - `ticket_status_history`:
   - `(status, ticket_id, created_at)`
+
+---
+
+## 🖥️ Frontend Pages (`Frontend/src/pages/tickets/`)
+- `index.jsx`: Ticket Queue list page; **New Ticket** and **Edit** route to `Tickets/form` via `entityFormPath("/Tickets")`.
+- `my-tickets.jsx`: User-scoped My Tickets list wrapped in `DataStateView` (`LOADING` -> `ERROR` -> `EMPTY` -> `DATA`); **New Ticket** and **Edit** route to `Tickets/form` with `backTo=/tickets/my-tickets` (no inline create/edit modals).
+- `form.jsx`: Dedicated URL-addressable create/edit ticket page using dirty-field patching (`buildDirtyPatch`), required-field markers (`*`), and validated `backTo` return navigation with `markBackNavigation()`.
+- `[id].jsx`: Ticket detail, comments, attachments, and activity view.
+- `reports.jsx`: Ticket reporting view.

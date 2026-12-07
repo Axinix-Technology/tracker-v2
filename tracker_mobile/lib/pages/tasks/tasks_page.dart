@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../providers/auth_provider.dart';
@@ -30,8 +30,8 @@ class _TasksPageState extends State<TasksPage> {
 
   // Creation dropdown caches
   List<Map<String, dynamic>> _clients = [];
-  List<Map<String, dynamic>> _project_types = [];
-  List<Map<String, dynamic>> _task_types = [];
+  List<Map<String, dynamic>> _projectTypes = [];
+  List<Map<String, dynamic>> _taskTypes = [];
 
   @override
   void initState() {
@@ -57,18 +57,16 @@ class _TasksPageState extends State<TasksPage> {
   Future<void> _loadDropdownData() async {
     try {
       final cRes = await _api.readModel('clients', query: {'limit': 500});
-      final pRes = await _api.readModel('project_types', query: {'limit': 500});
-      final tRes = await _api.readModel('task_types', query: {'limit': 500});
+      final pRes = await _api.readModel('projectTypes', query: {'limit': 500});
+      final tRes = await _api.readModel('taskTypes', query: {'limit': 500});
 
       if (mounted) {
         setState(() {
           _clients = List<Map<String, dynamic>>.from(cRes.data['data'] ?? []);
-          _project_types = List<Map<String, dynamic>>.from(
+          _projectTypes = List<Map<String, dynamic>>.from(
             pRes.data['data'] ?? [],
           );
-          _task_types = List<Map<String, dynamic>>.from(
-            tRes.data['data'] ?? [],
-          );
+          _taskTypes = List<Map<String, dynamic>>.from(tRes.data['data'] ?? []);
         });
       }
     } catch (e) {
@@ -130,8 +128,8 @@ class _TasksPageState extends State<TasksPage> {
         builder: (_) => _CreateTaskSheet(
           isDark: isDark,
           clients: _clients,
-          project_types: _project_types,
-          task_types: _task_types,
+          projectTypes: _projectTypes,
+          taskTypes: _taskTypes,
           api: _api,
           onTaskCreated: () {
             _fetchTasks();
@@ -861,16 +859,16 @@ class _TasksPageState extends State<TasksPage> {
 class _CreateTaskSheet extends StatefulWidget {
   final bool isDark;
   final List<Map<String, dynamic>> clients;
-  final List<Map<String, dynamic>> project_types;
-  final List<Map<String, dynamic>> task_types;
+  final List<Map<String, dynamic>> projectTypes;
+  final List<Map<String, dynamic>> taskTypes;
   final ApiService api;
   final VoidCallback onTaskCreated;
 
   const _CreateTaskSheet({
     required this.isDark,
     required this.clients,
-    required this.project_types,
-    required this.task_types,
+    required this.projectTypes,
+    required this.taskTypes,
     required this.api,
     required this.onTaskCreated,
   });
@@ -966,7 +964,7 @@ class _CreateTaskSheetState extends State<_CreateTaskSheet> {
                 style: TextStyle(
                   color: isDark ? AppColors.darkInk : AppColors.ink,
                 ),
-                items: widget.project_types.map((pt) {
+                items: widget.projectTypes.map((pt) {
                   return DropdownMenuItem<Map<String, dynamic>>(
                     value: pt,
                     child: Text(
@@ -991,7 +989,7 @@ class _CreateTaskSheetState extends State<_CreateTaskSheet> {
                 style: TextStyle(
                   color: isDark ? AppColors.darkInk : AppColors.ink,
                 ),
-                items: widget.task_types.map((tt) {
+                items: widget.taskTypes.map((tt) {
                   return DropdownMenuItem<Map<String, dynamic>>(
                     value: tt,
                     child: Text(

@@ -10,14 +10,7 @@
 import React from 'react';
 import { registerWidget } from '../registry/widgetRegistry';
 import { WIDGET_CATEGORIES } from '../registry/widgetManifest';
-import {
-  ResponsiveContainer,
-  BarChart, Bar,
-  LineChart, Line,
-  AreaChart, Area,
-  PieChart, Pie, Cell,
-  XAxis, YAxis, Tooltip, CartesianGrid, Legend
-} from 'recharts';
+import { SvgCartesianChart, SvgDonutChart } from '@components/Common/LightweightCharts';
 
 const SERIES_PALETTE = {
   created: { color: 'var(--tracker-info, #0ea5e9)', label: 'Created' },
@@ -36,148 +29,20 @@ const SERIES_PALETTE = {
 
 const DEFAULT_COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#14b8a6'];
 
-const CustomTooltip = ({ active, payload, label }) => {
-  if (!active || !payload || !payload.length) return null;
-  return (
-    <div className="bg-[var(--tracker-surface)] border border-[var(--tracker-border)] rounded-[var(--tracker-radius-md)] p-2.5 shadow-md text-xs z-50">
-      <p className="font-semibold text-[var(--tracker-ink)] mb-1">{label}</p>
-      <div className="space-y-1">
-        {payload.map((entry, idx) => (
-          <div key={idx} className="flex items-center justify-between gap-3 text-[11px]">
-            <span className="flex items-center gap-1.5 text-[var(--tracker-ink-subtle)]">
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
-              {entry.name}:
-            </span>
-            <span className="font-bold text-[var(--tracker-ink)]">{entry.value}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
 function AreaChartView({ data, xKey = 'label', seriesKeys = [] }) {
-  return (
-    <ResponsiveContainer width="100%" height="100%" minHeight={150}>
-      <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-        <defs>
-          {seriesKeys.map((s, idx) => {
-            const color = SERIES_PALETTE[s]?.color || DEFAULT_COLORS[idx % DEFAULT_COLORS.length];
-            return (
-              <linearGradient key={s} id={`grad-${s}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={color} stopOpacity={0.4} />
-                <stop offset="95%" stopColor={color} stopOpacity={0.0} />
-              </linearGradient>
-            );
-          })}
-        </defs>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--tracker-border)" opacity={0.6} />
-        <XAxis dataKey={xKey} tick={{ fontSize: 10, fill: 'var(--tracker-ink-subtle)' }} axisLine={false} tickLine={false} />
-        <YAxis tick={{ fontSize: 10, fill: 'var(--tracker-ink-subtle)' }} axisLine={false} tickLine={false} />
-        <Tooltip content={<CustomTooltip />} />
-        {seriesKeys.length > 1 && <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '4px' }} />}
-        {seriesKeys.map((s, idx) => {
-          const color = SERIES_PALETTE[s]?.color || DEFAULT_COLORS[idx % DEFAULT_COLORS.length];
-          const name = SERIES_PALETTE[s]?.label || s;
-          return (
-            <Area
-              key={s}
-              type="monotone"
-              dataKey={s}
-              name={name}
-              stroke={color}
-              strokeWidth={2}
-              fillOpacity={1}
-              fill={`url(#grad-${s})`}
-            />
-          );
-        })}
-      </AreaChart>
-    </ResponsiveContainer>
-  );
+  return <SvgCartesianChart data={data} xKey={xKey} seriesKeys={seriesKeys} seriesPalette={SERIES_PALETTE} mode="area" height={180} />;
 }
 
 function BarChartView({ data, xKey = 'label', seriesKeys = [] }) {
-  return (
-    <ResponsiveContainer width="100%" height="100%" minHeight={150}>
-      <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--tracker-border)" opacity={0.6} />
-        <XAxis dataKey={xKey} tick={{ fontSize: 10, fill: 'var(--tracker-ink-subtle)' }} axisLine={false} tickLine={false} />
-        <YAxis tick={{ fontSize: 10, fill: 'var(--tracker-ink-subtle)' }} axisLine={false} tickLine={false} />
-        <Tooltip content={<CustomTooltip />} />
-        {seriesKeys.length > 1 && <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '4px' }} />}
-        {seriesKeys.map((s, idx) => {
-          const color = SERIES_PALETTE[s]?.color || DEFAULT_COLORS[idx % DEFAULT_COLORS.length];
-          const name = SERIES_PALETTE[s]?.label || s;
-          return (
-            <Bar
-              key={s}
-              dataKey={s}
-              name={name}
-              fill={color}
-              radius={[4, 4, 0, 0]}
-              maxBarSize={32}
-            />
-          );
-        })}
-      </BarChart>
-    </ResponsiveContainer>
-  );
+  return <SvgCartesianChart data={data} xKey={xKey} seriesKeys={seriesKeys} seriesPalette={SERIES_PALETTE} mode="bar" height={180} />;
 }
 
 function LineChartView({ data, xKey = 'label', seriesKeys = [] }) {
-  return (
-    <ResponsiveContainer width="100%" height="100%" minHeight={150}>
-      <LineChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--tracker-border)" opacity={0.6} />
-        <XAxis dataKey={xKey} tick={{ fontSize: 10, fill: 'var(--tracker-ink-subtle)' }} axisLine={false} tickLine={false} />
-        <YAxis tick={{ fontSize: 10, fill: 'var(--tracker-ink-subtle)' }} axisLine={false} tickLine={false} />
-        <Tooltip content={<CustomTooltip />} />
-        {seriesKeys.length > 1 && <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '4px' }} />}
-        {seriesKeys.map((s, idx) => {
-          const color = SERIES_PALETTE[s]?.color || DEFAULT_COLORS[idx % DEFAULT_COLORS.length];
-          const name = SERIES_PALETTE[s]?.label || s;
-          return (
-            <Line
-              key={s}
-              type="monotone"
-              dataKey={s}
-              name={name}
-              stroke={color}
-              strokeWidth={2.2}
-              dot={{ r: 3, fill: color }}
-              activeDot={{ r: 5 }}
-            />
-          );
-        })}
-      </LineChart>
-    </ResponsiveContainer>
-  );
+  return <SvgCartesianChart data={data} xKey={xKey} seriesKeys={seriesKeys} seriesPalette={SERIES_PALETTE} mode="line" height={180} />;
 }
 
 function DonutChartView({ data, xKey = 'label', yKey = 'value' }) {
-  return (
-    <ResponsiveContainer width="100%" height="100%" minHeight={150}>
-      <PieChart>
-        <Pie
-          data={data}
-          dataKey={yKey}
-          nameKey={xKey}
-          cx="50%"
-          cy="50%"
-          innerRadius={45}
-          outerRadius={68}
-          paddingAngle={4}
-        >
-          {(data || []).map((entry, index) => (
-            <Cell key={`cell-${index}`} fill={DEFAULT_COLORS[index % DEFAULT_COLORS.length]} />
-          ))}
-        </Pie>
-        <Tooltip content={<CustomTooltip />} />
-        <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '4px' }} />
-      </PieChart>
-    </ResponsiveContainer>
-  );
+  return <SvgDonutChart data={data} xKey={xKey} yKey={yKey} colors={DEFAULT_COLORS} size={156} />;
 }
 
 function VisualizationWidget({ config, data }) {

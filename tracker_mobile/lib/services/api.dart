@@ -1,6 +1,6 @@
 import 'dart:math';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart' show MaterialPageRoute;
+import 'package:material_ui/material_ui.dart' show MaterialPageRoute;
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,8 +20,12 @@ class ApiService {
     dio = Dio(
       BaseOptions(
         baseUrl: ApiConfig.baseUrl,
-        connectTimeout: const Duration(seconds: ApiConfig.connectTimeoutSeconds),
-        receiveTimeout: const Duration(seconds: ApiConfig.receiveTimeoutSeconds),
+        connectTimeout: const Duration(
+          seconds: ApiConfig.connectTimeoutSeconds,
+        ),
+        receiveTimeout: const Duration(
+          seconds: ApiConfig.receiveTimeoutSeconds,
+        ),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -52,9 +56,13 @@ class ApiService {
               error.response?.data is Map &&
               error.response?.data['maintenance'] == true) {
             final data = error.response?.data as Map;
-            final message = data['message'] ?? 'System is currently undergoing scheduled maintenance.';
+            final message =
+                data['message'] ??
+                'System is currently undergoing scheduled maintenance.';
             final scheduledEndStr = data['scheduledEnd'];
-            final scheduledEnd = scheduledEndStr != null ? DateTime.tryParse(scheduledEndStr) : null;
+            final scheduledEnd = scheduledEndStr != null
+                ? DateTime.tryParse(scheduledEndStr)
+                : null;
 
             final navState = NavigationProvider.navigatorKey.currentState;
             if (navState != null) {
@@ -73,7 +81,7 @@ class ApiService {
           // Handle 401 and try token refresh
           if (error.response?.statusCode == 401) {
             final requestOptions = error.requestOptions;
-            
+
             // Avoid infinite loop if refresh itself fails
             if (requestOptions.path.contains('/auth/refresh') ||
                 requestOptions.path.contains('/auth/login')) {
@@ -85,7 +93,7 @@ class ApiService {
               // Retry the request with new token
               final newToken = await getAccessToken();
               requestOptions.headers['Authorization'] = 'Bearer $newToken';
-              
+
               // Resend request
               try {
                 final response = await dio.fetch(requestOptions);
@@ -120,13 +128,15 @@ class ApiService {
   String _generateRandomUuid() {
     final random = Random.secure();
     final values = List<int>.generate(16, (i) => random.nextInt(256));
-    
+
     // Set UUID v4 variant/version bits
     values[6] = (values[6] & 0x0f) | 0x40; // Version 4
     values[8] = (values[8] & 0x3f) | 0x80; // Variant 10xxxxxx
-    
-    final hexList = values.map((val) => val.toRadixString(16).padLeft(2, '0')).toList();
-    
+
+    final hexList = values
+        .map((val) => val.toRadixString(16).padLeft(2, '0'))
+        .toList();
+
     return '${hexList[0]}${hexList[1]}${hexList[2]}${hexList[3]}-'
         '${hexList[4]}${hexList[5]}-'
         '${hexList[6]}${hexList[7]}-'
@@ -174,11 +184,7 @@ class ApiService {
       final response = await dio.post(
         ApiConfig.refreshToken,
         data: {'refreshToken': refreshToken},
-        options: Options(
-          headers: {
-            'x-device-uuid': deviceUuid,
-          },
-        ),
+        options: Options(headers: {'x-device-uuid': deviceUuid}),
       );
 
       if (response.statusCode == 200 && response.data != null) {
@@ -210,17 +216,23 @@ class ApiService {
     final platform = kIsWeb ? 'web' : 'mobile';
     return await dio.post(
       ApiConfig.login,
-      data: {
-        'workEmail': email,
-        'password': password,
-        'platform': platform,
-      },
-      options: Options(
-        headers: {
-          'x-device-uuid': deviceUuid,
-        },
-      ),
+      data: {'workEmail': email, 'password': password, 'platform': platform},
+      options: Options(headers: {'x-device-uuid': deviceUuid}),
     );
+  }
+
+  Future<Response> microsoftLogin(String accessToken) async {
+    final deviceUuid = await getDeviceUuid();
+    final platform = kIsWeb ? 'web' : 'mobile';
+    return await dio.post(
+      ApiConfig.microsoftLogin,
+      data: {'accessToken': accessToken, 'platform': platform},
+      options: Options(headers: {'x-device-uuid': deviceUuid}),
+    );
+  }
+
+  Future<Response> forgotPassword(String email) async {
+    return await dio.post(ApiConfig.forgotPassword, data: {'email': email});
   }
 
   Future<Response> googleLogin(String idToken) async {
@@ -228,15 +240,8 @@ class ApiService {
     final platform = kIsWeb ? 'web' : 'mobile';
     return await dio.post(
       ApiConfig.googleLogin,
-      data: {
-        'idToken': idToken,
-        'platform': platform,
-      },
-      options: Options(
-        headers: {
-          'x-device-uuid': deviceUuid,
-        },
-      ),
+      data: {'idToken': idToken, 'platform': platform},
+      options: Options(headers: {'x-device-uuid': deviceUuid}),
     );
   }
 
@@ -244,11 +249,7 @@ class ApiService {
     final deviceUuid = await getDeviceUuid();
     final response = await dio.post(
       ApiConfig.logout,
-      options: Options(
-        headers: {
-          'x-device-uuid': deviceUuid,
-        },
-      ),
+      options: Options(headers: {'x-device-uuid': deviceUuid}),
     );
     await clearAuthData();
     return response;
@@ -259,11 +260,10 @@ class ApiService {
     return await dio.get(
       ApiConfig.getMe,
       options: Options(
-        headers: {
-          'x-device-uuid': deviceUuid,
-        },
+        headers: {'x-device-uuid': deviceUuid},
         validateStatus: (status) =>
-            status != null && ((status >= 200 && status < 300) || status == 304),
+            status != null &&
+            ((status >= 200 && status < 300) || status == 304),
       ),
     );
   }
@@ -274,15 +274,15 @@ class ApiService {
     // If not implemented on backend, it will be handled gracefully by UI/Provider.
     return await dio.post(
       '/auth/register',
-      data: {
-        ...signupData,
-        'platform': 'mobile',
-      },
+      data: {...signupData, 'platform': 'mobile'},
     );
   }
 
   // --- Generic Populate CRUD Operations ---
-  Future<Response> readModel(String model, {Map<String, dynamic>? query}) async {
+  Future<Response> readModel(
+    String model, {
+    Map<String, dynamic>? query,
+  }) async {
     return await dio.post('/populate/read/$model', data: query ?? {});
   }
 
@@ -290,7 +290,11 @@ class ApiService {
     return await dio.post('/populate/create/$model', data: data);
   }
 
-  Future<Response> updateModel(String model, String id, Map<String, dynamic> data) async {
+  Future<Response> updateModel(
+    String model,
+    String id,
+    Map<String, dynamic> data,
+  ) async {
     return await dio.put('/populate/update/$model/$id', data: data);
   }
 

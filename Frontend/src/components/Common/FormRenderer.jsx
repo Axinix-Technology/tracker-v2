@@ -3,8 +3,6 @@ import axiosInstance from "../../api/axiosInstance";
 import toast from "react-hot-toast";
 import { ChevronDown, X, Search, Upload, FileText, Plus, Trash2, Check, Calendar, Eye, EyeOff, Crop, Image as ImageIcon } from "lucide-react";
 import ImageCropperModal from "./ImageCropperModal";
-import Country from "country-state-city/lib/country.js";
-import State from "country-state-city/lib/state.js";
 import {
   buildDirtyPatch,
   getNestedValue,
@@ -12,24 +10,6 @@ import {
   stripMetaFields,
 } from "@utils/formPatch";
 import { getUserFriendlyError } from "@utils/formatters";
-
-// Resolve Country Name -> ISO Code
-const getCountryCode = (countryName) => {
-  if (!countryName) return "";
-  const country = Country.getAllCountries().find(
-    c => c.name.toLowerCase() === countryName.toLowerCase()
-  );
-  return country ? country.isoCode : "";
-};
-
-// Resolve State Name -> ISO Code within Country
-const getStateCode = (countryCode, stateName) => {
-  if (!countryCode || !stateName) return "";
-  const state = State.getStatesOfCountry(countryCode).find(
-    s => s.name.toLowerCase() === stateName.toLowerCase()
-  );
-  return state ? state.isoCode : "";
-};
 
 
 /* ════════════════════════════════════════════
@@ -306,7 +286,7 @@ const SearchableSelect = ({ options = [], value, onChange, multiple, labelField,
 /* ════════════════════════════════════════════
    CUSTOM DROPDOWN DATE PICKER
 ════════════════════════════════════════════ */
-const CustomDatePicker = ({ value, onChange, label, required, maxDate: maxDateProp, error }) => {
+export const CustomDatePicker = ({ value, onChange, label, required, maxDate: maxDateProp, error, placeholder = "Select date..." }) => {
   const [open, setOpen] = useState(false);
   const [currentDate, setCurrentDate] = useState(() => {
     return value ? new Date(value) : new Date();
@@ -441,32 +421,54 @@ const CustomDatePicker = ({ value, onChange, label, required, maxDate: maxDatePr
 
   const isFilled = !!value;
 
+  const triggerContent = (
+    <div className="relative w-full">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+          if (!open) {
+            setViewMode("days");
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && !open) {
+            e.preventDefault();
+            setViewMode("days");
+            setOpen(true);
+          } else if (e.key === "Escape" && open) {
+            e.preventDefault();
+            setOpen(false);
+          }
+        }}
+        className={`
+          w-full min-h-[38px] pl-3 pr-8 py-2 rounded-lg text-left flex items-center
+          bg-[var(--tracker-surface)] cursor-pointer text-xs text-[var(--tracker-ink)]
+          border transition-all duration-200 outline-none
+          focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20
+          ${open
+            ? 'border-indigo-500 ring-2 ring-indigo-500/20 shadow-xs'
+            : 'border-[var(--tracker-border)] hover:border-[var(--tracker-ink-subtle)]'}
+        `}
+      >
+        {getDisplayValue() || <span className="text-[var(--tracker-ink-subtle)] text-xs">{placeholder}</span>}
+      </button>
+      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--tracker-ink-subtle)] pointer-events-none">
+        <Calendar size={15} />
+      </span>
+    </div>
+  );
+
   return (
     <div ref={ref} className="relative w-full">
-      <FormField label={label} required={required} focused={open}>
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(!open);
-            if (!open) {
-              setViewMode("days");
-            }
-          }}
-          className={`
-            w-full min-h-[36px] h-[36px] pl-3 pr-8 py-1.5 rounded-[var(--tracker-radius-md)] text-left flex items-center
-            bg-[var(--tracker-surface)] cursor-pointer text-[12px] text-[var(--tracker-ink)]
-            border transition-all duration-200 outline-none
-            ${open
-              ? 'border-[var(--brand-solid)] ring-2 ring-[var(--brand-solid)]/15 shadow-xs'
-              : 'border-[var(--tracker-border)] hover:border-[var(--tracker-ink-subtle)]'}
-          `}
-        >
-          {getDisplayValue() || <span className="text-[var(--tracker-ink-subtle)] text-[12px]">Select date...</span>}
-        </button>
-        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--tracker-ink-subtle)] pointer-events-none">
-          <Calendar size={15} />
-        </span>
-      </FormField>
+      {label ? (
+        <FormField label={label} required={required} focused={open}>
+          {triggerContent}
+        </FormField>
+      ) : (
+        triggerContent
+      )}
 
       {open && (
         <div className="absolute z-50 mt-1 p-3 w-[280px] bg-[var(--tracker-surface)] border border-[var(--tracker-border)] rounded-[var(--tracker-radius-md)] shadow-2xl animate-fade-in backdrop-blur-md">
@@ -868,13 +870,18 @@ const FormRenderer = ({
   const handlePopulate = async (field) => {
     if (!field.dependsOn && dynamicOptions[field.name]?.length > 0) return;
     try {
-      // 1. Resolve country, state, and city options natively via country-state-city library
+      // 1. Resolve country, state, and city options from Backend Geography Masters
       if (field.source === "/countries" || field.name === "basicInfo.address.country" || field.name === "address.country" || field.name === "country") {
-        const countries = Country.getAllCountries().map(c => ({
-          _id: c.name,
+        const res = await axiosInstance.post("/populate/read/countries", {
+          fields: "id,name,code,phone_code",
+          limit: 300,
+        });
+        const countries = (res.data?.data || []).map(c => ({
+          _id: c.id ?? c._id,
+          id: c.id ?? c._id,
           name: c.name,
-          value: c.name,
-          isoCode: c.isoCode
+          value: c.id ?? c._id,
+          code: c.code,
         }));
         setDynamicOptions(prev => ({ ...prev, [field.name]: countries }));
         return;
@@ -882,19 +889,40 @@ const FormRenderer = ({
 
       if (field.source?.startsWith("/states") || field.name === "basicInfo.address.state" || field.name === "address.state" || field.name === "state") {
         const countryVal = getNestedValue(formData, field.dependsOn || 'basicInfo.address.country') || getNestedValue(formData, 'address.country') || getNestedValue(formData, 'country');
-        const countryName = typeof countryVal === 'object' ? (countryVal?.name || countryVal?.value) : countryVal;
-        const countryCode = getCountryCode(countryName);
-        if (countryCode) {
-          const states = State.getStatesOfCountry(countryCode).map(s => ({
-            _id: s.name,
-            name: s.name,
-            value: s.name,
-            isoCode: s.isoCode
-          }));
-          setDynamicOptions(prev => ({ ...prev, [field.name]: states }));
-        } else {
-          setDynamicOptions(prev => ({ ...prev, [field.name]: [] }));
-        }
+        const countryId = typeof countryVal === 'object' ? (countryVal?.id ?? countryVal?._id ?? countryVal?.value) : countryVal;
+        const filter = countryId && /^\d+$/.test(String(countryId)) ? { country: Number(countryId) } : {};
+        const res = await axiosInstance.post("/populate/read/states", {
+          filter,
+          fields: "id,name,code,country",
+          limit: 200,
+        });
+        const states = (res.data?.data || []).map(s => ({
+          _id: s.id ?? s._id,
+          id: s.id ?? s._id,
+          name: s.name,
+          value: s.id ?? s._id,
+          code: s.code,
+        }));
+        setDynamicOptions(prev => ({ ...prev, [field.name]: states }));
+        return;
+      }
+
+      if (field.source?.startsWith("/cities") || field.name === "basicInfo.address.city" || field.name === "address.city" || field.name === "city") {
+        const stateVal = getNestedValue(formData, field.dependsOn || 'basicInfo.address.state') || getNestedValue(formData, 'address.state') || getNestedValue(formData, 'state');
+        const stateId = typeof stateVal === 'object' ? (stateVal?.id ?? stateVal?._id ?? stateVal?.value) : stateVal;
+        const filter = stateId && /^\d+$/.test(String(stateId)) ? { state: Number(stateId) } : {};
+        const res = await axiosInstance.post("/populate/read/cities", {
+          filter,
+          fields: "id,name,code,state",
+          limit: 500,
+        });
+        const cities = (res.data?.data || []).map(c => ({
+          _id: c.id ?? c._id,
+          id: c.id ?? c._id,
+          name: c.name,
+          value: c.id ?? c._id,
+        }));
+        setDynamicOptions(prev => ({ ...prev, [field.name]: cities }));
         return;
       }
 
@@ -966,71 +994,21 @@ const FormRenderer = ({
       );
     }
 
-    // ── Country Dropdown override ──
+    // ── Country / State / City Dropdown override (Backend Geography Masters) ──
     const isCountry = field.name.endsWith("country") || field.name === "country" || field.label === "Country";
-    if (isCountry) {
-      const countryList = Country.getAllCountries().map(c => ({ value: c.name, label: c.name }));
-      const selectedOpt = countryList.find(o => o.value === value) || null;
-      return (
-        <SearchableSelect
-          options={countryList}
-          value={selectedOpt}
-          onChange={(opt) => onFieldChange(opt?.value ?? opt)}
-          multiple={false}
-          labelField="label"
-          fieldName="value"
-          label={field.label}
-          required={field.required}
-        />
-      );
-    }
-
-    // ── State Dropdown override ──
     const isState = field.name.endsWith("state") || field.name === "state" || field.label === "State";
-    if (isState) {
-      const countryPath = field.name.replace("state", "country");
-      const countryName = getNestedValue(parentContext, countryPath) || getNestedValue(parentContext, "country");
-      const countryCode = getCountryCode(countryName);
-
-      const stateList = countryCode
-        ? State.getStatesOfCountry(countryCode).map(s => ({ value: s.name, label: s.name }))
-        : [];
-      const selectedOpt = stateList.find(o => o.value === value) || null;
-
-      return (
-        <SearchableSelect
-          options={stateList}
-          value={selectedOpt}
-          onChange={(opt) => onFieldChange(opt?.value ?? opt)}
-          multiple={false}
-          labelField="label"
-          fieldName="value"
-          label={field.label}
-          required={field.required}
-        />
-      );
-    }
-
-    // ── City Dropdown override ──
     const isCity = field.name.endsWith("city") || field.name === "city" || field.label === "City";
-    if (isCity) {
-      const countryPath = field.name.replace("city", "country");
-      const statePath = field.name.replace("city", "state");
-
-      const countryName = getNestedValue(parentContext, countryPath) || getNestedValue(parentContext, "country");
-      const stateName = getNestedValue(parentContext, statePath) || getNestedValue(parentContext, "state");
-
-      const countryCode = getCountryCode(countryName);
-      const stateCode = getStateCode(countryCode, stateName);
-
-      const cityList = (countryCode && stateCode)
-        ? City.getCitiesOfState(countryCode, stateCode).map(c => ({ value: c.name, label: c.name }))
-        : [];
-      const selectedOpt = cityList.find(o => o.value === value) || null;
-
+    if (isCountry || isState || isCity) {
+      const geoOptions = options.map((o) =>
+        typeof o === "object" && o !== null
+          ? { value: o.name ?? o.label ?? o.value, label: o.name ?? o.label ?? String(o.value), ...o }
+          : { value: o, label: String(o) }
+      );
+      const valStr = typeof value === "object" && value !== null ? (value.name ?? value.label ?? value.value) : value;
+      const selectedOpt = geoOptions.find((o) => o.value === valStr || o.id === value || o._id === value) || (valStr ? { value: valStr, label: String(valStr) } : null);
       return (
         <SearchableSelect
-          options={cityList}
+          options={geoOptions}
           value={selectedOpt}
           onChange={(opt) => onFieldChange(opt?.value ?? opt)}
           multiple={false}
@@ -1038,6 +1016,7 @@ const FormRenderer = ({
           fieldName="value"
           label={field.label}
           required={field.required}
+          onOpen={() => handlePopulate(field)}
         />
       );
     }
@@ -1564,11 +1543,11 @@ const FormRenderer = ({
           <span className="text-red-500 font-bold">*</span> Required
         </p>
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
         {renderedFields.map((field) => {
-            const isFullWidth = field.type === 'section' || field.type === 'heading' || field.type === 'multiGroup' || field.type === 'SubForm';
+            const isFullWidth = field.type === 'section' || field.type === 'heading' || field.type === 'multiGroup' || field.type === 'SubForm' || field.type === 'textarea';
             return (
-              <div key={field.name} className={field.gridClass || (isFullWidth ? 'col-span-1 sm:col-span-2 md:col-span-3 xl:col-span-4' : 'col-span-1')}>
+              <div key={field.name} className={field.gridClass || (isFullWidth ? 'col-span-1 sm:col-span-2' : 'col-span-1')}>
                 {renderField(
                   field,
                   field.external ? field.externalValue : getNestedValue(formData, field.name),
@@ -1580,42 +1559,44 @@ const FormRenderer = ({
           })}
       </div>
 
-      {isLastTab ? (
-        <button
-          type="submit"
-          disabled={submitting}
-          className="tracker-btn-primary w-full h-[44px] text-[14px] cursor-pointer disabled:opacity-60"
-        >
-          {submitting ? "Saving…" : submitButton?.text || "Submit"}
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={() => {
-            // Validate current tab fields before advancing
-            const errors = {};
-            const currentVisible = fieldsByTab && activeTab ? (fieldsByTab[activeTab] || fields) : fields;
-            for (const field of currentVisible) {
-              if (field.hidden || !isFieldVisible(field, formData)) continue;
-              if (field.required || field.validate) {
-                const val = getNestedValue(formData, field.name);
-                const err = validateField(field, val, formData);
-                if (err) errors[field.name] = err;
+      <div className="pt-4 border-t border-line flex justify-end">
+        {isLastTab ? (
+          <button
+            type="submit"
+            disabled={submitting}
+            className="tracker-btn-primary px-6 h-10 text-[14px] whitespace-nowrap cursor-pointer disabled:opacity-60"
+          >
+            {submitting ? "Saving…" : submitButton?.text || "Submit"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              // Validate current tab fields before advancing
+              const errors = {};
+              const currentVisible = fieldsByTab && activeTab ? (fieldsByTab[activeTab] || fields) : fields;
+              for (const field of currentVisible) {
+                if (field.hidden || !isFieldVisible(field, formData)) continue;
+                if (field.required || field.validate) {
+                  const val = getNestedValue(formData, field.name);
+                  const err = validateField(field, val, formData);
+                  if (err) errors[field.name] = err;
+                }
               }
-            }
-            if (Object.keys(errors).length > 0) {
-              setFieldErrors(prev => ({ ...prev, ...errors }));
-              toast.error(Object.values(errors)[0]);
-              return;
-            }
-            onNextTab?.();
-          }}
-          className="tracker-btn-primary w-full h-[44px] text-[14px] cursor-pointer flex items-center justify-center gap-2"
-        >
-          Next
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
-        </button>
-      )}
+              if (Object.keys(errors).length > 0) {
+                setFieldErrors(prev => ({ ...prev, ...errors }));
+                toast.error(Object.values(errors)[0]);
+                return;
+              }
+              onNextTab?.();
+            }}
+            className="tracker-btn-primary px-6 h-10 text-[14px] whitespace-nowrap cursor-pointer flex items-center justify-center gap-2"
+          >
+            Next
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+          </button>
+        )}
+      </div>
 
       {/* 1:1 Image Cropper & Matcher Modal */}
       {croppingField && (

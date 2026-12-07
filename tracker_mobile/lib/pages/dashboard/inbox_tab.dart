@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
@@ -43,26 +43,37 @@ class _InboxTabState extends State<InboxTab> {
     try {
       final results = await Future.wait([
         // 1. Leaves pending manager approval
-        _api.readModel('leaves', query: {
-          'filter': {'managerId': user.id, 'status': 'Pending'},
-          'sort': {'createdAt': -1},
-          'limit': 20,
-        }),
-        // 2. Tasks assigned to this user that are due or active
-        _api.readModel('tasks', query: {
-          'filter': {'assignedTo': user.id, 'status': 'In Progress'},
-          'sort': {'dueDate': 1},
-          'limit': 10,
-        }),
-        // 3. Tickets assigned to user that are open or in-progress
-        _api.readModel('tickets', query: {
-          'filter': {
-            'assignedTo': user.id,
-            'status': {'\$nin': ['Resolved', 'Closed']},
+        _api.readModel(
+          'leaves',
+          query: {
+            'filter': {'managerId': user.id, 'status': 'Pending'},
+            'sort': {'createdAt': -1},
+            'limit': 20,
           },
-          'sort': {'priority': -1},
-          'limit': 10,
-        }),
+        ),
+        // 2. Tasks assigned to this user that are due or active
+        _api.readModel(
+          'tasks',
+          query: {
+            'filter': {'assignedTo': user.id, 'status': 'In Progress'},
+            'sort': {'dueDate': 1},
+            'limit': 10,
+          },
+        ),
+        // 3. Tickets assigned to user that are open or in-progress
+        _api.readModel(
+          'tickets',
+          query: {
+            'filter': {
+              'assignedTo': user.id,
+              'status': {
+                '\$nin': ['Resolved', 'Closed'],
+              },
+            },
+            'sort': {'priority': -1},
+            'limit': 10,
+          },
+        ),
       ]);
 
       final List<Map<String, dynamic>> combined = [];
@@ -75,7 +86,8 @@ class _InboxTabState extends State<InboxTab> {
             '_id': l['_id'],
             'type': 'Pending Approvals',
             'title': 'Leave: ${l['employeeName'] ?? 'Employee'}',
-            'subtitle': '${l['leaveType'] ?? 'Leave'} · ${_formatDateRange(l['startDate'], l['endDate'])}',
+            'subtitle':
+                '${l['leaveType'] ?? 'Leave'} · ${_formatDateRange(l['startDate'], l['endDate'])}',
             'time': _relativeTime(l['createdAt']),
             'icon': Icons.pending_actions_rounded,
             'color': const Color(0xFFD97706),
@@ -107,15 +119,21 @@ class _InboxTabState extends State<InboxTab> {
       if (results[2].statusCode == 200 && results[2].data != null) {
         final List tickets = results[2].data['data'] ?? [];
         for (final t in tickets) {
-          final isUrgent = t['priority'] == 'Critical' || t['priority'] == 'High';
+          final isUrgent =
+              t['priority'] == 'Critical' || t['priority'] == 'High';
           combined.add({
             '_id': t['_id'],
             'type': 'Tickets',
             'title': '${t['ticketId'] ?? 'Ticket'}: ${t['title'] ?? ''}',
-            'subtitle': '${t['priority'] ?? 'Normal'} Priority · ${t['status'] ?? 'Open'}',
+            'subtitle':
+                '${t['priority'] ?? 'Normal'} Priority · ${t['status'] ?? 'Open'}',
             'time': _relativeTime(t['createdAt']),
-            'icon': isUrgent ? Icons.priority_high_rounded : Icons.confirmation_number_outlined,
-            'color': isUrgent ? const Color(0xFFE11D48) : const Color(0xFF0D9488),
+            'icon': isUrgent
+                ? Icons.priority_high_rounded
+                : Icons.confirmation_number_outlined,
+            'color': isUrgent
+                ? const Color(0xFFE11D48)
+                : const Color(0xFF0D9488),
             'actionType': 'navigate',
             'page': NavPage.tickets,
           });
@@ -139,11 +157,17 @@ class _InboxTabState extends State<InboxTab> {
     try {
       final payload = {
         'status': status,
-        if (status == 'Approved') 'approvedAt': DateTime.now().toIso8601String(),
-        if (status == 'Rejected') 'rejectedAt': DateTime.now().toIso8601String(),
+        if (status == 'Approved')
+          'approvedAt': DateTime.now().toIso8601String(),
+        if (status == 'Rejected')
+          'rejectedAt': DateTime.now().toIso8601String(),
       };
 
-      final res = await _api.updateModel(item['model']?.toString() ?? 'leaves', id, payload);
+      final res = await _api.updateModel(
+        item['model']?.toString() ?? 'leaves',
+        id,
+        payload,
+      );
       if (res.statusCode == 200) {
         setState(() => _inboxItems.removeWhere((i) => i['_id'] == id));
         if (mounted) {
@@ -165,9 +189,9 @@ class _InboxTabState extends State<InboxTab> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _actionBusy.remove(id));
@@ -202,8 +226,21 @@ class _InboxTabState extends State<InboxTab> {
   }
 
   String _monthName(int m) {
-    const months = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      '',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return months[m];
   }
 
@@ -238,19 +275,22 @@ class _InboxTabState extends State<InboxTab> {
                     child: ChoiceChip(
                       label: Text(_filters[idx]),
                       selected: isSelected,
-                      onSelected: (_) => setState(() => _selectedFilterIndex = idx),
+                      onSelected: (_) =>
+                          setState(() => _selectedFilterIndex = idx),
                       selectedColor: AppColors.brandSolid,
-                      backgroundColor:
-                          isDark ? AppColors.darkSurface0 : Colors.white,
+                      backgroundColor: isDark
+                          ? AppColors.darkSurface0
+                          : Colors.white,
                       labelStyle: TextStyle(
                         fontSize: 13,
-                        fontWeight:
-                            isSelected ? FontWeight.w600 : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
                         color: isSelected
                             ? Colors.white
                             : (isDark
-                                ? AppColors.darkInkSubtle
-                                : AppColors.inkMuted),
+                                  ? AppColors.darkInkSubtle
+                                  : AppColors.inkMuted),
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20.0),
@@ -258,8 +298,8 @@ class _InboxTabState extends State<InboxTab> {
                           color: isSelected
                               ? Colors.transparent
                               : (isDark
-                                  ? AppColors.darkBorder
-                                  : const Color(0xFFCBD5E1)),
+                                    ? AppColors.darkBorder
+                                    : const Color(0xFFCBD5E1)),
                         ),
                       ),
                     ),
@@ -294,10 +334,13 @@ class _InboxTabState extends State<InboxTab> {
                   padding: const EdgeInsets.symmetric(vertical: 48),
                   child: Column(
                     children: [
-                      Icon(Icons.inbox_rounded,
-                          size: 48,
-                          color:
-                              isDark ? AppColors.darkInkSubtle : AppColors.inkSubtle),
+                      Icon(
+                        Icons.inbox_rounded,
+                        size: 48,
+                        color: isDark
+                            ? AppColors.darkInkSubtle
+                            : AppColors.inkSubtle,
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         'All clear — no pending actions.',
@@ -331,7 +374,8 @@ class _InboxTabState extends State<InboxTab> {
                         nav.navigateTo(NavPage.tasks);
                       } else if (type.contains('ticket')) {
                         nav.navigateTo(NavPage.tickets);
-                      } else if (type.contains('attendance') || type.contains('leave')) {
+                      } else if (type.contains('attendance') ||
+                          type.contains('leave')) {
                         nav.navigateTo(NavPage.attendance);
                       } else if (type.contains('feed')) {
                         nav.navigateTo(NavPage.feeds);
@@ -351,151 +395,178 @@ class _InboxTabState extends State<InboxTab> {
                         ),
                       ),
                       child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: (item['color'] as Color)
-                                    .withValues(alpha: 0.14),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                item['icon'] as IconData,
-                                color: item['color'] as Color,
-                                size: 18,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                item['type'] as String,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: item['color'] as Color,
-                                ),
-                              ),
-                            ),
-                            if ((item['time'] as String).isNotEmpty)
-                              Text(
-                                item['time'] as String,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: isDark
-                                      ? AppColors.darkInkSubtle
-                                      : AppColors.inkTertiary,
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          item['title'] as String,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          item['subtitle'] as String,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDark
-                                ? AppColors.darkInkSubtle
-                                : AppColors.inkSubtle,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-
-                        // Express Approval Buttons — post to backend
-                        if (isApproval)
-                          isBusy
-                              ? const Center(
-                                  child: Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 8),
-                                    child: CircularProgressIndicator(strokeWidth: 2),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: (item['color'] as Color).withValues(
+                                    alpha: 0.14,
                                   ),
-                                )
-                              : Row(
-                                  children: [
-                                    Expanded(
-                                      child: OutlinedButton.icon(
-                                        onPressed: () =>
-                                            _handleApproval(item, 'Rejected'),
-                                        icon: const Icon(Icons.close_rounded,
-                                            size: 16,
-                                            color: AppColors.error),
-                                        label: const Text('Reject',
-                                            style: TextStyle(
-                                                color: AppColors.error,
-                                                fontSize: 13)),
-                                        style: OutlinedButton.styleFrom(
-                                          side: const BorderSide(
-                                              color: AppColors.error),
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 8),
-                                          shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(8)),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: ElevatedButton.icon(
-                                        onPressed: () =>
-                                            _handleApproval(item, 'Approved'),
-                                        icon: const Icon(Icons.check_rounded,
-                                            size: 16,
-                                            color: Colors.white),
-                                        label: const Text('Approve',
-                                            style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 13)),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor:
-                                              const Color(0xFF059669),
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 8),
-                                          shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(8)),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                )
-                        else
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton.icon(
-                              onPressed: () {
-                                if (item['page'] != null) {
-                                  nav.navigateTo(item['page'] as NavPage);
-                                }
-                              },
-                              icon: const Text('View',
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  item['icon'] as IconData,
+                                  color: item['color'] as Color,
+                                  size: 18,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  item['type'] as String,
                                   style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600)),
-                              label: const Icon(Icons.arrow_forward_rounded,
-                                  size: 16),
-                              style: TextButton.styleFrom(
-                                  foregroundColor: AppColors.brandSolid),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: item['color'] as Color,
+                                  ),
+                                ),
+                              ),
+                              if ((item['time'] as String).isNotEmpty)
+                                Text(
+                                  item['time'] as String,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: isDark
+                                        ? AppColors.darkInkSubtle
+                                        : AppColors.inkTertiary,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            item['title'] as String,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                           ),
-                      ],
+                          const SizedBox(height: 4),
+                          Text(
+                            item['subtitle'] as String,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: isDark
+                                  ? AppColors.darkInkSubtle
+                                  : AppColors.inkSubtle,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+
+                          // Express Approval Buttons — post to backend
+                          if (isApproval)
+                            isBusy
+                                ? const Center(
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 8,
+                                      ),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                  )
+                                : Row(
+                                    children: [
+                                      Expanded(
+                                        child: OutlinedButton.icon(
+                                          onPressed: () =>
+                                              _handleApproval(item, 'Rejected'),
+                                          icon: const Icon(
+                                            Icons.close_rounded,
+                                            size: 16,
+                                            color: AppColors.error,
+                                          ),
+                                          label: const Text(
+                                            'Reject',
+                                            style: TextStyle(
+                                              color: AppColors.error,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                          style: OutlinedButton.styleFrom(
+                                            side: const BorderSide(
+                                              color: AppColors.error,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 8,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: ElevatedButton.icon(
+                                          onPressed: () =>
+                                              _handleApproval(item, 'Approved'),
+                                          icon: const Icon(
+                                            Icons.check_rounded,
+                                            size: 16,
+                                            color: Colors.white,
+                                          ),
+                                          label: const Text(
+                                            'Approve',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: const Color(
+                                              0xFF059669,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 8,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                          else
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton.icon(
+                                onPressed: () {
+                                  if (item['page'] != null) {
+                                    nav.navigateTo(item['page'] as NavPage);
+                                  }
+                                },
+                                icon: const Text(
+                                  'View',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                label: const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 16,
+                                ),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.brandSolid,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
               ),
           ],
         ),

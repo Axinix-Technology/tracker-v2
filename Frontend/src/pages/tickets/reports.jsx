@@ -27,6 +27,7 @@ const COLOR_TOKENS = {
 
 const PALETTE = [
   'var(--module-ticket)',
+
   'var(--brand-teal)',
   'var(--tracker-success)',
   'var(--tracker-warning)',
@@ -131,7 +132,7 @@ const TicketReports = () => {
         ...reportConfig,
         dateRange: {
           ...dateRange,
-          dateField: 'createdAt'
+          dateField: 'created_at'
         }
       });
       const raw = response.data;
@@ -153,12 +154,12 @@ const TicketReports = () => {
 
   const getReportConfig = (type) => {
     const configs = {
-      status: { type: 'summary', groupBy: 'status' },
+      status: { type: 'summary', groupBy: 'ticket_status' },
       priority: { type: 'summary', groupBy: 'priority' },
-      type: { type: 'summary', groupBy: 'type' },
-      assignee: { type: 'summary', groupBy: 'assignedTo', populate: ['assignedTo'] },
+      type: { type: 'summary', groupBy: 'project_type' },
+      assignee: { type: 'summary', groupBy: 'assignee', populate: ['assignee'] },
       product: { type: 'summary', groupBy: 'product' },
-      monthly: { type: 'summary', groupBy: 'createdAt', dateGrouping: 'month' }
+      monthly: { type: 'summary', groupBy: 'created_at', dateGrouping: 'month' }
     };
     return configs[type] || configs.status;
   };

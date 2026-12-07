@@ -172,12 +172,16 @@ const SlaAlertModal = ({ alert, onClose }) => {
   useEffect(() => {
     if (!alert.employeeId) return;
     setLoading(true);
-    axiosInstance.get(`/employees/${alert.employeeId}/gantt-queue`)
+    axiosInstance.post("/populate/read/employee_task_queue", {
+      filter: { employeeId: alert.employeeId },
+      limit: 1,
+    })
       .then(res => {
-        setQueueTasks(res.data?.data?.entries || []);
+        const record = res.data?.data?.[0];
+        setQueueTasks(Array.isArray(record?.queue) ? record.queue : (res.data?.data || []));
       })
       .catch(() => {
-        toast.error("Failed to load queue tasks");
+        setQueueTasks([]);
       })
       .finally(() => setLoading(false));
   }, [alert.employeeId]);

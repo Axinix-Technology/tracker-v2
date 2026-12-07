@@ -129,7 +129,34 @@ const TaskReports = () => {
         }
       });
       const raw = response.data;
-      const dataList = Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : []);
+      const rawList = Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : []);
+      // Normalize: if backend returned raw task records instead of { _id, count } summary buckets, aggregate by reportType
+      let dataList = rawList;
+      if (rawList.length > 0 && rawList[0]?.count === undefined) {
+        const counts = new Map();
+        for (const doc of rawList) {
+          let label = "Unassigned";
+          if (reportType === "status" || reportType === "completion") {
+            label = doc.status || "Unassigned";
+          } else if (reportType === "priority") {
+            label = doc.priority || doc.priorityLevel || "Unassigned";
+          } else if (reportType === "client") {
+            label = doc.clientId?.name || doc.client?.name || "Unassigned";
+          } else if (reportType === "taskType") {
+            label = doc.taskTypeId?.name || "Unassigned";
+          } else if (reportType === "projectType") {
+            label = doc.projectTypeId?.name || "Unassigned";
+          } else if (reportType === "assignee") {
+            const first = Array.isArray(doc.assignedTo) ? doc.assignedTo[0] : doc.assignedTo;
+            label = first?.name || [first?.first_name || first?.basicInfo?.firstName, first?.last_name || first?.basicInfo?.lastName].filter(Boolean).join(" ") || "Unassigned";
+          } else if (reportType === "monthly") {
+            const dt = doc.createdAt || doc.created_at;
+            label = dt ? new Date(dt).toLocaleString("en-US", { month: "short", year: "numeric" }) : "Unknown";
+          }
+          counts.set(label, (counts.get(label) || 0) + 1);
+        }
+        dataList = Array.from(counts.entries()).map(([name, count]) => ({ _id: name, name, count }));
+      }
       setReportData(dataList);
       setLastUpdated(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
     } catch (error) {
@@ -327,9 +354,9 @@ const TaskReports = () => {
         </div>
       </div>
 
-      {/* ── Filter & Controls Card ── */}
-      <div className="tracker-card-plain p-4 space-y-3">
-        <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-hairline-soft">
+      {/* ── Filter & Controls Strip (Unified Canvas) ── */}
+      <div className="pb-4 border-b border-hairline space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <SlidersHorizontal size={15} className="text-[var(--module-project)]" />
             <span className="text-[13px] font-bold text-ink">Report Configuration</span>
@@ -485,44 +512,17 @@ const TaskReports = () => {
         </div>
       )}
 
-      {/* ── Report Data Table ── */}
-      <div className="tracker-card-plain overflow-hidden flex-1">
-        <div className="p-4 border-b border-hairline flex items-center justify-between flex-wrap gap-2 bg-surface-1/40">
-          <div className="flex items-center gap-2">
-            <FileSpreadsheet size={16} className="text-[var(--module-project)]" />
-            <h2 className="text-[15px] font-semibold text-ink">
-              Detailed Data Table — {activeOption.label}
-            </h2>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--module-project-light)] text-[var(--module-project)]">
-              {displayReportData.length} rows
-            </span>
-          </div>
-
-          {/* Search Table Rows */}
-          <div className="relative w-[220px]">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-subtle pointer-events-none" />
-            <input
-              value={tableSearch}
-              onChange={e => setTableSearch(e.target.value)}
-              placeholder="Search in table..."
-              className="lmx-input pl-8 pr-7 py-1 text-[12px] w-full"
-            />
-            {tableSearch && (
-              <button onClick={() => setTableSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2">
-                <X size={11} className="text-ink-subtle" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="p-2 overflow-x-auto">
-          <TableGenerator
-            data={displayReportData}
-            customRender={customRender}
-            hiddenColumns={[]}
-            enableActions={false}
-          />
-        </div>
+      {/* ── Report Data Table (Single Unified TableGenerator, no card-in-card or duplicate search) ── */}
+      <div className="flex-1 overflow-x-auto">
+        <TableGenerator
+          title={`Detailed Data Table — ${activeOption.label} (${displayReportData.length})`}
+          data={displayReportData}
+          customColumns={["name", "count"]}
+          customRender={customRender}
+          hiddenColumns={["_id"]}
+          hideExport
+          enableActions={false}
+        />
       </div>
 
     </div>

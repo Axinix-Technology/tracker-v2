@@ -33,8 +33,28 @@ const isDateString = (value) => {
   return !isNaN(new Date(value).getTime()) && value.includes('T');
 };
 
-const formatColumnName = (key) =>
-  key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
+const COLUMN_LABEL_OVERRIDES = {
+  projectTypeId: "Product",
+  clientId: "Client",
+  taskTypeId: "Task Type",
+  priorityLevel: "Priority",
+  assignedTo: "Assignee",
+  createdBy: "Created By",
+  isActive: "Status",
+  dueDate: "Due Date",
+  createdAt: "Created",
+};
+
+const formatColumnName = (key) => {
+  if (COLUMN_LABEL_OVERRIDES[key]) return COLUMN_LABEL_OVERRIDES[key];
+  return key
+    .replace(/Id$/, "")
+    .replace(/_/g, " ")
+    .replace(/([A-Z])/g, " $1")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^./, (c) => c.toUpperCase());
+};
 
 const normalizeData = (data) => {
   if (Array.isArray(data)) return data;
@@ -210,6 +230,8 @@ const TableGenerator = ({
   onDelete,
   onRowClick,
   customExport = {},
+  hideSearch = false,
+  hideExport = false,
   maxHeight = "calc(100vh - 220px)",
   className = "",
 }) => {
@@ -311,14 +333,16 @@ const TableGenerator = ({
           </button>
 
           {/* Export Excel */}
-          <button
-            onClick={() => exportToExcel(visibleDataCols, sortedData, title, customExport)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-tracker-md border border-hairline bg-surface text-[12px] font-semibold text-ink-muted hover:bg-[var(--tracker-success-light)] hover:text-[var(--tracker-success)] hover:border-[var(--tracker-success)] transition-colors cursor-pointer"
-            title="Export to Excel"
-          >
-            <FileSpreadsheet size={13} />
-            <span>Excel</span>
-          </button>
+          {!hideExport && (
+            <button
+              onClick={() => exportToExcel(visibleDataCols, sortedData, title, customExport)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-tracker-md border border-hairline bg-surface text-[12px] font-semibold text-ink-muted hover:bg-[var(--tracker-success-light)] hover:text-[var(--tracker-success)] hover:border-[var(--tracker-success)] transition-colors cursor-pointer"
+              title="Export to Excel"
+            >
+              <FileSpreadsheet size={13} />
+              <span>Excel</span>
+            </button>
+          )}
 
           {/* Column Visibility */}
           <ColumnVisibilityDropdown
@@ -331,12 +355,14 @@ const TableGenerator = ({
           />
 
           {/* Search */}
-          <SearchBar
-            data={tableData}
-            searchFields={visibleDataCols}
-            placeholder="Search records..."
-            onFilter={(d, term = "") => { setFilteredData(d); setActiveSearch(term); setCurrentPage(1); }}
-          />
+          {!hideSearch && (
+            <SearchBar
+              data={tableData}
+              searchFields={visibleDataCols}
+              placeholder="Search records..."
+              onFilter={(d, term = "") => { setFilteredData(d); setActiveSearch(term); setCurrentPage(1); }}
+            />
+          )}
         </div>
       </div>
 
@@ -411,6 +437,16 @@ const TableGenerator = ({
                           customRender[col](row)
                         ) : isDateString(row[col]) ? (
                           <span className="text-ink-muted text-[11px]">{formatIndianDate(row[col])}</span>
+                        ) : typeof row[col] === "boolean" ? (
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                              row[col]
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                : "bg-surface-2 text-ink-muted"
+                            }`}
+                          >
+                            {col === "isActive" ? (row[col] ? "Active" : "Inactive") : (row[col] ? "Yes" : "No")}
+                          </span>
                         ) : (
                           <span className="text-ink">
                             {typeof row[col] === "object" && row[col] !== null

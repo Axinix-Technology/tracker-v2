@@ -278,6 +278,7 @@ class TaskService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        context.metadata["prev_task_status"] = instance.status
         if not data.get("title") and data.get("name"):
             data["title"] = data.pop("name")
         if "priority" in data and "priorityLevel" not in data:
@@ -390,9 +391,38 @@ class TaskService(BaseService):
                         path=f"/tasks/{instance.id}"
                     )
                 # Sync linked ticket status if applicable
-                if instance.linkedTicketId:
-                    from tickets.models import Ticket
-                    Ticket.objects.filter(id=instance.linkedTicketId_id).update(ticket_status="In Progress")
+                if instance.linkedTicketId and not getattr(instance, "_skip_linked_sync", False):
+                    from tickets.models import Ticket, TicketStatusHistory, TicketActivityLog
+                    from tickets.services import TASK_TO_TICKET_STATUS
+                    ticket = Ticket.objects.filter(id=instance.linkedTicketId_id).first()
+                    if ticket:
+                        target_status = TASK_TO_TICKET_STATUS.get(instance.status, "In Progress")
+                        if instance.status in ("Backlogs", "To Do") and ticket.ticket_status == "Open":
+                            target_status = "In Progress"
+                        old_status = ticket.ticket_status
+                        update_fields = []
+                        if not ticket.linked_task_id:
+                            ticket.linked_task = instance
+                            update_fields.append("linked_task")
+                        if old_status != target_status:
+                            ticket.ticket_status = target_status
+                            update_fields.append("ticket_status")
+                        if update_fields:
+                            ticket.save(update_fields=update_fields)
+                        if old_status != target_status:
+                            TicketStatusHistory.objects.create(
+                                ticket=ticket,
+                                from_status=old_status,
+                                to_status=target_status,
+                                changed_by=getattr(context, "user", None),
+                                duration_seconds=0,
+                            )
+                            TicketActivityLog.objects.create(
+                                ticket=ticket,
+                                action="status_changed",
+                                performed_by=getattr(context, "user", None),
+                                details={"from_status": old_status, "to_status": target_status, "source": "task_created", "task_id": instance.id},
+                            )
             except Exception:
                 pass
 
@@ -402,11 +432,46 @@ class TaskService(BaseService):
     def after_update(self, context, instance):
         from notifications.models import Notification
 
+        prev_status = context.metadata.get("prev_task_status")
+        status_changed = bool(prev_status and prev_status != instance.status)
+
         def on_commit_task_update():
             try:
-                if instance.status in ["Done", "Completed", "Closed"] and instance.linkedTicketId:
-                    from tickets.models import Ticket
-                    Ticket.objects.filter(id=instance.linkedTicketId_id).update(ticket_status="Resolved", resolved_at=timezone.now())
+                if status_changed and instance.linkedTicketId and not getattr(instance, "_skip_linked_sync", False):
+                    from tickets.models import Ticket, TicketStatusHistory, TicketActivityLog
+                    from tickets.services import TASK_TO_TICKET_STATUS
+                    ticket = Ticket.objects.filter(id=instance.linkedTicketId_id).first()
+                    target_status = TASK_TO_TICKET_STATUS.get(instance.status)
+                    if ticket and target_status and ticket.ticket_status != target_status:
+                        old_status = ticket.ticket_status
+                        last_history = TicketStatusHistory.objects.filter(ticket=ticket).order_by("-id").first()
+                        elapsed_sec = 0
+                        if last_history and last_history.created_at:
+                            elapsed_sec = max(0, int((timezone.now() - last_history.created_at).total_seconds()))
+
+                        ticket.ticket_status = target_status
+                        update_fields = ["ticket_status"]
+                        if target_status in ("Resolved", "Completed") and not ticket.resolved_at:
+                            ticket.resolved_at = timezone.now()
+                            update_fields.append("resolved_at")
+                        elif target_status == "Closed" and not ticket.closed_at:
+                            ticket.closed_at = timezone.now()
+                            update_fields.append("closed_at")
+                        ticket.save(update_fields=update_fields)
+
+                        TicketStatusHistory.objects.create(
+                            ticket=ticket,
+                            from_status=old_status,
+                            to_status=target_status,
+                            changed_by=getattr(context, "user", None),
+                            duration_seconds=elapsed_sec,
+                        )
+                        TicketActivityLog.objects.create(
+                            ticket=ticket,
+                            action="status_changed",
+                            performed_by=getattr(context, "user", None),
+                            details={"from_status": old_status, "to_status": target_status, "source": "task_sync", "task_id": instance.id},
+                        )
 
                 # Notify followers (only if they can see the task)
                 followers = list(instance.followers.all())

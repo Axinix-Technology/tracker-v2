@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
 /// Monthly calendar grid widget for Attendance page.
@@ -26,7 +26,8 @@ class AttendanceCalendar extends StatelessWidget {
 
   bool _isToday(DateTime d) => _localDate(d) == _localDate(DateTime.now());
   bool _isFuture(DateTime d) => d.isAfter(DateTime.now()) && !_isToday(d);
-  bool _isWeekend(DateTime d) => d.weekday == 6 || d.weekday == 7; // Sat=6 Sun=7
+  bool _isWeekend(DateTime d) =>
+      d.weekday == 6 || d.weekday == 7; // Sat=6 Sun=7
 
   Map<String, dynamic>? _recordFor(DateTime d) {
     final key = _localDate(d);
@@ -152,7 +153,8 @@ class AttendanceCalendar extends StatelessWidget {
 
             final day = DateTime(year, month + 1, idx - startOffset + 1);
             final style = _styleFor(day);
-            final isSelected = selectedDate != null &&
+            final isSelected =
+                selectedDate != null &&
                 _localDate(day) == _localDate(selectedDate!);
 
             return GestureDetector(
@@ -163,9 +165,7 @@ class AttendanceCalendar extends StatelessWidget {
                   color: style.bg,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   border: Border.all(
-                    color: isSelected
-                        ? AppColors.brandSolid
-                        : style.border,
+                    color: isSelected ? AppColors.brandSolid : style.border,
                     width: isSelected ? 2 : 1,
                   ),
                 ),
@@ -241,7 +241,8 @@ class _Legend extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 8, height: 8,
+          width: 8,
+          height: 8,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 4),

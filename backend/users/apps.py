@@ -7,5 +7,6 @@ class UsersConfig(AppConfig):
     def ready(self):
         try:
             import users.services  # noqa: F401
+            import users.signals  # noqa: F401
         except ImportError:
             pass

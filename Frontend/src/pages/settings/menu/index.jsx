@@ -17,15 +17,14 @@ const Menu = () => {
   const fetchSidebar = async () => {
     try {
       setLoading(true);
-      const filterObj = JSON.stringify({
-        isActive: { $in: [true, false] },
-        isDeleted: { $ne: true }
+      const response = await axiosInstance.post("/populate/read/sidebars", {
+        limit: 100,
+        sort: { order: -1 },
       });
-      const response = await axiosInstance.get(`populate/read/sidebars?limit=100&sort=-order&filter=${encodeURIComponent(filterObj)}`);
       setSidebarData(
         (response.data.data || []).map((item) => ({
           ...item,
-          _id: item._id?.$oid || item._id,
+          _id: item.id ?? item._id?.$oid ?? item._id,
         }))
       );
     } catch (error) {

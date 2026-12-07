@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api.dart';
@@ -42,7 +42,7 @@ String? _lastCheckOutForRecord(Map<String, dynamic>? rec) {
 
 double _calculateActiveHours(Map<String, dynamic>? rec) {
   if (rec == null) return 0.0;
-  
+
   final punches = rec['punches'] as List?;
   if (punches != null && punches.isNotEmpty) {
     double totalMinutes = 0.0;
@@ -51,7 +51,7 @@ double _calculateActiveHours(Map<String, dynamic>? rec) {
       if (p == null) continue;
       final ci = DateTime.tryParse(p['checkIn']?.toString() ?? '');
       if (ci == null) continue;
-      
+
       DateTime co;
       if (p['checkOut'] != null) {
         co = DateTime.tryParse(p['checkOut'].toString()) ?? ci;
@@ -67,15 +67,16 @@ double _calculateActiveHours(Map<String, dynamic>? rec) {
     }
     return totalMinutes / 60.0;
   }
-  
+
   // Fallback to workHours if punches array is not populated or empty
   if (rec['workHours'] != null) {
     return (rec['workHours'] as num).toDouble();
   }
-  
+
   // Final fallback to top-level checkIn/checkOut
   if (rec['checkIn'] == null) return 0.0;
-  final checkIn = DateTime.tryParse(rec['checkIn']?.toString() ?? '') ?? DateTime.now();
+  final checkIn =
+      DateTime.tryParse(rec['checkIn']?.toString() ?? '') ?? DateTime.now();
   final checkOut = rec['checkOut'] != null
       ? DateTime.tryParse(rec['checkOut']?.toString() ?? '') ?? DateTime.now()
       : DateTime.now();
@@ -83,8 +84,18 @@ double _calculateActiveHours(Map<String, dynamic>? rec) {
 }
 
 const _monthNames = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 // ─── AttendancePage ───────────────────────────────────────────────────────────
@@ -119,15 +130,23 @@ class _AttendancePageState extends State<AttendancePage> {
     if (user == null) return;
     final today = _localDate();
     try {
-      final res = await _api.readModel('attendances', query: {
-        'filter': {
-          'date': {'\$gte': '${today}T00:00:00.000Z', '\$lte': '${today}T23:59:59.999Z'},
+      final res = await _api.readModel(
+        'attendances',
+        query: {
+          'filter': {
+            'date': {
+              '\$gte': '${today}T00:00:00.000Z',
+              '\$lte': '${today}T23:59:59.999Z',
+            },
+          },
         },
-      });
+      );
       final recs = (res.data is Map ? (res.data['data'] as List?) ?? [] : []);
       if (!mounted) return;
       setState(() {
-        _todayRec = recs.isNotEmpty ? Map<String, dynamic>.from(recs.first) : null;
+        _todayRec = recs.isNotEmpty
+            ? Map<String, dynamic>.from(recs.first)
+            : null;
       });
     } catch (_) {}
   }
@@ -137,16 +156,27 @@ class _AttendancePageState extends State<AttendancePage> {
     setState(() => _loading = true);
     try {
       final mm = _selectedDate.month.toString().padLeft(2, '0');
-      final lastDay = DateTime(_selectedDate.year, _selectedDate.month + 1, 0).day;
+      final lastDay = DateTime(
+        _selectedDate.year,
+        _selectedDate.month + 1,
+        0,
+      ).day;
       final startDate = '${_selectedDate.year}-$mm-01';
-      final endDate   = '${_selectedDate.year}-$mm-${lastDay.toString().padLeft(2, '0')}';
+      final endDate =
+          '${_selectedDate.year}-$mm-${lastDay.toString().padLeft(2, '0')}';
 
-      final res = await _api.readModel('attendances', query: {
-        'filter': {
-          'date': {'\$gte': '${startDate}T00:00:00.000Z', '\$lte': '${endDate}T23:59:59.999Z'},
+      final res = await _api.readModel(
+        'attendances',
+        query: {
+          'filter': {
+            'date': {
+              '\$gte': '${startDate}T00:00:00.000Z',
+              '\$lte': '${endDate}T23:59:59.999Z',
+            },
+          },
+          'sort': {'date': -1},
         },
-        'sort': {'date': -1},
-      });
+      );
       final recs = (res.data is Map ? (res.data['data'] as List?) ?? [] : []);
       if (!mounted) return;
       setState(() {
@@ -168,7 +198,7 @@ class _AttendancePageState extends State<AttendancePage> {
         final attId = (_todayRec!['_id'] ?? _todayRec!['id']).toString();
         await _api.updateModel('attendances', attId, {
           'punchAction': 'check_in',
-          if (loc != null) 'location': loc,
+          'location': loc,
         });
       } else {
         await _api.createModel('attendances', {
@@ -177,7 +207,7 @@ class _AttendancePageState extends State<AttendancePage> {
           'punchAction': 'check_in',
           'status': 'Present',
           'workType': 'fixed',
-          if (loc != null) 'location': loc,
+          'location': loc,
         });
       }
       await _fetchToday();
@@ -185,7 +215,10 @@ class _AttendancePageState extends State<AttendancePage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {
@@ -198,14 +231,18 @@ class _AttendancePageState extends State<AttendancePage> {
     if (_actionBusy || attId == null) return;
     setState(() => _actionBusy = true);
     try {
-      await _api.updateModel('attendances', attId.toString(),
-          {'punchAction': 'check_out'});
+      await _api.updateModel('attendances', attId.toString(), {
+        'punchAction': 'check_out',
+      });
       await _fetchToday();
       await _fetchAll();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {
@@ -233,7 +270,7 @@ class _AttendancePageState extends State<AttendancePage> {
     if (d.weekday == 6 || d.weekday == 7) {
       return const Color(0xFF9CA3AF);
     }
-    
+
     final today = DateTime.now();
     final normalizedDay = DateTime(d.year, d.month, d.day);
     final normalizedToday = DateTime(today.year, today.month, today.day);
@@ -278,11 +315,12 @@ class _AttendancePageState extends State<AttendancePage> {
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
 
-    final checkedIn  = _todayRec?['checkIn'] != null;
+    final checkedIn = _todayRec?['checkIn'] != null;
     final checkedOut = _todayRec?['checkOut'] != null;
 
     final punches = _todayRec?['punches'] as List?;
-    final isCurrentlyCheckedIn = checkedIn &&
+    final isCurrentlyCheckedIn =
+        checkedIn &&
         (punches != null && punches.isNotEmpty
             ? punches.last['checkOut'] == null
             : checkedOut == false);
@@ -318,14 +356,18 @@ class _AttendancePageState extends State<AttendancePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-
-
             // 2. Punch Card
             _buildPunchCard(context, isCurrentlyCheckedIn, isDark, user),
             const SizedBox(height: AppSpacing.lg),
 
             // 3. Mini Stats Grid
-            _buildStatsGrid(presentCount, lateCount, leaveCount, pendingCount, isDark),
+            _buildStatsGrid(
+              presentCount,
+              lateCount,
+              leaveCount,
+              pendingCount,
+              isDark,
+            ),
             const SizedBox(height: AppSpacing.xl),
 
             // 4. Week Day Navigator Calendar
@@ -350,8 +392,6 @@ class _AttendancePageState extends State<AttendancePage> {
     );
   }
 
-
-
   // --- Punch Card Replica ---
   Widget _buildPunchCard(
     BuildContext context,
@@ -362,11 +402,15 @@ class _AttendancePageState extends State<AttendancePage> {
     final activeMinutes = _activeHours();
     final checkInTimeStr = _fmt12(_todayRec?['checkIn']);
     final checkOutTimeStr = _fmt12(_lastCheckOutForRecord(_todayRec));
-    
+
     final statusText = isCurrentlyCheckedIn ? 'Checked in' : 'Checked out';
-    final statusBg = isCurrentlyCheckedIn ? const Color(0xFFD1FAE5) : const Color(0xFFFEE2E2);
-    final statusTextColor = isCurrentlyCheckedIn ? const Color(0xFF065F46) : const Color(0xFFB91C1C);
-    
+    final statusBg = isCurrentlyCheckedIn
+        ? const Color(0xFFD1FAE5)
+        : const Color(0xFFFEE2E2);
+    final statusTextColor = isCurrentlyCheckedIn
+        ? const Color(0xFF065F46)
+        : const Color(0xFFB91C1C);
+
     String lastPunchTimeStr = '--:--';
     final punches = _todayRec?['punches'] as List?;
     if (punches != null && punches.isNotEmpty) {
@@ -403,7 +447,10 @@ class _AttendancePageState extends State<AttendancePage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: statusBg,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -443,8 +490,12 @@ class _AttendancePageState extends State<AttendancePage> {
                       child: CircularProgressIndicator(
                         value: (activeMinutes / 9.0).clamp(0.0, 1.0),
                         strokeWidth: 7,
-                        backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF3B82F6)),
+                        backgroundColor: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFF1F5F9),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          Color(0xFF3B82F6),
+                        ),
                       ),
                     ),
                     Column(
@@ -452,13 +503,18 @@ class _AttendancePageState extends State<AttendancePage> {
                       children: [
                         Text(
                           _fmtHoursMins(activeMinutes),
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         Text(
                           'of 9h',
                           style: TextStyle(
                             fontSize: 9,
-                            color: isDark ? AppColors.darkInkMuted : AppColors.inkMuted,
+                            color: isDark
+                                ? AppColors.darkInkMuted
+                                : AppColors.inkMuted,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -477,37 +533,48 @@ class _AttendancePageState extends State<AttendancePage> {
                       'Check in',
                       style: TextStyle(
                         fontSize: 11,
-                        color: isDark ? AppColors.darkInkMuted : AppColors.inkMuted,
+                        color: isDark
+                            ? AppColors.darkInkMuted
+                            : AppColors.inkMuted,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       checkInTimeStr,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                    
+
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 8.0),
                       child: Divider(height: 1, thickness: 0.5),
                     ),
-                    
+
                     Text(
                       'Last check out',
                       style: TextStyle(
                         fontSize: 11,
-                        color: isDark ? AppColors.darkInkMuted : AppColors.inkMuted,
+                        color: isDark
+                            ? AppColors.darkInkMuted
+                            : AppColors.inkMuted,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       checkOutTimeStr,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ],
                 ),
               ),
+            ],
           ),
           const SizedBox(height: AppSpacing.lg),
 
@@ -516,20 +583,27 @@ class _AttendancePageState extends State<AttendancePage> {
               final auth = context.watch<AuthProvider>();
               final canPunchIn = auth.can('create', 'attendances');
               final canPunchOut = auth.can('update', 'attendances');
-              final canPerformAction = isCurrentlyCheckedIn ? canPunchOut : canPunchIn;
+              final canPerformAction = isCurrentlyCheckedIn
+                  ? canPunchOut
+                  : canPunchIn;
 
               return GestureDetector(
                 onTap: (_actionBusy || !canPerformAction)
                     ? null
                     : (isCurrentlyCheckedIn
-                        ? _handleCheckOut
-                        : () => _handleCheckIn(user?.id ?? '', user?.name ?? '')),
+                          ? _handleCheckOut
+                          : () => _handleCheckIn(
+                              user?.id ?? '',
+                              user?.name ?? '',
+                            )),
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   decoration: BoxDecoration(
                     color: !canPerformAction
-                        ? (isDark ? AppColors.darkSurface1 : const Color(0xFFE2E8F0))
+                        ? (isDark
+                              ? AppColors.darkSurface1
+                              : const Color(0xFFE2E8F0))
                         : const Color(0xFF0F172A),
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                   ),
@@ -542,22 +616,34 @@ class _AttendancePageState extends State<AttendancePage> {
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Colors.white,
+                            ),
                           ),
                         )
                       else ...[
                         Icon(
-                          isCurrentlyCheckedIn ? Icons.logout_rounded : Icons.login_rounded,
-                          color: !canPerformAction ? AppColors.inkMuted : Colors.white,
+                          isCurrentlyCheckedIn
+                              ? Icons.logout_rounded
+                              : Icons.login_rounded,
+                          color: !canPerformAction
+                              ? AppColors.inkMuted
+                              : Colors.white,
                           size: 18,
                         ),
                         const SizedBox(width: 8),
                         Text(
                           !canPerformAction
-                              ? (isCurrentlyCheckedIn ? 'Check out (Managed by Admin)' : 'Check in (Managed by Admin)')
-                              : (isCurrentlyCheckedIn ? 'Check out' : 'Check in'),
+                              ? (isCurrentlyCheckedIn
+                                    ? 'Check out (Managed by Admin)'
+                                    : 'Check in (Managed by Admin)')
+                              : (isCurrentlyCheckedIn
+                                    ? 'Check out'
+                                    : 'Check in'),
                           style: TextStyle(
-                            color: !canPerformAction ? AppColors.inkMuted : Colors.white,
+                            color: !canPerformAction
+                                ? AppColors.inkMuted
+                                : Colors.white,
                             fontWeight: FontWeight.w700,
                             fontSize: 15,
                           ),
@@ -575,7 +661,13 @@ class _AttendancePageState extends State<AttendancePage> {
   }
 
   // --- Mini Stats Grid Replica ---
-  Widget _buildStatsGrid(int present, int late, int leave, int pending, bool isDark) {
+  Widget _buildStatsGrid(
+    int present,
+    int late,
+    int leave,
+    int pending,
+    bool isDark,
+  ) {
     final cardBg = isDark ? AppColors.darkSurface0 : Colors.white;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.border;
 
@@ -661,10 +753,7 @@ class _AttendancePageState extends State<AttendancePage> {
         children: [
           Container(
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: iconBg,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
             child: Icon(icon, color: iconColor, size: 18),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -675,7 +764,11 @@ class _AttendancePageState extends State<AttendancePage> {
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(fontSize: 12, color: AppColors.inkSubtle, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.inkSubtle,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -725,7 +818,15 @@ class _AttendancePageState extends State<AttendancePage> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: weekDays.map((d) {
             final isSelected = _localDate(d) == _localDate(_selectedDate);
-            final dayName = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d.weekday - 1];
+            final dayName = [
+              'Mon',
+              'Tue',
+              'Wed',
+              'Thu',
+              'Fri',
+              'Sat',
+              'Sun',
+            ][d.weekday - 1];
             final dotColor = _dotColorFor(d);
 
             return Expanded(
@@ -740,7 +841,9 @@ class _AttendancePageState extends State<AttendancePage> {
                       dayName,
                       style: TextStyle(
                         fontSize: 12,
-                        color: isDark ? AppColors.darkInkSubtle : AppColors.inkSubtle,
+                        color: isDark
+                            ? AppColors.darkInkSubtle
+                            : AppColors.inkSubtle,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -791,17 +894,29 @@ class _AttendancePageState extends State<AttendancePage> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _buildLegendItem(color: const Color(0xFF10B981), label: 'Present'),
+              _buildLegendItem(
+                color: const Color(0xFF10B981),
+                label: 'Present',
+              ),
               const SizedBox(width: 10),
-              _buildLegendItem(color: const Color(0xFF3B82F6), label: 'Check-out'),
+              _buildLegendItem(
+                color: const Color(0xFF3B82F6),
+                label: 'Check-out',
+              ),
               const SizedBox(width: 10),
               _buildLegendItem(color: const Color(0xFFF59E0B), label: 'Late'),
               const SizedBox(width: 10),
               _buildLegendItem(color: const Color(0xFFEF4444), label: 'Leave'),
               const SizedBox(width: 10),
-              _buildLegendItem(color: const Color(0xFF8B5CF6), label: 'Pending'),
+              _buildLegendItem(
+                color: const Color(0xFF8B5CF6),
+                label: 'Pending',
+              ),
               const SizedBox(width: 10),
-              _buildLegendItem(color: const Color(0xFF9CA3AF), label: 'Holiday'),
+              _buildLegendItem(
+                color: const Color(0xFF9CA3AF),
+                label: 'Holiday',
+              ),
             ],
           ),
         ),
@@ -820,7 +935,11 @@ class _AttendancePageState extends State<AttendancePage> {
         const SizedBox(width: 4),
         Text(
           label,
-          style: const TextStyle(fontSize: 10, color: AppColors.inkSubtle, fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            fontSize: 10,
+            color: AppColors.inkSubtle,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );
@@ -836,7 +955,7 @@ class _AttendancePageState extends State<AttendancePage> {
     for (int i = 1; i <= 15; i++) {
       final d = now.subtract(Duration(days: i));
       final dateStr = _localDate(d);
-      
+
       Map<String, dynamic>? match;
       for (final r in _records) {
         if ((r['date'] ?? '').toString().startsWith(dateStr)) {
@@ -844,11 +963,8 @@ class _AttendancePageState extends State<AttendancePage> {
           break;
         }
       }
-      
-      pastDays.add({
-        'date': d,
-        'record': match,
-      });
+
+      pastDays.add({'date': d, 'record': match});
     }
 
     return Column(
@@ -859,20 +975,30 @@ class _AttendancePageState extends State<AttendancePage> {
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: AppSpacing.md),
-        
+
         ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: pastDays.length,
-          separatorBuilder: (context, _) => const SizedBox(height: AppSpacing.md),
+          separatorBuilder: (context, _) =>
+              const SizedBox(height: AppSpacing.md),
           itemBuilder: (context, idx) {
             final item = pastDays[idx];
             final DateTime date = item['date'] as DateTime;
-            final Map<String, dynamic>? rec = item['record'] as Map<String, dynamic>?;
-            
+            final Map<String, dynamic>? rec =
+                item['record'] as Map<String, dynamic>?;
+
             final dayNumStr = date.day.toString().padLeft(2, '0');
-            final dayNameStr = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][date.weekday - 1];
-            
+            final dayNameStr = [
+              'Mon',
+              'Tue',
+              'Wed',
+              'Thu',
+              'Fri',
+              'Sat',
+              'Sun',
+            ][date.weekday - 1];
+
             String mainText = '';
             String subText = '';
             String chipText = 'Absent';
@@ -885,12 +1011,12 @@ class _AttendancePageState extends State<AttendancePage> {
               final status = (rec['status'] ?? '').toString().toLowerCase();
               final ciStr = _fmt12(rec['checkIn']);
               final coStr = _fmt12(_lastCheckOutForRecord(rec));
-              
+
               if (rec['checkIn'] != null) {
                 mainText = '$ciStr - $coStr';
                 final hours = _calculateActiveHours(rec);
                 subText = _fmtHoursWorked(hours);
-                
+
                 if (status.contains('late')) {
                   chipText = 'Late entry';
                   chipBg = const Color(0xFFFEF3C7);
@@ -988,7 +1114,10 @@ class _AttendancePageState extends State<AttendancePage> {
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: chipBg,
                       borderRadius: BorderRadius.circular(AppRadius.pill),

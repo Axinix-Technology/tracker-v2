@@ -8,6 +8,36 @@ import {
   clearCachedSidebar,
 } from "../utils/navigationCache";
 
+const CONTEXT_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes local cache TTL
+
+const getLocalContextCacheKey = (u) => {
+  const uid = u?.id ?? u?._id ?? "anon";
+  const tenant = localStorage.getItem("x-tenant-slug") || u?.tenantSlug || "default";
+  return `auth_ctx_cache:${uid}:${tenant}`;
+};
+
+const readLocalContextCache = (u) => {
+  try {
+    const raw = localStorage.getItem(getLocalContextCacheKey(u));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.ctx || !parsed?.cachedAt) return null;
+    if (Date.now() - parsed.cachedAt > CONTEXT_CACHE_TTL_MS) return null;
+    return parsed.ctx;
+  } catch (_) {
+    return null;
+  }
+};
+
+const writeLocalContextCache = (u, ctx) => {
+  try {
+    localStorage.setItem(
+      getLocalContextCacheKey(u),
+      JSON.stringify({ ctx, cachedAt: Date.now(), version: ctx?._v ?? 0 })
+    );
+  } catch (_) {}
+};
+
 /** Parses a raw context response object into the shape used by provider state */
 const parseContext = (ctx) => {
   if (!ctx) return null;
@@ -116,6 +146,7 @@ export const PermissionProvider = ({ children }) => {
       if (parsed) {
         versionRef.current = ctx._v || 0;
         setState(parsed);
+        writeLocalContextCache(ctx.user || user, ctx);
         try {
           sessionStorage.setItem("cached_user_context", JSON.stringify(ctx));
           setCachedSidebar(getNavCacheScope(ctx.user || user), parsed.navigation || []);
@@ -142,6 +173,9 @@ export const PermissionProvider = ({ children }) => {
       // User logged out — clear everything
       try {
         sessionStorage.removeItem("cached_user_context");
+        Object.keys(localStorage)
+          .filter((k) => k.startsWith("auth_ctx_cache:"))
+          .forEach((k) => localStorage.removeItem(k));
         clearCachedSidebar();
       } catch (_) {}
       setState({
@@ -172,8 +206,18 @@ export const PermissionProvider = ({ children }) => {
       return;
     }
 
-    // Normal path: splash was already shown in a previous session visit.
-    // Fetch context directly (no splash seed available).
+    // Normal path: check local TTL cache first to avoid unnecessary /auth/me/context calls
+    const freshLocalCtx = readLocalContextCache(user);
+    if (freshLocalCtx) {
+      const parsed = parseContext(freshLocalCtx);
+      if (parsed) {
+        versionRef.current = freshLocalCtx._v ?? 0;
+        setState(parsed);
+        return;
+      }
+    }
+
+    // Cache missing or TTL expired: fetch from backend
     fetchContext();
   }, [user, fetchContext]);
 
@@ -186,6 +230,7 @@ export const PermissionProvider = ({ children }) => {
     if (parsed) {
       versionRef.current = seededContext._v ?? 0;
       setState(parsed);
+      writeLocalContextCache(seededContext.user || user, seededContext);
     }
     // Consume the seed so it doesn't persist across manual refreshes
     setSeededContext(null);

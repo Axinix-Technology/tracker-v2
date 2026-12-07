@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
@@ -70,13 +70,13 @@ class _DashboardPageState extends State<DashboardPage> {
         'page': NavPage.home,
         'icon': Icons.home_outlined,
         'activeIcon': Icons.home_rounded,
-        'label': 'Home'
+        'label': 'Home',
       },
       {
         'page': NavPage.work,
         'icon': Icons.work_outline_rounded,
         'activeIcon': Icons.work_rounded,
-        'label': 'Work'
+        'label': 'Work',
       },
     ];
 
@@ -85,7 +85,7 @@ class _DashboardPageState extends State<DashboardPage> {
         'page': NavPage.crm,
         'icon': Icons.handshake_outlined,
         'activeIcon': Icons.handshake_rounded,
-        'label': 'CRM'
+        'label': 'CRM',
       });
     }
 
@@ -93,17 +93,19 @@ class _DashboardPageState extends State<DashboardPage> {
       'page': NavPage.inbox,
       'icon': Icons.inbox_outlined,
       'activeIcon': Icons.inbox_rounded,
-      'label': 'Inbox'
+      'label': 'Inbox',
     });
 
     barItems.add({
       'page': NavPage.profile,
       'icon': Icons.person_outline_rounded,
       'activeIcon': Icons.person_rounded,
-      'label': 'Profile'
+      'label': 'Profile',
     });
 
-    final activeIndex = barItems.indexWhere((item) => item['page'] == nav.currentPage);
+    final activeIndex = barItems.indexWhere(
+      (item) => item['page'] == nav.currentPage,
+    );
     final currentIndex = activeIndex != -1 ? activeIndex : 0;
 
     final stackIndex = _tabKeys.indexOf(nav.currentPage);
@@ -150,7 +152,9 @@ class _DashboardPageState extends State<DashboardPage> {
           bottom: false,
           child: IndexedStack(
             index: activeStackIndex,
-            children: _tabKeys.map((p) => _tabPages[p] ?? const HomeTab()).toList(),
+            children: _tabKeys
+                .map((p) => _tabPages[p] ?? const HomeTab())
+                .toList(),
           ),
         ),
         bottomNavigationBar: barItems.length >= 2
@@ -171,11 +175,21 @@ class _DashboardPageState extends State<DashboardPage> {
                     }
                   },
                   selectedItemColor: AppColors.hrAccent,
-                  unselectedItemColor: isDark ? AppColors.darkInkSubtle : AppColors.inkSubtle,
-                  backgroundColor: isDark ? AppColors.darkSurface0 : Colors.white,
+                  unselectedItemColor: isDark
+                      ? AppColors.darkInkSubtle
+                      : AppColors.inkSubtle,
+                  backgroundColor: isDark
+                      ? AppColors.darkSurface0
+                      : Colors.white,
                   type: BottomNavigationBarType.fixed,
-                  selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                  unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
+                  selectedLabelStyle: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                  unselectedLabelStyle: const TextStyle(
+                    fontWeight: FontWeight.w500,
+                    fontSize: 12,
+                  ),
                   items: barItems.map((item) {
                     return BottomNavigationBarItem(
                       icon: Icon(item['icon'] as IconData),
@@ -199,7 +213,9 @@ class _DashboardPageState extends State<DashboardPage> {
   ) {
     final name = user?.name ?? 'User';
     final role = user?.department ?? user?.userType ?? 'Employee';
-    final initials = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'U';
+    final initials = name.trim().isNotEmpty
+        ? name.trim()[0].toUpperCase()
+        : 'U';
 
     return Drawer(
       backgroundColor: isDark ? AppColors.darkSurface0 : AppColors.surface0,
@@ -215,7 +231,11 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [AppColors.brandFrom, AppColors.brandMid, AppColors.brandTo],
+                colors: [
+                  AppColors.brandFrom,
+                  AppColors.brandMid,
+                  AppColors.brandTo,
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -229,7 +249,10 @@ class _DashboardPageState extends State<DashboardPage> {
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.22),
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 2.5),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.5),
+                      width: 2.5,
+                    ),
                   ),
                   child: Center(
                     child: Text(
@@ -261,11 +284,16 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
                 const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(AppRadius.pill),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: const Text(
                     'WorkHub ERP',
@@ -326,7 +354,8 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
                 const SizedBox(height: 12),
                 const _NavSection(label: 'OPERATIONS & TASKS'),
-                if (auth.hasCapability('Task:view') || auth.user?.role == 'superadmin') ...[
+                if (auth.hasCapability('Task:view') ||
+                    auth.user?.role == 'superadmin') ...[
                   _NavItem(
                     icon: Icons.assignment_rounded,
                     label: 'Tasks',
@@ -341,7 +370,8 @@ class _DashboardPageState extends State<DashboardPage> {
                     },
                   ),
                 ],
-                if (auth.hasCapability('Ticket:view') || auth.user?.role == 'superadmin') ...[
+                if (auth.hasCapability('Ticket:view') ||
+                    auth.user?.role == 'superadmin') ...[
                   _NavItem(
                     icon: Icons.chat_bubble_rounded,
                     label: 'Tickets & Support',
@@ -356,7 +386,8 @@ class _DashboardPageState extends State<DashboardPage> {
                     },
                   ),
                 ],
-                if (auth.hasCapability('Attendance:view') || auth.user?.role == 'superadmin') ...[
+                if (auth.hasCapability('Attendance:view') ||
+                    auth.user?.role == 'superadmin') ...[
                   _NavItem(
                     icon: Icons.calendar_month_rounded,
                     label: 'Attendance & Clock',
@@ -371,7 +402,8 @@ class _DashboardPageState extends State<DashboardPage> {
                     },
                   ),
                 ],
-                if (auth.hasCapability('DailyActivity:view') || auth.user?.role == 'superadmin') ...[
+                if (auth.hasCapability('DailyActivity:view') ||
+                    auth.user?.role == 'superadmin') ...[
                   _NavItem(
                     icon: Icons.bar_chart_rounded,
                     label: 'Activity Tracker',
@@ -401,7 +433,8 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
                 const SizedBox(height: 12),
                 const _NavSection(label: 'PEOPLE & BUSINESS'),
-                if (auth.hasCapability('CRM:view') || auth.user?.role == 'superadmin') ...[
+                if (auth.hasCapability('CRM:view') ||
+                    auth.user?.role == 'superadmin') ...[
                   _NavItem(
                     icon: Icons.handshake_rounded,
                     label: 'CRM & Contacts',
@@ -583,18 +616,28 @@ class _NavLogoutState extends State<_NavLogout> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: AppColors.errorLight.withValues(alpha: widget.isDark ? 0.12 : 0.6),
+          color: AppColors.errorLight.withValues(
+            alpha: widget.isDark ? 0.12 : 0.6,
+          ),
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         child: Row(
           children: [
             if (_busy)
               const SizedBox(
-                width: 20, height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.error),
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.error,
+                ),
               )
             else
-              const Icon(Icons.logout_rounded, size: 20, color: AppColors.error),
+              const Icon(
+                Icons.logout_rounded,
+                size: 20,
+                color: AppColors.error,
+              ),
             const SizedBox(width: 12),
             Text(
               _busy ? 'Signing out…' : 'Sign Out',

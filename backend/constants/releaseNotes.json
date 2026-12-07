@@ -1,10 +1,42 @@
 [
   {
+    "version": "4.5.2",
+    "releaseDate": "2026-12-07",
+    "title": "Release v4.5.2",
+    "tagline": "Platform enhancements and continuous improvements.",
+    "isLatest": true,
+    "type": "Feature & Maintenance Release",
+    "categories": {
+      "features": [],
+      "improvements": [
+        "Release increment to v4.5.2"
+      ],
+      "security": [],
+      "fixes": []
+    }
+  },
+  {
+    "version": "4.5.1",
+    "releaseDate": "2026-12-02",
+    "title": "Release v4.5.1",
+    "tagline": "Platform enhancements and continuous improvements.",
+    "isLatest": false,
+    "type": "Feature & Maintenance Release",
+    "categories": {
+      "features": [],
+      "improvements": [
+        "Release increment to v4.5.1"
+      ],
+      "security": [],
+      "fixes": []
+    }
+  },
+  {
     "version": "4.5.0",
     "releaseDate": "2026-11-30",
     "title": "Release v4.5.0",
     "tagline": "Platform enhancements and continuous improvements.",
-    "isLatest": true,
+    "isLatest": false,
     "type": "Feature & Maintenance Release",
     "categories": {
       "features": [],

@@ -9,37 +9,26 @@ import {
   ArrowUpRight,
   ArrowDownRight
 } from 'lucide-react';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-  PieChart,
-  Pie
-} from 'recharts';
+import { SvgCartesianChart, SvgDonutChart } from '@components/Common/LightweightCharts';
 import toast from 'react-hot-toast';
 
 const ProductivityDashboard = () => {
   const [data, setData] = useState({
     clientStats: [],
-    totals: { totalRevenue: 0, totalExpenses: 0, activeClients: 0 },
+    totals: { totalRevenue: 0, totalPaid: 0, totalExpenses: 0, activeClients: 0 },
     loading: true
   });
 
   const fetchStats = async () => {
     try {
       const [clientsRes, oasRes, expensesRes, tasksRes, task_typesRes, paymentsRes, employeesRes] = await Promise.all([
-        axiosInstance.post('/populate/read/clients', { limit: 1000, select: 'name _id Status' }),
-        axiosInstance.post('/populate/read/orderacknowledgments', { filter: { status: 'Approved' }, limit: 1000 }),
-        axiosInstance.post('/populate/read/expenses', { filter: { status: 'approved' }, limit: 1000 }),
-        axiosInstance.post('/populate/read/tasks', { limit: 5000, select: 'clientId actualHours taskTypeId assignedTo' }),
+        axiosInstance.post('/populate/read/clients', { limit: 1000, fields: 'id,name,status' }),
+        axiosInstance.post('/populate/read/order_acknowledgements', { limit: 1000 }),
+        axiosInstance.post('/populate/read/expenses', { limit: 1000 }),
+        axiosInstance.post('/populate/read/tasks', { limit: 5000, fields: 'id,client,actual_hours,task_type,assigned_to' }),
         axiosInstance.post('/populate/read/task_types', { limit: 100 }),
-        axiosInstance.post('/populate/read/payments', { filter: { status: 'Confirmed' }, limit: 1000 }),
-        axiosInstance.post('/populate/read/employees', { limit: 1000, select: 'salaryDetails.ctc' })
+        axiosInstance.post('/populate/read/payments', { limit: 1000 }),
+        axiosInstance.post('/populate/read/employees', { limit: 1000, fields: 'id,salary_details' })
       ]);
 
       const clients = clientsRes.data?.data || [];
@@ -162,10 +151,10 @@ const ProductivityDashboard = () => {
       {/* Top Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         {[
-          { label: 'Committed Revenue', value: '₹' + data.totals.totalRevenue.toLocaleString(), icon: DollarSign, trend: '+12.5%', color: 'brand' },
-          { label: 'Total Paid', value: '₹' + data.totals.totalPaid.toLocaleString(), icon: CheckCircle, trend: '+8.2%', color: 'success' },
-          { label: 'Total Expenses', value: '₹' + data.totals.totalExpenses.toLocaleString(), icon: TrendingUp, trend: '-2.4%', color: 'danger' },
-          { label: 'Active Retainers', value: data.totals.activeClients, icon: Users, trend: '+3', color: 'info' },
+          { label: 'Committed Revenue', value: '₹' + (data.totals.totalRevenue ?? 0).toLocaleString(), icon: DollarSign, trend: '+12.5%', color: 'brand' },
+          { label: 'Total Paid', value: '₹' + (data.totals.totalPaid ?? 0).toLocaleString(), icon: CheckCircle, trend: '+8.2%', color: 'success' },
+          { label: 'Total Expenses', value: '₹' + (data.totals.totalExpenses ?? 0).toLocaleString(), icon: TrendingUp, trend: '-2.4%', color: 'danger' },
+          { label: 'Active Retainers', value: data.totals.activeClients ?? 0, icon: Users, trend: '+3', color: 'info' },
         ].map((stat, i) => (
           <div key={i} className="bg-surface p-6 rounded-tracker-xl border border-hairline shadow-sm hover:shadow-md transition-shadow">
             <div className="flex justify-between items-start mb-4">
@@ -193,28 +182,18 @@ const ProductivityDashboard = () => {
               Resource Usage vs. Revenue by Client
             </h3>
           </div>
-          <div className="h-[400px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.clientStats} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                <XAxis
-                  dataKey="name"
-                  angle={-45}
-                  textAnchor="end"
-                  interval={0}
-                  tick={{ fontSize: 10, fontWeight: 600 }}
-                  stroke="#64748B"
-                />
-                <YAxis tick={{ fontSize: 10 }} stroke="#64748B" />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #E2E8F0', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-                  cursor={{ fill: '#F8FAFC' }}
-                />
-                <Bar dataKey="actualPrice" name="Actual Price (OA)" fill="#2563EB" radius={[4, 4, 0, 0]} barSize={24} />
-                <Bar dataKey="devCost" name="Dev Cost" fill="#8B5CF6" radius={[4, 4, 0, 0]} barSize={24} />
-                <Bar dataKey="supportCost" name="Support Cost" fill="#10B981" radius={[4, 4, 0, 0]} barSize={24} />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="h-[360px] w-full">
+            <SvgCartesianChart
+              data={data.clientStats}
+              xKey="name"
+              mode="bar"
+              height={320}
+              seriesMeta={[
+                { key: 'actualPrice', name: 'Actual Price (OA)', color: '#2563EB' },
+                { key: 'devCost', name: 'Dev Cost', color: '#8B5CF6' },
+                { key: 'supportCost', name: 'Support Cost', color: '#10B981' },
+              ]}
+            />
           </div>
         </div>
 
@@ -225,26 +204,14 @@ const ProductivityDashboard = () => {
             Client Profitability
           </h3>
           <div className="flex-1 flex flex-col justify-center">
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={data.clientStats}
-                    dataKey="margin"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={80}
-                    paddingAngle={5}
-                  >
-                    {data.clientStats.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={['#2563EB', '#3B82F6', '#60A5FA', '#93C5FD', '#BFDBFE'][index % 5]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
+            <div className="w-full flex justify-center py-2">
+              <SvgDonutChart
+                data={data.clientStats}
+                xKey="name"
+                yKey="margin"
+                colors={['#2563EB', '#3B82F6', '#60A5FA', '#93C5FD', '#BFDBFE']}
+                size={170}
+              />
             </div>
             <div className="space-y-3 mt-4">
               {data.clientStats.slice(0, 5).map((client, i) => (
@@ -283,12 +250,12 @@ const ProductivityDashboard = () => {
               {data.clientStats.map((client, i) => (
                 <tr key={i} className="hover:bg-canvas/50 transition-colors">
                   <td className="px-6 py-4 text-sm font-bold text-ink">{client.name}</td>
-                  <td className="px-6 py-4 text-sm font-medium text-ink">₹{client.actualPrice.toLocaleString()}</td>
-                  <td className="px-6 py-4 text-sm font-medium text-purple-600">₹{client.devCost.toLocaleString()}</td>
-                  <td className="px-6 py-4 text-sm font-medium text-emerald-600">₹{client.supportCost.toLocaleString()}</td>
-                  <td className="px-6 py-4 text-sm font-bold text-tracker-success">₹{client.getPaid.toLocaleString()}</td>
-                  <td className={`px-6 py-4 text-sm font-bold ${client.balance <= 0 ? 'text-tracker-success' : 'text-tracker-danger'}`}>
-                    ₹{client.balance.toLocaleString()}
+                  <td className="px-6 py-4 text-sm font-medium text-ink">₹{(client.actualPrice ?? 0).toLocaleString()}</td>
+                  <td className="px-6 py-4 text-sm font-medium text-purple-600">₹{(client.devCost ?? 0).toLocaleString()}</td>
+                  <td className="px-6 py-4 text-sm font-medium text-emerald-600">₹{(client.supportCost ?? 0).toLocaleString()}</td>
+                  <td className="px-6 py-4 text-sm font-bold text-tracker-success">₹{(client.getPaid ?? 0).toLocaleString()}</td>
+                  <td className={`px-6 py-4 text-sm font-bold ${(client.balance ?? 0) <= 0 ? 'text-tracker-success' : 'text-tracker-danger'}`}>
+                    ₹{(client.balance ?? 0).toLocaleString()}
                   </td>
                   <td className="px-6 py-4 text-right">
                     <div className="inline-flex items-center gap-2 px-3 py-1 bg-brand/5 rounded-full">

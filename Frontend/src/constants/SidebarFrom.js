@@ -31,7 +31,7 @@ export const SidebarForm = [
         name: "parentId",
         label: "Parent Menu",
         type: "AutoComplete",
-        source: "populate/read/sidebars?filter=isParent:true",
+        source: "populate/read/sidebars",
         labelField: "title",
         fieldName: "title",
         valueField: "_id",

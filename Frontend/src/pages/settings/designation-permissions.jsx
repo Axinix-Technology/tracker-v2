@@ -56,12 +56,11 @@ export default function DesignationPermissions() {
                 const [rolesRes, designationsRes, sidebarRes, capRes] = await Promise.all([
                     axiosInstance.post('/populate/read/roles'),
                     axiosInstance.post('/populate/read/designations'),
-                    axiosInstance.post('/populate/read/sidebars', { 
-                        filter: { isDeleted: { $ne: true } }, 
+                    axiosInstance.post('/populate/read/sidebars', {
                         limit: 200,
-                        populate: ['capabilities']
+                        populateFields: { capabilities: 'id,key,label,module' }
                     }),
-                    axiosInstance.post('/populate/read/capabilities', { filter: { status: 'active' }, limit: 1000 })
+                    axiosInstance.post('/populate/read/capabilities', { filter: { capability_status: 'active' }, limit: 1000 })
                 ]);
                 
                 const rolesData = (rolesRes.data?.data || []).map(r => ({ ...r, _id: getCleanId(r._id) }));

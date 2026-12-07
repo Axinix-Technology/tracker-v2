@@ -4,14 +4,13 @@ import axiosInstance from "@api/axiosInstance";
 import toast from "react-hot-toast";
 import FileViewerModal from "@components/Common/FileViewerModal";
 import { generateTicketWithAI } from "@services/ticketAI";
-import JarvisTicketAssist from "../../components/Jarvis/JarvisTicketAssist.jsx";
 import { buildDirtyPatch } from "../../utils/formPatch";
 import { getUserFriendlyError } from "../../utils/formatters";
+import { useNavigationDirection } from "../../context/navigationContext";
 import {
-  ChevronLeft, Paperclip, X, Upload, FileIcon, FileText,
+  ChevronLeft, Paperclip, X, FileIcon, FileText,
   FileSpreadsheet, FileArchive, PlayCircle, Music, ImageIcon,
-  Loader2, Save, Sparkles, CheckCircle2,
-  Calendar, Trash2, Eye
+  Loader2, Save, Sparkles, CheckCircle2
 } from "lucide-react";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -67,28 +66,37 @@ const AutoCompleteField = ({ label, required, source, options: staticOpts, value
     }
   }, [source, loaded, value, load]);
 
+  const getOptId = (opt) => opt?.id ?? opt?._id ?? opt;
+
   const getName = (opt) => {
     if (!opt) return "";
-    if (typeof opt === "string") {
-      const found = options.find(o => o._id === opt);
+    if (typeof opt === "string" || typeof opt === "number") {
+      const found = options.find(o => String(getOptId(o)) === String(opt));
       if (found) return getName(found);
-      return opt;
+      return String(opt);
     }
-    return opt.name || opt.title || `${opt?.basicInfo?.firstName || ""} ${opt?.basicInfo?.lastName || ""}`.trim() || "";
+    return (
+      opt.name ||
+      opt.title ||
+      `${opt?.first_name || opt?.basicInfo?.firstName || ""} ${opt?.last_name || opt?.basicInfo?.lastName || ""}`.trim() ||
+      opt.username ||
+      opt.email ||
+      ""
+    );
   };
 
   const filtered = options.filter(o => getName(o).toLowerCase().includes(search.toLowerCase()));
 
   const isSelected = (opt) => {
-    if (multiple) return (value || []).some(v => (v?._id || v) === (opt?._id || opt));
-    return (value?._id || value) === (opt?._id || opt);
+    if (multiple) return (value || []).some(v => String(getOptId(v)) === String(getOptId(opt)));
+    return value != null && String(getOptId(value)) === String(getOptId(opt));
   };
 
   const select = (opt) => {
     if (multiple) {
       const cur = value || [];
-      const exists = cur.some(v => (v?._id || v) === (opt?._id || opt));
-      onChange(exists ? cur.filter(v => (v?._id || v) !== (opt?._id || opt)) : [...cur, opt]);
+      const exists = cur.some(v => String(getOptId(v)) === String(getOptId(opt)));
+      onChange(exists ? cur.filter(v => String(getOptId(v)) !== String(getOptId(opt))) : [...cur, opt]);
     } else {
       onChange(opt);
       setOpen(false);
@@ -98,7 +106,7 @@ const AutoCompleteField = ({ label, required, source, options: staticOpts, value
 
   const remove = (opt, e) => {
     e.stopPropagation();
-    onChange((value || []).filter(v => (v?._id || v) !== (opt?._id || opt)));
+    onChange((value || []).filter(v => String(getOptId(v)) !== String(getOptId(opt))));
   };
 
   const displayLabel = multiple
@@ -205,11 +213,25 @@ const PRIORITY_OPTS = [
 // MAIN FORM PAGE
 // ══════════════════════════════════════════════════════════════════════════════
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const TicketsFormPage = () => {
   const navigate = useNavigate();
+  const { markBackNavigation } = useNavigationDirection();
   const [searchParams] = useSearchParams();
   const editId = searchParams.get("id");
   const isEdit = Boolean(editId);
+  const [resolvedTicketPk, setResolvedTicketPk] = useState(null);
+  const [resolvedTicketUuid, setResolvedTicketUuid] = useState(null);
+  const rawBackTo = searchParams.get("backTo");
+  const safeBackTo =
+    rawBackTo && rawBackTo.startsWith("/") && !rawBackTo.startsWith("//")
+      ? rawBackTo
+      : "/Tickets";
+  const goBack = () => {
+    markBackNavigation();
+    navigate(safeBackTo);
+  };
 
   // ── Form fields ────────────────────────────────────────────────────────────
   const [form, setForm] = useState({
@@ -251,56 +273,66 @@ const TicketsFormPage = () => {
     (async () => {
       try {
         setLoading(true);
-        const res = await axiosInstance.post(`/populate/read/tickets/${editId}`, {
+        if (!UUID_RE.test(editId)) {
+          toast.error("Invalid ticket identifier");
+          goBack();
+          return;
+        }
+        const res = await axiosInstance.post("/populate/read/tickets", {
+          filter: { uuid: editId },
+          limit: 1,
           populateFields: {
-            clientId: "name",
-            productId: "name",
-            type: "name,icon,color",
-            assignedTo: "id,first_name,last_name,username,email,profile_image,emp_id",
-            attachments: "filename,originalName,mimetype,size,path",
+            client: "id,name",
+            product: "id,name",
+            project_type: "id,name",
+            assignee: "id,first_name,last_name,username,email,profile_image,emp_id",
+            attachments: "id,file_name,file_url,file_size",
           }
         });
-        const d = res.data?.data || {};
+        const d = (Array.isArray(res.data?.data) ? res.data.data[0] : res.data?.data) || {};
+        setResolvedTicketPk(d.id ?? d._id ?? null);
+        setResolvedTicketUuid(d.uuid ?? null);
 
         let safeDueDate = "";
-        if (d.dueDate) {
-          const parsed = new Date(d.dueDate);
+        const rawDue = d.due_date || d.dueDate;
+        if (rawDue) {
+          const parsed = new Date(rawDue);
           if (!isNaN(parsed.getTime())) {
             safeDueDate = parsed.toISOString().split("T")[0];
           }
         }
 
         const loadedForm = {
-          clientId: d.clientId || null,
-          product: d.productId || d.product || null,
+          clientId: d.client || d.clientId || null,
+          product: d.product || d.productId || null,
           title: d.title || "",
-          userStory: d.userStory || "",
-          type: d.type || null,
+          userStory: d.user_story || d.userStory || "",
+          type: d.project_type || d.type || null,
           priority: d.priority ? { _id: d.priority, name: d.priority } : null,
           dueDate: safeDueDate,
-          assignedTo: Array.isArray(d.assignedTo) ? (d.assignedTo[0] || null) : (d.assignedTo || null),
-          impactAnalysis: d.impactAnalysis || "",
+          assignedTo: d.assignee || (Array.isArray(d.assignedTo) ? (d.assignedTo[0] || null) : (d.assignedTo || null)),
+          impactAnalysis: d.impact_analysis || d.impactAnalysis || "",
           url: d.url || "",
-          acceptanceCriteria: d.acceptanceCriteria || "",
+          acceptanceCriteria: d.acceptance_criteria || d.acceptanceCriteria || "",
           description: d.description || "",
         };
+        const resolveId = (v) => v?.id ?? v?._id ?? v ?? null;
         baselinePayloadRef.current = {
-          clientId: loadedForm.clientId?._id || loadedForm.clientId || "",
-          productId: loadedForm.product?._id || loadedForm.product || "",
-          product: loadedForm.product?._id || loadedForm.product || "",
+          client: resolveId(loadedForm.clientId),
+          product: resolveId(loadedForm.product),
           title: loadedForm.title.trim(),
-          userStory: loadedForm.userStory || "",
-          type: loadedForm.type?._id || loadedForm.type || "",
-          priority: loadedForm.priority?._id || loadedForm.priority?.name || loadedForm.priority || "",
-          dueDate: loadedForm.dueDate || "",
-          assignedTo: loadedForm.assignedTo ? [loadedForm.assignedTo?._id || loadedForm.assignedTo] : [],
-          impactAnalysis: loadedForm.impactAnalysis || "",
+          user_story: loadedForm.userStory || "",
+          impact_analysis: loadedForm.impactAnalysis || "",
+          acceptance_criteria: loadedForm.acceptanceCriteria || "",
           url: loadedForm.url || "",
-          acceptanceCriteria: loadedForm.acceptanceCriteria || "",
+          project_type: resolveId(loadedForm.type),
+          priority: loadedForm.priority?.id || loadedForm.priority?._id || loadedForm.priority?.name || loadedForm.priority || "",
+          due_date: loadedForm.dueDate || null,
+          assignee: resolveId(loadedForm.assignedTo),
           description: loadedForm.description || "",
         };
         setForm(loadedForm);
-        setExistingAttachments(d.attachments || []);
+        setExistingAttachments((d.attachments || []).filter(a => a.status !== 0));
       } catch (e) {
         toast.error("Failed to load ticket");
         console.error(e);
@@ -359,11 +391,12 @@ const TicketsFormPage = () => {
   // ── Delete Existing Attachment ─────────────────────────────────────────────
   const handleDeleteExistingAttachment = async (attId, e) => {
     e?.stopPropagation();
+    if (!attId) return;
     if (!window.confirm("Are you sure you want to remove this attachment?")) return;
     try {
       setDeletingAttId(attId);
       await axiosInstance.delete(`/populate/delete/ticket_attachments/${attId}`);
-      setExistingAttachments(prev => prev.filter(a => a._id !== attId));
+      setExistingAttachments(prev => prev.filter(a => (a.id ?? a._id) !== attId));
       toast.success("Attachment removed");
     } catch (err) {
       console.error("Attachment deletion failed:", err);
@@ -377,7 +410,17 @@ const TicketsFormPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.title.trim()) {
-      toast.error("Title is required");
+      toast.error("Title is required.");
+      return;
+    }
+
+    if (!form.clientId) {
+      toast.error("Please select a Client.");
+      return;
+    }
+
+    if (!form.product) {
+      toast.error("Please select a Product.");
       return;
     }
 
@@ -392,23 +435,24 @@ const TicketsFormPage = () => {
     setSubmitting(true);
     try {
       // Build normalized payload — resolve IDs from autocomplete objects
+      const resolveId = (v) => v?.id ?? v?._id ?? v ?? null;
       const normalizedPayload = {
-        clientId: form.clientId?._id || form.clientId || "",
-        productId: form.product?._id || form.product || "",
-        product: form.product?._id || form.product || "",
+        client: resolveId(form.clientId),
+        product: resolveId(form.product),
         title: form.title.trim(),
-        userStory: form.userStory || "",
-        type: form.type?._id || form.type || "",
-        priority: form.priority?._id || form.priority?.name || form.priority || "",
-        dueDate: form.dueDate || "",
-        assignedTo: form.assignedTo ? [form.assignedTo?._id || form.assignedTo] : [],
-        impactAnalysis: form.impactAnalysis || "",
+        user_story: form.userStory || "",
+        impact_analysis: form.impactAnalysis || "",
+        acceptance_criteria: form.acceptanceCriteria || "",
         url: form.url || "",
-        acceptanceCriteria: form.acceptanceCriteria || "",
+        project_type: resolveId(form.type),
+        priority: form.priority?.id || form.priority?._id || form.priority?.name || form.priority || "Medium",
+        due_date: form.dueDate || null,
+        assignee: resolveId(form.assignedTo),
         description: form.description || "",
       };
 
-      let ticketId = editId;
+      let ticketId = resolvedTicketPk || editId;
+      let ticketUuid = resolvedTicketUuid || editId;
 
       if (isEdit) {
         const patch = buildDirtyPatch(baselinePayloadRef.current || {}, normalizedPayload);
@@ -418,15 +462,16 @@ const TicketsFormPage = () => {
           return;
         }
         if (Object.keys(patch).length > 0) {
-          await axiosInstance.put(`/populate/update/tickets/${editId}`, patch);
+          await axiosInstance.put(`/populate/update/tickets/${ticketId}`, patch);
           toast.success("Ticket updated");
         }
       } else {
         const createPayload = Object.fromEntries(
-          Object.entries(normalizedPayload).filter(([, v]) => v !== "")
+          Object.entries(normalizedPayload).filter(([, v]) => v !== "" && v !== null && v !== undefined)
         );
         const res = await axiosInstance.post("/populate/create/tickets", createPayload);
-        ticketId = res.data?.data?._id;
+        ticketId = res.data?.data?.id ?? res.data?.data?._id;
+        ticketUuid = res.data?.data?.uuid ?? ticketId;
         toast.success("Ticket created");
       }
 
@@ -436,7 +481,7 @@ const TicketsFormPage = () => {
         for (const file of pendingFiles) {
           try {
             const fd = new FormData();
-            fd.append("ticketId", ticketId);
+            fd.append("ticket", ticketId);
             fd.append("attachments", file);
             await axiosInstance.post("/populate/create/ticket_attachments", fd, {
               headers: { "Content-Type": "multipart/form-data" },
@@ -450,7 +495,7 @@ const TicketsFormPage = () => {
         if (uploaded > 0) toast.success(`${uploaded} attachment${uploaded > 1 ? "s" : ""} uploaded`);
       }
 
-      navigate(isEdit ? `/Tickets/${ticketId}` : "/Tickets");
+      navigate(isEdit ? `/Tickets/${ticketUuid}` : safeBackTo);
     } catch (err) {
       toast.error(getUserFriendlyError(err, "Failed to save ticket"));
     } finally {
@@ -513,17 +558,20 @@ const TicketsFormPage = () => {
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => navigate("/Tickets")}
+                onClick={goBack}
                 className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] transition-colors cursor-pointer"
               >
                 <ChevronLeft size={14} />
-                Tickets
+                {safeBackTo.includes("my-tickets") ? "My Tickets" : "Tickets"}
               </button>
               <span className="text-[var(--tracker-border)]">/</span>
-              <h1 className="text-[14px] font-bold text-[var(--tracker-ink)]">
+              <h1 className="text-[18px] font-bold text-[var(--tracker-ink)]">
                 {isEdit ? "Edit Ticket" : "New Ticket"}
               </h1>
             </div>
+            <span className="text-[11px] text-[var(--tracker-ink-subtle)]">
+              <span className="text-red-500">*</span> Required
+            </span>
           </div>
         </div>
       </div>
@@ -647,35 +695,42 @@ const TicketsFormPage = () => {
                   {/* Existing attachments chips (edit mode) */}
                   {isEdit && existingAttachments.length > 0 && (
                     <div className="px-3.5 py-2 border-t border-[var(--tracker-border-soft)] bg-[var(--tracker-surface)]/50 flex flex-wrap gap-2">
-                      {existingAttachments.map((att, idx) => (
-                        <div key={att._id || idx} className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] text-[11.5px] max-w-full">
-                          {att.mimetype?.startsWith("image/") && att.path ? (
-                            <div className="w-5 h-5 rounded overflow-hidden shrink-0">
-                              <img src={att.path} alt={att.originalName} className="w-full h-full object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
-                            </div>
-                          ) : (
-                            getFileIcon(att.mimetype)
-                          )}
-                          <span className="font-medium text-[var(--tracker-ink)] truncate max-w-[140px]">{att.originalName}</span>
-                          <span className="text-[10px] text-[var(--tracker-ink-subtle)]">({formatBytes(att.size)})</span>
-                          <button
-                            type="button"
-                            onClick={() => setViewerFile(att)}
-                            className="text-[var(--module-ticket)] hover:underline text-[11px] font-semibold cursor-pointer ml-1"
-                          >
-                            View
-                          </button>
-                          <button
-                            type="button"
-                            disabled={deletingAttId === att._id}
-                            onClick={(e) => handleDeleteExistingAttachment(att._id, e)}
-                            title="Remove attachment"
-                            className="text-[var(--tracker-ink-subtle)] hover:text-red-500 transition-colors p-0.5 cursor-pointer disabled:opacity-50"
-                          >
-                            {deletingAttId === att._id ? <Loader2 size={10} className="animate-spin" /> : <X size={11} />}
-                          </button>
-                        </div>
-                      ))}
+                      {existingAttachments.map((att, idx) => {
+                        const attId = att.id ?? att._id;
+                        const attName = att.file_name || att.originalName || att.filename || "Attachment";
+                        const attUrl = att.file_url || att.path;
+                        const attSize = att.file_size ?? att.size ?? 0;
+                        const isImage = att.mimetype?.startsWith("image/") || /\.(jpg|jpeg|png|gif|webp|svg)$/i.test(attName);
+                        return (
+                          <div key={attId ?? idx} className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] text-[11.5px] max-w-full">
+                            {isImage && attUrl ? (
+                              <div className="w-5 h-5 rounded overflow-hidden shrink-0">
+                                <img src={attUrl} alt={attName} className="w-full h-full object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
+                              </div>
+                            ) : (
+                              getFileIcon(att.mimetype || attName)
+                            )}
+                            <span className="font-medium text-[var(--tracker-ink)] truncate max-w-[140px]">{attName}</span>
+                            <span className="text-[10px] text-[var(--tracker-ink-subtle)]">({formatBytes(attSize)})</span>
+                            <button
+                              type="button"
+                              onClick={() => setViewerFile({ ...att, originalName: attName, path: attUrl, size: attSize })}
+                              className="text-[var(--module-ticket)] hover:underline text-[11px] font-semibold cursor-pointer ml-1"
+                            >
+                              View
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingAttId === attId}
+                              onClick={(e) => handleDeleteExistingAttachment(attId, e)}
+                              title="Remove attachment"
+                              className="text-[var(--tracker-ink-subtle)] hover:text-red-500 transition-colors p-0.5 cursor-pointer disabled:opacity-50"
+                            >
+                              {deletingAttId === attId ? <Loader2 size={10} className="animate-spin" /> : <X size={11} />}
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -818,11 +873,11 @@ const TicketsFormPage = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3.5">
                 <AutoCompleteField
-                  label="Type"
-                  source="/populate/read/task_types"
+                  label="Project Type"
+                  source="/populate/read/project_types"
                   value={form.type}
                   onChange={v => set("type", v)}
-                  placeholder="Ticket type"
+                  placeholder="Select project type"
                 />
 
                 <AutoCompleteField
@@ -852,7 +907,7 @@ const TicketsFormPage = () => {
                     }}
                     className={`${inputCls} pr-9 cursor-pointer`}
                   />
-                  <div className="absolute right-2.5 flex items-center gap-1">
+                  <div className="absolute right-8 flex items-center gap-1">
                     {form.dueDate && (
                       <button
                         type="button"
@@ -863,23 +918,6 @@ const TicketsFormPage = () => {
                         <X size={13} />
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (dateInputRef.current && typeof dateInputRef.current.showPicker === "function") {
-                          try {
-                            dateInputRef.current.showPicker();
-                          } catch (err) {
-                            console.debug("Date picker unsupported:", err);
-                          }
-                        } else {
-                          dateInputRef.current?.focus();
-                        }
-                      }}
-                      className="text-[var(--tracker-ink-muted)] hover:text-[var(--module-ticket)] transition-colors p-0.5"
-                    >
-                      <Calendar size={14} />
-                    </button>
                   </div>
                 </div>
               </Field>
@@ -897,7 +935,7 @@ const TicketsFormPage = () => {
             <div className="bg-[var(--tracker-surface)] rounded-2xl border border-[var(--tracker-border)] p-4 shadow-sm flex items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={() => navigate("/Tickets")}
+                onClick={goBack}
                 className="px-4 py-2 rounded-xl text-[12.5px] font-medium text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] hover:bg-[var(--tracker-surface-2)] transition-colors cursor-pointer"
               >
                 Cancel

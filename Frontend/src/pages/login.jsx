@@ -1,61 +1,15 @@
-import axiosInstance, { getDeviceUUID } from "../api/axiosInstance";
-import { useState, useEffect } from "react";
+import axiosInstance from "../api/axiosInstance";
+import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../context/authProvider.jsx";
 import { useTheme } from "../context/themeProvider.jsx";
 import { jwtDecode } from "jwt-decode";
 import { useNavigate, Link } from "react-router-dom";
-import {
-  Lock,
-  Mail,
-  Eye,
-  EyeOff,
-  Shield,
-  ChevronRight,
-  Moon,
-  Sun,
-  BarChart2,
-  FolderKanban,
-  TicketCheck,
-  Users,
-} from "lucide-react";
+import { Eye, EyeOff, Moon, Sun } from "lucide-react";
 import toast from "react-hot-toast";
 import { requestFirebaseToken } from "../utils/firebase";
 
-/* ── Feature rows (left card) ─────────────────────────────────────────── */
-const FEATURES = [
-  {
-    icon: Users,
-    title: "HR Operations",
-    desc: "Manage Employee Management",
-    iconBg: "bg-[#ede9fe]",
-    iconColor: "text-[#7c3aed]",
-  },
-  {
-    icon: FolderKanban,
-    title: "Projects",
-    desc: "Plan, track & ship on time",
-    iconBg: "bg-[#e0f2fe]",
-    iconColor: "text-[#0ea5e9]",
-  },
-  {
-    icon: TicketCheck,
-    title: "Tickets",
-    desc: "Track the customers pain areas",
-    iconBg: "bg-[#ffe4ec]",
-    iconColor: "text-[#e11d48]",
-  },
-  {
-    icon: BarChart2,
-    title: "Analytics",
-    desc: "Track growth and productivity",
-    iconBg: "bg-[#d1fae5]",
-    iconColor: "text-[#059669]",
-  },
-];
-
-/* ── Microsoft icon ────────────────────────────────────────────────────── */
 const MicrosoftIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 21 21" aria-hidden>
+  <svg width="16" height="16" viewBox="0 0 21 21" aria-hidden>
     <rect x="1" y="1" width="9" height="9" fill="#f25022" />
     <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
     <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
@@ -63,29 +17,14 @@ const MicrosoftIcon = () => (
   </svg>
 );
 
-/* ── Google icon ───────────────────────────────────────────────────────── */
 const GoogleIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
-    <path
-      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-      fill="#4285F4"
-    />
-    <path
-      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-      fill="#34A853"
-    />
-    <path
-      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
-      fill="#FBBC05"
-    />
-    <path
-      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-      fill="#EA4335"
-    />
+  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+    <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+    <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+    <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05" />
+    <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
   </svg>
 );
-
-/* ════════════════════════════════════════════════════════════════════════ */
 
 const Login = () => {
   const navigate = useNavigate();
@@ -96,10 +35,8 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [focusedField, setFocusedField] = useState(null);
   const [rememberMe, setRememberMe] = useState(false);
 
-  /* Pre-fill remembered email */
   useEffect(() => {
     const remembered = localStorage.getItem("remembered_email");
     if (remembered) {
@@ -108,90 +45,119 @@ const Login = () => {
     }
   }, []);
 
-  // ── Google SSO Integration ─────────────────────────────────────────
-  const handleGoogleCallback = async (response) => {
+  const completeAuthSession = useCallback((resData, emailForRemember = null) => {
+    const decoded = jwtDecode(resData.accessToken);
+    localStorage.setItem("auth_token", resData.accessToken);
+    localStorage.setItem("refresh_token", resData.refreshToken);
+    if (decoded?.tenantId) localStorage.setItem("x-tenant-id", decoded.tenantId);
+    else localStorage.removeItem("x-tenant-id");
+    if (decoded?.tenantSlug) localStorage.setItem("x-tenant-slug", decoded.tenantSlug);
+    else localStorage.removeItem("x-tenant-slug");
+
+    setUser(decoded);
+    if (emailForRemember !== null) {
+      if (rememberMe) localStorage.setItem("remembered_email", emailForRemember);
+      else localStorage.removeItem("remembered_email");
+    }
+
+    requestFirebaseToken()
+      .then((fcmToken) => {
+        if (fcmToken && resData?.sessionId) {
+          axiosInstance.post("/auth/store-push-token", { sessionId: resData.sessionId, fcmToken }).catch(() => {});
+        }
+      })
+      .catch(() => {});
+
+    const isGlobalAdmin = decoded?.userType === "global_admin" || decoded?.isGlobalAdmin;
+    const targetTenant = decoded?.tenantSlug || localStorage.getItem("x-tenant-slug") || "admin";
+    const landingPath = isGlobalAdmin ? "/platform-admin/tenant-management" : `/${targetTenant}/dashboard`;
+
+    toast.success("Welcome back");
+    navigate(landingPath, { replace: true });
+  }, [navigate, rememberMe, setUser]);
+
+  const handleGoogleCallback = useCallback(async (response) => {
     setLoading(true);
     try {
-      let deviceUuid = localStorage.getItem("device_uuid");
-      if (!deviceUuid) {
-        deviceUuid =
-          "web_" + Date.now() + "_" + Math.random().toString(36).substring(2, 11);
-        localStorage.setItem("device_uuid", deviceUuid);
-      }
-
-      const res = await axiosInstance.post("/auth/google", {
-        idToken: response.credential,
-        platform: "web",
-      });
-
-      if (res.status === 200 && res.data.accessToken) {
-        const decoded = jwtDecode(res.data.accessToken);
-        localStorage.setItem("auth_token", res.data.accessToken);
-        localStorage.setItem("refresh_token", res.data.refreshToken);
-        setUser(decoded);
-
-        // Non-blocking background FCM push token registration
-        requestFirebaseToken()
-          .then((fcmToken) => {
-            if (fcmToken && res.data?.sessionId) {
-              axiosInstance.post("/auth/store-push-token", {
-                sessionId: res.data.sessionId,
-                fcmToken,
-              }).catch((err) => console.warn("FCM store token failed:", err));
-            }
-          })
-          .catch((fcmError) => {
-            console.warn("Google login FCM registration failed:", fcmError);
-          });
-
-        const isGlobalAdmin = decoded?.userType === "global_admin" || decoded?.isGlobalAdmin;
-        const targetTenant = decoded?.tenantSlug || localStorage.getItem("x-tenant-slug") || "admin";
-        const landingPath = isGlobalAdmin ? "/platform-admin/tenant-management" : `/${targetTenant}/dashboard`;
-
-        toast.success("Welcome back!");
-        navigate(landingPath, { replace: true });
+      const res = await axiosInstance.post("/auth/google", { idToken: response.credential, platform: "web" });
+      if (res.status === 200 && res.data?.accessToken) {
+        completeAuthSession(res.data);
       } else {
-        toast.error("Google login failed");
+        toast.error("Google sign-in failed");
       }
     } catch (err) {
       toast.error(err.response?.data?.message || "Google authentication failed");
     } finally {
       setLoading(false);
     }
-  };
+  }, [completeAuthSession]);
 
   useEffect(() => {
-    const renderGoogleBtn = () => {
-      const btnEl = document.getElementById("google-sso-button");
-      if (window.google?.accounts?.id && btnEl) {
+    const initGoogle = () => {
+      if (window.google?.accounts?.id && import.meta.env.VITE_GOOGLE_CLIENT_ID) {
         window.google.accounts.id.initialize({
           client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
           callback: handleGoogleCallback,
         });
-        window.google.accounts.id.renderButton(btnEl, {
-          theme: theme === "dark" ? "filled_black" : "outline",
-          size: "large",
-          width: btnEl.offsetWidth || 180,
-          shape: "rectangular",
-        });
       }
     };
-
     if (!document.getElementById("google-gsi-script")) {
       const script = document.createElement("script");
       script.id = "google-gsi-script";
       script.src = "https://accounts.google.com/gsi/client";
       script.async = true;
       script.defer = true;
-      script.onload = renderGoogleBtn;
+      script.onload = initGoogle;
       document.body.appendChild(script);
     } else {
-      const timer = setTimeout(renderGoogleBtn, 150);
-      return () => clearTimeout(timer);
+      initGoogle();
     }
-  }, [theme]);
+  }, [handleGoogleCallback]);
 
-  /* ── Login (unchanged business logic) ──────────────────────────────── */
+  const handleGoogleClick = () => {
+    if (window.google?.accounts?.id && import.meta.env.VITE_GOOGLE_CLIENT_ID) {
+      window.google.accounts.id.prompt();
+    } else {
+      toast.error("Google SSO is not configured for this environment");
+    }
+  };
+
+  const handleMicrosoftClick = () => {
+    const clientId = import.meta.env.VITE_MICROSOFT_CLIENT_ID;
+    if (!clientId) {
+      toast.error("Microsoft SSO is not configured for this environment");
+      return;
+    }
+    const tenant = import.meta.env.VITE_MICROSOFT_TENANT_ID || "common";
+    const redirectUri = encodeURIComponent(`${window.location.origin}/login`);
+    const authUrl =
+      `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/authorize` +
+      `?client_id=${encodeURIComponent(clientId)}` +
+      `&response_type=token&redirect_uri=${redirectUri}` +
+      `&scope=${encodeURIComponent("User.Read openid profile email")}`;
+    window.location.assign(authUrl);
+  };
+
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (hash && hash.includes("access_token=")) {
+      const params = new URLSearchParams(hash.slice(1));
+      const msToken = params.get("access_token");
+      if (msToken) {
+        window.history.replaceState(null, "", window.location.pathname);
+        setLoading(true);
+        axiosInstance
+          .post("/auth/microsoft", { accessToken: msToken, platform: "web" })
+          .then((res) => {
+            if (res.status === 200 && res.data?.accessToken) completeAuthSession(res.data);
+            else toast.error("Microsoft sign-in failed");
+          })
+          .catch((err) => toast.error(err.response?.data?.message || "Microsoft authentication failed"))
+          .finally(() => setLoading(false));
+      }
+    }
+  }, [completeAuthSession]);
+
   const handleLogin = async () => {
     if (!workEmail || !password) {
       toast.error("Please enter both email and password");
@@ -201,8 +167,7 @@ const Login = () => {
     try {
       let deviceUuid = localStorage.getItem("device_uuid");
       if (!deviceUuid) {
-        deviceUuid =
-          "web_" + Date.now() + "_" + Math.random().toString(36).substring(2, 11);
+        deviceUuid = "web_" + Date.now() + "_" + Math.random().toString(36).substring(2, 11);
         localStorage.setItem("device_uuid", deviceUuid);
       }
       const response = await axiosInstance.post("/auth/login", {
@@ -212,42 +177,7 @@ const Login = () => {
         deviceUUID: deviceUuid,
       });
       if (response.status === 200 && response.data.accessToken) {
-        const decoded = jwtDecode(response.data.accessToken);
-        localStorage.setItem("auth_token", response.data.accessToken);
-        localStorage.setItem("refresh_token", response.data.refreshToken);
-        if (decoded?.tenantId) {
-          localStorage.setItem("x-tenant-id", decoded.tenantId);
-        } else {
-          localStorage.removeItem("x-tenant-id");
-        }
-        if (decoded?.tenantSlug) {
-          localStorage.setItem("x-tenant-slug", decoded.tenantSlug);
-        } else {
-          localStorage.removeItem("x-tenant-slug");
-        }
-        setUser(decoded);
-        if (rememberMe) localStorage.setItem("remembered_email", workEmail);
-        else localStorage.removeItem("remembered_email");
-        // Non-blocking background FCM push token registration
-        requestFirebaseToken()
-          .then((fcmToken) => {
-            if (fcmToken && response.data?.sessionId) {
-              axiosInstance.post("/auth/store-push-token", {
-                sessionId: response.data.sessionId,
-                fcmToken,
-              }).catch((err) => console.warn("FCM store token failed:", err));
-            }
-          })
-          .catch((fcmError) => {
-            console.warn("FCM Token registration failed:", fcmError);
-          });
-
-        const isGlobalAdmin = decoded?.userType === "global_admin" || decoded?.isGlobalAdmin;
-        const targetTenant = decoded?.tenantSlug || localStorage.getItem("x-tenant-slug") || "admin";
-        const landingPath = isGlobalAdmin ? "/platform-admin/tenant-management" : `/${targetTenant}/dashboard`;
-
-        toast.success("Welcome back!");
-        navigate(landingPath, { replace: true });
+        completeAuthSession(response.data, workEmail);
       } else {
         toast.error("Login failed");
       }
@@ -258,317 +188,157 @@ const Login = () => {
     }
   };
 
-  /* ── Focus-ring wrapper ─────────────────────────────────────────────── */
-  const inputWrap = (field) =>
-    `flex items-center border rounded-[12px] transition-all bg-white dark:bg-[var(--tracker-surface-1)] ${focusedField === field
-      ? "border-[var(--tracker-border-focus)] ring-[3px] ring-violet-500/15"
-      : "border-[var(--tracker-border)] hover:border-[var(--tracker-ink-subtle)]"
-    }`;
-
-  /* ════════════════════════════════════════════════════════════════════ */
   return (
-    <main className="lmx-login-bg relative overflow-x-hidden flex min-h-screen">
-      {/* ── Background soft blobs & 3D glass spheres matching Image 1 ── */}
-      <div
-        className="fixed inset-0 pointer-events-none overflow-hidden z-0"
-        aria-hidden
-      >
-        {/* Soft background color glows */}
-        <div
-          style={{
-            position: "absolute",
-            top: "-10%",
-            right: "-10%",
-            width: "600px",
-            height: "600px",
-            borderRadius: "50%",
-            background: "rgba(155, 143, 212, 0.4)",
-            filter: "blur(90px)",
-          }}
-        />
-        <div
-          style={{
-            position: "absolute",
-            bottom: "-10%",
-            left: "-10%",
-            width: "650px",
-            height: "650px",
-            borderRadius: "50%",
-            background: "rgba(220, 170, 200, 0.35)",
-            filter: "blur(90px)",
-          }}
-        />
-        <div
-          style={{
-            position: "absolute",
-            top: "35%",
-            right: "15%",
-            width: "500px",
-            height: "500px",
-            borderRadius: "50%",
-            background: "rgba(240, 210, 230, 0.3)",
-            filter: "blur(80px)",
-          }}
-        />
-
-        {/* 3D Glass spheres/bubbles */}
-        {/* Top Right large sphere */}
-        <div className="lmx-glass-bubble absolute -top-16 -right-16 w-96 h-96 opacity-90" />
-        {/* Top Right smaller nested sphere */}
-        <div className="lmx-glass-bubble absolute top-12 right-20 w-36 h-36 opacity-75" />
-        {/* Bottom Left medium sphere */}
-        <div className="lmx-glass-bubble absolute bottom-12 -left-16 w-80 h-80 opacity-80" />
-        {/* Mid Right soft sphere */}
-        <div className="lmx-glass-bubble absolute top-[40%] right-[32%] w-56 h-56 opacity-85" />
-        {/* Center-left soft sphere */}
-        <div className="lmx-glass-bubble absolute top-[25%] left-[28%] w-48 h-48 opacity-80" />
-      </div>
-
-      {/* Top Brand Logo */}
-      <div className="absolute top-6 left-6 lg:top-10 lg:left-10 z-20 flex items-center gap-3.5 select-none">
-        <div className="h-12 w-12 rounded-xl bg-white/85 dark:bg-[#7c3aed]/20 backdrop-blur-md shadow-sm border border-white/50 dark:border-white/10 flex items-center justify-center transition-transform hover:scale-105">
-          <Shield
-            className="h-7 w-7 text-[#7c3aed] dark:text-[#a78bfa]"
-            strokeWidth={2.25}
-          />
-        </div>
-        <span className="text-xl lg:text-2xl font-bold tracking-tight text-[var(--tracker-ink)]">
-          WorkHub
-        </span>
-      </div>
-
-      {/* Theme toggle */}
-      <button
-        type="button"
-        onClick={toggleTheme}
-        className="absolute top-3 right-3 lg:top-10 lg:right-10 z-20 p-2 rounded-xl bg-white/80 dark:bg-white/10 backdrop-blur border border-white/40 dark:border-white/10 text-[var(--tracker-ink)] hover:scale-105 active:scale-95 transition-transform"
-        aria-label="Toggle theme"
-      >
-        <span key={theme} className="inline-flex" aria-hidden>
-          {theme === "dark" ? (
-            <Sun className="h-5 w-5" />
-          ) : (
-            <Moon className="h-5 w-5" />
-          )}
-        </span>
-      </button>
-
-      {/* ── Two cards — left features + right login card ── */}
-      <div className="relative z-10 w-full flex flex-row items-center justify-center min-h-screen px-6 gap-14 py-10">
-        {/* ── LEFT CARD — Feature list ──────────────────────────────── */}
-        <div className="lmx-login-feature-card hidden lg:flex flex-col w-[440px] flex-shrink-0 py-6 pr-8 pl-0 gap-5">
-          {/* Heading */}
-          <div>
-            <h1 className="text-[28px] font-bold text-[var(--tracker-ink)] leading-snug tracking-tight">
-              Your complete<br />enterprise workspace
-            </h1>
-            <p className="text-sm text-[var(--tracker-ink-muted)] mt-1.5 leading-relaxed">
-              Manage your entire workforce in one connected platform.
-            </p>
+    <main className="min-h-screen w-full bg-[#FBFBFA] dark:bg-[#191919] text-[#1F1F1F] dark:text-[#EDEDED] flex flex-col justify-between px-4 py-6">
+      {/* Minimal Top Bar */}
+      <header className="w-full max-w-5xl mx-auto flex items-center justify-between">
+        <div className="flex items-center gap-2.5 select-none">
+          <div className="h-7 w-7 rounded-md bg-[#191919] dark:bg-[#EDEDED] text-white dark:text-[#191919] flex items-center justify-center text-sm font-bold tracking-tight">
+            W
           </div>
-
-          {/* Feature rows */}
-          <div className="flex flex-col gap-2.5 w-[80%]">
-            {FEATURES.map((feat) => (
-              <div
-                key={feat.title}
-                className="lmx-login-inner-row flex items-center gap-3 px-4 py-3"
-              >
-                <div
-                  className={`h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0 ${feat.iconBg}`}
-                >
-                  <feat.icon className={`h-5 w-5 ${feat.iconColor}`} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-[var(--tracker-ink)]">
-                    {feat.title}
-                  </p>
-                  <p className="text-xs text-[var(--tracker-ink-subtle)] mt-0.5">
-                    {feat.desc}
-                  </p>
-                </div>
-                <ChevronRight className="h-4 w-4 text-[var(--tracker-ink-subtle)] flex-shrink-0" />
-              </div>
-            ))}
-          </div>
-
-          {/* Security strip */}
-          <div className="lmx-login-inner-row flex items-center gap-3 px-4 py-3">
-            <Lock className="h-3.5 w-3.5 text-[var(--tracker-ink-subtle)] flex-shrink-0" />
-            <div className="flex-1">
-              <p className="text-xs font-medium text-[var(--tracker-ink-muted)]">
-                Secure enterprise access
-              </p>
-              <p className="text-[11px] text-[var(--tracker-ink-subtle)]">
-                Your data is safe with us
-              </p>
-            </div>
-            <Shield className="h-5 w-5 text-[#7c3aed] flex-shrink-0" />
-          </div>
+          <span className="text-[15px] font-semibold tracking-tight">WorkHub</span>
         </div>
 
-        {/* ── RIGHT CARD — Login form ──────────────────────────────────── */}
-        <div className="lmx-login-card w-full lg:w-[450px] flex-shrink-0 p-8 sm:p-10 flex flex-col gap-5">
-          {/* Card header (shows on mobile viewport only) */}
-          <div className="lg:hidden">
-            <p className="lmx-login-eyebrow mb-1 justify-end">
-              Account Sign-In
-            </p>
-            <h2 className="text-2xl font-bold text-[var(--tracker-ink)] tracking-tight">
-              Sign in
-            </h2>
-            <p className="text-sm text-[var(--tracker-ink-muted)] mt-1">
-              Use your corporate email to continue
-            </p>
-          </div>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="p-2 rounded-lg text-[#737373] hover:text-[#1F1F1F] dark:hover:text-[#EDEDED] hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+          aria-label="Toggle theme"
+        >
+          {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </button>
+      </header>
 
-          {/* Account Sign-In eyebrow for desktop view */}
-          <div className="hidden lg:block">
-            <p className="lmx-login-eyebrow">Account Sign-In</p>
-          </div>
+      {/* Calm Notion-like Centered Auth Column */}
+      <section className="w-full max-w-[360px] mx-auto my-auto py-8">
+        <div className="mb-6 text-center">
+          <h1 className="text-[22px] font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F5F5F5]">
+            Log in to WorkHub
+          </h1>
+          <p className="text-[13px] text-[#737373] dark:text-[#9B9B9B] mt-1">
+            Use your corporate account to continue
+          </p>
+        </div>
 
-          {/* Form */}
-          <form
-            className="flex flex-col gap-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleLogin();
-            }}
+        {/* Calm SSO Buttons */}
+        <div className="space-y-2.5">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handleGoogleClick}
+            className="w-full h-10 px-3 rounded-lg border border-[#E5E5E3] dark:border-[#2F2F2F] bg-white dark:bg-[#202020] hover:bg-[#F4F4F2] dark:hover:bg-[#282828] text-[13.5px] font-medium flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-50"
           >
-            {/* Work email */}
-            <div>
-              <label
-                htmlFor="login-email"
-                className="block text-sm font-medium text-[var(--tracker-ink)] mb-1.5"
-              >
-                Work email
-              </label>
-              <div className={inputWrap("email")}>
-                <Mail className="h-4 w-4 text-[var(--tracker-ink-subtle)] ml-3.5 flex-shrink-0" />
-                <input
-                  id="login-email"
-                  type="email"
-                  value={workEmail}
-                  onChange={(e) => setWorkEmail(e.target.value)}
-                  onFocus={() => setFocusedField("email")}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder="you@company.com"
-                  autoComplete="email"
-                  className="lmx-input !border-0 !shadow-none !ring-0 !bg-transparent"
-                />
-              </div>
-            </div>
+            <GoogleIcon />
+            <span>Continue with Google</span>
+          </button>
 
-            {/* Password */}
-            <div>
-              <label
-                htmlFor="login-password"
-                className="block text-sm font-medium text-[var(--tracker-ink)] mb-1.5"
-              >
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handleMicrosoftClick}
+            className="w-full h-10 px-3 rounded-lg border border-[#E5E5E3] dark:border-[#2F2F2F] bg-white dark:bg-[#202020] hover:bg-[#F4F4F2] dark:hover:bg-[#282828] text-[13.5px] font-medium flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <MicrosoftIcon />
+            <span>Continue with Microsoft</span>
+          </button>
+        </div>
+
+        {/* Hairline Divider */}
+        <div className="my-5 flex items-center gap-3">
+          <div className="h-px flex-1 bg-[#E5E5E3] dark:bg-[#2F2F2F]" />
+          <span className="text-[11px] uppercase tracking-wider text-[#8C8C8C]">or</span>
+          <div className="h-px flex-1 bg-[#E5E5E3] dark:bg-[#2F2F2F]" />
+        </div>
+
+        {/* Email & Password Form */}
+        <form
+          className="space-y-3.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleLogin();
+          }}
+        >
+          <div>
+            <label htmlFor="login-email" className="block text-[12px] font-medium text-[#5C5C5C] dark:text-[#A3A3A3] mb-1">
+              Work email
+            </label>
+            <input
+              id="login-email"
+              type="email"
+              value={workEmail}
+              onChange={(e) => setWorkEmail(e.target.value)}
+              placeholder="Enter your work email"
+              autoComplete="email"
+              className="w-full h-10 px-3 rounded-lg border border-[#E5E5E3] dark:border-[#2F2F2F] bg-white dark:bg-[#202020] text-[13.5px] placeholder:text-[#A3A3A3] outline-none focus:border-[#191919] dark:focus:border-[#737373] transition-colors"
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label htmlFor="login-password" className="block text-[12px] font-medium text-[#5C5C5C] dark:text-[#A3A3A3]">
                 Password
-              </label>
-              <div className={inputWrap("password")}>
-                <Lock className="h-4 w-4 text-[var(--tracker-ink-subtle)] ml-3.5 flex-shrink-0" />
-                <input
-                  id="login-password"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onFocus={() => setFocusedField("password")}
-                  onBlur={() => setFocusedField(null)}
-                  onKeyDown={(e) => e.key === "Enter" && handleLogin()}
-                  placeholder="••••••••••"
-                  autoComplete="current-password"
-                  className="lmx-input !border-0 !shadow-none !ring-0 !bg-transparent"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="mr-3 p-1.5 text-[var(--tracker-ink-subtle)] hover:text-[var(--tracker-ink)] transition-colors"
-                  tabIndex={-1}
-                  aria-label={
-                    showPassword ? "Hide password" : "Show password"
-                  }
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Remember me + Forgot */}
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  id="login-remember"
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="h-4 w-4 rounded border-[var(--tracker-border)] accent-[var(--brand-solid)] cursor-pointer"
-                />
-                <span className="text-sm text-[var(--tracker-ink-muted)]">
-                  Remember me
-                </span>
               </label>
               <Link
                 to="/forgot-password"
-                className="text-sm font-semibold text-[#3b5bdb] hover:text-[#6c3de8] transition-colors dark:text-[#a5b4fc]"
+                className="text-[12px] font-medium text-[#5C5C5C] dark:text-[#A3A3A3] hover:text-[#1F1F1F] dark:hover:text-white underline underline-offset-2 transition-colors"
               >
                 Forgot password?
               </Link>
             </div>
-
-            {/* Sign in button */}
-            <button
-              id="login-submit"
-              type="submit"
-              onClick={handleLogin}
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-[12px] font-semibold text-white transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
-              style={{
-                background:
-                  "linear-gradient(135deg, #3b5bdb 0%, #6c3de8 100%)",
-              }}
-            >
-              {loading ? (
-                <>
-                  <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Signing in...
-                </>
-              ) : (
-                "Sign in"
-              )}
-            </button>
-          </form>
-
-          {/* OR divider */}
-          <div className="lmx-login-divider">OR CONTINUE WITH</div>
-
-          {/* Social buttons */}
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              className="lmx-login-social-btn"
-              aria-label="Sign in with Microsoft"
-              onClick={() => toast("Microsoft SSO coming soon")}
-            >
-              <MicrosoftIcon />
-              <span className="text-sm font-medium text-[var(--tracker-ink)]">
-                Microsoft
-              </span>
-            </button>
-            <div id="google-sso-button" className="min-h-[42px] w-full flex items-center justify-center"></div>
+            <div className="relative">
+              <input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                autoComplete="current-password"
+                className="w-full h-10 pl-3 pr-9 rounded-lg border border-[#E5E5E3] dark:border-[#2F2F2F] bg-white dark:bg-[#202020] text-[13.5px] placeholder:text-[#A3A3A3] outline-none focus:border-[#191919] dark:focus:border-[#737373] transition-colors"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#8C8C8C] hover:text-[#1F1F1F] dark:hover:text-white cursor-pointer"
+                tabIndex={-1}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
-          {/* Footer */}
-          <p className="text-center text-[11px] font-semibold tracking-widest uppercase text-[var(--tracker-ink-subtle)]">
-            🔒 Authorized personnel only
-          </p>
-        </div>
-      </div>
+          <label className="flex items-center gap-2 cursor-pointer select-none pt-0.5">
+            <input
+              id="login-remember"
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-[#D4D4D2] accent-[#191919] dark:accent-white cursor-pointer"
+            />
+            <span className="text-[12.5px] text-[#737373] dark:text-[#9B9B9B]">Remember me</span>
+          </label>
+
+          <button
+            id="login-submit"
+            type="submit"
+            disabled={loading}
+            className="w-full h-10 rounded-lg bg-[#191919] hover:bg-[#2F2F2F] dark:bg-[#EDEDED] dark:hover:bg-white text-white dark:text-[#191919] text-[13.5px] font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+          >
+            {loading ? (
+              <>
+                <span className="h-3.5 w-3.5 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+                <span>Signing in...</span>
+              </>
+            ) : (
+              "Continue"
+            )}
+          </button>
+        </form>
+      </section>
+
+      <footer className="text-center text-[11.5px] text-[#8C8C8C]">
+        WorkHub Enterprise Workspace
+      </footer>
     </main>
   );
 };

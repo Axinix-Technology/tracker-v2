@@ -258,6 +258,44 @@ class ProductService(BaseService):
 
         data["code"] = str(data["code"]).strip().upper()
         data["is_active"] = data.get("is_active", True)
+
+
+@register_service("capability")
+class CapabilityService(BaseService):
+    def check_permission(self, context):
+        if context.is_superadmin:
+            return True
+        if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
+            return False
+        if context.action in ("read", "report", "statistics", "aggregate"):
+            return True
+        return None
+
+    def get_policy_scope(self, context):
+        return Q(status=1)
+
+    def before_create(self, context, data):
+        data["status"] = data.get("status", 1)
+        return data
+
+
+@register_service("sidebar")
+class SidebarService(BaseService):
+    def check_permission(self, context):
+        if context.is_superadmin:
+            return True
+        if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
+            return False
+        if context.action in ("read", "report", "statistics", "aggregate"):
+            return True
+        return None
+
+    def get_policy_scope(self, context):
+        return Q(status=1)
+
+    def before_create(self, context, data):
+        data["status"] = data.get("status", 1)
+        return data
         data["lifecycle_status"] = 1
         return data
 

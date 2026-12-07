@@ -21,7 +21,7 @@ const MasterDataFormView = ({ config, fields: fieldsProp }) => {
   } = config;
 
   const fields = fieldsProp || configFields;
-  const label = singularName || title.replace(/s$/, "");
+  const label = singularName || title.replace(/ies$/i, "y").replace(/s$/i, "");
 
   const loadRecord = customLoad
     ? customLoad

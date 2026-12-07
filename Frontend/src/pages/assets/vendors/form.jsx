@@ -5,19 +5,9 @@ import FormPageLayout from "@components/Forms/FormPageLayout";
 import PageLoader from "@components/Common/PageLoader";
 import { DataStateView } from "@components/ui";
 import SearchableDropdown from "@components/Common/SearchableDropdown";
-import Country from "country-state-city/lib/country.js";
-import State from "country-state-city/lib/state.js";
 import toast from "react-hot-toast";
 import { buildDirtyPatch } from "@utils/formPatch";
 import { getUserFriendlyError } from "@utils/formatters";
-
-const getCountryCode = (countryName) => {
-  if (!countryName) return "";
-  const country = Country.getAllCountries().find(
-    (c) => c.name.toLowerCase() === countryName.toLowerCase()
-  );
-  return country ? country.isoCode : "";
-};
 
 const VendorFormPage = () => {
   const navigate = useNavigate();
@@ -41,6 +31,51 @@ const VendorFormPage = () => {
   const [zip, setZip] = useState("");
   const [country, setCountry] = useState("India");
   const [status, setStatus] = useState("Active");
+  const [countryOptions, setCountryOptions] = useState([]);
+  const [stateOptions, setStateOptions] = useState([]);
+  const [cityOptions, setCityOptions] = useState([]);
+
+  useEffect(() => {
+    axiosInstance.post("/populate/read/countries", { fields: "id,name,code", limit: 300 })
+      .then(res => setCountryOptions(res.data?.data || []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const matched = countryOptions.find(c => c.name?.toLowerCase() === (country || "").toLowerCase());
+    if (!matched) { setStateOptions([]); return; }
+    axiosInstance.post("/populate/read/states", { filter: { country: matched.id }, fields: "id,name", limit: 200 })
+      .then(res => setStateOptions(res.data?.data || []))
+      .catch(() => setStateOptions([]));
+  }, [country, countryOptions]);
+
+  useEffect(() => {
+    const matched = stateOptions.find(s => s.name?.toLowerCase() === (stateVal || "").toLowerCase());
+    if (!matched) { setCityOptions([]); return; }
+    axiosInstance.post("/populate/read/cities", { filter: { state: matched.id }, fields: "id,name", limit: 300 })
+      .then(res => setCityOptions(res.data?.data || []))
+      .catch(() => setCityOptions([]));
+  }, [stateVal, stateOptions]);
+
+  const handleZipChange = async (rawVal) => {
+    const cleaned = rawVal.trim().replace(/\D/g, "").slice(0, 6);
+    setZip(cleaned);
+    if (cleaned.length === 6) {
+      try {
+        const res = await axiosInstance.post("/populate/read/pincodes", {
+          filter: { pincode: cleaned },
+          populateFields: { country: "id,name", state: "id,name", city: "id,name" },
+          limit: 1,
+        });
+        const match = res.data?.data?.[0];
+        if (match) {
+          if (match.country?.name) setCountry(match.country.name);
+          if (match.state?.name) setStateVal(match.state.name);
+          if (match.city?.name) setCity(match.city.name);
+        }
+      } catch { /* silent fallback */ }
+    }
+  };
 
   const fetchVendor = useCallback(async () => {
     if (!editId) return;
@@ -266,7 +301,7 @@ const VendorFormPage = () => {
                 <SearchableDropdown
                   placeholder="Select Country"
                   value={country}
-                  options={Country.getAllCountries().map((c) => c.name)}
+                  options={countryOptions.map((c) => c.name)}
                   onChange={(val) => {
                     setCountry(val);
                     setStateVal("");
@@ -280,7 +315,7 @@ const VendorFormPage = () => {
                   placeholder="Select State"
                   value={stateVal}
                   disabled={!country}
-                  options={country ? State.getStatesOfCountry(getCountryCode(country)).map((s) => s.name) : []}
+                  options={stateOptions.map((s) => s.name)}
                   onChange={(val) => {
                     setStateVal(val);
                     setCity("");
@@ -307,7 +342,7 @@ const VendorFormPage = () => {
                   id="vendor-zip"
                   type="text"
                   value={zip}
-                  onChange={(e) => setZip(e.target.value.trim().replace(/\D/g, "").slice(0, 6))}
+                  onChange={(e) => handleZipChange(e.target.value)}
                   className="lmx-input"
                   placeholder="Enter postal code"
                 />

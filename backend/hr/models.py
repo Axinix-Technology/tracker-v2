@@ -184,7 +184,7 @@ class EmployeeLifecycleHistory(models.Model):
 @register_model(
     "hr_policy",
     table_type="master",
-    aliases=["hr_policies", "hrpolicy"]
+    aliases=["hr_policies", "hrpolicy", "hrpolicies"]
 )
 class HRPolicy(models.Model):
     CATEGORIES = [

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
@@ -50,11 +50,14 @@ class _TicketChatPageState extends State<TicketChatPage> {
   Future<void> _fetchMessages() async {
     setState(() => _isLoadingMessages = true);
     try {
-      final res = await _api.readModel('ticket_comments', query: {
-        'filter': {'ticket': widget.ticketId},
-        'sort': {'createdAt': 1},
-        'limit': 100,
-      });
+      final res = await _api.readModel(
+        'ticket_comments',
+        query: {
+          'filter': {'ticket': widget.ticketId},
+          'sort': {'createdAt': 1},
+          'limit': 100,
+        },
+      );
       if (res.statusCode == 200 && res.data != null) {
         final List list = res.data['data'] ?? [];
         final me = context.read<AuthProvider>().user?.id;
@@ -108,15 +111,17 @@ class _TicketChatPageState extends State<TicketChatPage> {
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Failed to send reply. Please try again.')),
+            const SnackBar(
+              content: Text('Failed to send reply. Please try again.'),
+            ),
           );
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _isSending = false);
@@ -140,15 +145,17 @@ class _TicketChatPageState extends State<TicketChatPage> {
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Status update failed. Please try again.')),
+            const SnackBar(
+              content: Text('Status update failed. Please try again.'),
+            ),
           );
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _isUpdatingStatus = false);
@@ -156,7 +163,13 @@ class _TicketChatPageState extends State<TicketChatPage> {
   }
 
   void _showStatusSheet() {
-    final statuses = ['Open', 'In Progress', 'Pending Customer', 'Resolved', 'Closed'];
+    final statuses = [
+      'Open',
+      'In Progress',
+      'Pending Customer',
+      'Resolved',
+      'Closed',
+    ];
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -169,14 +182,19 @@ class _TicketChatPageState extends State<TicketChatPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Update Ticket Status',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const Text(
+                'Update Ticket Status',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 16),
               for (final st in statuses)
                 ListTile(
                   title: Text(st),
                   trailing: _currentStatus == st
-                      ? const Icon(Icons.check_circle, color: AppColors.brandSolid)
+                      ? const Icon(
+                          Icons.check_circle,
+                          color: AppColors.brandSolid,
+                        )
                       : null,
                   onTap: () {
                     Navigator.pop(ctx);
@@ -218,7 +236,8 @@ class _TicketChatPageState extends State<TicketChatPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isCritical = widget.priority == 'Critical' || widget.priority == 'High';
+    final isCritical =
+        widget.priority == 'Critical' || widget.priority == 'High';
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkCanvas : const Color(0xFFF8FAFC),
@@ -251,14 +270,18 @@ class _TicketChatPageState extends State<TicketChatPage> {
               ? const Padding(
                   padding: EdgeInsets.all(14),
                   child: SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2)),
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                 )
               : TextButton(
                   onPressed: _showStatusSheet,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.brandSolid.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
@@ -266,9 +289,10 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     child: Text(
                       _currentStatus,
                       style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.brandSolid),
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.brandSolid,
+                      ),
                     ),
                   ),
                 ),
@@ -288,16 +312,20 @@ class _TicketChatPageState extends State<TicketChatPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 children: [
-                  Icon(Icons.warning_amber_rounded,
-                      color: Colors.red.shade700, size: 16),
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    color: Colors.red.shade700,
+                    size: 16,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       '${widget.priority} priority — SLA clock is running. Respond promptly.',
                       style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.red.shade700,
-                          fontWeight: FontWeight.w600),
+                        fontSize: 12,
+                        color: Colors.red.shade700,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -309,126 +337,127 @@ class _TicketChatPageState extends State<TicketChatPage> {
             child: _isLoadingMessages
                 ? const Center(child: CircularProgressIndicator())
                 : _messages.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.chat_bubble_outline_rounded,
-                                size: 48,
-                                color: isDark
-                                    ? AppColors.darkInkSubtle
-                                    : AppColors.inkSubtle),
-                            const SizedBox(height: 12),
-                            Text(
-                              'No messages yet.\nBe the first to reply.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: isDark
-                                    ? AppColors.darkInkSubtle
-                                    : AppColors.inkSubtle,
-                              ),
-                            ),
-                          ],
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          size: 48,
+                          color: isDark
+                              ? AppColors.darkInkSubtle
+                              : AppColors.inkSubtle,
                         ),
-                      )
-                    : ListView.builder(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _messages.length,
-                        itemBuilder: (context, idx) {
-                          final msg = _messages[idx];
-                          final isMe = msg['isMe'] as bool? ?? false;
-                          final authorName =
-                              msg['authorName']?.toString() ?? 'Unknown';
-                          final role = msg['role']?.toString() ?? '';
-                          final message = msg['message']?.toString() ?? '';
-                          final time = _formatTime(msg['createdAt']);
+                        const SizedBox(height: 12),
+                        Text(
+                          'No messages yet.\nBe the first to reply.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: isDark
+                                ? AppColors.darkInkSubtle
+                                : AppColors.inkSubtle,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _messages.length,
+                    itemBuilder: (context, idx) {
+                      final msg = _messages[idx];
+                      final isMe = msg['isMe'] as bool? ?? false;
+                      final authorName =
+                          msg['authorName']?.toString() ?? 'Unknown';
+                      final role = msg['role']?.toString() ?? '';
+                      final message = msg['message']?.toString() ?? '';
+                      final time = _formatTime(msg['createdAt']);
 
-                          return Align(
-                            alignment: isMe
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            child: Container(
-                              constraints: BoxConstraints(
-                                maxWidth:
-                                    MediaQuery.of(context).size.width * 0.78,
-                              ),
-                              margin: const EdgeInsets.only(bottom: 12.0),
-                              padding: const EdgeInsets.all(14.0),
-                              decoration: BoxDecoration(
-                                color: isMe
-                                    ? AppColors.brandSolid
-                                    : (isDark
-                                        ? AppColors.darkSurface0
-                                        : Colors.white),
-                                borderRadius: BorderRadius.only(
-                                  topLeft: const Radius.circular(16),
-                                  topRight: const Radius.circular(16),
-                                  bottomLeft: Radius.circular(isMe ? 16 : 4),
-                                  bottomRight: Radius.circular(isMe ? 4 : 16),
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.05),
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (!isMe) ...[
-                                    Text(
-                                      authorName,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: isMe
-                                            ? Colors.white70
-                                            : AppColors.brandSolid,
-                                      ),
-                                    ),
-                                    if (role.isNotEmpty)
-                                      Text(
-                                        role,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: isDark
-                                              ? AppColors.darkInkSubtle
-                                              : AppColors.inkTertiary,
-                                        ),
-                                      ),
-                                    const SizedBox(height: 6),
-                                  ],
-                                  Text(
-                                    message,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: isMe ? Colors.white : null,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Align(
-                                    alignment: Alignment.bottomRight,
-                                    child: Text(
-                                      time,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        color: isMe
-                                            ? Colors.white60
-                                            : (isDark
-                                                ? AppColors.darkInkSubtle
-                                                : AppColors.inkTertiary),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                      return Align(
+                        alignment: isMe
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * 0.78,
+                          ),
+                          margin: const EdgeInsets.only(bottom: 12.0),
+                          padding: const EdgeInsets.all(14.0),
+                          decoration: BoxDecoration(
+                            color: isMe
+                                ? AppColors.brandSolid
+                                : (isDark
+                                      ? AppColors.darkSurface0
+                                      : Colors.white),
+                            borderRadius: BorderRadius.only(
+                              topLeft: const Radius.circular(16),
+                              topRight: const Radius.circular(16),
+                              bottomLeft: Radius.circular(isMe ? 16 : 4),
+                              bottomRight: Radius.circular(isMe ? 4 : 16),
                             ),
-                          );
-                        },
-                      ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.05),
+                                blurRadius: 4,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (!isMe) ...[
+                                Text(
+                                  authorName,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: isMe
+                                        ? Colors.white70
+                                        : AppColors.brandSolid,
+                                  ),
+                                ),
+                                if (role.isNotEmpty)
+                                  Text(
+                                    role,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: isDark
+                                          ? AppColors.darkInkSubtle
+                                          : AppColors.inkTertiary,
+                                    ),
+                                  ),
+                                const SizedBox(height: 6),
+                              ],
+                              Text(
+                                message,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: isMe ? Colors.white : null,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Align(
+                                alignment: Alignment.bottomRight,
+                                child: Text(
+                                  time,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: isMe
+                                        ? Colors.white60
+                                        : (isDark
+                                              ? AppColors.darkInkSubtle
+                                              : AppColors.inkTertiary),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
           ),
 
           // Reply Input
@@ -450,10 +479,13 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     decoration: InputDecoration(
                       hintText: 'Write a reply...',
                       filled: true,
-                      fillColor:
-                          isDark ? AppColors.darkCanvas : const Color(0xFFF8FAFC),
+                      fillColor: isDark
+                          ? AppColors.darkCanvas
+                          : const Color(0xFFF8FAFC),
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
@@ -466,17 +498,19 @@ class _TicketChatPageState extends State<TicketChatPage> {
                     ? const Padding(
                         padding: EdgeInsets.all(12),
                         child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2)),
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
                       )
                     : IconButton(
                         onPressed: _sendReply,
                         icon: const Icon(Icons.send_rounded),
                         color: AppColors.brandSolid,
                         style: IconButton.styleFrom(
-                          backgroundColor:
-                              AppColors.brandSolid.withValues(alpha: 0.12),
+                          backgroundColor: AppColors.brandSolid.withValues(
+                            alpha: 0.12,
+                          ),
                           padding: const EdgeInsets.all(12),
                         ),
                       ),

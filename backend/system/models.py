@@ -329,6 +329,74 @@ class Product(models.Model):
 
 
 # ============================================================================
+# 8B. CAPABILITIES & SIDEBAR MENU MASTER MODELS
+# ============================================================================
+
+@register_model(
+    "capability",
+    table_type="master",
+    aliases=["capabilities"],
+    search_fields=["key", "label", "module"],
+    status_field="status",
+)
+class Capability(models.Model):
+    key = models.CharField(max_length=128, unique=True, db_index=True)
+    module = models.CharField(max_length=64, db_index=True)
+    label = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default="")
+    type = models.CharField(max_length=32, default="business")
+    action = models.CharField(max_length=32, default="view")
+    resource_key = models.CharField(max_length=128, blank=True, default="")
+    capability_status = models.CharField(max_length=32, default="active", db_index=True)
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "system_capabilities"
+        indexes = [
+            models.Index(fields=["status", "module", "key"]),
+        ]
+        ordering = ["module", "key"]
+
+    def __str__(self):
+        return f"{self.key} ({self.module})"
+
+
+@register_model(
+    "sidebar",
+    table_type="master",
+    aliases=["sidebars"],
+    search_fields=["title", "main_route"],
+    status_field="status",
+)
+class Sidebar(models.Model):
+    title = models.CharField(max_length=128, db_index=True)
+    main_route = models.CharField(max_length=255, default="#", db_index=True)
+    icon = models.JSONField(default=dict)
+    parent = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="children")
+    order = models.IntegerField(default=0, db_index=True)
+    is_parent = models.BooleanField(default=False, db_index=True)
+    has_children = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True, db_index=True)
+    module_key = models.CharField(max_length=64, blank=True, default="")
+    capabilities = models.ManyToManyField(Capability, blank=True, related_name="sidebars")
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "system_sidebars"
+        indexes = [
+            models.Index(fields=["status", "is_active", "order"]),
+        ]
+        ordering = ["order", "title"]
+
+    def __str__(self):
+        return f"{self.title} ({self.main_route})"
+
+
+# ============================================================================
 # 9. SHOWCASE & WEBSITE CMS MODELS
 # ============================================================================
 from .showcase_models import (

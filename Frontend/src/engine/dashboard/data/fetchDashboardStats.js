@@ -36,12 +36,12 @@ export async function fetchDashboardStats({ userId } = {}) {
   const now = Date.now();
   const overdueTasks = tasks.filter((t) => {
     const due = t.dueDate || t.due_date;
-    const st = (t.status || '').toLowerCase();
+    const st = String(t.task_status || (typeof t.status === 'string' ? t.status : '')).toLowerCase();
     return due && new Date(due).getTime() < now && !['done', 'completed', 'closed'].includes(st);
   }).length;
 
   const openTicketsList = tickets.filter((t) => {
-    const st = (t.status || '').toLowerCase();
+    const st = String(t.ticket_status || (typeof t.status === 'string' ? t.status : 'open')).toLowerCase();
     return !['resolved', 'closed'].includes(st);
   });
   const criticalTickets = openTicketsList.filter((t) =>

@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { useAuth } from "@providers/AuthProvider";
 import { useNavigate } from "react-router-dom";
 import { useGenericAPI } from "@hooks/useGenericAPI";
@@ -164,7 +165,7 @@ const AttendancePage = () => {
   const [now, setNow]                   = useState(new Date());
 
   // View settings states: Daywise is the default primary UX
-  const [viewType, setViewType]         = useState("daywise"); // "daywise" | "weekly" | "monthly"
+  const [viewType, setViewType]         = useState("weekly"); // "daywise" | "weekly" | "monthly"
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth()); // 0-11
   const [selectedYear, setSelectedYear]   = useState(new Date().getFullYear());
   const [weekOffset, setWeekOffset]     = useState(0);
@@ -651,24 +652,29 @@ const normalizeAttendance = (r) => {
           TAB 1: MY ATTENDANCE (Individual Employee Self-Service)
           ══════════════════════════════════════════════════════════════════ */}
       {activeTab === "my" && (
-        <div className="space-y-4">
-          {/* ─── TODAY CARD ─── */}
-          <div className="bg-surface rounded-tracker-card border border-hairline p-5 lg:p-6 flex-shrink-0 shadow-xs">
-            <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <div className="space-y-5">
+          {/* ─── TODAY LIVE PUNCH BAR (Unified Canvas) ─── */}
+          <div className="pb-5 border-b border-hairline-soft">
+            <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
               <div className="flex items-center gap-2.5">
-                <Clock className="h-5 w-5 text-[var(--module-hr)]" />
-                <span className="text-[16px] font-semibold text-ink leading-tight">Today</span>
+                <Clock className="h-4.5 w-4.5 text-[var(--module-hr)]" />
+                <span className="text-[15px] font-semibold text-ink leading-tight">Today</span>
                 {isCurrentlyCheckedIn && (
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                   </span>
                 )}
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${hasIn ? 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]' : 'bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]'}`}>
+                  {hasIn ? <CheckCircle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
+                  {hasIn ? "Present" : "Not Checked In"}
+                </span>
               </div>
-              <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold ${hasIn ? 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]' : 'bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]'}`}>
-                {hasIn ? <CheckCircle className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
-                {hasIn ? "Present" : "Not Checked In"}
-              </div>
+              {todayRec?.punches?.length > 0 && (
+                <span className="text-[11px] text-ink-subtle font-medium">
+                  {todayRec.punches.length} punch {todayRec.punches.length === 1 ? "session" : "sessions"} logged
+                </span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -764,27 +770,32 @@ const normalizeAttendance = (r) => {
             </div>
           </div>
 
-          {/* ─── SUMMARY KPI STRIP ─── */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <StatCard
-              icon={CheckCircle}
-              value={`${presentDays} / ${workDaysPassed} d`}
-              label={viewType === "monthly" ? "Days Present (Month)" : viewType === "weekly" ? "Days Present (Week)" : "Daily Status"}
-            />
-            <StatCard
-              icon={Clock}
-              value={fmtHM(totalHrs)}
-              label={viewType === "monthly" ? "Monthly Logged Hours" : viewType === "weekly" ? "Weekly Logged Hours" : "Today's Logged Hours"}
-            />
-            <StatCard
-              icon={TrendingUp}
-              value={viewType === "daywise" ? `${Math.round(pct)}%` : `${attendRate}%`}
-              label={viewType === "monthly" ? "Monthly Attendance Rate" : viewType === "weekly" ? "Weekly Attendance Rate" : "Shift Target Progress (8h)"}
-            />
-          </div>
+          {/* ─── INLINE PERIOD SUMMARY STRIP (Shown for Weekly/Monthly; omitted in Daywise to avoid repeating Today) ─── */}
+          {viewType !== "daywise" && (
+            <div className="grid grid-cols-3 divide-x divide-hairline-soft border-b border-hairline-soft pb-4">
+              <div className="pr-4">
+                <p className="text-[11px] font-medium text-ink-subtle">
+                  {viewType === "monthly" ? "Days Present (Month)" : "Days Present (Week)"}
+                </p>
+                <p className="text-[18px] font-bold text-ink tabular-nums mt-0.5">{presentDays} / {workDaysPassed} d</p>
+              </div>
+              <div className="px-4">
+                <p className="text-[11px] font-medium text-ink-subtle">
+                  {viewType === "monthly" ? "Monthly Logged Hours" : "Weekly Logged Hours"}
+                </p>
+                <p className="text-[18px] font-bold text-ink tabular-nums mt-0.5">{fmtHM(totalHrs)}</p>
+              </div>
+              <div className="pl-4">
+                <p className="text-[11px] font-medium text-ink-subtle">
+                  {viewType === "monthly" ? "Monthly Attendance Rate" : "Weekly Attendance Rate"}
+                </p>
+                <p className="text-[18px] font-bold text-ink tabular-nums mt-0.5">{attendRate}%</p>
+              </div>
+            </div>
+          )}
 
-          {/* ─── ATTENDANCE LEDGER & CALENDAR ─── */}
-          <div className="bg-surface rounded-tracker-card border border-hairline p-5 shadow-xs">
+          {/* ─── ATTENDANCE LEDGER & CALENDAR (Unified Canvas) ─── */}
+          <div className="pt-1">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-hairline-soft">
               <div className="flex items-center gap-2">
                 <CalendarDays size={16} className="text-[var(--module-hr)]" />
@@ -1016,8 +1027,8 @@ const normalizeAttendance = (r) => {
               );
             })()}
 
-            {/* ── Multi-Day Ledger (Weekly & Monthly Views) ── */}
-            {viewType !== "daywise" && (
+            {/* ── Weekly Ledger (List) ── */}
+            {viewType === "weekly" && (
               <div className="divide-y divide-hairline-soft">
                 {activeDaysList.map((d, i) => {
                   const rec = getDayRec(d);
@@ -1057,6 +1068,63 @@ const normalizeAttendance = (r) => {
                 })}
               </div>
             )}
+
+            {/* ── Monthly Calendar Grid (Mon-Sun) ── */}
+            {viewType === "monthly" && (() => {
+              const firstDay = activeDaysList[0];
+              const leadingBlanks = firstDay ? (firstDay.getDay() + 6) % 7 : 0;
+              return (
+                <div className="border border-hairline rounded-xl overflow-hidden">
+                  <div className="grid grid-cols-7 bg-surface-1 border-b border-hairline-soft text-[11px] font-semibold text-ink-subtle text-center py-2">
+                    {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((lbl, idx) => (
+                      <div key={lbl} className={idx >= 5 ? "text-rose-500/80" : ""}>{lbl}</div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-7 divide-x divide-y divide-hairline-soft">
+                    {Array.from({ length: leadingBlanks }).map((_, idx) => (
+                      <div key={`blank-${idx}`} className="min-h-[84px] bg-surface-1/30" />
+                    ))}
+                    {activeDaysList.map((d, i) => {
+                      const rec = getDayRec(d);
+                      const hrs = getDayHrs(d);
+                      const st = dayStatus(d);
+                      const sty = STATUS[st] || STATUS.absent;
+                      const tod = isToday(d);
+
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setDetailDate(d)}
+                          className={`min-h-[84px] p-2 text-left flex flex-col justify-between transition-colors cursor-pointer ${
+                            tod ? "bg-[var(--module-hr-light)]/50 ring-1 ring-inset ring-[var(--module-hr)]/40" : "hover:bg-surface-1/60"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className={`text-xs font-semibold tabular-nums ${
+                              tod ? "inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--module-hr)] text-white" : "text-ink"
+                            }`}>
+                              {d.getDate()}
+                            </span>
+                            <span className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold leading-none ${sty.bg}`}>
+                              {sty.label}
+                            </span>
+                          </div>
+                          <div className="text-[10.5px] tabular-nums text-ink-subtle mt-1 space-y-0.5">
+                            {rec?.checkIn && (
+                              <div className="truncate text-ink font-medium">{fmt12(rec.checkIn)}</div>
+                            )}
+                            {hrs != null && (
+                              <div className="font-semibold text-ink-muted">{fmtHM(hrs)}</div>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -1066,49 +1134,37 @@ const normalizeAttendance = (r) => {
           ══════════════════════════════════════════════════════════════════ */}
       {activeTab === "team" && canViewTeam && (
         <div className="space-y-4 animate-in fade-in duration-150">
-          {/* Team Summary Ribbon */}
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div className="bg-surface rounded-xl border border-hairline p-3.5 flex items-center justify-between shadow-xs">
-              <div>
-                <p className="text-[11px] font-semibold text-ink-subtle uppercase">Total Team</p>
-                <p className="text-[19px] font-extrabold text-ink leading-tight">{teamPresence.length}</p>
-              </div>
-              <Users size={18} className="text-[var(--module-hr)]" />
+          {/* Team Summary Strip (Unified Canvas, Hairline Divided) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-hairline-soft border-b border-hairline-soft pb-3">
+            <div className="pr-4">
+              <p className="text-[11px] font-medium text-ink-subtle uppercase">Total Team</p>
+              <p className="text-[18px] font-bold text-ink tabular-nums mt-0.5">{teamPresence.length}</p>
             </div>
 
-            <div className="bg-surface rounded-xl border border-hairline p-3.5 flex items-center justify-between shadow-xs">
-              <div>
-                <p className="text-[11px] font-semibold text-emerald-600 uppercase flex items-center gap-1">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                  </span>
-                  Checked In
-                </p>
-                <p className="text-[19px] font-extrabold text-emerald-600 leading-tight">{checkedInCount}</p>
-              </div>
-              <LogIn size={18} className="text-emerald-500" />
+            <div className="px-4">
+              <p className="text-[11px] font-medium text-emerald-600 uppercase flex items-center gap-1.5">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                </span>
+                Checked In
+              </p>
+              <p className="text-[18px] font-bold text-emerald-600 tabular-nums mt-0.5">{checkedInCount}</p>
             </div>
 
-            <div className="bg-surface rounded-xl border border-hairline p-3.5 flex items-center justify-between shadow-xs">
-              <div>
-                <p className="text-[11px] font-semibold text-amber-600 uppercase">On Leave</p>
-                <p className="text-[19px] font-extrabold text-amber-600 leading-tight">{onLeaveCount}</p>
-              </div>
-              <CalendarDays size={18} className="text-amber-500" />
+            <div className="px-4">
+              <p className="text-[11px] font-medium text-amber-600 uppercase">On Leave</p>
+              <p className="text-[18px] font-bold text-amber-600 tabular-nums mt-0.5">{onLeaveCount}</p>
             </div>
 
-            <div className="bg-surface rounded-xl border border-hairline p-3.5 flex items-center justify-between shadow-xs">
-              <div>
-                <p className="text-[11px] font-semibold text-red-600 uppercase">Absent / Not In</p>
-                <p className="text-[19px] font-extrabold text-red-600 leading-tight">{absentCount}</p>
-              </div>
-              <XCircle size={18} className="text-red-500" />
+            <div className="pl-4">
+              <p className="text-[11px] font-medium text-red-600 uppercase">Absent / Not In</p>
+              <p className="text-[18px] font-bold text-red-600 tabular-nums mt-0.5">{absentCount}</p>
             </div>
           </div>
 
           {/* Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-surface p-3 rounded-xl border border-hairline shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-hairline-soft">
             <div className="relative flex-1 min-w-[220px]">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" />
               <input
@@ -1142,40 +1198,54 @@ const normalizeAttendance = (r) => {
             </div>
           </div>
 
-          {/* Team Members Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {/* Team Members Unified List */}
+          <div className="border border-hairline rounded-xl overflow-hidden divide-y divide-hairline-soft">
+            <div className="hidden sm:grid grid-cols-[1.6fr_1.2fr_120px_90px_90px] px-4 py-2 bg-surface-1 text-[11px] font-semibold text-ink-subtle uppercase tracking-wider">
+              <span>Employee</span>
+              <span>Role & Department</span>
+              <span>Status</span>
+              <span className="text-right">In</span>
+              <span className="text-right">Out</span>
+            </div>
             {filteredTeamPresence.map(member => (
               <div
                 key={member._id}
-                className="bg-surface rounded-xl border border-hairline p-4 flex items-start gap-3 shadow-xs hover:border-[var(--module-hr)] transition-all"
+                className="grid grid-cols-1 sm:grid-cols-[1.6fr_1.2fr_120px_90px_90px] items-center gap-2 px-4 py-2.5 hover:bg-surface-1/50 transition-colors"
               >
-                <ProfileImage
-                  profileImage={member.profileImage}
-                  firstName={member.firstName}
-                  lastName={member.lastName}
-                  px={36}
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-1">
-                    <h3 className="text-[13px] font-semibold text-ink truncate">
-                      {member.firstName} {member.lastName}
-                    </h3>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                      member.status === "Checked In" ? "bg-[var(--tracker-success-light)] text-[var(--tracker-success)]" :
-                      member.status === "On Leave" ? "bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]" :
-                      member.status === "Completed Shift" ? "bg-surface-2 text-ink-muted" :
-                      "bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]"
-                    }`}>
-                      {member.status}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-ink-muted truncate">{member.designation} · {member.department}</p>
-                  
-                  <div className="mt-2 pt-2 border-t border-hairline-soft flex items-center justify-between text-[11px] text-ink-subtle">
-                    <span>In: <strong className="text-ink">{member.checkIn ? fmt12(member.checkIn) : "—"}</strong></span>
-                    <span>Out: <strong className="text-ink">{member.checkOut ? fmt12(member.checkOut) : "—"}</strong></span>
-                  </div>
+                <div className="flex items-center gap-3 min-w-0">
+                  <ProfileImage
+                    profileImage={member.profileImage}
+                    firstName={member.firstName}
+                    lastName={member.lastName}
+                    px={30}
+                  />
+                  <span className="text-[13px] font-semibold text-ink truncate">
+                    {member.firstName} {member.lastName}
+                  </span>
                 </div>
+
+                <span className="text-xs text-ink-muted truncate">
+                  {member.designation} · {member.department}
+                </span>
+
+                <div>
+                  <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold inline-block ${
+                    member.status === "Checked In" ? "bg-[var(--tracker-success-light)] text-[var(--tracker-success)]" :
+                    member.status === "On Leave" ? "bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]" :
+                    member.status === "Completed Shift" ? "bg-surface-2 text-ink-muted" :
+                    "bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]"
+                  }`}>
+                    {member.status}
+                  </span>
+                </div>
+
+                <span className="text-xs font-medium tabular-nums text-ink sm:text-right">
+                  {member.checkIn ? fmt12(member.checkIn) : "—"}
+                </span>
+
+                <span className="text-xs font-medium tabular-nums text-ink sm:text-right">
+                  {member.checkOut ? fmt12(member.checkOut) : "—"}
+                </span>
               </div>
             ))}
           </div>
@@ -1368,10 +1438,10 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs transition-opacity">
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs transition-opacity h-dvh w-screen">
       <div className="absolute inset-0" onClick={onClose} />
-      <div className="relative w-full max-w-md bg-surface h-full shadow-2xl flex flex-col p-6 animate-slide-in overflow-y-auto border-l border-hairline">
+      <div className="relative w-full max-w-md bg-surface h-dvh shadow-2xl flex flex-col p-6 animate-slide-in overflow-y-auto border-l border-hairline">
         
         {/* Drawer Header */}
         <div className="flex items-center justify-between pb-4 border-b border-hairline">
@@ -1558,7 +1628,8 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
         )}
 
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
