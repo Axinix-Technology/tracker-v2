@@ -564,7 +564,7 @@ const FieldRow = ({ label, children }) => (
 const TicketDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, permissions } = useAuth();
   const { socket } = useNotification();
 
   // ── State ──────────────────────────────────────────────────────────────────
@@ -606,6 +606,8 @@ const TicketDetailPage = () => {
         project_type: "id,name",
         created_by: "id,first_name,last_name,username,email,profile_image,emp_id",
         assignee: "id,first_name,last_name,username,email,profile_image,emp_id",
+        due_date_requested_by: "id,first_name,last_name,username",
+        due_date_reviewed_by: "id,first_name,last_name,username",
         comments: "id,ticket,author,content,is_internal,created_at",
         "comments.author": "id,first_name,last_name,username,email,profile_image,emp_id",
         attachments: "id,file_url,file_name,file_size,uploaded_by,created_at",
@@ -753,16 +755,45 @@ const TicketDetailPage = () => {
   }, []);
 
   // ── Actions ────────────────────────────────────────────────────────────────
+  const canApproveDueDate = Boolean(
+    user?.isSuperAdmin ||
+    user?.is_superadmin ||
+    user?.role?.isSuperAdmin ||
+    user?.role?.is_superadmin ||
+    (permissions?.tickets || []).some(a => a === "approve_due_date" || a === "all" || a === "*") ||
+    (permissions?.ticket || []).some(a => a === "approve_due_date" || a === "all" || a === "*")
+  );
+
   const handleUpdate = async (field, value) => {
     const resolvedPk = ticket?.id ?? ticket?._id ?? id;
     try {
       await axiosInstance.put(`/populate/update/tickets/${resolvedPk}`, { [field]: value });
-      setTicket(prev => ({ ...prev, [field]: value }));
-      toast.success("Updated");
+      await fetchTicketSilently();
+      toast.success(
+        field === "due_date" && ticket?.linked_task
+          ? "Due date change submitted for approval"
+          : "Updated"
+      );
       fetchactivity_logs(resolvedPk);
     } catch (e) {
       console.error(e);
-      toast.error("Update failed");
+      toast.error(e.response?.data?.message || "Update failed");
+    }
+  };
+
+  const handleDueDateAction = async (action, reason = "") => {
+    const resolvedPk = ticket?.id ?? ticket?._id ?? id;
+    try {
+      await axiosInstance.put(`/populate/update/tickets/${resolvedPk}`, {
+        due_date_action: action,
+        ...(reason ? { due_date_rejection_reason: reason } : {}),
+      });
+      await fetchTicketSilently();
+      await fetchactivity_logs(resolvedPk);
+      toast.success(action === "approve" ? "Due date approved" : "Due date change rejected");
+    } catch (e) {
+      console.error(e);
+      toast.error(e.response?.data?.message || `Failed to ${action} due date`);
     }
   };
 
@@ -784,8 +815,8 @@ const TicketDetailPage = () => {
     const resolvedPk = ticket?.id ?? ticket?._id ?? id;
     try {
       await axiosInstance.put(`/populate/update/tickets/${resolvedPk}`, { pushTaskSync: true });
-      fetchTicketSilently();
-      fetchactivity_logs(resolvedPk);
+      await fetchTicketSilently();
+      await fetchactivity_logs(resolvedPk);
       toast.success("Converted to task!");
     } catch {
       toast.error("Failed to convert to task");
@@ -1358,7 +1389,7 @@ const TicketDetailPage = () => {
                   <button
                     key={tab.key}
                     onClick={() => setActiveTab(tab.key)}
-                    className={`flex-1 flex flex-col items-center gap-0.5 py-2.5 text-[10.5px] font-bold transition-all border-b-2 ${activeTab === tab.key
+                    className={`flex-1 flex flex-row items-center justify-center gap-1.5 py-2.5 text-[11px] font-bold whitespace-nowrap transition-all border-b-2 ${activeTab === tab.key
                       ? "border-[var(--module-ticket)] text-[var(--module-ticket)] bg-[var(--module-ticket-light)]"
                       : "border-transparent text-[var(--tracker-ink-subtle)] hover:text-[var(--tracker-ink)] hover:bg-[var(--tracker-surface-1)]"
                     }`}
@@ -1419,6 +1450,43 @@ const TicketDetailPage = () => {
                         className="text-[12px] px-2 py-1 rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] text-[var(--tracker-ink)] outline-none focus:border-[var(--tracker-border-focus)] transition-colors cursor-pointer"
                       />
                     </FieldRow>
+
+                    {ticket.due_date_approval_status === "Pending" && ticket.proposed_due_date && (
+                      <div className="my-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10.5px] font-bold text-amber-800 uppercase tracking-wide">
+                            Due Date Approval Pending
+                          </span>
+                          <span className="text-[11px] font-mono font-bold text-amber-900">
+                            {String(ticket.proposed_due_date).split("T")[0]}
+                          </span>
+                        </div>
+                        {canApproveDueDate && (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleDueDateAction("approve")}
+                              className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold hover:bg-emerald-700 cursor-pointer"
+                            >
+                              <Check size={11} /> Approve
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDueDateAction("reject", "Rejected by reviewer")}
+                              className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg bg-red-600 text-white text-[11px] font-semibold hover:bg-red-700 cursor-pointer"
+                            >
+                              <X size={11} /> Reject
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {ticket.due_date_approval_status === "Rejected" && ticket.due_date_rejection_reason && (
+                      <p className="text-[11px] text-red-600 py-1">
+                        Last due date change rejected: {ticket.due_date_rejection_reason}
+                      </p>
+                    )}
 
                     {(ticket.etaEstimatedDelivery || ticketLinkedTask) && (
                       <FieldRow label="Est. Delivery">
@@ -1532,21 +1600,23 @@ const TicketDetailPage = () => {
                       <Link2 size={11} />
                       Linked Task
                     </p>
-                    {ticket.linkedTaskId ? (
-                      <a
-                        href={`/tasks/${ticket.linkedTaskId._id || ticket.linkedTaskId}`}
-                        className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition-colors group"
+                    {ticketLinkedTask ? (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/tasks/${ticketLinkedTask.id ?? ticketLinkedTask._id ?? ticketLinkedTask}`)}
+                        className="w-full text-left flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition-colors group cursor-pointer"
                       >
                         <div className="flex-1 min-w-0">
                           <p className="text-[12.5px] font-semibold text-emerald-800 truncate group-hover:underline">
-                            {ticket.linkedTaskId.title || "View Task"}
+                            {ticketLinkedTask.task_key ? `[${ticketLinkedTask.task_key}] ` : ""}
+                            {ticketLinkedTask.title || "View Task"}
                           </p>
                           <p className="text-[10.5px] text-emerald-600 mt-0.5">
-                            Status: {ticket.linkedTaskId.status || "Open"}
+                            Status: {ticketLinkedTask.status || "Open"}
                           </p>
                         </div>
                         <ExternalLink size={12} className="text-emerald-600 shrink-0" />
-                      </a>
+                      </button>
                     ) : (
                       <div className="text-center py-2">
                         <p className="text-[12px] text-[var(--tracker-ink-subtle)] mb-3 leading-snug">
@@ -1616,8 +1686,8 @@ const TicketDetailPage = () => {
                     </div>
                   ) : (
                     <div className="space-y-1">
-                      {activity_logs.map((log) => (
-                        <ActivityItem key={log._id} log={log} />
+                      {activity_logs.map((log, i) => (
+                        <ActivityItem key={log.id ?? log._id ?? i} log={log} />
                       ))}
                     </div>
                   )}

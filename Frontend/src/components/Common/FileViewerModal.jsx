@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X, Download, FileText, Image as ImageIcon, Video, FileSpreadsheet,
   File as LucideFile, Loader2, ZoomIn, ZoomOut, RotateCw, Maximize2,
@@ -612,8 +613,8 @@ const FileViewerModal = ({ file, onClose }) => {
     return null;
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] h-dvh w-screen flex items-center justify-center">
       {/* Darkened Backdrop */}
       <div
         onClick={onClose}
@@ -682,7 +683,8 @@ const FileViewerModal = ({ file, onClose }) => {
         {/* Dynamic Multi-format Content Body */}
         {renderContent()}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

@@ -4,15 +4,13 @@ import axiosInstance from "@api/axiosInstance";
 import toast from "react-hot-toast";
 import FileViewerModal from "@components/Common/FileViewerModal";
 import { generateTicketWithAI } from "@services/ticketAI";
-import JarvisTicketAssist from "../../components/Jarvis/JarvisTicketAssist.jsx";
 import { buildDirtyPatch } from "../../utils/formPatch";
 import { getUserFriendlyError } from "../../utils/formatters";
 import { useNavigationDirection } from "../../context/navigationContext";
 import {
-  ChevronLeft, Paperclip, X, Upload, FileIcon, FileText,
+  ChevronLeft, Paperclip, X, FileIcon, FileText,
   FileSpreadsheet, FileArchive, PlayCircle, Music, ImageIcon,
-  Loader2, Save, Sparkles, CheckCircle2,
-  Calendar, Trash2, Eye
+  Loader2, Save, Sparkles, CheckCircle2
 } from "lucide-react";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -334,7 +332,7 @@ const TicketsFormPage = () => {
           description: loadedForm.description || "",
         };
         setForm(loadedForm);
-        setExistingAttachments(d.attachments || []);
+        setExistingAttachments((d.attachments || []).filter(a => a.status !== 0));
       } catch (e) {
         toast.error("Failed to load ticket");
         console.error(e);
@@ -393,11 +391,12 @@ const TicketsFormPage = () => {
   // ── Delete Existing Attachment ─────────────────────────────────────────────
   const handleDeleteExistingAttachment = async (attId, e) => {
     e?.stopPropagation();
+    if (!attId) return;
     if (!window.confirm("Are you sure you want to remove this attachment?")) return;
     try {
       setDeletingAttId(attId);
       await axiosInstance.delete(`/populate/delete/ticket_attachments/${attId}`);
-      setExistingAttachments(prev => prev.filter(a => a._id !== attId));
+      setExistingAttachments(prev => prev.filter(a => (a.id ?? a._id) !== attId));
       toast.success("Attachment removed");
     } catch (err) {
       console.error("Attachment deletion failed:", err);
@@ -566,7 +565,7 @@ const TicketsFormPage = () => {
                 {safeBackTo.includes("my-tickets") ? "My Tickets" : "Tickets"}
               </button>
               <span className="text-[var(--tracker-border)]">/</span>
-              <h1 className="text-[14px] font-bold text-[var(--tracker-ink)]">
+              <h1 className="text-[18px] font-bold text-[var(--tracker-ink)]">
                 {isEdit ? "Edit Ticket" : "New Ticket"}
               </h1>
             </div>
@@ -696,35 +695,42 @@ const TicketsFormPage = () => {
                   {/* Existing attachments chips (edit mode) */}
                   {isEdit && existingAttachments.length > 0 && (
                     <div className="px-3.5 py-2 border-t border-[var(--tracker-border-soft)] bg-[var(--tracker-surface)]/50 flex flex-wrap gap-2">
-                      {existingAttachments.map((att, idx) => (
-                        <div key={att._id || idx} className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] text-[11.5px] max-w-full">
-                          {att.mimetype?.startsWith("image/") && att.path ? (
-                            <div className="w-5 h-5 rounded overflow-hidden shrink-0">
-                              <img src={att.path} alt={att.originalName} className="w-full h-full object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
-                            </div>
-                          ) : (
-                            getFileIcon(att.mimetype)
-                          )}
-                          <span className="font-medium text-[var(--tracker-ink)] truncate max-w-[140px]">{att.originalName}</span>
-                          <span className="text-[10px] text-[var(--tracker-ink-subtle)]">({formatBytes(att.size)})</span>
-                          <button
-                            type="button"
-                            onClick={() => setViewerFile(att)}
-                            className="text-[var(--module-ticket)] hover:underline text-[11px] font-semibold cursor-pointer ml-1"
-                          >
-                            View
-                          </button>
-                          <button
-                            type="button"
-                            disabled={deletingAttId === att._id}
-                            onClick={(e) => handleDeleteExistingAttachment(att._id, e)}
-                            title="Remove attachment"
-                            className="text-[var(--tracker-ink-subtle)] hover:text-red-500 transition-colors p-0.5 cursor-pointer disabled:opacity-50"
-                          >
-                            {deletingAttId === att._id ? <Loader2 size={10} className="animate-spin" /> : <X size={11} />}
-                          </button>
-                        </div>
-                      ))}
+                      {existingAttachments.map((att, idx) => {
+                        const attId = att.id ?? att._id;
+                        const attName = att.file_name || att.originalName || att.filename || "Attachment";
+                        const attUrl = att.file_url || att.path;
+                        const attSize = att.file_size ?? att.size ?? 0;
+                        const isImage = att.mimetype?.startsWith("image/") || /\.(jpg|jpeg|png|gif|webp|svg)$/i.test(attName);
+                        return (
+                          <div key={attId ?? idx} className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] text-[11.5px] max-w-full">
+                            {isImage && attUrl ? (
+                              <div className="w-5 h-5 rounded overflow-hidden shrink-0">
+                                <img src={attUrl} alt={attName} className="w-full h-full object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
+                              </div>
+                            ) : (
+                              getFileIcon(att.mimetype || attName)
+                            )}
+                            <span className="font-medium text-[var(--tracker-ink)] truncate max-w-[140px]">{attName}</span>
+                            <span className="text-[10px] text-[var(--tracker-ink-subtle)]">({formatBytes(attSize)})</span>
+                            <button
+                              type="button"
+                              onClick={() => setViewerFile({ ...att, originalName: attName, path: attUrl, size: attSize })}
+                              className="text-[var(--module-ticket)] hover:underline text-[11px] font-semibold cursor-pointer ml-1"
+                            >
+                              View
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingAttId === attId}
+                              onClick={(e) => handleDeleteExistingAttachment(attId, e)}
+                              title="Remove attachment"
+                              className="text-[var(--tracker-ink-subtle)] hover:text-red-500 transition-colors p-0.5 cursor-pointer disabled:opacity-50"
+                            >
+                              {deletingAttId === attId ? <Loader2 size={10} className="animate-spin" /> : <X size={11} />}
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -901,7 +907,7 @@ const TicketsFormPage = () => {
                     }}
                     className={`${inputCls} pr-9 cursor-pointer`}
                   />
-                  <div className="absolute right-2.5 flex items-center gap-1">
+                  <div className="absolute right-8 flex items-center gap-1">
                     {form.dueDate && (
                       <button
                         type="button"
@@ -912,23 +918,6 @@ const TicketsFormPage = () => {
                         <X size={13} />
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (dateInputRef.current && typeof dateInputRef.current.showPicker === "function") {
-                          try {
-                            dateInputRef.current.showPicker();
-                          } catch (err) {
-                            console.debug("Date picker unsupported:", err);
-                          }
-                        } else {
-                          dateInputRef.current?.focus();
-                        }
-                      }}
-                      className="text-[var(--tracker-ink-muted)] hover:text-[var(--module-ticket)] transition-colors p-0.5"
-                    >
-                      <Calendar size={14} />
-                    </button>
                   </div>
                 </div>
               </Field>

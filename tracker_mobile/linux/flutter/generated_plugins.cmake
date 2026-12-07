@@ -3,10 +3,10 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  app_links_linux
   file_selector_linux
   flutter_secure_storage_linux
   flutter_sound
-  gtk
   irondash_engine_context
   super_native_extensions
   syncfusion_pdfviewer_linux

@@ -24,6 +24,11 @@ class Ticket(models.Model):
     priority = models.CharField(max_length=32, default="Medium", db_index=True)
     ticket_status = models.CharField(max_length=64, default="Open", db_index=True)
     due_date = models.DateField(null=True, blank=True)
+    proposed_due_date = models.DateField(null=True, blank=True)
+    due_date_approval_status = models.CharField(max_length=32, default="None", db_index=True)  # None, Pending, Approved, Rejected
+    due_date_requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="ticket_due_date_requests")
+    due_date_reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="ticket_due_date_reviews")
+    due_date_rejection_reason = models.TextField(blank=True, null=True)
     meta_status = models.CharField(max_length=32, default="active", db_index=True)
     status = models.SmallIntegerField(default=1, db_index=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_tickets")

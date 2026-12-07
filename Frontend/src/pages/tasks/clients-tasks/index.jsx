@@ -56,15 +56,27 @@ const ClientTasksPage = () => {
           <Building2 size={22} className="text-[var(--module-project)]" />
           Client Tasks
         </h1>
-        <p className="text-sm text-ink-muted mt-0.5">{clients.length} clients · {totalTasks} total tasks</p>
+        <p className="text-sm text-ink-muted mt-0.5">Active client engagements and delivery progress</p>
       </div>
 
-      {/* ── Summary stats ── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <StatCard title="Active Clients" value={activeClients} icon={Building2}    color="blue" />
-        <StatCard title="Total Tasks"    value={totalTasks}    icon={LayoutGrid}   color="purple" />
-        <StatCard title="In Progress"    value={inProgressAll} icon={Clock}        color="yellow" />
-        <StatCard title="Completed"      value={completedAll}  icon={CheckCircle2} color="green" />
+      {/* ── Inline Summary Strip (Unified Canvas) ── */}
+      <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-hairline-soft border-y border-hairline-soft py-3">
+        <div className="pr-4">
+          <p className="text-[11px] font-medium text-ink-subtle uppercase">Active Clients</p>
+          <p className="text-xl font-bold text-ink tabular-nums mt-0.5">{activeClients}</p>
+        </div>
+        <div className="px-4">
+          <p className="text-[11px] font-medium text-ink-subtle uppercase">Total Tasks</p>
+          <p className="text-xl font-bold text-ink tabular-nums mt-0.5">{totalTasks}</p>
+        </div>
+        <div className="px-4">
+          <p className="text-[11px] font-medium text-ink-subtle uppercase">In Progress</p>
+          <p className="text-xl font-bold text-ink tabular-nums mt-0.5">{inProgressAll}</p>
+        </div>
+        <div className="pl-4">
+          <p className="text-[11px] font-medium text-ink-subtle uppercase">Completed</p>
+          <p className="text-xl font-bold text-ink tabular-nums mt-0.5">{completedAll}</p>
+        </div>
       </div>
 
       {/* ── Search ── */}
@@ -116,18 +128,11 @@ const ClientTasksPage = () => {
                 </div>
               )}
 
-              {/* Mini stat row */}
-              <div className="flex gap-2">
-                {[
-                  { label: "Open",   value: open,   cls: "bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]" },
-                  { label: "Active", value: inProg, cls: "bg-[var(--module-project-light)] text-[var(--module-project)]" },
-                  { label: "Done",   value: done,   cls: "bg-[var(--tracker-success-light)] text-[var(--tracker-success)]" },
-                ].map(({ label, value, cls }) => (
-                  <div key={label} className={`flex flex-col items-center px-3 py-2 rounded-tracker-md flex-1 ${cls}`}>
-                    <span className="text-[16px] font-bold leading-tight">{value}</span>
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.3px] mt-0.5 opacity-80">{label}</span>
-                  </div>
-                ))}
+              {/* Inline stat breakdown */}
+              <div className="flex items-center justify-between pt-2 border-t border-hairline-soft text-xs text-ink-muted tabular-nums">
+                <span>Open: <strong className="text-ink">{open}</strong></span>
+                <span>Active: <strong className="text-[var(--module-project)]">{inProg}</strong></span>
+                <span>Done: <strong className="text-[var(--tracker-success)]">{done}</strong></span>
               </div>
             </div>
           );

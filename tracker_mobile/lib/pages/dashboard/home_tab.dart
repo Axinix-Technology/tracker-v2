@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/navigation_provider.dart';
@@ -324,7 +324,10 @@ class _HomeTabState extends State<HomeTab> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          user?.designation ?? user?.department ?? user?.role ?? 'Employee',
+                          user?.designation ??
+                              user?.department ??
+                              user?.role ??
+                              'Employee',
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.8),
                             fontSize: 13,
@@ -458,16 +461,23 @@ class _HomeTabState extends State<HomeTab> {
 
                         if (!isCurrentlyCheckedIn) {
                           return _GradientButton(
-                            label: canPunchIn ? 'Check In' : 'Check In Managed by Admin',
+                            label: canPunchIn
+                                ? 'Check In'
+                                : 'Check In Managed by Admin',
                             icon: Icons.login_rounded,
                             busy: _actionBusy,
                             onTap: canPunchIn
-                                ? () => _handleCheckIn(user?.id ?? '', user?.name ?? '')
+                                ? () => _handleCheckIn(
+                                    user?.id ?? '',
+                                    user?.name ?? '',
+                                  )
                                 : null,
                           );
                         } else {
                           return _GradientButton(
-                            label: canPunchOut ? 'Check Out' : 'Check Out Managed by Admin',
+                            label: canPunchOut
+                                ? 'Check Out'
+                                : 'Check Out Managed by Admin',
                             icon: Icons.logout_rounded,
                             busy: _actionBusy,
                             gradient: const LinearGradient(
@@ -738,11 +748,11 @@ class _GradientButton extends StatelessWidget {
           gradient: isDisabled
               ? null
               : (gradient ??
-                  const LinearGradient(
-                    colors: [AppColors.brandFrom, AppColors.brandTo],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )),
+                    const LinearGradient(
+                      colors: [AppColors.brandFrom, AppColors.brandTo],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    )),
           borderRadius: BorderRadius.circular(AppRadius.md),
           boxShadow: isDisabled
               ? null

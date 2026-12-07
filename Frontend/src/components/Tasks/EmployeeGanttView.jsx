@@ -169,14 +169,67 @@ const EmployeeGanttView = ({ employees = [], currentUserId, selectedEmployeeId, 
     setLoading(true);
     setError(null);
     try {
-      const res = await axiosInstance.get(`/employees/${empId}/gantt-queue`);
-      const payload = res.data?.data || null;
-      setData(payload);
-      if (payload?.queueDocId) {
+      const [qRes, tRes] = await Promise.all([
+        axiosInstance.post("/populate/read/employee_task_queue", {
+          filter: { employeeId: empId },
+          limit: 1,
+        }).catch(() => ({ data: { data: [] } })),
+        axiosInstance.post("/populate/read/tasks", {
+          filter: { assignedTo: empId },
+          limit: 200,
+        }).catch(() => ({ data: { data: [] } })),
+      ]);
+
+      const qDoc = qRes.data?.data?.[0] || null;
+      const tasksList = tRes.data?.data || [];
+      const taskMap = new Map(tasksList.map((t) => [String(t._id ?? t.id), t]));
+      const rawQueue = Array.isArray(qDoc?.queue) ? qDoc.queue : [];
+
+      const orderedTasks = rawQueue.length > 0
+        ? rawQueue
+            .map((entry) => {
+              const tid = typeof entry === "object" ? (entry.taskId ?? entry._id ?? entry.id) : entry;
+              return taskMap.get(String(tid));
+            })
+            .filter(Boolean)
+        : tasksList;
+
+      let cursorMs = Date.now();
+      const entries = orderedTasks.map((t, idx) => {
+        const hrs = Number(t.estimatedHours ?? t.estimated_hours ?? 4) || 4;
+        const startMs = t.startDate ? new Date(t.startDate).getTime() : cursorMs;
+        const endMs = t.dueDate ? new Date(t.dueDate).getTime() : startMs + hrs * 3600000;
+        cursorMs = Math.max(endMs, startMs + hrs * 3600000);
+        return {
+          taskId: t._id ?? t.id,
+          title: t.title || "Untitled Task",
+          status: t.status || "Pending",
+          priority: t.priorityLevel || t.priority || "Medium",
+          estimatedHours: hrs,
+          position: idx + 1,
+          projectedStart: new Date(startMs).toISOString(),
+          projectedEnd: new Date(Math.max(endMs, startMs + 3600000)).toISOString(),
+        };
+      });
+
+      const totalQueueHours = entries.reduce((sum, e) => sum + e.estimatedHours, 0);
+      const projectionDays = Math.max(1, Math.ceil(totalQueueHours / 8));
+      const utilizationPercent = Math.min(100, Math.round((totalQueueHours / 40) * 100));
+
+      setData({
+        queueDocId: qDoc?._id ?? qDoc?.id ?? null,
+        rawQueue,
+        entries,
+        totalQueueHours,
+        projectionDays,
+        utilizationPercent,
+      });
+
+      if (qDoc?._id || qDoc?.id) {
         setQueueDoc({
-          _id: payload.queueDocId,
+          _id: qDoc._id ?? qDoc.id,
           employeeId: empId,
-          queue: payload.rawQueue || []
+          queue: rawQueue,
         });
       } else {
         setQueueDoc(null);
@@ -264,8 +317,13 @@ const EmployeeGanttView = ({ employees = [], currentUserId, selectedEmployeeId, 
   })();
 
   const empOptions = employees.map(e => ({
-    id: e._id,
-    name: [e.basicInfo?.firstName, e.basicInfo?.lastName].filter(Boolean).join(" ") || "Employee",
+    id: e._id ?? e.id,
+    name:
+      e.name ||
+      [e.basicInfo?.firstName || e.first_name, e.basicInfo?.lastName || e.last_name].filter(Boolean).join(" ") ||
+      e.username ||
+      e.email ||
+      "Employee",
   }));
 
   return (

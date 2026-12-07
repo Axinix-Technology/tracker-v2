@@ -12,7 +12,10 @@ const SearchableDropdown = ({
 }) => {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const listRef = useRef(null);
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -50,26 +53,86 @@ const SearchableDropdown = ({
     opt.label.toLowerCase().includes(search.toLowerCase())
   );
 
+  // Reset highlighted index when search or open state changes
+  useEffect(() => {
+    if (!open) return;
+    const selectedIdx = filtered.findIndex(opt => opt.value === String(value));
+    setHighlightedIndex(selectedIdx >= 0 ? selectedIdx : 0);
+  }, [open, search]);
+
+  // Keep highlighted item scrolled into view
+  useEffect(() => {
+    if (!open || !listRef.current) return;
+    const activeEl = listRef.current.children[highlightedIndex];
+    if (activeEl && typeof activeEl.scrollIntoView === "function") {
+      activeEl.scrollIntoView({ block: "nearest" });
+    }
+  }, [highlightedIndex, open]);
+
   const handleSelect = (val) => {
     onChange(val);
     setOpen(false);
     setSearch("");
+    triggerRef.current?.focus();
+  };
+
+  const handleTriggerKeyDown = (e) => {
+    if (disabled) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      setOpen(true);
+    } else if (e.key === "Escape" && open) {
+      e.preventDefault();
+      setOpen(false);
+      setSearch("");
+    }
+  };
+
+  const handleSearchKeyDown = (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (filtered.length > 0) {
+        setHighlightedIndex((prev) => (prev + 1) % filtered.length);
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (filtered.length > 0) {
+        setHighlightedIndex((prev) => (prev - 1 + filtered.length) % filtered.length);
+      }
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const target = filtered[highlightedIndex];
+      if (target) handleSelect(target.value);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      setSearch("");
+      triggerRef.current?.focus();
+    } else if (e.key === "Tab") {
+      setOpen(false);
+      setSearch("");
+    }
   };
 
   return (
     <div ref={containerRef} className="relative w-full">
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
         onClick={() => setOpen(prev => !prev)}
+        onKeyDown={handleTriggerKeyDown}
         className={`
           w-full h-11 px-3.5 rounded-tracker-md text-left flex items-center justify-between gap-2
           border transition-all duration-200 outline-none text-sm bg-surface text-ink
+          focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20
           ${disabled 
             ? "border-hairline bg-surface-1 text-ink-tertiary cursor-not-allowed opacity-60" 
             : "border-hairline hover:border-ink-subtle cursor-pointer"
           }
-          ${open ? "border-[var(--tracker-border-focus)] ring-2 ring-violet-500/15" : ""}
+          ${open ? "border-indigo-500 ring-2 ring-indigo-500/20" : ""}
         `}
       >
         <span className="truncate">
@@ -87,6 +150,7 @@ const SearchableDropdown = ({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={handleSearchKeyDown}
               placeholder={searchPlaceholder}
               autoFocus
               className="w-full pl-8.5 pr-8 py-1.5 bg-surface-1 border border-hairline rounded-tracker-sm text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-[var(--tracker-border-focus)]"
@@ -103,23 +167,30 @@ const SearchableDropdown = ({
           </div>
 
           {/* List items */}
-          <ul className="overflow-y-auto py-1 flex-1">
+          <ul ref={listRef} role="listbox" className="overflow-y-auto py-1 flex-1">
             {filtered.length === 0 ? (
               <li className="px-4 py-4 text-sm text-ink-subtle text-center">No options found</li>
             ) : (
               filtered.map((opt, idx) => {
                 const isActive = opt.value === String(value);
+                const isHighlighted = idx === highlightedIndex;
                 return (
                   <li key={idx}>
                     <button
                       type="button"
+                      role="option"
+                      aria-selected={isActive}
+                      onMouseEnter={() => setHighlightedIndex(idx)}
                       onClick={() => handleSelect(opt.value)}
                       className={`
                         w-full text-left px-4 py-2 text-sm transition-colors flex items-center justify-between
                         ${isActive 
                           ? "bg-[var(--module-accent-light)] text-[var(--module-accent)] font-semibold" 
-                          : "text-ink hover:bg-surface-1"
+                          : isHighlighted
+                            ? "bg-surface-2 text-ink"
+                            : "text-ink hover:bg-surface-1"
                         }
+                        ${isHighlighted ? "ring-1 ring-inset ring-[var(--tracker-border-focus)]/40" : ""}
                       `}
                     >
                       <span className="truncate">{opt.label}</span>

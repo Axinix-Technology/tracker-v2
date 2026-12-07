@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
 import 'package:dio/dio.dart';
 import '../core/models/user_model.dart';
@@ -8,7 +8,7 @@ import '../services/fcm_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final ApiService _apiService = ApiService();
-  
+
   bool _isAuthenticated = false;
   bool _isLoading = true;
   String? _errorMessage;
@@ -22,11 +22,15 @@ class AuthProvider extends ChangeNotifier {
   Set<String> get capabilities => _capabilities;
 
   bool hasCapability(String cap) {
-    if (_user?.role == 'superadmin' || _user?.userType == 'superadmin' || _user?.isSuperAdmin == true) {
+    if (_user?.role == 'superadmin' || _user?.userType == 'superadmin') {
       return true;
     }
     final normalized = _normalizeCap(cap);
-    return _capabilities.any((c) => _normalizeCap(c) == normalized || c.toLowerCase().trim() == cap.toLowerCase().trim());
+    return _capabilities.any(
+      (c) =>
+          _normalizeCap(c) == normalized ||
+          c.toLowerCase().trim() == cap.toLowerCase().trim(),
+    );
   }
 
   String _normalizeCap(String cap) {
@@ -35,7 +39,10 @@ class AuthProvider extends ChangeNotifier {
     if (key.contains(':')) {
       final parts = key.split(':');
       var module = parts[0].trim();
-      if (module.endsWith('s') && module != 'hrms' && module != 'crm' && module != 'status') {
+      if (module.endsWith('s') &&
+          module != 'hrms' &&
+          module != 'crm' &&
+          module != 'status') {
         module = module.substring(0, module.length - 1);
       }
       return '$module:${parts[1].trim()}';
@@ -44,12 +51,13 @@ class AuthProvider extends ChangeNotifier {
   }
 
   bool can(String action, String resource) {
-    if (_user?.role == 'superadmin' || _user?.userType == 'superadmin' || _user?.isSuperAdmin == true) {
+    if (_user?.role == 'superadmin' || _user?.userType == 'superadmin') {
       return true;
     }
     final act = action.toLowerCase().trim();
     final res = resource.toLowerCase().trim();
-    final resSingular = res.endsWith('s') && res != 'hrms' && res != 'crm' && res != 'status'
+    final resSingular =
+        res.endsWith('s') && res != 'hrms' && res != 'crm' && res != 'status'
         ? res.substring(0, res.length - 1)
         : res;
     final resPlural = '${resSingular}s';
@@ -95,7 +103,9 @@ class AuthProvider extends ChangeNotifier {
       try {
         final meResponse = await _apiService.getMe();
         if (meResponse.statusCode == 200 || meResponse.statusCode == 304) {
-          if (meResponse.statusCode == 200 && meResponse.data != null && meResponse.data['user'] != null) {
+          if (meResponse.statusCode == 200 &&
+              meResponse.data != null &&
+              meResponse.data['user'] != null) {
             final userMap = Map<String, dynamic>.from(meResponse.data['user']);
             _user = UserModel.fromJson(userMap);
           } else {
@@ -163,7 +173,7 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       final response = await _apiService.login(email, password);
-      
+
       if (response.statusCode == 200 && response.data != null) {
         final data = response.data;
         final accessToken = data['accessToken'];
@@ -174,7 +184,7 @@ class AuthProvider extends ChangeNotifier {
           // Decode JWT for user profile info
           final decodedToken = JwtDecoder.decode(accessToken);
           _user = UserModel.fromJson(decodedToken);
-          
+
           // Save tokens
           await _apiService.saveAuthData(
             accessToken: accessToken,
@@ -206,12 +216,24 @@ class AuthProvider extends ChangeNotifier {
 
   // --- Google Login Action ---
   Future<bool> loginWithGoogle(String idToken) async {
+    return _loginWithSso(() => _apiService.googleLogin(idToken), 'Google');
+  }
+
+  // --- Microsoft Login Action ---
+  Future<bool> loginWithMicrosoft(String accessToken) async {
+    return _loginWithSso(
+      () => _apiService.microsoftLogin(accessToken),
+      'Microsoft',
+    );
+  }
+
+  Future<bool> _loginWithSso(Future<Response> Function() requestFn, String providerName) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      final response = await _apiService.googleLogin(idToken);
+      final response = await requestFn();
 
       if (response.statusCode == 200 && response.data != null) {
         final data = response.data;
@@ -237,7 +259,7 @@ class AuthProvider extends ChangeNotifier {
           return true;
         }
       }
-      _errorMessage = "Google login failed: Invalid server response";
+      _errorMessage = "$providerName login failed: Invalid server response";
       return false;
     } catch (e) {
       _errorMessage = _parseError(e);
@@ -248,8 +270,24 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> requestPasswordReset(String email) async {
+    try {
+      final response = await _apiService.forgotPassword(email);
+      return response.statusCode == 200;
+    } catch (e) {
+      _errorMessage = _parseError(e);
+      notifyListeners();
+      return false;
+    }
+  }
+
   // --- Sign Up Action ---
-  Future<bool> signup(String name, String email, String password, String department) async {
+  Future<bool> signup(
+    String name,
+    String email,
+    String password,
+    String department,
+  ) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -258,7 +296,7 @@ class AuthProvider extends ChangeNotifier {
       // Mock signup for UI presentation, as the backend does not provide a public self-signup endpoint.
       // In the future, this can invoke _apiService.signup(...)
       await Future.delayed(const Duration(seconds: 1));
-      
+
       // Let's show a success flag so the user is guided to log in.
       _errorMessage = null;
       return true;
@@ -298,12 +336,15 @@ class AuthProvider extends ChangeNotifier {
         final data = response.data['data'];
         if (data != null && data['capabilities'] != null) {
           final capsList = List<dynamic>.from(data['capabilities']);
-          _capabilities = capsList.map((c) {
-            if (c is Map) {
-              return (c['key'] ?? c['name'] ?? '').toString();
-            }
-            return c.toString();
-          }).where((s) => s.isNotEmpty).toSet();
+          _capabilities = capsList
+              .map((c) {
+                if (c is Map) {
+                  return (c['key'] ?? c['name'] ?? '').toString();
+                }
+                return c.toString();
+              })
+              .where((s) => s.isNotEmpty)
+              .toSet();
           notifyListeners();
         }
       }

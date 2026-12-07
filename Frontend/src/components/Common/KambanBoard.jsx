@@ -139,9 +139,9 @@ const TaskCard = ({ task, groupBy, draggingId, onDragStart, onCardClick, onCardU
           </div>
 
           {/* Type Pill */}
-          {typeAbbr && (
-            <div className="flex items-center px-3 py-1 rounded text-[11px] font-bold tracking-wide bg-[#f5f3ff] text-[#7c3aed]" title={typeName}>
-              {typeAbbr}
+          {typeName && (
+            <div className="flex items-center px-2.5 py-1 rounded text-[11px] font-semibold tracking-wide bg-[#f5f3ff] text-[#7c3aed] truncate max-w-[110px]" title={typeName}>
+              <span className="truncate">{typeName}</span>
             </div>
           )}
 
@@ -154,25 +154,22 @@ const TaskCard = ({ task, groupBy, draggingId, onDragStart, onCardClick, onCardU
           )}
         </div>
 
-        {/* Footer / Due Date Indicator */}
-        <div className="flex items-center justify-between pt-1">
-          <div></div>
-          {date && !isOverdue && (
-            <span className="text-[10px] font-medium text-ink-subtle">
-              {new Date(date).toLocaleDateString("en-GB")}
-            </span>
-          )}
-        </div>
+        {/* Footer / Due Date & Overdue Indicator */}
+        {(date || isOverdue) && (
+          <div className="flex items-center justify-between pt-1">
+            {isOverdue ? (
+              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-[#fef2f2] text-[#ef4444] border border-[#fecaca] uppercase tracking-wider">
+                Overdue
+              </span>
+            ) : <div />}
+            {date && (
+              <span className={`text-[10px] font-medium ${isOverdue ? "text-[#ef4444]" : "text-ink-subtle"}`}>
+                {new Date(date).toLocaleDateString("en-GB")}
+              </span>
+            )}
+          </div>
+        )}
       </div>
-
-      {/* Overdue Banner at the bottom */}
-      {isOverdue && (
-        <div className="bg-[#fef2f2] border-t border-[#fecaca] py-1.5 px-3 text-center">
-          <span className="text-[10.5px] font-bold text-[#ef4444] tracking-widest uppercase">
-            Overdue
-          </span>
-        </div>
-      )}
     </div>
   );
 };

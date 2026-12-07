@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // ─── NavigationProvider ───────────────────────────────────────────────────────
 // Manages:
@@ -25,7 +25,8 @@ enum NavPage {
 }
 
 class NavigationProvider extends ChangeNotifier {
-  static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
   NavPage _currentPage = NavPage.home;
   ThemeMode _themeMode = ThemeMode.light;
 
@@ -69,8 +70,9 @@ class NavigationProvider extends ChangeNotifier {
   }
 
   void toggleTheme() {
-    _themeMode = _themeMode == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
+    _themeMode = _themeMode == ThemeMode.light
+        ? ThemeMode.dark
+        : ThemeMode.light;
     notifyListeners();
   }
 }
-

@@ -87,8 +87,20 @@ export async function auditVisualHierarchy(page, routeLabel, screenshotDir) {
       const label = (el.innerText || "").trim().replace(/\s+/g, " ");
       if (!label) return;
 
+      // Skip horizontal scroll containers (e.g. Kanban board columns, wide tables)
+      let inHorizontalScroller = false;
+      let p = el.parentElement;
+      while (p && p !== mainEl) {
+        const ox = window.getComputedStyle(p).overflowX;
+        if ((ox === "auto" || ox === "scroll") && p.scrollWidth > p.clientWidth + 4) {
+          inHorizontalScroller = true;
+          break;
+        }
+        p = p.parentElement;
+      }
+
       // Clipped horizontally against container or viewport
-      if (rect.right > mainRect.right + 4 || rect.right > window.innerWidth + 2) {
+      if (!inHorizontalScroller && (rect.right > mainRect.right + 4 || rect.right > window.innerWidth + 2)) {
         clippedControls.push(`${label} (right=${Math.round(rect.right)} > container=${Math.round(mainRect.right)})`);
       }
 

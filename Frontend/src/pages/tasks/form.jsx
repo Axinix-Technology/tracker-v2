@@ -1,14 +1,12 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@providers/AuthProvider";
 import axiosInstance from "@api/axiosInstance";
-import EntityFormPage from "@components/Forms/EntityFormPage";
-import {
-  TASK_CREATE_TABS,
-  buildTaskCreateFields,
-} from "../../constants/taskCreateForm";
-import { enqueueFormSubmit } from "@services/formSubmitQueue";
-import { formDraftKey } from "@utils/formDrafts";
+import { formDraftKey, loadFormDraft, clearFormDraft } from "@utils/formDrafts";
+import SearchableDropdown from "@components/Common/SearchableDropdown";
+import SearchableMultiSelect from "@components/Common/SearchableMultiSelect";
+import { CustomDatePicker } from "@components/Common/FormRenderer";
+import FileViewerModal from "@components/Common/FileViewerModal";
 import toast from "react-hot-toast";
 import {
   ArrowLeft,
@@ -32,111 +30,8 @@ import {
   Milestone,
   Check,
   ChevronDown,
-  ChevronUp,
-  Search
+  ChevronUp
 } from "lucide-react";
-
-/**
- * Custom Searchable Multi-Select Popover for Assignees & Followers
- */
-const SearchableMultiSelect = ({ label, icon: Icon, required, items = [], selected = [], onChange, placeholder = "Select..." }) => {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const containerRef = useRef(null);
-
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const filteredItems = items.filter(item => {
-    const name = typeof item === 'string' ? item : (item.name || `${item.basicInfo?.firstName || ''} ${item.basicInfo?.lastName || ''}`);
-    return name.toLowerCase().includes(search.toLowerCase());
-  });
-
-  const toggleItem = (id) => {
-    const updated = selected.includes(id) ? selected.filter(i => i !== id) : [...selected, id];
-    onChange(updated);
-  };
-
-  const getSelectedNames = () => {
-    if (selected.length === 0) return null;
-    return items
-      .filter(item => selected.includes(item._id))
-      .map(item => item.name || `${item.basicInfo?.firstName || ''} ${item.basicInfo?.lastName || ''}`.trim())
-      .join(", ");
-  };
-
-  return (
-    <div ref={containerRef} className="relative w-full">
-      <label className="block text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1 flex items-center gap-1.5">
-        <Icon className="w-3.5 h-3.5" /> {label} {required && <span className="text-rose-500">*</span>}
-      </label>
-
-      <div
-        onClick={() => setOpen(!open)}
-        className="w-full min-h-[38px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-white flex items-center justify-between cursor-pointer shadow-2xs hover:border-indigo-400 transition-colors"
-      >
-        <span className={`truncate ${selected.length === 0 ? "text-slate-400 font-normal" : "text-slate-900 dark:text-white"}`}>
-          {getSelectedNames() || placeholder}
-        </span>
-        <div className="flex items-center gap-1">
-          {selected.length > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-              {selected.length}
-            </span>
-          )}
-          <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
-        </div>
-      </div>
-
-      {open && (
-        <div className="absolute z-50 left-0 right-0 mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg overflow-hidden">
-          <div className="p-2 border-b border-slate-100 dark:border-slate-700 flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900">
-            <Search className="w-3.5 h-3.5 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Search..."
-              className="w-full bg-transparent text-xs text-slate-900 dark:text-white focus:outline-none placeholder-slate-400"
-              autoFocus
-            />
-          </div>
-
-          <div className="max-h-48 overflow-y-auto p-1 space-y-0.5">
-            {filteredItems.length === 0 ? (
-              <p className="p-2 text-xs text-slate-400 text-center">No options found</p>
-            ) : (
-              filteredItems.map(item => {
-                const isSelected = selected.includes(item._id);
-                const name = typeof item === 'string' ? item : (item.name || `${item.basicInfo?.firstName || ''} ${item.basicInfo?.lastName || ''}`.trim());
-                return (
-                  <div
-                    key={item._id}
-                    onClick={() => toggleItem(item._id)}
-                    className={`flex items-center justify-between px-2.5 py-2 rounded-md text-xs cursor-pointer select-none transition-colors ${isSelected
-                      ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 font-semibold"
-                      : "hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300"
-                      }`}
-                  >
-                    <span className="truncate">{name}</span>
-                    {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 flex-shrink-0 ml-2" />}
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
 
 const TaskFormPage = () => {
   const navigate = useNavigate();
@@ -176,6 +71,7 @@ const TaskFormPage = () => {
 
   // Attachments State: array of { id, file, name, size, type, previewUrl }
   const [attachments, setAttachments] = useState([]);
+  const [previewFile, setPreviewFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
 
   // Checklist State: array of { id, item, completed }
@@ -190,20 +86,20 @@ const TaskFormPage = () => {
       try {
         setLoadingData(true);
         const [cRes, ptRes, ttRes, eRes, mRes] = await Promise.all([
-          axiosInstance.post("/populate/read/clients", { fields: "name,project_types,milestones,Status" }),
-          axiosInstance.post("/populate/read/project_types", { fields: "name" }),
-          axiosInstance.post("/populate/read/task_types", { fields: "name" }),
+          axiosInstance.post("/populate/read/clients", { fields: "id,name,status" }),
+          axiosInstance.post("/populate/read/project_types", { fields: "id,name" }),
+          axiosInstance.post("/populate/read/task_types", { fields: "id,name" }),
           axiosInstance.post("/populate/read/employees", { fields: "id,first_name,last_name,username,email,profile_image,emp_id" }),
-          axiosInstance.post("/populate/read/milestones", { fields: "name,Status" }).catch(() => ({ data: { data: [] } })),
+          axiosInstance.post("/populate/read/milestones", { fields: "id,title,clientId,projectTypeId,status,status_code" }).catch(() => ({ data: { data: [] } })),
         ]);
 
         if (isMounted) {
-          const activeClients = (cRes.data?.data || []).filter(c => c.Status === "Active");
+          const activeClients = (cRes.data?.data || []).filter(c => c.status === 1 || c.Status === "Active" || c.isActive === true);
           setClients(activeClients);
           setproject_types(ptRes.data?.data || []);
           settask_types(ttRes.data?.data || []);
           setEmployees(eRes.data?.data || []);
-          setGlobalMilestones((mRes.data?.data || []).filter(m => m.Status !== "Inactive"));
+          setGlobalMilestones((mRes.data?.data || []).filter(m => m.status_code !== 0 && m.Status !== "Inactive"));
         }
       } catch (err) {
         console.error("Error loading master data:", err);
@@ -503,6 +399,7 @@ const TaskFormPage = () => {
         <div className="flex items-center gap-3">
           <button
             type="button"
+            tabIndex={-1}
             onClick={() => navigate("/tasks")}
             className="px-4 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
@@ -511,6 +408,7 @@ const TaskFormPage = () => {
 
           <button
             type="button"
+            tabIndex={-1}
             onClick={handleSubmit}
             disabled={submitting}
             className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition-all shadow-xs disabled:opacity-50 cursor-pointer"
@@ -525,11 +423,11 @@ const TaskFormPage = () => {
         </div>
       </div>
 
-      {/* ── 2-COLUMN MAIN CONTENT ── */}
+      {/* ── 2-COLUMN MAIN CONTENT (Unified Single-Canvas Layout) ── */}
       <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full max-w-7xl mx-auto">
         {/* ── LEFT COLUMN (Main Form Fields) ── */}
         <div className="lg:col-span-8 space-y-5">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 shadow-2xs space-y-5">
+          <div className="space-y-5">
 
             {/* Task Title */}
             <div>
@@ -606,36 +504,50 @@ const TaskFormPage = () => {
                 </div>
               </div>
 
-              {/* Uploaded Attachments Chips/Cards */}
+              {/* Uploaded Attachments Thumbnails (Click to Preview) */}
               {attachments.length > 0 && (
-                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="mt-3 flex flex-wrap gap-2.5">
                   {attachments.map(att => {
                     const badge = getFileBadge(att);
                     return (
                       <div
                         key={att.id}
-                        className="flex items-center justify-between p-2.5 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 rounded-lg group text-xs"
+                        className="relative group w-20 h-20 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 overflow-hidden shadow-2xs"
                       >
-                        <div className="flex items-center gap-2.5 overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewFile(att.file)}
+                          title={`Preview ${att.name} (${formatFileSize(att.size)})`}
+                          className="w-full h-full flex flex-col items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500/40"
+                        >
                           {att.previewUrl ? (
-                            <img src={att.previewUrl} alt="preview" className="w-9 h-9 object-cover rounded-md flex-shrink-0 border border-slate-200" />
+                            <img
+                              src={att.previewUrl}
+                              alt={att.name}
+                              className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                            />
                           ) : (
-                            <div className={`w-9 h-9 rounded-md border flex items-center justify-center flex-shrink-0 ${badge.color}`}>
-                              {badge.icon}
+                            <div className="flex flex-col items-center justify-center gap-1 p-1.5 text-center">
+                              <div className={`w-8 h-8 rounded-md border flex items-center justify-center ${badge.color}`}>
+                                {badge.icon}
+                              </div>
+                              <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                                {badge.label}
+                              </span>
                             </div>
                           )}
-                          <div className="truncate">
-                            <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">{att.name}</p>
-                            <p className="text-[10px] text-slate-400">{formatFileSize(att.size)} · {badge.label}</p>
-                          </div>
-                        </div>
+                        </button>
 
                         <button
                           type="button"
-                          onClick={() => handleRemoveAttachment(att.id)}
-                          className="p-1 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-md transition-colors flex-shrink-0 ml-2"
+                          aria-label={`Remove ${att.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveAttachment(att.id);
+                          }}
+                          className="absolute top-1 right-1 p-0.5 rounded-full bg-slate-900/70 text-white hover:bg-rose-600 transition-colors cursor-pointer opacity-90 group-hover:opacity-100"
                         >
-                          <X className="w-3.5 h-3.5" />
+                          <X className="w-3 h-3" />
                         </button>
                       </div>
                     );
@@ -688,9 +600,11 @@ const TaskFormPage = () => {
 
             {/* Pre Checklist Section */}
             <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
-              <div
+              <button
+                type="button"
+                aria-expanded={checklistExpanded}
                 onClick={() => setChecklistExpanded(!checklistExpanded)}
-                className="flex items-center justify-between px-4 py-3 bg-slate-50 dark:bg-slate-800/70 cursor-pointer select-none"
+                className="w-full flex items-center justify-between px-4 py-3 bg-slate-50 dark:bg-slate-800/70 cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500/30"
               >
                 <div className="flex items-center gap-2">
                   {checklistExpanded ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
@@ -702,7 +616,7 @@ const TaskFormPage = () => {
                 <span className="text-xs text-slate-400 font-medium">
                   {checklist.length} items
                 </span>
-              </div>
+              </button>
 
               {checklistExpanded && (
                 <div className="p-4 space-y-3 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800">
@@ -751,26 +665,22 @@ const TaskFormPage = () => {
           </div>
         </div>
 
-        {/* ── RIGHT COLUMN (Metadata Sidebar Panel) ── */}
-        <div className="lg:col-span-4 space-y-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-2xs space-y-4">
+        {/* ── RIGHT COLUMN (Metadata Sidebar Panel, Hairline Divided) ── */}
+        <div className="lg:col-span-4 lg:border-l lg:border-slate-200 dark:lg:border-slate-800 lg:pl-6 space-y-4">
+          <div className="space-y-4">
 
             {/* CLIENT */}
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1 flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5" /> Client <span className="text-rose-500">*</span>
               </label>
-              <select
+              <SearchableDropdown
+                options={clients.map((c) => ({ value: c._id ?? c.id, label: c.name }))}
                 value={formData.clientId}
-                onChange={e => setFormData(prev => ({ ...prev, clientId: e.target.value, projectTypeId: "", milestoneId: "" }))}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
+                onChange={(val) => setFormData(prev => ({ ...prev, clientId: val, projectTypeId: "", milestoneId: "" }))}
+                placeholder="Select a client..."
                 required
-              >
-                <option value="">Select a client...</option>
-                {clients.map(c => (
-                  <option key={c._id} value={c._id}>{c.name}</option>
-                ))}
-              </select>
+              />
             </div>
 
             {/* PRODUCT TYPE */}
@@ -778,17 +688,13 @@ const TaskFormPage = () => {
               <label className="block text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1 flex items-center gap-1.5">
                 <Package className="w-3.5 h-3.5" /> Product <span className="text-rose-500">*</span>
               </label>
-              <select
+              <SearchableDropdown
+                options={availableproject_types.map((pt) => ({ value: pt._id ?? pt.id, label: pt.name }))}
                 value={formData.projectTypeId}
-                onChange={e => setFormData(prev => ({ ...prev, projectTypeId: e.target.value }))}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
+                onChange={(val) => setFormData(prev => ({ ...prev, projectTypeId: val }))}
+                placeholder="Select Product"
                 required
-              >
-                <option value="">Select Product</option>
-                {availableproject_types.map(pt => (
-                  <option key={pt._id} value={pt._id}>{pt.name}</option>
-                ))}
-              </select>
+              />
             </div>
 
             {/* ASSIGNEE - Searchable Multi-Select */}
@@ -817,11 +723,11 @@ const TaskFormPage = () => {
               <label className="block text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1 flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5" /> Est. Due Date <span className="text-rose-500">*</span>
               </label>
-              <input
-                type="date"
+              <CustomDatePicker
                 value={formData.dueDate}
-                onChange={e => setFormData(prev => ({ ...prev, dueDate: e.target.value }))}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
+                onChange={(val) => setFormData(prev => ({ ...prev, dueDate: val }))}
+                placeholder="Select due date..."
+                required
               />
             </div>
 
@@ -830,16 +736,12 @@ const TaskFormPage = () => {
               <label className="block text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1 flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5" /> Priority <span className="text-rose-500">*</span>
               </label>
-              <select
+              <SearchableDropdown
+                options={["Low", "Medium", "High", "Critical"]}
                 value={formData.priorityLevel}
-                onChange={e => setFormData(prev => ({ ...prev, priorityLevel: e.target.value }))}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
-              >
-                <option value="Low">Low</option>
-                <option value="Medium">Medium</option>
-                <option value="High">High</option>
-                <option value="Critical">Critical</option>
-              </select>
+                onChange={(val) => setFormData(prev => ({ ...prev, priorityLevel: val }))}
+                placeholder="Select Priority"
+              />
             </div>
 
             {/* CATEGORY / TASK TYPE */}
@@ -847,17 +749,13 @@ const TaskFormPage = () => {
               <label className="block text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1 flex items-center gap-1.5">
                 <Tag className="w-3.5 h-3.5" /> Category <span className="text-rose-500">*</span>
               </label>
-              <select
+              <SearchableDropdown
+                options={task_types.map((tt) => ({ value: tt._id ?? tt.id, label: tt.name }))}
                 value={formData.taskTypeId}
-                onChange={e => setFormData(prev => ({ ...prev, taskTypeId: e.target.value }))}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
+                onChange={(val) => setFormData(prev => ({ ...prev, taskTypeId: val }))}
+                placeholder="Select Category"
                 required
-              >
-                <option value="">Select Category</option>
-                {task_types.map(tt => (
-                  <option key={tt._id} value={tt._id}>{tt.name}</option>
-                ))}
-              </select>
+              />
             </div>
 
             {/* WEIGHTAGE / COMPLEXITY */}
@@ -865,15 +763,12 @@ const TaskFormPage = () => {
               <label className="block text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1 flex items-center gap-1.5">
                 <Scale className="w-3.5 h-3.5" /> Weightage
               </label>
-              <select
+              <SearchableDropdown
+                options={["Low", "Medium", "High"]}
                 value={formData.weightage}
-                onChange={e => setFormData(prev => ({ ...prev, weightage: e.target.value }))}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
-              >
-                <option value="Low">Low</option>
-                <option value="Medium">Medium</option>
-                <option value="High">High</option>
-              </select>
+                onChange={(val) => setFormData(prev => ({ ...prev, weightage: val }))}
+                placeholder="Select Weightage"
+              />
             </div>
 
             {/* MILESTONE - Always visible */}
@@ -881,21 +776,44 @@ const TaskFormPage = () => {
               <label className="block text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1 flex items-center gap-1.5">
                 <Milestone className="w-3.5 h-3.5" /> Milestone
               </label>
-              <select
+              <SearchableDropdown
+                options={allAvailableMilestones.map((m) => ({ value: m._id ?? m.id, label: m.title || m.name }))}
                 value={formData.milestoneId}
-                onChange={e => setFormData(prev => ({ ...prev, milestoneId: e.target.value }))}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
+                onChange={(val) => setFormData(prev => ({ ...prev, milestoneId: val }))}
+                placeholder="Select Milestone"
+              />
+            </div>
+
+            {/* Natural Tab-Order Form Actions */}
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => navigate("/tasks")}
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
               >
-                <option value="">Select Milestone</option>
-                {allAvailableMilestones.map(m => (
-                  <option key={m._id} value={m._id}>{m.name}</option>
-                ))}
-              </select>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition-all shadow-xs disabled:opacity-50 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+              >
+                {submitting ? (
+                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Plus className="w-3.5 h-3.5" />
+                )}
+                <span>Create Task</span>
+              </button>
             </div>
 
           </div>
         </div>
       </form>
+
+      {previewFile && (
+        <FileViewerModal file={previewFile} onClose={() => setPreviewFile(null)} />
+      )}
     </div>
   );
 };

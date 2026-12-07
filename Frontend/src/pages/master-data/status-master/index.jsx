@@ -70,7 +70,7 @@ const DEFAULT_META_STATUSES = [
 ];
 
 // ─── Status Config Panel ──────────────────────────────────────────────────────
-const status_configsPanel = () => {
+const StatusConfigsPanel = () => {
   const [configs, setConfigs] = useState([]);
   const [selectedModel, setSelectedModel] = useState(null);
   const [editConfig, setEditConfig] = useState(null);
@@ -407,7 +407,7 @@ const status_configsPanel = () => {
 };
 
 // ─── Status Mapping Panel ─────────────────────────────────────────────────────
-const status_mappingPanel = () => {
+const StatusMappingPanel = () => {
   const [mappings, setMappings] = useState([]);
   const [configs, setConfigs] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -656,7 +656,7 @@ const StatusMasterPage = () => {
         <div className="flex items-center gap-3">
           <GitMerge size={16} className="text-[var(--tracker-accent)]" />
           <div>
-            <h1 className="text-[15px] font-semibold text-ink tracking-tight">Status Master</h1>
+            <h1 className="text-xl font-bold text-ink tracking-tight">Status Master</h1>
             <p className="text-[12px] text-ink-muted">
               Define statuses, lifecycle tags, and cross-model sync rules
             </p>
@@ -679,8 +679,8 @@ const StatusMasterPage = () => {
         ))}
       </div>
 
-      {tab === "config" && <status_configsPanel />}
-      {tab === "mapping" && <status_mappingPanel />}
+      {tab === "config" && <StatusConfigsPanel />}
+      {tab === "mapping" && <StatusMappingPanel />}
     </div>
   );
 };

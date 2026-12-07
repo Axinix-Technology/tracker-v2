@@ -59,7 +59,6 @@ export default defineConfig({
       'clsx',
       'tailwind-merge',
       'react-hot-toast',
-      'recharts',
       'date-fns',
     ],
   },
@@ -68,9 +67,10 @@ export default defineConfig({
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
+        experimentalMinChunkSize: 15000,
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            const normalized = id.replace(/\\/g, '/');
+          const normalized = id.replace(/\\/g, '/');
+          if (normalized.includes('/node_modules/')) {
             if (normalized.includes('/react/') || normalized.includes('/react-dom/') || normalized.includes('/scheduler/')) {
               return 'vendor-react';
             }
@@ -80,33 +80,25 @@ export default defineConfig({
             if (normalized.includes('/lucide-react/')) {
               return 'vendor-icons-lucide';
             }
+            if (normalized.includes('/react-icons/')) {
+              return 'vendor-icons-react';
+            }
             if (normalized.includes('/@iconify/') || normalized.includes('/iconify/')) {
               return 'vendor-icons-iconify';
             }
-            if (normalized.includes('/recharts/') || normalized.includes('/d3-') || normalized.includes('/victory/')) {
-              return 'vendor-charts';
+            if (normalized.includes('/@dnd-kit/')) {
+              return 'vendor-dnd';
             }
             if (normalized.includes('/axios/') || normalized.includes('/js-cookie/') || normalized.includes('/jwt-decode/')) {
               return 'vendor-network';
             }
-            if (normalized.includes('/country-state-city/')) {
-              if (normalized.includes('/state.') || normalized.includes('/state/')) {
-                return 'vendor-geo-states';
-              }
-              if (normalized.includes('/city.') || normalized.includes('/city/')) {
-                return 'vendor-geo-cities';
-              }
-              return 'vendor-geo-countries';
-            }
-            if (normalized.includes('/file-saver/')) {
-              return 'vendor-excel';
-            }
-            if (normalized.includes('/react-quill-new/')) {
-              return 'vendor-editor';
-            }
             if (normalized.includes('/clsx/') || normalized.includes('/tailwind-merge/') || normalized.includes('/react-hot-toast/')) {
               return 'vendor-ui';
             }
+          } else if (normalized.includes('/src/components/MasterData/')) {
+            return 'app-master-data';
+          } else if (normalized.includes('/src/utils/') || normalized.includes('/src/hooks/') || normalized.includes('/src/constants/')) {
+            return 'app-shared';
           }
         },
       },

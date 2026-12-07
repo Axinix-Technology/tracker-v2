@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
 /// A reusable KPI / Stat card following the DESIGN.md stat-card spec.
@@ -63,7 +63,9 @@ class StatCard extends StatelessWidget {
                 Row(
                   children: [
                     Icon(
-                      trendUp! ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                      trendUp!
+                          ? Icons.trending_up_rounded
+                          : Icons.trending_down_rounded,
                       size: 14,
                       color: trendUp! ? AppColors.success : AppColors.error,
                     ),

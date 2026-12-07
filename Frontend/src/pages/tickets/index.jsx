@@ -149,7 +149,7 @@ const TicketsPage = () => {
     try {
       setLoading(true);
       const tRes = await axiosInstance.post("/populate/read/tickets", {
-        fields: "id,uuid,ticket_id,title,project_type,priority,ticket_status,created_at,updated_at,user_story,description,assignee,created_by,linked_task",
+        fields: "id,uuid,ticket_id,title,project_type,priority,ticket_status,due_date,created_at,updated_at,user_story,description,assignee,created_by,linked_task",
         populateFields: {
           assignee: "id,first_name,last_name,username,email,profile_image,emp_id",
           created_by: "id,first_name,last_name,username,email,profile_image,emp_id",
@@ -174,6 +174,19 @@ const TicketsPage = () => {
     if (ticket?.uuid) navigate(entityFormPath("/Tickets", ticket.uuid));
   };
 
+  // ── Field normalizers (Django snake_case + legacy camelCase) ───────────────────
+  const getStatus = (t) => t.ticket_status || (typeof t.status === "string" ? t.status : "Open");
+  const getAssignees = (t) => {
+    if (Array.isArray(t.assignedTo) && t.assignedTo.length > 0) return t.assignedTo;
+    return t.assignee ? [t.assignee] : [];
+  };
+  const getCreator = (t) => t.created_by || t.createdBy || null;
+  const getType = (t) => t.project_type || t.type || null;
+  const getDueDate = (t) => t.due_date || t.dueDate || null;
+  const getCreatedAt = (t) => t.created_at || t.createdAt || null;
+  const getUpdatedAt = (t) => t.updated_at || t.updatedAt || t.created_at || t.createdAt || null;
+  const getTicketKey = (t) => t.ticket_id || t.ticketId || "";
+
   // ── Client-side filtering ────────────────────────────────────────────────────
 
   const displayed = useMemo(() => {
@@ -181,51 +194,72 @@ const TicketsPage = () => {
 
     // Filter by tab segment
     if (currentTab === "my") {
-      d = d.filter(t => t.assignedTo?.some(a => String(a._id || a) === userId));
+      d = d.filter(t => getAssignees(t).some(a => String(a?.id ?? a?._id ?? a) === String(userId)));
     } else if (currentTab === "unassigned") {
-      d = d.filter(t => !t.assignedTo || t.assignedTo.length === 0);
+      d = d.filter(t => getAssignees(t).length === 0);
     } else if (currentTab === "overdue") {
-      d = d.filter(t => t.dueDate && new Date(t.dueDate) < new Date() && t.status !== "Completed" && t.status !== "Closed");
+      d = d.filter(t => {
+        const due = getDueDate(t);
+        const st = getStatus(t);
+        return due && new Date(due) < new Date() && st !== "Completed" && st !== "Resolved" && st !== "Closed";
+      });
     } else if (currentTab === "resolved_today") {
-      d = d.filter(t => t.status === "Completed" && new Date(t.updatedAt).toDateString() === new Date().toDateString());
+      d = d.filter(t => {
+        const st = getStatus(t);
+        const upd = getUpdatedAt(t);
+        return (st === "Completed" || st === "Resolved") && upd && new Date(upd).toDateString() === new Date().toDateString();
+      });
     }
 
     if (filterValues.search) {
       const q = filterValues.search.toLowerCase();
       d = d.filter(t =>
         (t.title || "").toLowerCase().includes(q) ||
-        (t.ticketId || "").toLowerCase().includes(q) ||
+        getTicketKey(t).toLowerCase().includes(q) ||
         (t.description || "").toLowerCase().includes(q)
       );
     }
 
-    if (filterValues.status) d = d.filter(t => t.status === filterValues.status);
+    if (filterValues.status) d = d.filter(t => getStatus(t) === filterValues.status);
     if (filterValues.priority) d = d.filter(t => t.priority === filterValues.priority);
-    if (filterValues.type) d = d.filter(t => (t.type?.name || t.type) === filterValues.type);
-    if (filterValues.assignee) d = d.filter(t => t.assignedTo?.some(a => String(a._id || a) === filterValues.assignee));
+    if (filterValues.type) d = d.filter(t => (getType(t)?.name || getType(t)) === filterValues.type);
+    if (filterValues.assignee) d = d.filter(t => getAssignees(t).some(a => String(a?.id ?? a?._id ?? a) === String(filterValues.assignee)));
     if (filterValues.createdBy) d = d.filter(t => {
-      const cId = t.createdBy?._id || t.createdBy;
+      const c = getCreator(t);
+      const cId = c?.id ?? c?._id ?? c;
       return String(cId) === String(filterValues.createdBy);
     });
-    if (filterValues.dateFrom) d = d.filter(t => t.createdAt && new Date(t.createdAt) >= new Date(filterValues.dateFrom));
-    if (filterValues.dateTo) d = d.filter(t => t.createdAt && new Date(t.createdAt) <= new Date(filterValues.dateTo + "T23:59:59"));
+    if (filterValues.dateFrom) d = d.filter(t => getCreatedAt(t) && new Date(getCreatedAt(t)) >= new Date(filterValues.dateFrom));
+    if (filterValues.dateTo) d = d.filter(t => getCreatedAt(t) && new Date(getCreatedAt(t)) <= new Date(filterValues.dateTo + "T23:59:59"));
 
     // Sort by updatedAt descending
-    return [...d].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    return [...d].sort((a, b) => new Date(getUpdatedAt(b) || 0) - new Date(getUpdatedAt(a) || 0));
   }, [tickets, currentTab, userId, filterValues]);
 
   // ── Derived stat counts for tabs & pills ───────────────────────────────────────
 
   const weekAgo = new Date(Date.now() - 7 * 86400000);
-  const openCount = tickets.filter(t => t.status === "Open").length;
-  const inProgCount = tickets.filter(t => t.status === "In Progress").length;
+  const openCount = tickets.filter(t => getStatus(t) === "Open").length;
+  const inProgCount = tickets.filter(t => getStatus(t) === "In Progress").length;
   const criticalCount = tickets.filter(t => t.priority === "Critical").length;
-  const resolvedCount = tickets.filter(t => t.status === "Completed" && new Date(t.updatedAt) > weekAgo).length;
+  const resolvedCount = tickets.filter(t => {
+    const st = getStatus(t);
+    const upd = getUpdatedAt(t);
+    return (st === "Completed" || st === "Resolved") && upd && new Date(upd) > weekAgo;
+  }).length;
 
-  const myCount = tickets.filter(t => t.assignedTo?.some(a => String(a._id || a) === userId)).length;
-  const unassignedCount = tickets.filter(t => !t.assignedTo || t.assignedTo.length === 0).length;
-  const overdueCount = tickets.filter(t => t.dueDate && new Date(t.dueDate) < new Date() && t.status !== "Completed" && t.status !== "Closed").length;
-  const resolvedTodayCount = tickets.filter(t => t.status === "Completed" && new Date(t.updatedAt).toDateString() === new Date().toDateString()).length;
+  const myCount = tickets.filter(t => getAssignees(t).some(a => String(a?.id ?? a?._id ?? a) === String(userId))).length;
+  const unassignedCount = tickets.filter(t => getAssignees(t).length === 0).length;
+  const overdueCount = tickets.filter(t => {
+    const due = getDueDate(t);
+    const st = getStatus(t);
+    return due && new Date(due) < new Date() && st !== "Completed" && st !== "Resolved" && st !== "Closed";
+  }).length;
+  const resolvedTodayCount = tickets.filter(t => {
+    const st = getStatus(t);
+    const upd = getUpdatedAt(t);
+    return (st === "Completed" || st === "Resolved") && upd && new Date(upd).toDateString() === new Date().toDateString();
+  }).length;
 
   const statusOptions = useMemo(() => STATUSES.map(s => ({
     value: s, label: s,
@@ -283,8 +317,8 @@ const TicketsPage = () => {
 
   const customRender = {
     priority: t => <PriorityChip value={t.priority} />,
-    status: t => <StatusChip value={t.status} />,
-    type: t => <TypeChip value={t.type} />,
+    status: t => <StatusChip value={getStatus(t)} />,
+    type: t => <TypeChip value={getType(t)} />,
 
     unread: t => {
       const count = t.unreadCommentsCount || 0;
@@ -297,7 +331,7 @@ const TicketsPage = () => {
     },
 
     assignedTo: t => {
-      const assignees = t.assignedTo || [];
+      const assignees = getAssignees(t);
       if (assignees.length === 0) return <span className="text-ink-subtle text-[11px]">Unassigned</span>;
       return (
         <div className="flex items-center gap-1">
@@ -314,8 +348,9 @@ const TicketsPage = () => {
     },
 
     createdBy: t => {
-      const name = getUserDisplayName(t.createdBy, '—');
-      const img = getUserAvatar(t.createdBy);
+      const creator = getCreator(t);
+      const name = getUserDisplayName(creator, '—');
+      const img = getUserAvatar(creator);
       return (
         <div className="flex items-center gap-1.5" title={name}>
           <ProfileImage src={img} name={name} size="2xs" px={18} />
@@ -327,11 +362,16 @@ const TicketsPage = () => {
     pendingAction: t => {
       let actionLabel = "No Action";
       let badgeCls = "bg-surface-2 text-ink-muted";
+      const st = getStatus(t);
+      const assignees = getAssignees(t);
 
-      if (!t.assignedTo || t.assignedTo.length === 0) {
+      if (t.due_date_approval_status === "Pending") {
+        actionLabel = "Due Date Approval";
+        badgeCls = "bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]";
+      } else if (assignees.length === 0) {
         actionLabel = "Needs Assignment";
         badgeCls = "bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]";
-      } else if (t.status === "Resolved" || t.status === "Completed") {
+      } else if (st === "Resolved" || st === "Completed" || st === "Closed") {
         actionLabel = "Archived";
       }
 
@@ -343,7 +383,7 @@ const TicketsPage = () => {
     },
 
     lastResponse: t => {
-      const date = t.updatedAt || t.createdAt;
+      const date = getUpdatedAt(t);
       if (!date) return <span className="text-ink-subtle">—</span>;
 
       const diffMs = Date.now() - new Date(date).getTime();
@@ -367,10 +407,11 @@ const TicketsPage = () => {
 
   const customExport = {
     unread: t => t.unreadCommentsCount || 0,
-    type: t => t.type?.name || t.type || "",
-    assignedTo: t => (t.assignedTo || []).map(a => getUserDisplayName(a, '')).filter(Boolean).join(", "),
-    createdBy: t => getUserDisplayName(t.createdBy, ""),
-    lastResponse: t => t.updatedAt ? new Date(t.updatedAt).toLocaleString() : "",
+    status: t => getStatus(t),
+    type: t => getType(t)?.name || getType(t) || "",
+    assignedTo: t => getAssignees(t).map(a => getUserDisplayName(a, '')).filter(Boolean).join(", "),
+    createdBy: t => getUserDisplayName(getCreator(t), ""),
+    lastResponse: t => getUpdatedAt(t) ? new Date(getUpdatedAt(t)).toLocaleString() : "",
   };
 
   return (

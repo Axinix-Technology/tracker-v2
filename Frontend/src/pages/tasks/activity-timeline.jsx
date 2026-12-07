@@ -79,19 +79,6 @@ export default function ActivityTimeline() {
 
         {/* Gantt View */}
         <ActivityGanttView date={date} />
-
-        {/* Legend */}
-        <div className="flex items-center gap-4 text-xs text-slate-500 px-2">
-          <span className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded bg-emerald-500" /> Live session
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded bg-blue-500" /> Completed
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-0.5 h-4 bg-red-500" /> Current time
-          </span>
-        </div>
       </div>
 
       {/* Sprint Scheduler Modal */}

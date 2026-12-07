@@ -4,6 +4,7 @@ from django.contrib.auth.hashers import make_password
 from django.db.models import Q
 from populate_core.registry import BaseService, register_service
 from populate_core.response.exceptions import AuthorizationError
+from .geo_utils import resolve_geo_foreign_keys, lookup_and_sync_pincode
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +108,9 @@ class UserService(BaseService):
             data["is_superuser"] = False
             data["is_staff"] = False
 
+        # 4. Resolve Country / State / City Foreign Keys (auto-importing via pincode or master lookup)
+        data = resolve_geo_foreign_keys(data)
+
         return data
 
     def before_update(self, context, instance, data):
@@ -144,6 +148,9 @@ class UserService(BaseService):
             new_pwd = data.pop("password")
             if new_pwd and str(new_pwd).strip():
                 data["password"] = make_password(str(new_pwd).strip())
+
+        # 4. Resolve Country / State / City Foreign Keys (auto-importing via pincode or master lookup)
+        data = resolve_geo_foreign_keys(data)
 
         return data
 
@@ -184,6 +191,9 @@ class RoleService(BaseService):
                 code="ADMIN_REQUIRED",
                 status_code=403
             )
+        # 4. Resolve Country / State / City Foreign Keys (auto-importing via pincode or master lookup)
+        data = resolve_geo_foreign_keys(data)
+
         return data
 
     def before_update(self, context, instance, data):
@@ -194,6 +204,9 @@ class RoleService(BaseService):
                 code="ADMIN_REQUIRED",
                 status_code=403
             )
+        # 4. Resolve Country / State / City Foreign Keys (auto-importing via pincode or master lookup)
+        data = resolve_geo_foreign_keys(data)
+
         return data
 
     def before_delete(self, context, instance):
@@ -240,6 +253,9 @@ class MasterDataService(BaseService):
                 code="ADMIN_REQUIRED",
                 status_code=403
             )
+        # 4. Resolve Country / State / City Foreign Keys (auto-importing via pincode or master lookup)
+        data = resolve_geo_foreign_keys(data)
+
         return data
 
     def before_update(self, context, instance, data):
@@ -249,6 +265,9 @@ class MasterDataService(BaseService):
                 code="ADMIN_REQUIRED",
                 status_code=403
             )
+        # 4. Resolve Country / State / City Foreign Keys (auto-importing via pincode or master lookup)
+        data = resolve_geo_foreign_keys(data)
+
         return data
 
     def before_delete(self, context, instance):
@@ -284,3 +303,27 @@ class ClientService(MasterDataService):
 @register_service("project_type")
 class ProjectTypeService(MasterDataService):
     pass
+
+
+@register_service("country_master")
+class CountryMasterService(MasterDataService):
+    pass
+
+
+@register_service("state_master")
+class StateMasterService(MasterDataService):
+    pass
+
+
+@register_service("city_master")
+class CityMasterService(MasterDataService):
+    pass
+
+
+@register_service("pincode_master")
+class PincodeMasterService(MasterDataService):
+    def before_read(self, context, query_params):
+        flt = (query_params or {}).get("filter") or {}
+        if isinstance(flt, dict) and flt.get("pincode"):
+            lookup_and_sync_pincode(flt.get("pincode"))
+        return query_params

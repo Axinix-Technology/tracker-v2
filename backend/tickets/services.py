@@ -7,8 +7,86 @@ from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 from populate_core.registry import BaseService, register_service
+from populate_core.response.exceptions import AuthorizationError
 
 logger = logging.getLogger(__name__)
+
+TICKET_TO_TASK_STATUS = {
+    "Open": "To Do",
+    "In Progress": "In Progress",
+    "Waiting For Customer": "In Progress",
+    "Review": "In Review",
+    "Testing": "Testing",
+    "Completed": "Done",
+    "Resolved": "Done",
+    "Closed": "Done",
+}
+
+TASK_TO_TICKET_STATUS = {
+    "Backlogs": "Open",
+    "To Do": "Open",
+    "In Progress": "In Progress",
+    "In Review": "Review",
+    "Review": "Review",
+    "Testing": "Testing",
+    "Done": "Completed",
+    "Completed": "Completed",
+    "Closed": "Closed",
+}
+
+
+def _can_approve_due_date(context):
+    if getattr(context, "is_superadmin", False):
+        return True
+    user = getattr(context, "user", None)
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superadmin", False):
+        return True
+    from populate_core.policy.engine import PolicyEngine
+    return (
+        PolicyEngine.has_capability(context, "ticket.approve-due-date")
+        or PolicyEngine.has_capability(context, "ticket.all")
+    )
+
+
+def _create_linked_task_for_ticket(context, ticket):
+    from tasks.models import Task
+    from tasks.services import TaskService
+
+    user = getattr(context, "user", None)
+    task_svc = TaskService()
+    payload = {
+        "title": ticket.title,
+        "clientId": ticket.client_id,
+        "projectTypeId": ticket.project_type_id,
+        "assigneeId": ticket.assignee_id,
+        "createdBy": getattr(user, "id", None) or ticket.created_by_id,
+        "linkedTicketId": ticket.id,
+        "isFromTicket": True,
+        "userStory": ticket.user_story or "",
+        "observation": ticket.description or "",
+        "impacts": ticket.impact_analysis or "",
+        "acceptanceCriteria": ticket.acceptance_criteria or "",
+        "referenceUrl": ticket.url or "",
+        "priorityLevel": ticket.priority or "Medium",
+        "status": TICKET_TO_TASK_STATUS.get(ticket.ticket_status, "To Do"),
+        "endDate": ticket.due_date,
+    }
+    prepared = task_svc.before_create(context, payload)
+    # Normalize *_id keys for Task.objects.create
+    create_kwargs = {}
+    for k, v in prepared.items():
+        if k in ("clientId", "projectTypeId", "assigneeId", "createdBy", "linkedTicketId"):
+            if v is not None:
+                create_kwargs[f"{k}_id"] = v.id if hasattr(v, "id") else v
+        else:
+            create_kwargs[k] = v
+
+    task = Task.objects.create(**create_kwargs)
+    task._skip_linked_sync = True
+    task_svc.after_create(context, task)
+    return task
 
 
 # ============================================================================
@@ -129,11 +207,65 @@ class TicketService(BaseService):
         instance._pre_update_status = instance.ticket_status
         context.metadata["prev_ticket_status"] = instance.ticket_status
 
-        # 2. Transition timestamping
+        # 2. Push-to-task flag (Convert to Task)
+        push_sync = data.pop("pushTaskSync", None)
+        if push_sync:
+            context.metadata["push_task_sync"] = True
+
+        # 3. Task-based due date approval flow
+        due_date_action = data.pop("due_date_action", None)
+        rejection_reason = data.pop("due_date_rejection_reason", None)
+        user = getattr(context, "user", None)
+        user_id = getattr(user, "id", None)
+
+        if due_date_action in ("approve", "reject"):
+            if not _can_approve_due_date(context):
+                raise AuthorizationError(
+                    "You do not have role permission to approve or reject due date changes.",
+                    code="FORBIDDEN",
+                    status_code=403,
+                )
+            if instance.due_date_approval_status != "Pending" or not instance.proposed_due_date:
+                raise ValueError("No pending due date change to review.")
+
+            if due_date_action == "approve":
+                context.metadata["approved_due_date"] = str(instance.proposed_due_date)
+                data["due_date"] = instance.proposed_due_date
+                data["proposed_due_date"] = None
+                data["due_date_approval_status"] = "Approved"
+                data["due_date_reviewed_by_id"] = user_id
+                data["due_date_rejection_reason"] = ""
+            else:
+                context.metadata["rejected_due_date"] = str(instance.proposed_due_date)
+                data["proposed_due_date"] = None
+                data["due_date_approval_status"] = "Rejected"
+                data["due_date_reviewed_by_id"] = user_id
+                data["due_date_rejection_reason"] = rejection_reason or ""
+            context.metadata["due_date_action"] = due_date_action
+        elif "due_date" in data:
+            raw_due = data.get("due_date")
+            parsed_due = None
+            if raw_due:
+                if isinstance(raw_due, datetime.date):
+                    parsed_due = raw_due
+                elif isinstance(raw_due, str):
+                    parsed_due = datetime.date.fromisoformat(raw_due.split("T")[0])
+            if parsed_due != instance.due_date:
+                requires_approval = bool(instance.linked_task_id) or not _can_approve_due_date(context)
+                if requires_approval and parsed_due is not None:
+                    data.pop("due_date", None)
+                    data["proposed_due_date"] = parsed_due
+                    data["due_date_approval_status"] = "Pending"
+                    data["due_date_requested_by_id"] = user_id
+                    data["due_date_reviewed_by_id"] = None
+                    data["due_date_rejection_reason"] = ""
+                    context.metadata["due_date_requested"] = str(parsed_due)
+
+        # 4. Transition timestamping
         new_status = data.get("ticket_status")
         if new_status and new_status != instance.ticket_status:
             now = timezone.now()
-            if new_status == "Resolved" and not instance.resolved_at:
+            if new_status in ("Resolved", "Completed") and not instance.resolved_at:
                 data["resolved_at"] = now
             elif new_status == "Closed" and not instance.closed_at:
                 data["closed_at"] = now
@@ -147,6 +279,45 @@ class TicketService(BaseService):
         new_status = instance.ticket_status
         user = getattr(context, "user", None)
         status_changed = bool(old_status and old_status != new_status)
+
+        # 0. Handle Convert to Task (pushTaskSync)
+        if context.metadata.get("push_task_sync") and not instance.linked_task_id:
+            task = _create_linked_task_for_ticket(context, instance)
+            instance.linked_task = task
+            instance.save(update_fields=["linked_task"])
+            TicketActivityLog.objects.create(
+                ticket=instance,
+                action="converted_to_task",
+                performed_by=user,
+                details={"task_id": task.id, "task_key": task.task_key},
+            )
+
+        # 0b. Record due date approval activity
+        due_date_action = context.metadata.get("due_date_action")
+        if due_date_action == "approve":
+            TicketActivityLog.objects.create(
+                ticket=instance,
+                action="due_date_approved",
+                performed_by=user,
+                details={"due_date": context.metadata.get("approved_due_date")},
+            )
+        elif due_date_action == "reject":
+            TicketActivityLog.objects.create(
+                ticket=instance,
+                action="due_date_rejected",
+                performed_by=user,
+                details={
+                    "proposed_due_date": context.metadata.get("rejected_due_date"),
+                    "reason": instance.due_date_rejection_reason or "",
+                },
+            )
+        elif context.metadata.get("due_date_requested"):
+            TicketActivityLog.objects.create(
+                ticket=instance,
+                action="due_date_requested",
+                performed_by=user,
+                details={"proposed_due_date": context.metadata.get("due_date_requested")},
+            )
 
         # 1. If status changed, record history & activity
         if status_changed:
@@ -183,13 +354,58 @@ class TicketService(BaseService):
             try:
                 from notifications.models import Notification
 
-                # Bi-directional sync: if ticket resolved/closed, auto-resolve task
-                if status_changed and instance.ticket_status in ["Resolved", "Closed"] and instance.linked_task:
-                    task = instance.linked_task
-                    if task.status not in ["Done", "Completed", "Closed"]:
-                        task.status = "Done"
-                        task.progress = 100
-                        task.save(update_fields=["status", "progress"])
+                # Sync approved due date to linked task
+                if due_date_action == "approve" and instance.linked_task_id:
+                    from tasks.models import Task
+                    Task.objects.filter(id=instance.linked_task_id).update(endDate=instance.due_date)
+
+                # Notify requester on due date approval/rejection
+                if due_date_action in ("approve", "reject") and instance.due_date_requested_by and instance.due_date_requested_by != user:
+                    Notification.objects.create(
+                        recipient=instance.due_date_requested_by,
+                        sender=user,
+                        type="ticket_update",
+                        title=f"Due Date {due_date_action.title()}d: {instance.ticket_id}",
+                        message=f"Due date change on '{instance.title}' was {due_date_action}d.",
+                        path=f"/Tickets/{instance.uuid}",
+                    )
+                elif context.metadata.get("due_date_requested") and instance.created_by and instance.created_by != user:
+                    Notification.objects.create(
+                        recipient=instance.created_by,
+                        sender=user,
+                        type="ticket_update",
+                        title=f"Due Date Approval Needed: {instance.ticket_id}",
+                        message=f"Proposed due date {context.metadata['due_date_requested']} on '{instance.title}'",
+                        path=f"/Tickets/{instance.uuid}",
+                    )
+
+                # Full bi-directional status sync: Ticket -> Linked Task
+                if status_changed and instance.linked_task_id and not context.metadata.get("_skip_linked_sync"):
+                    from tasks.models import Task
+                    task = Task.objects.filter(id=instance.linked_task_id).first()
+                    target_task_status = TICKET_TO_TASK_STATUS.get(instance.ticket_status)
+                    if task and target_task_status and task.status != target_task_status:
+                        now = timezone.now()
+                        history = list(task.stageHistory or [])
+                        if history:
+                            last_entry = history[-1]
+                            entered_at_str = last_entry.get("enteredAt")
+                            if entered_at_str:
+                                try:
+                                    entered_at = datetime.datetime.fromisoformat(entered_at_str)
+                                    if timezone.is_naive(entered_at):
+                                        entered_at = timezone.make_aware(entered_at)
+                                    last_entry["duration"] = max(0, int((now - entered_at).total_seconds()))
+                                except Exception:
+                                    pass
+                        history.append({"stage": target_task_status, "enteredAt": now.isoformat(), "duration": 0})
+                        task.status = target_task_status
+                        task.stageHistory = history
+                        update_fields = ["status", "stageHistory"]
+                        if target_task_status == "Done":
+                            task.progress = 100
+                            update_fields.append("progress")
+                        task.save(update_fields=update_fields)
 
                 # Notify participants STRICTLY when status actually changes
                 if status_changed:
@@ -202,7 +418,7 @@ class TicketService(BaseService):
                                 type="ticket_update",
                                 title=f"Ticket Updated: {instance.ticket_id}",
                                 message=f"Ticket '{instance.title}' status changed to {instance.ticket_status}",
-                                path=f"/tickets/{instance.id}"
+                                path=f"/Tickets/{instance.uuid}"
                             )
             except Exception:
                 logger.exception("Error in on_commit_ticket_update side effects")

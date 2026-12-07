@@ -9,18 +9,7 @@ import {
   ArrowUpRight,
   ArrowDownRight
 } from 'lucide-react';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-  PieChart,
-  Pie
-} from 'recharts';
+import { SvgCartesianChart, SvgDonutChart } from '@components/Common/LightweightCharts';
 import toast from 'react-hot-toast';
 
 const ProductivityDashboard = () => {
@@ -193,28 +182,18 @@ const ProductivityDashboard = () => {
               Resource Usage vs. Revenue by Client
             </h3>
           </div>
-          <div className="h-[400px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.clientStats} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                <XAxis
-                  dataKey="name"
-                  angle={-45}
-                  textAnchor="end"
-                  interval={0}
-                  tick={{ fontSize: 10, fontWeight: 600 }}
-                  stroke="#64748B"
-                />
-                <YAxis tick={{ fontSize: 10 }} stroke="#64748B" />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #E2E8F0', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-                  cursor={{ fill: '#F8FAFC' }}
-                />
-                <Bar dataKey="actualPrice" name="Actual Price (OA)" fill="#2563EB" radius={[4, 4, 0, 0]} barSize={24} />
-                <Bar dataKey="devCost" name="Dev Cost" fill="#8B5CF6" radius={[4, 4, 0, 0]} barSize={24} />
-                <Bar dataKey="supportCost" name="Support Cost" fill="#10B981" radius={[4, 4, 0, 0]} barSize={24} />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="h-[360px] w-full">
+            <SvgCartesianChart
+              data={data.clientStats}
+              xKey="name"
+              mode="bar"
+              height={320}
+              seriesMeta={[
+                { key: 'actualPrice', name: 'Actual Price (OA)', color: '#2563EB' },
+                { key: 'devCost', name: 'Dev Cost', color: '#8B5CF6' },
+                { key: 'supportCost', name: 'Support Cost', color: '#10B981' },
+              ]}
+            />
           </div>
         </div>
 
@@ -225,26 +204,14 @@ const ProductivityDashboard = () => {
             Client Profitability
           </h3>
           <div className="flex-1 flex flex-col justify-center">
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={data.clientStats}
-                    dataKey="margin"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={80}
-                    paddingAngle={5}
-                  >
-                    {data.clientStats.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={['#2563EB', '#3B82F6', '#60A5FA', '#93C5FD', '#BFDBFE'][index % 5]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
+            <div className="w-full flex justify-center py-2">
+              <SvgDonutChart
+                data={data.clientStats}
+                xKey="name"
+                yKey="margin"
+                colors={['#2563EB', '#3B82F6', '#60A5FA', '#93C5FD', '#BFDBFE']}
+                size={170}
+              />
             </div>
             <div className="space-y-3 mt-4">
               {data.clientStats.slice(0, 5).map((client, i) => (

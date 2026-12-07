@@ -4,6 +4,84 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from populate_core.registry import register_model
 
+@register_model("country_master", table_type="master", status_field="status", aliases=["countries", "country"])
+class CountryMaster(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    code = models.CharField(max_length=4, unique=True, db_index=True)
+    iso3 = models.CharField(max_length=3, blank=True, null=True)
+    phone_code = models.CharField(max_length=10, blank=True, null=True)
+    currency_code = models.CharField(max_length=10, blank=True, null=True)
+    currency_symbol = models.CharField(max_length=10, blank=True, null=True)
+    flag_emoji = models.CharField(max_length=10, blank=True, null=True)
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "country_masters"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+@register_model("state_master", table_type="master", status_field="status", aliases=["state", "states"])
+class StateMaster(models.Model):
+    country = models.ForeignKey(CountryMaster, on_delete=models.PROTECT, null=True, blank=True, related_name="states")
+    code = models.CharField(max_length=16, blank=True, null=True, db_index=True)
+    name = models.CharField(max_length=100, db_index=True)
+    is_union_territory = models.BooleanField(default=False)
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "state_masters"
+        ordering = ["name"]
+        unique_together = [("country", "name")]
+
+    def __str__(self):
+        return self.name
+
+
+@register_model("city_master", table_type="master", status_field="status", aliases=["city", "cities"])
+class CityMaster(models.Model):
+    state = models.ForeignKey(StateMaster, on_delete=models.PROTECT, null=True, blank=True, related_name="cities")
+    name = models.CharField(max_length=100, db_index=True)
+    code = models.CharField(max_length=20, blank=True, null=True)
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "city_masters"
+        ordering = ["name"]
+        unique_together = [("state", "name")]
+
+    def __str__(self):
+        return self.name
+
+
+@register_model("pincode_master", table_type="master", status_field="status", aliases=["pincode", "pincodes", "area_master", "areas"])
+class PincodeMaster(models.Model):
+    pincode = models.CharField(max_length=12, db_index=True)
+    area_name = models.CharField(max_length=150)
+    city = models.ForeignKey(CityMaster, on_delete=models.SET_NULL, null=True, blank=True, related_name="pincodes")
+    state = models.ForeignKey(StateMaster, on_delete=models.SET_NULL, null=True, blank=True, related_name="pincodes")
+    country = models.ForeignKey(CountryMaster, on_delete=models.SET_NULL, null=True, blank=True, related_name="pincodes")
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "pincode_masters"
+        ordering = ["pincode", "area_name"]
+        unique_together = [("pincode", "area_name")]
+
+    def __str__(self):
+        return f"{self.area_name} ({self.pincode})"
+
+
 @register_model("role", table_type="master")
 class Role(models.Model):
     name = models.CharField(max_length=64, unique=True)
@@ -112,6 +190,11 @@ class User(AbstractUser):
     gender = models.CharField(max_length=16, blank=True, null=True)
     dob = models.DateField(blank=True, null=True)
     doj = models.DateField(blank=True, null=True)
+    country = models.ForeignKey(CountryMaster, on_delete=models.SET_NULL, null=True, blank=True, related_name="users")
+    state = models.ForeignKey(StateMaster, on_delete=models.SET_NULL, null=True, blank=True, related_name="users")
+    city = models.ForeignKey(CityMaster, on_delete=models.SET_NULL, null=True, blank=True, related_name="users")
+    pincode = models.CharField(max_length=12, blank=True, null=True, db_index=True)
+    address_line = models.CharField(max_length=255, blank=True, null=True)
     status = models.SmallIntegerField(default=1, db_index=True)
     is_deleted = models.BooleanField(default=False)
     must_change_password = models.BooleanField(default=False)
@@ -144,6 +227,11 @@ class BasicInfo(models.Model):
     profile_image = models.CharField(max_length=512, blank=True, null=True)
     gender = models.CharField(max_length=16, blank=True, null=True)
     dob = models.DateField(blank=True, null=True)
+    country = models.ForeignKey(CountryMaster, on_delete=models.SET_NULL, null=True, blank=True, related_name="basic_infos")
+    state = models.ForeignKey(StateMaster, on_delete=models.SET_NULL, null=True, blank=True, related_name="basic_infos")
+    city = models.ForeignKey(CityMaster, on_delete=models.SET_NULL, null=True, blank=True, related_name="basic_infos")
+    pincode = models.CharField(max_length=12, blank=True, null=True)
+    address_line = models.CharField(max_length=255, blank=True, null=True)
     status = models.SmallIntegerField(default=1, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -209,6 +297,11 @@ def sync_user_sub_info(sender, instance, created, **kwargs):
             "profile_image": instance.profile_image,
             "gender": instance.gender,
             "dob": instance.dob,
+            "country": instance.country,
+            "state": instance.state,
+            "city": instance.city,
+            "pincode": instance.pincode,
+            "address_line": instance.address_line,
             "status": instance.status,
         }
     )

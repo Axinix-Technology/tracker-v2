@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/navigation_provider.dart';
@@ -51,7 +51,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
           onPressed: () => context.read<NavigationProvider>().toggleTheme(),
           tooltip: nav.isDark ? 'Light mode' : 'Dark mode',
         ),
-        
+
         // Notification bell with red badge dot
         Stack(
           alignment: Alignment.center,
@@ -87,13 +87,23 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
         if (user != null) ...[
           CircleAvatar(
             radius: 16,
-            backgroundColor: isDark ? const Color(0xFF1E3A8A) : const Color(0xFFDBEAFE),
+            backgroundColor: isDark
+                ? const Color(0xFF1E3A8A)
+                : const Color(0xFFDBEAFE),
             child: Text(
-              user.name.trim().isNotEmpty 
-                  ? user.name.trim().split(' ').map((e) => e[0]).take(2).join('').toUpperCase()
+              user.name.trim().isNotEmpty
+                  ? user.name
+                        .trim()
+                        .split(' ')
+                        .map((e) => e[0])
+                        .take(2)
+                        .join('')
+                        .toUpperCase()
                   : 'EM',
               style: TextStyle(
-                color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
+                color: isDark
+                    ? const Color(0xFF93C5FD)
+                    : const Color(0xFF1E40AF),
                 fontWeight: FontWeight.bold,
                 fontSize: 12,
               ),

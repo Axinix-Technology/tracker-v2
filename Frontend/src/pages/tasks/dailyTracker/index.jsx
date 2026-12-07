@@ -385,80 +385,52 @@ const DailyTracker = () => {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 space-y-5">
-        {/* Metric Cards Banner (4 Density Cards) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-[var(--tracker-radius-lg)] border border-[var(--tracker-border)] bg-[var(--tracker-surface)] p-3.5 shadow-xs flex items-center justify-between">
-            <div>
-              <span className="text-[11px] font-semibold text-[var(--tracker-ink-muted)] uppercase tracking-wider block">
-                Today's Effort
-              </span>
-              <span className="text-xl font-bold font-mono text-[var(--tracker-ink)]">
-                {todayTotalHours}h{" "}
-                <span className="text-[12px] font-normal text-[var(--tracker-ink-muted)]">
-                  / 8.0h
-                </span>
-              </span>
-            </div>
-            <div className="h-9 w-9 rounded-[var(--tracker-radius-md)] bg-[var(--brand-solid)]/10 text-[var(--brand-solid)] flex items-center justify-center">
-              <Clock className="h-4 w-4" />
-            </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-4">
+        {/* Inline Metric Summary Strip (Unified Canvas) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-[var(--tracker-border)] border-b border-[var(--tracker-border)] pb-3">
+          <div className="pr-4">
+            <span className="text-[11px] font-semibold text-[var(--tracker-ink-muted)] uppercase tracking-wider block">
+              Today's Effort
+            </span>
+            <span className="text-xl font-bold font-mono text-[var(--tracker-ink)]">
+              {todayTotalHours}h{" "}
+              <span className="text-[12px] font-normal text-[var(--tracker-ink-muted)]">/ 8.0h</span>
+            </span>
           </div>
 
-          <div className="rounded-[var(--tracker-radius-lg)] border border-[var(--tracker-border)] bg-[var(--tracker-surface)] p-3.5 shadow-xs flex items-center justify-between">
-            <div>
-              <span className="text-[11px] font-semibold text-[var(--tracker-ink-muted)] uppercase tracking-wider block">
-                Weekly Total
-              </span>
-              <span className="text-xl font-bold font-mono text-[var(--tracker-ink)]">
-                {weekTotalHours}h{" "}
-                <span className="text-[12px] font-normal text-[var(--tracker-ink-muted)]">
-                  / 40h
-                </span>
-              </span>
-            </div>
-            <div className="h-9 w-9 rounded-[var(--tracker-radius-md)] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <TrendingUp className="h-4 w-4" />
-            </div>
+          <div className="px-4">
+            <span className="text-[11px] font-semibold text-[var(--tracker-ink-muted)] uppercase tracking-wider block">
+              Weekly Total
+            </span>
+            <span className="text-xl font-bold font-mono text-[var(--tracker-ink)]">
+              {weekTotalHours}h{" "}
+              <span className="text-[12px] font-normal text-[var(--tracker-ink-muted)]">/ 40h</span>
+            </span>
           </div>
 
-          <div className="rounded-[var(--tracker-radius-lg)] border border-[var(--tracker-border)] bg-[var(--tracker-surface)] p-3.5 shadow-xs flex items-center justify-between">
-            <div>
-              <span className="text-[11px] font-semibold text-[var(--tracker-ink-muted)] uppercase tracking-wider block">
-                Engaged Clients
-              </span>
-              <span className="text-xl font-bold font-mono text-[var(--tracker-ink)]">
-                {activeClientsCount}{" "}
-                <span className="text-[12px] font-normal text-[var(--tracker-ink-muted)]">
-                  active
-                </span>
-              </span>
-            </div>
-            <div className="h-9 w-9 rounded-[var(--tracker-radius-md)] bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-              <Briefcase className="h-4 w-4" />
-            </div>
+          <div className="px-4">
+            <span className="text-[11px] font-semibold text-[var(--tracker-ink-muted)] uppercase tracking-wider block">
+              Engaged Clients
+            </span>
+            <span className="text-xl font-bold font-mono text-[var(--tracker-ink)]">
+              {activeClientsCount}{" "}
+              <span className="text-[12px] font-normal text-[var(--tracker-ink-muted)]">active</span>
+            </span>
           </div>
 
-          <div className="rounded-[var(--tracker-radius-lg)] border border-[var(--tracker-border)] bg-[var(--tracker-surface)] p-3.5 shadow-xs flex items-center justify-between">
-            <div>
-              <span className="text-[11px] font-semibold text-[var(--tracker-ink-muted)] uppercase tracking-wider block">
-                Logged Activities
-              </span>
-              <span className="text-xl font-bold font-mono text-[var(--tracker-ink)]">
-                {activities.length}{" "}
-                <span className="text-[12px] font-normal text-[var(--tracker-ink-muted)]">
-                  tasks
-                </span>
-              </span>
-            </div>
-            <div className="h-9 w-9 rounded-[var(--tracker-radius-md)] bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-              <CheckCircle2 className="h-4 w-4" />
-            </div>
+          <div className="pl-4">
+            <span className="text-[11px] font-semibold text-[var(--tracker-ink-muted)] uppercase tracking-wider block">
+              Logged Activities
+            </span>
+            <span className="text-xl font-bold font-mono text-[var(--tracker-ink)]">
+              {activities.length}{" "}
+              <span className="text-[12px] font-normal text-[var(--tracker-ink-muted)]">tasks</span>
+            </span>
           </div>
         </div>
 
-        {/* Weekly Interactive Day Switcher Strip */}
-        <div className="rounded-[var(--tracker-radius-lg)] border border-[var(--tracker-border)] bg-[var(--tracker-surface)] p-3 shadow-xs flex items-center justify-between gap-2 overflow-x-auto">
+        {/* Weekly Interactive Day Switcher Strip (Hairline Divided) */}
+        <div className="pb-3 border-b border-[var(--tracker-border)] flex items-center justify-between gap-2 overflow-x-auto">
           <button
             onClick={() => {
               const prevWeek = new Date(weekRefDate);
@@ -789,66 +761,55 @@ const DailyTracker = () => {
             </div>
           </div>
 
-          {/* Right Column (35%): AI Standup & Executive Report Hub */}
-          <div className="lg:col-span-5 space-y-4">
-            {/* AI Standup Summary Box */}
-            <div className="rounded-[var(--tracker-radius-lg)] border border-[var(--brand-solid)]/30 bg-[var(--tracker-surface)] p-4 sm:p-5 shadow-xs space-y-3 relative overflow-hidden">
-              <div className="flex items-center justify-between pb-2 border-b border-[var(--tracker-border)]">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[var(--brand-solid)]" />
-                  <h3 className="text-[14px] font-bold text-[var(--tracker-ink)]">
-                    AI Standup Summary
-                  </h3>
+          {/* Right Column (35%): Effort & AI Standup Output (only shown when generated, avoiding duplicate CTA card) */}
+          <div className="lg:col-span-5 lg:border-l lg:border-[var(--tracker-border)] lg:pl-6 space-y-5">
+            {(aiSummary || generatingAi) && (
+              <div className="pb-4 border-b border-[var(--tracker-border)] space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-[var(--brand-solid)]" />
+                    <h3 className="text-[14px] font-bold text-[var(--tracker-ink)]">
+                      AI Standup Summary
+                    </h3>
+                  </div>
+                  {aiEngine && (
+                    <span className="text-[10px] font-mono text-[var(--brand-solid)]">
+                      via {aiEngine}
+                    </span>
+                  )}
                 </div>
-                {aiEngine && (
-                  <span className="text-[10px] font-mono text-[var(--brand-solid)]">
-                    via {aiEngine}
-                  </span>
+
+                {generatingAi ? (
+                  <p className="text-xs text-[var(--tracker-ink-muted)]">Generating standup summary...</p>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="p-3 rounded-[var(--tracker-radius-md)] bg-[var(--tracker-surface-1)]/60 border border-[var(--tracker-border)] text-[12px] text-[var(--tracker-ink)] leading-relaxed max-h-72 overflow-y-auto whitespace-pre-wrap font-sans">
+                      {aiSummary}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={handleCopySummary}
+                        className="flex-1 py-1.5 rounded-[var(--tracker-radius-md)] bg-[var(--brand-solid)] text-white text-[12px] font-bold flex items-center justify-center gap-1.5 hover:opacity-90 cursor-pointer shadow-xs"
+                      >
+                        {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                        <span>{copied ? "Copied to Clipboard!" : "Copy for Slack / Email"}</span>
+                      </button>
+                      <button
+                        onClick={handleGenerateSummary}
+                        disabled={generatingAi}
+                        className="p-2 rounded-[var(--tracker-radius-md)] border border-[var(--tracker-border)] hover:bg-[var(--tracker-surface-1)] text-[var(--tracker-ink-muted)] cursor-pointer"
+                        title="Regenerate Summary"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${generatingAi ? "animate-spin" : ""}`} />
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
-
-              {aiSummary ? (
-                <div className="space-y-3">
-                  <div className="p-3 rounded-[var(--tracker-radius-md)] bg-[var(--tracker-surface-1)]/60 border border-[var(--tracker-border)] text-[12px] text-[var(--tracker-ink)] leading-relaxed max-h-72 overflow-y-auto whitespace-pre-wrap font-sans">
-                    {aiSummary}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={handleCopySummary}
-                      className="flex-1 py-1.5 rounded-[var(--tracker-radius-md)] bg-[var(--brand-solid)] text-white text-[12px] font-bold flex items-center justify-center gap-1.5 hover:opacity-90 cursor-pointer shadow-xs"
-                    >
-                      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                      <span>{copied ? "Copied to Clipboard!" : "Copy for Slack / Email"}</span>
-                    </button>
-                    <button
-                      onClick={handleGenerateSummary}
-                      disabled={generatingAi}
-                      className="p-2 rounded-[var(--tracker-radius-md)] border border-[var(--tracker-border)] hover:bg-[var(--tracker-surface-1)] text-[var(--tracker-ink-muted)] cursor-pointer"
-                      title="Regenerate Summary"
-                    >
-                      <RefreshCw className={`h-3.5 w-3.5 ${generatingAi ? "animate-spin" : ""}`} />
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="text-center py-6 space-y-2">
-                  <p className="text-[12px] text-[var(--tracker-ink-muted)]">
-                    One-click generate an executive standup summary from today's logged activities and git commits.
-                  </p>
-                  <button
-                    onClick={handleGenerateSummary}
-                    disabled={generatingAi}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[var(--tracker-radius-md)] bg-[var(--brand-solid)] text-white text-[12px] font-bold hover:opacity-90 cursor-pointer shadow-xs disabled:opacity-50"
-                  >
-                    <Sparkles className={`h-4 w-4 ${generatingAi ? "animate-spin" : ""}`} />
-                    <span>{generatingAi ? "Generating Summary..." : "Generate AI Standup Report"}</span>
-                  </button>
-                </div>
-              )}
-            </div>
+            )}
 
             {/* Effort by Client / Project Breakdown */}
-            <div className="rounded-[var(--tracker-radius-lg)] border border-[var(--tracker-border)] bg-[var(--tracker-surface)] p-4 sm:p-5 shadow-xs space-y-3">
+            <div className="space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-[var(--tracker-border)]">
                 <div className="flex items-center gap-2">
                   <PieChart className="h-4 w-4 text-[var(--brand-solid)]" />

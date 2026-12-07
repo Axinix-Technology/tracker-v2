@@ -122,6 +122,11 @@ const MyTickets = () => {
   const openCount    = tickets.filter(t => (t.ticket_status || t.status) === "Open").length;
 
   const customRender = {
+    ticket_id: (t) => (
+      <span className="font-mono text-[12px] font-semibold text-ink-muted whitespace-nowrap">
+        {t.ticket_id || "—"}
+      </span>
+    ),
     priority: (t) => (
       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-tracker-sm text-[12px] font-semibold ${PRIORITY_CLS[t.priority] || PRIORITY_CLS.Medium}`}>
         <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70" />

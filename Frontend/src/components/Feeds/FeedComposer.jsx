@@ -1,6 +1,5 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
-import ReactQuill from 'react-quill-new';
-import 'react-quill-new/dist/quill.snow.css';
+import RichTextEditor from '../Common/RichTextEditor';
 import { FiPaperclip, FiLoader, FiSend, FiHash, FiChevronDown, FiSearch } from 'react-icons/fi';
 import { MdOutlineCampaign } from 'react-icons/md';
 import ProfileImage from '../Common/ProfileImage';
@@ -20,15 +19,6 @@ const TARGET_DOT_COLORS = [
   'bg-emerald-500',
   'bg-rose-400',
 ];
-
-const quillModules = {
-  toolbar: [
-    ['bold', 'italic', 'underline', 'strike'],
-    [{ list: 'ordered' }, { list: 'bullet' }],
-    ['blockquote', 'code-block', 'link'],
-    ['clean'],
-  ],
-};
 
 function displayName(user) {
   const first = user?.basicInfo?.firstName || '';
@@ -412,11 +402,9 @@ export default function FeedComposer({
       {/* Rich text — toolbar at bottom */}
       <div className="px-4 py-3">
         <div className="lmx-feed-composer__editor relative">
-          <ReactQuill
-            theme="snow"
+          <RichTextEditor
             value={postContent}
             onChange={onContentChange}
-            modules={quillModules}
             placeholder="Write a description…"
           />
           {showMentions && mentionList.length > 0 && (
