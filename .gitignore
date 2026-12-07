@@ -127,7 +127,8 @@ dist
 # TernJS port file
 .tern-port
 
-# Stores VSCode versions used for testing VSCode extensions
+# Stores VSCode settings and test files
+.vscode/
 .vscode-test
 
 # pnpm
@@ -150,7 +151,7 @@ vite.config.ts.timestamp-*
 # Python / Django VirtualEnv & Cache
 backend/.venv/
 .venv/
-*/__pycache__/
+**/__pycache__/
 *.py[cod]
 *.sqlite3
 *.sqlite3-journal
@@ -160,3 +161,4 @@ backend/.env
 backend/workhub_db
 test-results/
 playwright-report/
+Frontend/e2e/screenshots/
