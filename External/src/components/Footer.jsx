@@ -12,7 +12,7 @@ export function Footer() {
       <div className="absolute bottom-0 right-0 w-[450px] h-[260px] rounded-full bg-gradient-to-tl from-[#05B292]/12 via-[#1CC7F4]/10 to-transparent blur-3xl pointer-events-none"></div>
       <div className="absolute top-0 left-0 w-[450px] h-[260px] rounded-full bg-gradient-to-br from-[#123E87]/20 via-[#0E77C6]/15 to-transparent blur-3xl pointer-events-none"></div>
 
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 relative z-10">
+      <div className="w-full px-[4vw] relative z-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-10 pb-12 border-b border-white/10">
           {/* Brand Info */}
           <div className="lg:col-span-2 space-y-4">
@@ -109,6 +109,11 @@ export function Footer() {
               <li>
                 <Link to="/about" className="hover:text-gold transition-colors">
                   About AXINIX
+                </Link>
+              </li>
+              <li>
+                <Link to="/workhub" className="hover:text-gold transition-colors">
+                  Workhub Platform
                 </Link>
               </li>
               <li>
