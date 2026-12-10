@@ -1,10 +1,26 @@
 [
   {
+    "version": "4.5.4",
+    "releaseDate": "2026-12-10",
+    "title": "Release v4.5.4",
+    "tagline": "Platform enhancements and continuous improvements.",
+    "isLatest": true,
+    "type": "Feature & Maintenance Release",
+    "categories": {
+      "features": [],
+      "improvements": [
+        "Release increment to v4.5.4"
+      ],
+      "security": [],
+      "fixes": []
+    }
+  },
+  {
     "version": "4.5.3",
     "releaseDate": "2026-12-07",
     "title": "Release v4.5.3",
     "tagline": "Platform enhancements and continuous improvements.",
-    "isLatest": true,
+    "isLatest": false,
     "type": "Feature & Maintenance Release",
     "categories": {
       "features": [],
