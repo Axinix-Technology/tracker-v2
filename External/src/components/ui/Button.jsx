@@ -16,7 +16,7 @@ export function Button({
   const variants = {
     primary: 'bg-royal hover:bg-royal-dark text-white border border-royal shadow-sm',
     gold: 'bg-gold hover:bg-gold-hover text-deep font-semibold border border-gold shadow-sm',
-    outline: 'bg-transparent border border-white/20 text-foreground hover:border-gold hover:text-gold',
+    outline: 'bg-transparent border border-border text-foreground hover:border-royal hover:text-royal dark:hover:border-gold dark:hover:text-gold',
     ghost: 'bg-transparent text-muted hover:text-foreground hover:bg-white/5 border border-transparent',
     danger: 'bg-red-600 hover:bg-red-700 text-white border border-red-600',
   };

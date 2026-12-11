@@ -13,11 +13,6 @@ export function MainLayout() {
   const location = useLocation();
 
   useEffect(() => {
-    // Scroll to top on route change
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [location.pathname, location.search]);
-
-  useEffect(() => {
     const handleScroll = () => {
       setShowTopBtn(window.scrollY > 450);
     };
@@ -30,6 +25,7 @@ export function MainLayout() {
   };
 
   const isAdminRoute = location.pathname.startsWith('/admin');
+  const isStoryHome = location.pathname === '/';
 
   if (isAdminRoute) {
     return (
@@ -41,8 +37,24 @@ export function MainLayout() {
     );
   }
 
+  if (isStoryHome) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#061126] text-slate-900 relative selection:bg-royal/20 overflow-x-clip">
+        <SeoHead />
+        <Navbar />
+        <main className="flex-1 w-full">
+          <PageTransition>
+            <Outlet />
+          </PageTransition>
+        </main>
+        <Footer />
+        <ToastContainer />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground transition-colors relative selection:bg-gold/30 selection:text-gold-light overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-background text-foreground transition-colors relative selection:bg-gold/30 selection:text-gold-light overflow-x-clip">
       <SeoHead />
       <PagePreloader />
       {/* Brand logo multi-color ambient mesh that illuminates the entire page in dark mode */}
@@ -79,7 +91,7 @@ export function MainLayout() {
         <button
           onClick={scrollToTop}
           aria-label="Back to top"
-          className="fixed right-5 bottom-6 z-30 w-10 h-10 rounded-full bg-gold hover:bg-gold-hover text-deep flex items-center justify-center shadow-xl transition-all hover:scale-110 active:scale-95 focus:outline-none"
+          className="fixed right-5 bottom-6 z-30 w-10 h-10 rounded-full bg-gold hover:bg-gold-hover text-deep flex items-center justify-center shadow-xl transition-all hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <ArrowUp size={18} />
         </button>

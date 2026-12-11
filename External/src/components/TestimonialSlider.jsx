@@ -3,7 +3,7 @@ import { Star, ChevronLeft, ChevronRight, Quote } from 'lucide-react';
 import { TESTIMONIALS } from '../api/data';
 import { cn } from '../utils/cn';
 
-export function TestimonialSlider({ testimonials = TESTIMONIALS, autoPlay = true, className = '' }) {
+export function TestimonialSlider({ testimonials = TESTIMONIALS, autoPlay = true, darkSurface = false, className = '' }) {
   const [active, setActive] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
@@ -49,16 +49,22 @@ export function TestimonialSlider({ testimonials = TESTIMONIALS, autoPlay = true
         </div>
 
         {/* Active Quote with smooth fade */}
-        <p key={active} className="text-base sm:text-xl text-slate-900 dark:text-white font-serif italic leading-relaxed text-center mb-6 max-w-2xl mx-auto animate-in fade-in duration-200">
+        <p
+          key={active}
+          className={cn(
+            'text-base sm:text-xl font-serif italic leading-relaxed text-center mb-6 max-w-2xl mx-auto animate-in fade-in duration-200',
+            darkSurface ? 'text-white' : 'text-slate-900 dark:text-white'
+          )}
+        >
           "{current.quote}"
         </p>
 
         {/* Client Bio */}
         <div className="text-center space-y-1">
-          <b className="text-sm sm:text-base font-bold text-foreground block">
+          <b className={cn('text-sm sm:text-base font-bold block', darkSurface ? 'text-white' : 'text-foreground')}>
             {current.client}
           </b>
-          <div className="text-xs text-muted font-medium">
+          <div className={cn('text-xs font-medium', darkSurface ? 'text-slate-300' : 'text-muted')}>
             {current.role} {current.location ? `· ${current.location}` : ''}
           </div>
         </div>

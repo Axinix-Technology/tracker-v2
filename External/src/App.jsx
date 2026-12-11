@@ -12,6 +12,7 @@ export function App() {
         ...routes,
         // Common convenience & legacy redirects
         { path: 'home', element: <Navigate to="/" replace /> },
+        { path: 'poc', element: <Navigate to="/" replace /> },
         { path: 'contact/create', element: <Navigate to="/contact" replace /> },
         { path: 'demo/*', element: <Navigate to="/contact" replace /> },
         { path: 'cart', element: <Navigate to="/products" replace /> },
