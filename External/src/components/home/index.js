@@ -6,3 +6,4 @@ export { CapabilitiesShowcaseSection } from './CapabilitiesShowcaseSection';
 export { OrgRoadmapSvg } from './OrgRoadmapSvg';
 export { FullScreenTrustSection } from './FullScreenTrustSection';
 export { ClosingConversationSection } from './ClosingConversationSection';
+export { TestimonialsSection } from './TestimonialsSection';

@@ -18,8 +18,10 @@ export function Navbar() {
   const { isDark, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
+  const [pocEnvDark, setPocEnvDark] = useState(true);
   const location = useLocation();
   const isHome = location.pathname === '/';
+  const isPoc = location.pathname === '/';
 
   useEffect(() => {
     setMobileOpen(false);
@@ -35,6 +37,21 @@ export function Navbar() {
   }, []);
 
   useEffect(() => {
+    if (!isPoc) {
+      setPocEnvDark(false);
+      return undefined;
+    }
+    setPocEnvDark(true);
+    const onPocEnv = (ev) => {
+      if (typeof ev.detail?.isDarkEnv === 'boolean') {
+        setPocEnvDark(ev.detail.isDarkEnv);
+      }
+    };
+    window.addEventListener('axinix:poc-env', onPocEnv);
+    return () => window.removeEventListener('axinix:poc-env', onPocEnv);
+  }, [isPoc]);
+
+  useEffect(() => {
     if (!mobileOpen) return;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') setMobileOpen(false);
@@ -43,7 +60,7 @@ export function Navbar() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [mobileOpen]);
 
-  const useLightText = isDark || (isHome && !scrolledPastHero);
+  const useLightText = isPoc ? pocEnvDark : isDark || (isHome && !scrolledPastHero);
 
   const linkClass = (isActive) =>
     `relative py-1 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal rounded-sm after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[1.5px] after:w-full after:origin-left after:transition-transform after:duration-300 ${
@@ -60,8 +77,12 @@ export function Navbar() {
 
   return (
     <header
-      className={`sticky top-0 -mb-16 z-40 bg-transparent transition-colors ${
-        useLightText ? 'text-white' : 'text-slate-900'
+      className={`sticky top-0 -mb-16 z-40 transition-colors duration-300 ${
+        isPoc
+          ? useLightText
+            ? 'bg-[#061126]/75 backdrop-blur-md text-white border-b border-white/10'
+            : 'bg-[#F8FAFC]/80 backdrop-blur-md text-slate-900 border-b border-slate-900/10'
+          : `bg-transparent ${useLightText ? 'text-white' : 'text-slate-900'}`
       }`}
     >
       <div className="w-full px-[3vw]">
@@ -115,17 +136,19 @@ export function Navbar() {
               <span aria-hidden="true">→</span>
             </Link>
 
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className={`p-2 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal ${
-                useLightText ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-slate-900'
-              }`}
-              aria-label="Toggle theme"
-            >
-              {isDark ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
+            {!isPoc && (
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                className={`p-2 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal ${
+                  useLightText ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+                }`}
+                aria-label="Toggle theme"
+              >
+                {isDark ? <Sun size={16} /> : <Moon size={16} />}
+              </button>
+            )}
 
             <button
               type="button"

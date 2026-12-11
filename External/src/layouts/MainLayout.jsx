@@ -25,12 +25,29 @@ export function MainLayout() {
   };
 
   const isAdminRoute = location.pathname.startsWith('/admin');
+  const isStoryHome = location.pathname === '/';
 
   if (isAdminRoute) {
     return (
       <div className="min-h-screen flex flex-col bg-background text-foreground transition-colors relative selection:bg-gold/30 selection:text-gold-light">
         <SeoHead />
         <Outlet />
+        <ToastContainer />
+      </div>
+    );
+  }
+
+  if (isStoryHome) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#061126] text-slate-900 relative selection:bg-royal/20 overflow-x-clip">
+        <SeoHead />
+        <Navbar />
+        <main className="flex-1 w-full">
+          <PageTransition>
+            <Outlet />
+          </PageTransition>
+        </main>
+        <Footer />
         <ToastContainer />
       </div>
     );

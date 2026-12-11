@@ -18,7 +18,7 @@ export function PageTransition({ children }) {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [location.pathname]);
 
-  if (shouldReduceMotion) {
+  if (shouldReduceMotion || location.pathname === '/') {
     return <div key={location.pathname} className="w-full">{children}</div>;
   }
 

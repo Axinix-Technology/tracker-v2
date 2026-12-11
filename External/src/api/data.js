@@ -918,40 +918,8 @@ If your employees spend more than 30 minutes a day copying data from one sheet i
   },
 ];
 
-export const TESTIMONIALS = [
-  {
-    id: 1,
-    client: 'Sample Client: Rajesh Textiles',
-    role: 'Textile Retailer & Wholesaler',
-    quote: 'The AXINIX team understood our multi-branch fabric stock process immediately. The unified ERP system eliminated our inventory mismatches and cut counter checkout time in half.',
-    rating: 5,
-    location: 'Surat, Gujarat',
-  },
-  {
-    id: 2,
-    client: 'Sample Client: Cafe Royale',
-    role: 'Restaurant & Bakery Owner',
-    quote: 'Billing and kitchen order communication became completely seamless with their POS system. Tableside ordering helped us handle weekend crowds without a single dropped ticket.',
-    rating: 5,
-    location: 'Bangalore, Karnataka',
-  },
-  {
-    id: 3,
-    client: 'Sample Client: Greenfield Academy',
-    role: 'School Director',
-    quote: 'Admissions and fee tracking used to require weeks of paperwork. With the AXINIX school management platform, parents pay fees online, and our staff works with complete clarity.',
-    rating: 5,
-    location: 'Coimbatore, Tamil Nadu',
-  },
-  {
-    id: 4,
-    client: 'Sample Client: City Supermarket Chain',
-    role: 'Managing Director',
-    quote: 'The barcode speed and weighing scale integration are unmatched. Even during heavy festival rush hours, our 10 billing counters run effortlessly without server lag.',
-    rating: 5,
-    location: 'Mumbai, Maharashtra',
-  },
-];
+// Client testimonials are populated with verified customer feedback only.
+export const TESTIMONIALS = [];
 
 export const PROCESS_STEPS = [
   {
