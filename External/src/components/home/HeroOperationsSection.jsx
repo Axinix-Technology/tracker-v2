@@ -21,7 +21,20 @@ export function HeroOperationsSection() {
       className="relative w-full bg-[#061126] text-white border-b border-white/10 overflow-hidden"
     >
       {/* First Screen: Centered Animated Logo + Wordmark + Title + Lead + CTAs */}
-      <div className="min-h-[100dvh] max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-12 flex flex-col items-center justify-center text-center">
+      <div className="relative min-h-[100dvh] w-full flex flex-col items-center justify-center">
+        {/* Flowing Glass Wave Background */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <img
+            src="/axinix-hero-stage.jpg"
+            alt=""
+            fetchPriority="high"
+            loading="eager"
+            className="w-full h-full object-cover object-center opacity-85"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#061126]/70 via-[#061126]/30 to-[#061126]" />
+        </div>
+
+        <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-12 flex flex-col items-center justify-center text-center">
         <div className="mb-3">
           <HeroBrandStageSvg ready={true} />
         </div>
@@ -75,6 +88,7 @@ export function HeroOperationsSection() {
             <MessageCircle size={15} aria-hidden="true" />
             <span>{secondaryCta.label}</span>
           </a>
+        </div>
         </div>
       </div>
 
