@@ -93,10 +93,10 @@ export function Navbar() {
             className="flex items-center gap-2.5 group shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal"
           >
             <img
-              src="/axinix-emblem-transparent.webp"
+              src="/axinix-emblem.svg"
               alt="AXINIX Technologies"
               width={36}
-              height={25}
+              height={26}
               className="h-7 w-auto object-contain opacity-95 group-hover:opacity-100 transition-opacity"
             />
             <span

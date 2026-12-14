@@ -315,6 +315,30 @@ class _AttendancePageState extends State<AttendancePage> {
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
 
+    if (!auth.isModuleEnabled('attendance')) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              Icon(Icons.lock_outline, size: 40, color: Colors.amber),
+              SizedBox(height: 12),
+              Text(
+                'Attendance Module Not Subscribed',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+              SizedBox(height: 6),
+              Text(
+                'Contact your administrator to enable the Attendance module for this organization.',
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     final checkedIn = _todayRec?['checkIn'] != null;
     final checkedOut = _todayRec?['checkOut'] != null;
 

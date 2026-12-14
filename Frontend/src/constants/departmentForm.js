@@ -8,6 +8,8 @@ export const departmentFormFields = [
     source: "/populate/read/attendance_policies",
     labelField: "name",
     fieldName: "_id",
+    requiredModule: "attendance",
+    requiredFeature: "attendance_policies",
   },
   {
     name: "leavePolicy",
@@ -16,6 +18,7 @@ export const departmentFormFields = [
     source: "/populate/read/leave_policies",
     labelField: "name",
     fieldName: "_id",
+    requiredModule: "attendance",
   },
   {
     name: "designations",

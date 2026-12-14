@@ -85,10 +85,10 @@ export function HeroVisualHub({ className = '' }) {
         {/* Crisp Transparent 3D Ribbon Monogram */}
         <div className="w-52 h-44 sm:w-68 sm:h-56 lg:w-76 lg:h-64 flex items-center justify-center">
           <img
-            src="/axinix-emblem-transparent.webp"
+            src="/axinix-emblem.svg"
             alt="AXINIX Technology Monogram"
             width={304}
-            height={210}
+            height={219}
             fetchPriority="high"
             className="w-full h-full object-contain drop-shadow-[0_16px_30px_rgba(14,119,198,0.3)] dark:drop-shadow-[0_20px_40px_rgba(28,199,244,0.35)] transition-transform duration-500 group-hover:scale-103"
             loading="eager"

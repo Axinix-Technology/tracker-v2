@@ -11,12 +11,36 @@ from populate_core.audit.helpers import record_audit_log
 from populate_core.conf import conf
 from populate_core.response.exceptions import PopulateEngineError, ValidationError
 from populate_core.response.normalizer import error_response
-from populate_core.views_export import (
-    ExcelExportView,
-    _build_column_definitions,
-    _sanitize_excel_value,
-    _sanitize_filename,
-)
+
+
+def _sanitize_filename(raw_filename: str) -> str:
+    clean = "".join(c for c in str(raw_filename or "export") if c.isalnum() or c in ("-", "_")).strip()
+    return clean or "export"
+
+
+def _sanitize_excel_value(val):
+    if val is None:
+        return ""
+    if isinstance(val, str) and val and val[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + val
+    return val
+
+
+def _build_column_definitions(columns: list, rows_data: list) -> list[dict]:
+    if columns:
+        defs = []
+        for idx, col in enumerate(columns):
+            if isinstance(col, dict):
+                key = col.get("key") or col.get("field") or col.get("accessorKey") or str(idx)
+                header = col.get("header") or col.get("label") or col.get("title") or str(key)
+            else:
+                key = str(col)
+                header = str(col)
+            defs.append({"key": key, "header": header})
+        return defs
+    if rows_data and isinstance(rows_data[0], dict):
+        return [{"key": k, "header": str(k)} for k in rows_data[0].keys()]
+    return []
 
 
 def _col_letter(idx: int) -> str:
@@ -125,28 +149,52 @@ class ServerExcelExportView(APIView):
                 PopulateEngineError("Cross-tenant access denied.", code="CROSS_TENANT_ACCESS_DENIED", status_code=403)
             )
 
+        payload = request.data if request.data is not None else {}
+        if not isinstance(payload, dict):
+            return error_response(ValidationError("Export payload must be a JSON object."))
+
+        raw_model = (payload.get("model") or request.query_params.get("model") or "").strip().lower()
+        if not raw_model:
+            return error_response(ValidationError("'model' is required for server-side export entitlement validation."))
+
         if getattr(user, "plane", "client") != "platform":
             from control_plane.models import Tenant
             from control_plane.licensing import LicenseEnforcement
+            from control_plane.registry import get_module_for_model, is_model_entitled
+            from populate_core.registry.model_registry import ModelRegistry
+            from populate_core.response.exceptions import AuthorizationError
 
+            try:
+                canonical_model = ModelRegistry.get(raw_model).name
+            except Exception:
+                canonical_model = raw_model
             tenant_id = getattr(user, "tenant_id", None)
             tenant = Tenant.objects.using("default").filter(tenant_id=tenant_id).first() if tenant_id else None
             if tenant:
                 try:
-                    LicenseEnforcement.validate_access(tenant=tenant, action="read", model_name="excel_export")
+                    lic_state = LicenseEnforcement.validate_access(
+                        tenant=tenant, action="read", model_name=canonical_model
+                    )
+                    if not is_model_entitled(canonical_model, lic_state["enabled_modules"]):
+                        module_name = get_module_for_model(canonical_model) or "unknown"
+                        return error_response(
+                            AuthorizationError(
+                                f"Organization has not subscribed to module '{module_name}'.",
+                                code="MODULE_NOT_SUBSCRIBED",
+                                status_code=403,
+                                details={"model": canonical_model, "module": module_name},
+                            )
+                        )
                 except PopulateEngineError as err:
                     return error_response(err)
 
         # Prefer populate_core's openpyxl-backed ExcelExportView when available
         try:
             import openpyxl  # noqa: F401
+            from populate_core.views_export import ExcelExportView
             return ExcelExportView().post(request, *args, **kwargs)
         except ImportError:
             pass
-
-        payload = request.data if request.data is not None else {}
-        if not isinstance(payload, dict):
-            return error_response(ValidationError("Export payload must be a JSON object."))
 
         columns = payload.get("columns") or []
         rows_data = payload.get("data") or []

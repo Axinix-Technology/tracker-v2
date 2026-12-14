@@ -323,6 +323,7 @@ class MultiTenantIsolationTestCase(TestCase):
         res_ok = self.client.post(
             "/api/export/excel/",
             {
+                "model": "task",
                 "filename": "audit_export",
                 "sheetName": "Tasks",
                 "columns": [{"header": "Title", "key": "title"}, {"header": "Formula", "key": "formula"}],

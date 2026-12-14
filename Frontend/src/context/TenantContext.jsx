@@ -9,6 +9,7 @@ export const TenantProvider = ({ children }) => {
   const [tenantId, setTenantId] = useState(() => localStorage.getItem("x-tenant-id") || "default");
   const [tenantSlug, setTenantSlug] = useState(() => localStorage.getItem("x-tenant-slug") || "admin");
   const [enabledModules, setEnabledModules] = useState(["*"]);
+  const [moduleEntitlements, setModuleEntitlements] = useState({});
   const [subscription, setSubscription] = useState(null);
 
   useEffect(() => {
@@ -34,6 +35,9 @@ export const TenantProvider = ({ children }) => {
     if (info?.enabledModules) {
       setEnabledModules(info.enabledModules);
     }
+    if (info?.moduleEntitlements || info?.subscription?.moduleEntitlements) {
+      setModuleEntitlements(info.moduleEntitlements || info.subscription.moduleEntitlements || {});
+    }
     if (info?.subscription) {
       setSubscription(info.subscription);
     }
@@ -45,6 +49,7 @@ export const TenantProvider = ({ children }) => {
         tenantId,
         tenantSlug,
         enabledModules,
+        moduleEntitlements,
         subscription,
         updateTenantState
       }}

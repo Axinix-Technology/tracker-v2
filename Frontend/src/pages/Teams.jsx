@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance";
 import { useAuth } from "../context/authProvider";
+import { useModuleAccess } from "../hooks/useModuleAccess";
 import PageLoader from "../components/Common/PageLoader";
 import {
   Users, Phone, MessageSquare, User, Network, Grid, CheckCircle,
@@ -17,6 +18,7 @@ export default function Teams() {
   const [viewMode, setViewMode] = useState("grid"); // grid or tree
   const [selectedDeptId, setSelectedDeptId] = useState("all");
   const { user } = useAuth();
+  const { isModuleEnabled } = useModuleAccess();
 
   // Call modal state
   const [callMember, setCallMember] = useState(null);
@@ -46,18 +48,22 @@ export default function Teams() {
       const emps = employeesRes.data.data || [];
       setEmployees(emps);
 
-      // 2. Fetch today's attendances to determine live status
-      const todayStr = new Date().toISOString().split('T')[0];
-      const attendanceRes = await axiosInstance.post('/populate/read/attendances', {
-        filter: {
-          date: {
-            $gte: `${todayStr}T00:00:00.000Z`,
-            $lte: `${todayStr}T23:59:59.999Z`
-          }
-        },
-        limit: 1000
-      });
-      setAttendances(attendanceRes.data?.data || []);
+      // 2. Fetch today's attendances to determine live status (only when attendance module is enabled)
+      if (isModuleEnabled('attendance')) {
+        try {
+          const todayStr = new Date().toISOString().split('T')[0];
+          const attendanceRes = await axiosInstance.post('/populate/read/attendances', {
+            filter: {
+              date: {
+                $gte: `${todayStr}T00:00:00.000Z`,
+                $lte: `${todayStr}T23:59:59.999Z`
+              }
+            },
+            limit: 1000
+          });
+          setAttendances(attendanceRes.data?.data || []);
+        } catch (_) { }
+      }
 
     } catch (error) {
       console.error('Error fetching teams:', error);

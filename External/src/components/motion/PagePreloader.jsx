@@ -67,10 +67,10 @@ export function PagePreloader({ onLoaded }) {
             className="relative z-10 flex flex-col items-center gap-4"
           >
             <img
-              src="/axinix-emblem-transparent.webp"
+              src="/axinix-emblem.svg"
               alt=""
               width={112}
-              height={78}
+              height={81}
               className="w-24 sm:w-28 h-auto object-contain drop-shadow-[0_12px_32px_rgba(28,199,244,0.35)]"
             />
             <div className="font-sans font-bold text-sm sm:text-base tracking-[0.26em] text-white uppercase">

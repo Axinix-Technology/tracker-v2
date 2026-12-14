@@ -3,6 +3,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/navigation_provider.dart';
+import '../providers/auth_provider.dart';
 import 'api.dart';
 import '../core/api_config.dart';
 
@@ -113,12 +114,14 @@ class FcmService {
       final module = data['module']?.toString().toLowerCase();
       final context = NavigationProvider.navigatorKey.currentContext;
       if (context != null && module != null) {
+        final auth = Provider.of<AuthProvider>(context, listen: false);
+        final nav = Provider.of<NavigationProvider>(context, listen: false);
         if (module == 'tasks') {
-          Provider.of<NavigationProvider>(context, listen: false).navigateTo(NavPage.tasks);
+          nav.navigateTo(auth.isModuleEnabled('tasks') ? NavPage.tasks : NavPage.home);
         } else if (module == 'tickets') {
-          Provider.of<NavigationProvider>(context, listen: false).navigateTo(NavPage.tickets);
+          nav.navigateTo(auth.isModuleEnabled('tickets') ? NavPage.tickets : NavPage.home);
         } else if (module == 'leaves' || module == 'attendance') {
-          Provider.of<NavigationProvider>(context, listen: false).navigateTo(NavPage.attendance);
+          nav.navigateTo(auth.isModuleEnabled('attendance') ? NavPage.attendance : NavPage.home);
         }
       }
     } catch (e) {

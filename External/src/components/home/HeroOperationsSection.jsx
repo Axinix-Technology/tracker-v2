@@ -1,172 +1,121 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronDown } from 'lucide-react';
-import { motion, useScroll, useTransform, useReducedMotion } from 'motion/react';
-import { Button } from '../ui/Button';
+import { ArrowRight, MessageCircle } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import { buttonVariants } from '../ui/Button';
 import { HeroBrandStageSvg } from './HeroBrandStageSvg';
-import { SPLASH_DONE_EVENT } from '../motion/PagePreloader';
 import { HERO_CONTENT } from '../../data/homepageData';
 
 /**
- * Stage 1 (Dark #061126 + /axinix-hero-stage.jpg):
- * Splash exits -> Background & big emblem ease in -> Typed H1 + 2 CTA buttons only (zero subtitle paragraph).
- * Scroll-down zooms the background image in while exiting smoothly.
+ * HeroOperationsSection
+ * - First screen (100dvh): centered animated Axinix emblem, H1 title, lead, and CTAs at immediate paint.
+ * - On scroll: reveals the 4 business software segments (clean unboxed 2-column list) and SKG proof line.
  */
 export function HeroOperationsSection() {
-  const sectionRef = useRef(null);
   const shouldReduceMotion = useReducedMotion();
-
-  const [splashDone, setSplashDone] = useState(() => {
-    if (typeof window === 'undefined') return true;
-    if (navigator.webdriver) return true;
-    return Boolean(window.__axinixSplashDone);
-  });
-
-  useEffect(() => {
-    if (shouldReduceMotion || splashDone) {
-      setSplashDone(true);
-      return undefined;
-    }
-
-    const onDone = () => setSplashDone(true);
-    window.addEventListener(SPLASH_DONE_EVENT, onDone, { once: true });
-
-    const safety = window.setTimeout(() => setSplashDone(true), 1400);
-    return () => {
-      window.removeEventListener(SPLASH_DONE_EVENT, onDone);
-      window.clearTimeout(safety);
-    };
-  }, [shouldReduceMotion, splashDone]);
-
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start start', 'end start'],
-  });
-
-  const bgScale = useTransform(scrollYProgress, [0, 1], [1, 1.18]);
-  const bgOpacity = useTransform(scrollYProgress, [0, 0.85, 1], [1, 0.45, 0.15]);
-  const contentY = useTransform(scrollYProgress, [0, 1], [0, -64]);
-  const contentOpacity = useTransform(scrollYProgress, [0, 0.75], [1, 0]);
-
-  const titleChars = Array.from(HERO_CONTENT.title);
+  const { title, lead, primaryCta, secondaryCta, segments, proof } = HERO_CONTENT;
 
   return (
     <section
-      ref={sectionRef}
       aria-labelledby="hero-heading"
-      className="relative w-full min-h-[100dvh] bg-[#061126] text-white flex items-center justify-center overflow-hidden border-b border-white/10"
+      className="relative w-full bg-[#061126] text-white border-b border-white/10 overflow-hidden"
     >
-      {/* Full-bleed background image: hidden until splash exits, then eases in */}
-      <motion.div
-        aria-hidden="true"
-        initial={shouldReduceMotion ? false : { opacity: 0, scale: 1.08 }}
-        animate={splashDone ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1.08 }}
-        transition={{ duration: 1.1, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-        className="absolute inset-0 w-full h-full"
-      >
-        <motion.div
-          style={shouldReduceMotion ? undefined : { scale: bgScale, opacity: bgOpacity }}
-          className="w-full h-full will-change-transform"
-        >
-          <img
-            src="/axinix-hero-stage.jpg"
-            alt=""
-            fetchPriority="high"
-            loading="eager"
-            className="w-full h-full object-cover object-center"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#061126]/75 via-[#061126]/40 to-[#061126]/95" />
-        </motion.div>
-      </motion.div>
+      {/* First Screen: Centered Animated Logo + Wordmark + Title + Lead + CTAs */}
+      <div className="min-h-[100dvh] max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-12 flex flex-col items-center justify-center text-center">
+        <div className="mb-3">
+          <HeroBrandStageSvg ready={true} />
+        </div>
 
-      {/* Centered Emblem + Typed H1 + 2 CTA Buttons (Zero paragraph) */}
-      <motion.div
-        style={shouldReduceMotion ? undefined : { y: contentY, opacity: contentOpacity }}
-        className="relative z-10 w-full max-w-[90vw] lg:max-w-[54vw] mx-auto px-[3vw] pt-[6vh] pb-[3vh] text-center space-y-4"
-      >
-        <HeroBrandStageSvg ready={splashDone} />
-
-        <motion.p
-          initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
-          animate={splashDone ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
-          transition={{ duration: 0.5, delay: 0.4, ease: 'easeOut' }}
-          className="text-xs font-semibold uppercase tracking-[0.26em] text-[#E5C378]"
-        >
-          {HERO_CONTENT.eyebrow}
-        </motion.p>
+        <img
+          src="/axinix-wordmark.svg"
+          alt={HERO_CONTENT.eyebrow}
+          width={640}
+          height={56}
+          fetchPriority="high"
+          loading="eager"
+          decoding="sync"
+          className="mb-5 w-60 sm:w-72 lg:w-80 h-auto object-contain"
+        />
 
         <h1
           id="hero-heading"
-          aria-label={HERO_CONTENT.title}
-          className="font-serif font-bold text-2xl sm:text-3xl lg:text-4xl text-white tracking-[-0.02em] leading-[1.12]"
+          className="font-serif font-semibold text-3xl sm:text-5xl lg:text-[3.25rem] text-white tracking-[-0.02em] leading-[1.14] max-w-3xl"
         >
-          {shouldReduceMotion ? (
-            HERO_CONTENT.title
-          ) : (
-            <>
-              {titleChars.map((char, idx) => (
-                <motion.span
-                  key={`${char}-${idx}`}
-                  aria-hidden="true"
-                  initial={{ opacity: 0 }}
-                  animate={splashDone ? { opacity: 1 } : { opacity: 0 }}
-                  transition={{
-                    duration: 0.04,
-                    delay: 0.55 + idx * 0.024,
-                    ease: 'easeIn',
-                  }}
-                >
-                  {char}
-                </motion.span>
-              ))}
-              <motion.span
-                aria-hidden="true"
-                initial={{ opacity: 0 }}
-                animate={splashDone ? { opacity: [0, 1, 0] } : { opacity: 0 }}
-                transition={{
-                  delay: 0.55,
-                  duration: 0.75,
-                  repeat: 3,
-                  ease: 'linear',
-                }}
-                className="inline-block w-[2px] h-[0.85em] bg-[#E5C378] ml-1 align-middle"
-              />
-            </>
-          )}
+          {title}
         </h1>
 
-        <motion.div
-          initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
-          animate={splashDone ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
-          transition={{ duration: 0.55, delay: 1.45, ease: 'easeOut' }}
-          className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4"
-        >
-          <Link to={HERO_CONTENT.primaryCta.to} className="w-full sm:w-auto">
-            <Button size="sm" variant="gold" className="w-full sm:w-auto gap-2 shadow-xl shadow-black/40 px-5">
-              <span>{HERO_CONTENT.primaryCta.label}</span>
-              <ArrowRight size={14} aria-hidden="true" />
-            </Button>
-          </Link>
-          <Link to={HERO_CONTENT.secondaryCta.to} className="w-full sm:w-auto">
-            <Button
-              size="sm"
-              variant="outline"
-              className="w-full sm:w-auto text-white border-white/30 bg-white/5 backdrop-blur-sm hover:bg-white/15 hover:border-[#E5C378] hover:text-[#E5C378] px-5"
-            >
-              {HERO_CONTENT.secondaryCta.label}
-            </Button>
-          </Link>
-        </motion.div>
+        <p className="mt-5 text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
+          {lead}
+        </p>
 
-        <motion.div
-          initial={shouldReduceMotion ? false : { opacity: 0 }}
-          animate={splashDone ? { opacity: 1 } : { opacity: 0 }}
-          transition={{ duration: 0.55, delay: 1.65, ease: 'easeOut' }}
-          className="pt-5 flex flex-col items-center gap-1.5 text-slate-300/80"
+        <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 w-full sm:w-auto">
+          <Link
+            to={primaryCta.to}
+            className={buttonVariants({
+              variant: 'gold',
+              size: 'md',
+              className: 'w-full sm:w-auto px-6 rounded-sm',
+            })}
+          >
+            <span>{primaryCta.label}</span>
+            <ArrowRight size={15} aria-hidden="true" />
+          </Link>
+
+          <a
+            href={secondaryCta.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({
+              variant: 'outline',
+              size: 'md',
+              className:
+                'w-full sm:w-auto px-6 rounded-sm text-white border-white/25 bg-transparent hover:bg-white/5 hover:border-[#E5C378] hover:text-[#E5C378]',
+            })}
+          >
+            <MessageCircle size={15} aria-hidden="true" />
+            <span>{secondaryCta.label}</span>
+          </a>
+        </div>
+      </div>
+
+      {/* Scroll-Revealed Segments & Production Proof */}
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={
+          shouldReduceMotion ? { duration: 0 } : { duration: 0.55, ease: [0.22, 1, 0.36, 1] }
+        }
+        className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 sm:pb-20 space-y-10"
+      >
+        <div
+          aria-label="Business software solutions"
+          className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-8"
         >
-          <span className="text-[11px] uppercase tracking-[0.18em]">Scroll</span>
-          <ChevronDown size={15} className="animate-bounce" aria-hidden="true" />
-        </motion.div>
+          {segments.map((segment) => (
+            <Link
+              key={segment.key}
+              to={segment.href}
+              className="group block border-t border-white/15 pt-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5C378] rounded-xs"
+            >
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 className="font-sans text-base sm:text-lg font-semibold text-white group-hover:text-[#E5C378] transition-colors">
+                  {segment.title}
+                </h2>
+                <span className="shrink-0 text-xs font-medium text-[#1CC7F4]">
+                  {segment.status}
+                </span>
+              </div>
+              <p className="mt-2 text-sm text-slate-300 leading-relaxed max-w-prose">
+                {segment.body}
+              </p>
+            </Link>
+          ))}
+        </div>
+
+        <p className="border-t border-white/10 pt-5 text-sm text-slate-300 leading-relaxed">
+          {proof}
+        </p>
       </motion.div>
     </section>
   );

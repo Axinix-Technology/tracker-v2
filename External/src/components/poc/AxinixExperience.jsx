@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useScroll, useMotionValueEvent, useReducedMotion } from 'motion/react';
 import { ACT_RANGES, CAPABILITY_MODULES } from './timelineEvaluator';
+import { STORIES } from './stories/storyRegistry';
 import { HTMLOverlay, StaticArchitecturalFallback } from './HTMLOverlay';
 
 const PersistentCanvas = lazy(() => import('./PersistentCanvas'));
@@ -25,8 +26,10 @@ function detectWebGLSupport() {
 export function AxinixExperience() {
   const runwayRef = useRef(null);
   const targetProgressRef = useRef(0);
-  const lastActIdxRef = useRef(0);
+  const lastStoryIdRef = useRef(STORIES[0].id);
+  const lastActIdRef = useRef(ACT_RANGES[0].id);
   const lastNavDarkRef = useRef(null);
+  const toastTimerRef = useRef(null);
 
   const motionReduced = useReducedMotion();
   const [mediaReduced, setMediaReduced] = useState(() =>
@@ -44,9 +47,12 @@ export function AxinixExperience() {
   }, []);
   const shouldReduceMotion = Boolean(motionReduced || mediaReduced);
   const [webglReady, setWebglReady] = useState(() => detectWebGLSupport());
+  const [activeStory, setActiveStory] = useState(STORIES[0]);
   const [activeAct, setActiveAct] = useState(ACT_RANGES[0]);
+  const [storyToast, setStoryToast] = useState(null);
 
   const scrollCueRef = useRef(null);
+  const storyRailRef = useRef(null);
   const actRailRef = useRef(null);
   const slabRef = useRef(null);
   const actLabelRef = useRef(null);
@@ -54,10 +60,21 @@ export function AxinixExperience() {
   const capabilityTagRef = useRef(null);
   const capTitleRef = useRef(null);
   const capDetailRef = useRef(null);
+  const foundationTagRefs = useRef([]);
+  const entityTagRefs = useRef([]);
+  const pointOutRef = useRef(null);
+  const pointOutTitleRef = useRef(null);
+  const pointOutDetailRef = useRef(null);
+  const pointOutDotRef = useRef(null);
+  const transitionCardRef = useRef(null);
+  const transitionEyebrowRef = useRef(null);
+  const transitionTitleRef = useRef(null);
+  const transitionSubRef = useRef(null);
   const debugRef = useRef(null);
 
   const hudRefs = {
     scrollCueRef,
+    storyRailRef,
     actRailRef,
     slabRef,
     actLabelRef,
@@ -65,6 +82,16 @@ export function AxinixExperience() {
     capabilityTagRef,
     capTitleRef,
     capDetailRef,
+    foundationTagRefs,
+    entityTagRefs,
+    pointOutRef,
+    pointOutTitleRef,
+    pointOutDetailRef,
+    pointOutDotRef,
+    transitionCardRef,
+    transitionEyebrowRef,
+    transitionTitleRef,
+    transitionSubRef,
     debugRef,
   };
 
@@ -77,102 +104,199 @@ export function AxinixExperience() {
     targetProgressRef.current = latest;
   });
 
-  // Sync initial scroll position on mount (e.g. direct jump or reload mid-page)
   useEffect(() => {
     targetProgressRef.current = scrollYProgress.get();
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
   }, [scrollYProgress]);
 
-  const handleSyncHud = useCallback((state, projected, debugEnabled) => {
-    if (state.activeActIndex !== lastActIdxRef.current) {
-      lastActIdxRef.current = state.activeActIndex;
-      setActiveAct(state.activeAct);
-    }
+  const handleSyncHud = useCallback(
+    (state, projected, debugEnabled, foundationProjected = [], pointOutProjected = [], entityTagProjected = []) => {
+      const curStory = state.activeStory || STORIES[0];
+      const curAct = state.activeAct || ACT_RANGES[0];
 
-    if (progressFillRef.current) {
-      progressFillRef.current.style.width = `${(state.progress * 100).toFixed(1)}%`;
-    }
+      if (curStory.id !== lastStoryIdRef.current) {
+        lastStoryIdRef.current = curStory.id;
+        setActiveStory(curStory);
+        setStoryToast(curStory);
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => setStoryToast(null), 2600);
+      }
 
-    if (scrollCueRef.current) {
-      scrollCueRef.current.style.opacity = state.progress < 0.04 ? '1' : '0';
-    }
+      if (curAct.id !== lastActIdRef.current) {
+        lastActIdRef.current = curAct.id;
+        setActiveAct(curAct);
+      }
 
-    const dark = state.environment.isDarkEnv;
-    const runwayTop = runwayRef.current ? runwayRef.current.getBoundingClientRect().top : 0;
-    const inHeroAbove = runwayTop > 64;
-    const navDark = inHeroAbove ? true : dark;
-    if (navDark !== lastNavDarkRef.current) {
-      lastNavDarkRef.current = navDark;
-      window.dispatchEvent(
-        new CustomEvent('axinix:poc-env', {
-          detail: { isDarkEnv: navDark, luminance: state.environment.envLuminance },
-        })
-      );
-    }
-    if (slabRef.current) {
-      slabRef.current.style.backgroundColor = dark
-        ? 'rgba(6, 17, 38, 0.84)'
-        : 'rgba(255, 255, 255, 0.86)';
-      slabRef.current.style.borderColor = dark
-        ? 'rgba(255, 255, 255, 0.14)'
-        : 'rgba(15, 23, 42, 0.10)';
-      slabRef.current.style.color = dark ? '#F8FAFC' : '#0F172A';
-    }
-    if (actLabelRef.current) {
-      actLabelRef.current.style.color = dark ? '#1CC7F4' : '#0E77C6';
-    }
+      if (progressFillRef.current) {
+        progressFillRef.current.style.width = `${(state.progress * 100).toFixed(1)}%`;
+      }
 
-    if (actRailRef.current) {
-      actRailRef.current.style.backgroundColor = dark
-        ? 'rgba(6, 17, 38, 0.78)'
-        : 'rgba(255, 255, 255, 0.78)';
-      actRailRef.current.style.borderColor = dark
-        ? 'rgba(255, 255, 255, 0.14)'
-        : 'rgba(15, 23, 42, 0.10)';
-      actRailRef.current.style.color = dark ? '#E2E8F0' : '#1E293B';
-    }
+      if (scrollCueRef.current) {
+        scrollCueRef.current.style.opacity = state.progress < 0.03 ? '1' : '0';
+      }
 
-    // Update projected Act 03 capability callout (single highest-focus module)
-    if (capabilityTagRef.current && capTitleRef.current && capDetailRef.current) {
-      let bestIdx = -1;
-      let bestFocus = 0.25;
-      for (let i = 0; i < projected.length; i++) {
-        if (projected[i].visible && projected[i].focus > bestFocus) {
-          bestFocus = projected[i].focus;
-          bestIdx = i;
+      const dark = state.environment.isDarkEnv;
+      const runwayTop = runwayRef.current ? runwayRef.current.getBoundingClientRect().top : 0;
+      const inHeroAbove = runwayTop > 64;
+      const navDark = inHeroAbove ? true : dark;
+      if (navDark !== lastNavDarkRef.current) {
+        lastNavDarkRef.current = navDark;
+        window.dispatchEvent(
+          new CustomEvent('axinix:poc-env', {
+            detail: { isDarkEnv: navDark, luminance: state.environment.envLuminance },
+          })
+        );
+      }
+
+      if (slabRef.current) {
+        slabRef.current.style.backgroundColor = dark
+          ? 'rgba(6, 17, 38, 0.86)'
+          : 'rgba(255, 255, 255, 0.88)';
+        slabRef.current.style.borderColor = dark
+          ? 'rgba(255, 255, 255, 0.14)'
+          : 'rgba(15, 23, 42, 0.10)';
+        slabRef.current.style.color = dark ? '#F8FAFC' : '#0F172A';
+      }
+
+      if (actLabelRef.current) {
+        actLabelRef.current.style.color = curStory.accentHex || (dark ? '#1CC7F4' : '#0E77C6');
+      }
+
+      const railBg = dark ? 'rgba(6, 17, 38, 0.78)' : 'rgba(255, 255, 255, 0.82)';
+      const railBorder = dark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 23, 42, 0.10)';
+      const railColor = dark ? '#E2E8F0' : '#1E293B';
+
+      [storyRailRef.current, actRailRef.current].forEach((rail) => {
+        if (!rail) return;
+        rail.style.backgroundColor = railBg;
+        rail.style.borderColor = railBorder;
+        rail.style.color = railColor;
+      });
+
+      // Foundation micro-tags
+      foundationTagRefs.current.forEach((el, idx) => {
+        if (!el) return;
+        const fp = foundationProjected[idx];
+        if (fp && fp.visible) {
+          el.style.opacity = '1';
+          el.style.transform = `translate3d(${fp.x}px, ${fp.y}px, 0) translate(-50%, -100%)`;
+        } else {
+          el.style.opacity = '0';
+        }
+      });
+
+      // Entity tags
+      entityTagRefs.current.forEach((el, idx) => {
+        if (!el) return;
+        const ep = entityTagProjected[idx];
+        if (ep && ep.visible && ep.opacity > 0.05) {
+          el.style.opacity = String(ep.opacity);
+          el.style.transform = `translate3d(${ep.x}px, ${ep.y}px, 0) translate(-50%, -100%)`;
+        } else {
+          el.style.opacity = '0';
+        }
+      });
+
+      // Active point-out callout
+      if (pointOutRef.current && pointOutTitleRef.current && pointOutDetailRef.current) {
+        const activePo = pointOutProjected.find((po) => po.visible && po.opacity > 0.08);
+        if (activePo) {
+          const cx = Math.max(24, Math.min(window.innerWidth - 280, activePo.x));
+          const cy = Math.max(96, Math.min(window.innerHeight - 250, activePo.y));
+          pointOutRef.current.style.opacity = String(activePo.opacity);
+          pointOutRef.current.style.transform = `translate3d(${cx}px, ${cy}px, 0) translate(-50%, -100%)`;
+          pointOutTitleRef.current.textContent = activePo.title;
+          pointOutDetailRef.current.textContent = activePo.detail;
+          if (pointOutDotRef.current) {
+            pointOutDotRef.current.style.backgroundColor = curStory.accentHex || '#1CC7F4';
+          }
+        } else {
+          pointOutRef.current.style.opacity = '0';
         }
       }
 
-      if (bestIdx >= 0) {
-        const pt = projected[bestIdx];
-        const mod = CAPABILITY_MODULES[bestIdx];
-        const clampedX = Math.max(24, Math.min(window.innerWidth - 300, pt.x - 120));
-        const clampedY = Math.max(88, Math.min(window.innerHeight - 240, pt.y - 60));
-        capabilityTagRef.current.style.transform = `translate3d(${clampedX}px, ${clampedY}px, 0)`;
-        capabilityTagRef.current.style.opacity = '1';
-        capTitleRef.current.textContent = mod.title;
-        capDetailRef.current.textContent = mod.detail;
-      } else {
-        capabilityTagRef.current.style.opacity = '0';
+      // Capability callout
+      if (capabilityTagRef.current && capTitleRef.current && capDetailRef.current) {
+        let bestIdx = -1;
+        let bestFocus = 0.25;
+        for (let i = 0; i < projected.length; i++) {
+          if (projected[i].visible && projected[i].focus > bestFocus) {
+            bestFocus = projected[i].focus;
+            bestIdx = i;
+          }
+        }
+        if (bestIdx >= 0) {
+          const pt = projected[bestIdx];
+          const mod = CAPABILITY_MODULES[bestIdx];
+          const clampedX = Math.max(24, Math.min(window.innerWidth - 300, pt.x - 120));
+          const clampedY = Math.max(88, Math.min(window.innerHeight - 240, pt.y - 60));
+          capabilityTagRef.current.style.transform = `translate3d(${clampedX}px, ${clampedY}px, 0)`;
+          capabilityTagRef.current.style.opacity = '1';
+          capTitleRef.current.textContent = mod.title;
+          capDetailRef.current.textContent = mod.detail;
+        } else {
+          capabilityTagRef.current.style.opacity = '0';
+        }
       }
-    }
 
-    if (debugRef.current) {
-      if (debugEnabled) {
-        debugRef.current.classList.remove('hidden');
-        debugRef.current.textContent = `p=${state.progress.toFixed(3)} | az=${state.camera.azimuthDeg.toFixed(1)}° | r=${state.camera.radius.toFixed(1)} | fov=${state.camera.fov.toFixed(1)}° | lum=${state.environment.envLuminance.toFixed(2)}`;
-      } else {
-        debugRef.current.classList.add('hidden');
+      // Concept-Switch Chapter Card during transitions
+      if (transitionCardRef.current) {
+        const tr = state.transition;
+        if (tr && tr.isTransitioning && tr.fromStory && tr.toStory) {
+          const bell = Math.sin(tr.t * Math.PI);
+          transitionCardRef.current.style.opacity = String(Math.min(1, bell * 1.35));
+          transitionCardRef.current.style.borderColor = tr.toStory.accentHex || '#1CC7F4';
+          if (transitionEyebrowRef.current) {
+            transitionEyebrowRef.current.textContent = `Switching Concept · ${tr.toStory.number} of 0${STORIES.length}`;
+            transitionEyebrowRef.current.style.color = tr.toStory.accentHex || '#1CC7F4';
+          }
+          if (transitionTitleRef.current) {
+            transitionTitleRef.current.textContent = tr.toStory.fullName;
+          }
+          if (transitionSubRef.current) {
+            transitionSubRef.current.textContent = `${tr.fromStory.shortLabel}  →  ${tr.toStory.shortLabel}`;
+          }
+        } else {
+          transitionCardRef.current.style.opacity = '0';
+        }
       }
-    }
-  }, []);
 
-  const handleJumpToAct = useCallback((act) => {
+      if (debugRef.current) {
+        if (debugEnabled) {
+          debugRef.current.classList.remove('hidden');
+          debugRef.current.textContent = `p=${state.progress.toFixed(3)} | story=${curStory.id} | az=${state.camera.azimuthDeg.toFixed(1)}° | r=${state.camera.radius.toFixed(1)}`;
+        } else {
+          debugRef.current.classList.add('hidden');
+        }
+      }
+    },
+    []
+  );
+
+  const handleJumpToStory = useCallback((story) => {
     const el = runwayRef.current;
     if (!el) return;
+    const runwayTop = el.getBoundingClientRect().top + window.scrollY;
     const maxScroll = el.offsetHeight - window.innerHeight;
-    const midP = act.id === 'act-1' ? 0 : act.id === 'act-5' ? 1 : (act.start + act.end) * 0.5;
-    window.scrollTo({ top: Math.round(maxScroll * midP), behavior: 'smooth' });
+    const targetP = story.start + (story.end - story.start) * 0.08;
+    window.scrollTo({ top: Math.round(runwayTop + maxScroll * targetP), behavior: 'smooth' });
   }, []);
+
+  const handleJumpToAct = useCallback(
+    (act) => {
+      const el = runwayRef.current;
+      if (!el) return;
+      const runwayTop = el.getBoundingClientRect().top + window.scrollY;
+      const maxScroll = el.offsetHeight - window.innerHeight;
+      const curStory = activeStory || STORIES[0];
+      const localMid = (act.start + act.end) * 0.5;
+      const globalP = curStory.start + (curStory.end - curStory.start) * localMid;
+      window.scrollTo({ top: Math.round(runwayTop + maxScroll * globalP), behavior: 'smooth' });
+    },
+    [activeStory]
+  );
 
   const handleWebGLUnsupported = useCallback(() => {
     setWebglReady(false);
@@ -189,13 +313,13 @@ export function AxinixExperience() {
   return (
     <div
       ref={runwayRef}
-      className="relative w-full h-[400vh] md:h-[540vh] bg-[#F8FAFC]"
+      className="relative w-full h-[1050vh] md:h-[1450vh] bg-[#061126]"
     >
       <div className="sticky top-0 w-full h-screen overflow-hidden">
         <Suspense
           fallback={
-            <div className="w-full h-full bg-[#F8FAFC] flex items-center justify-center text-xs font-mono uppercase tracking-[0.2em] text-slate-500">
-              Initializing Architecture…
+            <div className="w-full h-full bg-[#061126] flex items-center justify-center text-xs font-mono uppercase tracking-[0.2em] text-slate-300">
+              Initializing 3D Business Stage…
             </div>
           }
         >
@@ -208,8 +332,11 @@ export function AxinixExperience() {
 
         <HTMLOverlay
           hudRefs={hudRefs}
+          activeStory={activeStory}
           activeAct={activeAct}
+          storyToast={storyToast}
           onJumpToAct={handleJumpToAct}
+          onJumpToStory={handleJumpToStory}
         />
       </div>
     </div>

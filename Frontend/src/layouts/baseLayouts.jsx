@@ -10,6 +10,7 @@ import ModernLoader from "../components/Common/ModernLoader.jsx";
 import { ErrorBoundary } from "../components/ErrorBoundary.jsx";
 import SeoHead from "../components/SeoHead.jsx";
 import LicenseLockedScreen from "../components/Common/LicenseLockedScreen.jsx";
+import ModuleGuard from "../components/ModuleGuard.jsx";
 import JarvisWidget from "../components/Jarvis/JarvisWidget.jsx";
 import ReleaseNotesModal from "../components/Common/ReleaseNotesModal.jsx";
 import { PageTransition } from "../components/ui/index.js";
@@ -88,6 +89,20 @@ const BaseLayout = () => {
     }
     return expanded;
   }, []);
+
+  const activeRouteGate = useMemo(() => {
+    const segments = location.pathname.split('/').filter(Boolean);
+    const modIndex = tenantSlug && segments[0] === tenantSlug ? 1 : 0;
+    const modSegment = (segments[modIndex] || '').toLowerCase();
+    const subSegment = (segments[modIndex + 1] || '').toLowerCase();
+    if (modSegment === 'attendance') {
+      return {
+        module: 'attendance',
+        feature: subSegment === 'shift-roster' ? 'shift_rosters' : null,
+      };
+    }
+    return null;
+  }, [location.pathname, tenantSlug]);
 
   const element = useRoutes(tenantRoutes);
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -237,7 +252,15 @@ const BaseLayout = () => {
         <main className="flex-1 overflow-y-auto bg-canvas relative">
           <div className="lmx-content">
             <ErrorBoundary key={location.pathname}>
-              <PageTransition>{element}</PageTransition>
+              <PageTransition>
+                {activeRouteGate ? (
+                  <ModuleGuard module={activeRouteGate.module} feature={activeRouteGate.feature}>
+                    {element}
+                  </ModuleGuard>
+                ) : (
+                  element
+                )}
+              </PageTransition>
             </ErrorBoundary>
           </div>
         </main>

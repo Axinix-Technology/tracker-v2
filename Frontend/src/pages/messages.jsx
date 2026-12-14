@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance";
 import { useAuth } from "../context/authProvider";
+import { useModuleAccess } from "../hooks/useModuleAccess";
 import { socketService } from "../services/socketService";
 import PageLoader from "../components/Common/PageLoader";
 import ProfileImage from "../components/Common/ProfileImage";
@@ -22,6 +23,7 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024; // Strict 5 MB file size limit
 const EMOJI_REACTIONS = ["👍", "❤️", "😂", "🚀", "🎉"];
 
 export default function Messages() {
+  const { isModuleEnabled } = useModuleAccess();
   const [searchParams] = useSearchParams();
   const targetChatUserId = searchParams.get("chat");
 
@@ -73,20 +75,22 @@ export default function Messages() {
       const emps = (empRes.data?.data || []).filter(e => e._id !== user?.id);
       setEmployees(emps);
 
-      // 2. Fetch today's attendances for live check-in presence
-      const todayStr = new Date().toISOString().split('T')[0];
-      try {
-        const attRes = await axiosInstance.post('/populate/read/attendances', {
-          filter: {
-            date: {
-              $gte: `${todayStr}T00:00:00.000Z`,
-              $lte: `${todayStr}T23:59:59.999Z`
-            }
-          },
-          limit: 1000
-        });
-        setAttendances(attRes.data?.data || []);
-      } catch (_) { }
+      // 2. Fetch today's attendances for live check-in presence (only when attendance module is enabled)
+      if (isModuleEnabled('attendance')) {
+        const todayStr = new Date().toISOString().split('T')[0];
+        try {
+          const attRes = await axiosInstance.post('/populate/read/attendances', {
+            filter: {
+              date: {
+                $gte: `${todayStr}T00:00:00.000Z`,
+                $lte: `${todayStr}T23:59:59.999Z`
+              }
+            },
+            limit: 1000
+          });
+          setAttendances(attRes.data?.data || []);
+        } catch (_) { }
+      }
 
       // 3. Fetch active connected online users
       try {

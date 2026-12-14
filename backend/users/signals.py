@@ -41,3 +41,9 @@ def _invalidate_on_system_nav_change(sender, instance, **kwargs):
 @receiver([post_save, post_delete], sender="control_plane.Tenant")
 def _invalidate_on_tenant_change(sender, instance, **kwargs):
     bump_context_version(getattr(instance, "tenant_id", None) or "global")
+
+
+@receiver([post_save, post_delete], sender="control_plane.License")
+def _invalidate_on_license_change(sender, instance, **kwargs):
+    tenant = getattr(instance, "tenant", None)
+    bump_context_version(getattr(tenant, "tenant_id", None) or "global")

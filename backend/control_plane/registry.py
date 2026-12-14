@@ -57,6 +57,23 @@ CLIENT_CORE_MODELS: Set[str] = {
     "sidebar",
     "capability",
     "hr_policy",
+    "access_policy",
+    "email_config",
+    "country_master",
+    "state_master",
+    "city_master",
+    "pincode_master",
+    "company_profile",
+    "site_section_content",
+    "showcase_announcement",
+    "showcase_category",
+    "showcase_industry",
+    "showcase_portfolio",
+    "showcase_product",
+    "showcase_service",
+    "showcase_solution",
+    "showcase_stat",
+    "showcase_testimonial",
 }
 
 # ============================================================================
@@ -150,7 +167,6 @@ CLIENT_BUSINESS_MODULES: Dict[str, Set[str]] = {
     "hr": {
         "employee_document",
         "employee_lifecycle_history",
-        "hr_policy",
         "user_override",
     },
     "feed": {
@@ -159,7 +175,6 @@ CLIENT_BUSINESS_MODULES: Dict[str, Set[str]] = {
         "feed_group",
         "feed_channel",
         "team_message",
-        "comments_thread",
     },
     "contributions": {
         "contribution_category",

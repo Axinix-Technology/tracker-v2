@@ -11,6 +11,7 @@ import { PortfolioCard } from '../../components/PortfolioCard';
 import { FaqAccordion } from '../../components/FaqAccordion';
 import { EmptyState } from '../../components/EmptyState';
 import { CtaBanner } from '../../components/CtaBanner';
+import { IndustryWorkflowDiagram } from '../../components/IndustryWorkflowDiagram';
 
 export default function IndustryDetailPage() {
   const { slug, id } = useParams();
@@ -82,6 +83,14 @@ export default function IndustryDetailPage() {
       />
 
       <ContentSection className="space-y-10">
+        {/* Business-Customer Industry Workflow Diagram */}
+        <IndustryWorkflowDiagram
+          industryId={industry.id}
+          industry={industry}
+          variant="full"
+          dark={true}
+        />
+
         {/* Common Operational Challenges */}
         <div className="space-y-4">
           <div>

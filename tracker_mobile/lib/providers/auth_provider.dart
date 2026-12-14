@@ -14,12 +14,36 @@ class AuthProvider extends ChangeNotifier {
   String? _errorMessage;
   UserModel? _user;
   Set<String> _capabilities = {};
+  List<String> _enabledModules = ['*'];
+  Map<String, dynamic> _moduleEntitlements = {};
+  bool _isReadOnlyGrace = false;
 
   bool get isAuthenticated => _isAuthenticated;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   UserModel? get user => _user;
   Set<String> get capabilities => _capabilities;
+  List<String> get enabledModules => _enabledModules;
+  Map<String, dynamic> get moduleEntitlements => _moduleEntitlements;
+  bool get isReadOnlyGrace => _isReadOnlyGrace;
+
+  bool isModuleEnabled(String moduleId) {
+    final clean = moduleId.trim().toLowerCase();
+    if (clean.isEmpty || clean == 'core') return true;
+    if (_enabledModules.contains('*')) return true;
+    return _enabledModules.any((m) => m.trim().toLowerCase() == clean);
+  }
+
+  bool isFeatureEnabled(String moduleId, String featureKey) {
+    if (!isModuleEnabled(moduleId)) return false;
+    if (_enabledModules.contains('*')) return true;
+    final clean = moduleId.trim().toLowerCase();
+    final ent = _moduleEntitlements[clean];
+    if (ent is Map && ent['features'] is List) {
+      return List<dynamic>.from(ent['features']).map((e) => e.toString()).contains(featureKey);
+    }
+    return true;
+  }
 
   bool hasCapability(String cap) {
     if (_user?.role == 'superadmin' || _user?.userType == 'superadmin') {
@@ -334,17 +358,31 @@ class AuthProvider extends ChangeNotifier {
       final response = await _apiService.dio.get('/auth/me/context');
       if (response.statusCode == 200 && response.data != null) {
         final data = response.data['data'];
-        if (data != null && data['capabilities'] != null) {
-          final capsList = List<dynamic>.from(data['capabilities']);
-          _capabilities = capsList
-              .map((c) {
-                if (c is Map) {
-                  return (c['key'] ?? c['name'] ?? '').toString();
-                }
-                return c.toString();
-              })
-              .where((s) => s.isNotEmpty)
-              .toSet();
+        if (data != null) {
+          if (data['enabled_modules'] is List) {
+            _enabledModules = List<dynamic>.from(data['enabled_modules'])
+                .map((m) => m.toString())
+                .where((s) => s.isNotEmpty)
+                .toList();
+          }
+          if (data['module_entitlements'] is Map) {
+            _moduleEntitlements = Map<String, dynamic>.from(data['module_entitlements']);
+          }
+          if (data['license'] is Map) {
+            _isReadOnlyGrace = data['license']['isReadOnly'] == true;
+          }
+          if (data['capabilities'] != null) {
+            final capsList = List<dynamic>.from(data['capabilities']);
+            _capabilities = capsList
+                .map((c) {
+                  if (c is Map) {
+                    return (c['key'] ?? c['name'] ?? '').toString();
+                  }
+                  return c.toString();
+                })
+                .where((s) => s.isNotEmpty)
+                .toSet();
+          }
           notifyListeners();
         }
       }

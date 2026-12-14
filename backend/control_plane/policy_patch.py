@@ -145,10 +145,31 @@ def decoupled_authorize(cls, context: Any) -> Any:
     if user and getattr(user, "is_authenticated", False) and user_plane == "client":
         tenant_obj = _resolve_bound_tenant(context, user)
 
-        # Determine if this request adds seat(s)
+        # Determine if this request adds seat(s) (create or reactivating inactive user)
         seat_increment = 0
-        if canonical_model in ("user", "employee") and context.action in ("create", "bulk-create"):
-            seat_increment = len(context.body) if isinstance(context.body, list) else 1
+        if canonical_model in ("user", "employee"):
+            if context.action in ("create", "bulk-create", "bulk_create"):
+                seat_increment = len(context.body) if isinstance(context.body, list) else 1
+            elif context.action in ("update", "bulk-update", "bulk-upsert", "bulk_update", "bulk_upsert"):
+                items = context.body if isinstance(context.body, list) else ([context.body] if isinstance(context.body, dict) else [])
+                reactivating = any(
+                    isinstance(item, dict) and (item.get("is_active") is True or item.get("status") == 1)
+                    for item in items
+                )
+                if reactivating:
+                    from django.contrib.auth import get_user_model
+                    UserModel = get_user_model()
+                    if context.record_id:
+                        existing = UserModel.objects.filter(pk=context.record_id).only("is_active", "status").first()
+                        if existing and (not existing.is_active or getattr(existing, "status", 1) != 1):
+                            seat_increment = 1
+                    else:
+                        candidate_ids = [item.get("id") for item in items if isinstance(item, dict) and item.get("id")]
+                        if candidate_ids:
+                            inactive_count = UserModel.objects.filter(pk__in=candidate_ids).exclude(is_active=True, status=1).count()
+                            seat_increment = inactive_count
+                        else:
+                            seat_increment = len(items)
 
         # Enforce License validity, expiry/grace read-only mode, revocation, and seats
         lic_state = LicenseEnforcement.validate_access(
@@ -187,6 +208,23 @@ def decoupled_authorize(cls, context: Any) -> Any:
                         )
 
         enabled_modules = lic_state["enabled_modules"]
+
+        def _check_relation_entitlement(target_model_cls):
+            raw_target = getattr(getattr(target_model_cls, "_meta", None), "model_name", "")
+            try:
+                canonical_target = ModelRegistry.get(raw_target).name
+            except Exception:
+                canonical_target = raw_target
+            if canonical_target and not is_model_entitled(canonical_target, enabled_modules):
+                mod_name = get_module_for_model(canonical_target) or "unknown"
+                raise AuthorizationError(
+                    f"Organization has not subscribed to module '{mod_name}'.",
+                    code="MODULE_NOT_SUBSCRIBED",
+                    status_code=403,
+                    details={"model": canonical_target, "module": mod_name},
+                )
+
+        context.metadata["relation_entitlement_checker"] = _check_relation_entitlement
 
         # Core Models: Accessible once license + read-only/seat checks pass
         if is_core_model(canonical_model):

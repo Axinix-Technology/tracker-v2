@@ -6,10 +6,46 @@
 
 export const HERO_CONTENT = {
   eyebrow: 'AXINIX TECHNOLOGIES',
-  title: 'Technology Built Around Your Business.',
-  lead: 'Workhub platform. Custom business software. Web & mobile apps.',
-  primaryCta: { label: 'Explore Workhub', to: '/workhub' },
-  secondaryCta: { label: 'Talk to Our Team', to: '/contact' },
+  title: 'Software that runs your business, built and supported by one team.',
+  lead: 'ERP for textile businesses, an operations platform for growing teams, and custom apps for schools and cafes.',
+  primaryCta: { label: 'Book a 20-minute demo', to: '/contact' },
+  secondaryCta: { label: 'WhatsApp us', href: 'https://wa.me/917904736342' },
+  segments: [
+    {
+      key: 'textiles',
+      title: 'Textiles & Garments',
+      body: 'ERP connected to your own e-commerce store. Stock, billing and online orders in one system.',
+      status: 'Live in production',
+      href: '/industries/textile',
+    },
+    {
+      key: 'workhub',
+      title: 'Teams & Organizations: Workhub',
+      body: 'HRMS, attendance, tasks, tickets, CRM and asset management. Start with the modules you need.',
+      status: 'Available now',
+      href: '/workhub',
+    },
+    {
+      key: 'schools',
+      title: 'Schools',
+      body: 'A parent app plus one admin panel for location tracking, events and announcements.',
+      status: 'Custom build',
+      href: '/solutions/school',
+    },
+    {
+      key: 'cafe',
+      title: 'Cafes & Restaurants',
+      body: 'Billing and operations ERP for cafes.',
+      status: 'Available for setup',
+      href: '/industries/restaurant',
+    },
+  ],
+  proof: 'Live in production: Sri Kaliguhan Clothings (SKG). Textile ERP integrated with their own e-commerce website.',
+  screenshotSlot: {
+    label: 'Production System Preview',
+    title: 'Sri Kaliguhan Clothings (SKG)',
+    caption: 'Placeholder frame for verified SKG textile ERP & e-commerce storefront screenshot.',
+  },
   previewCaption: 'Illustrative Interface Preview',
   workhubCard: {
     badge: 'Workhub Platform',

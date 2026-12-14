@@ -29,10 +29,40 @@ class NavigationProvider extends ChangeNotifier {
       GlobalKey<NavigatorState>();
   NavPage _currentPage = NavPage.home;
   ThemeMode _themeMode = ThemeMode.light;
+  Set<String> _enabledModules = {'*'};
 
   NavPage get currentPage => _currentPage;
   ThemeMode get themeMode => _themeMode;
   bool get isDark => _themeMode == ThemeMode.dark;
+
+  void updateEnabledModules(List<String> modules) {
+    _enabledModules = modules.map((m) => m.trim().toLowerCase()).toSet();
+    if (!isNavPageEnabled(_currentPage)) {
+      _currentPage = NavPage.home;
+    }
+    notifyListeners();
+  }
+
+  bool isNavPageEnabled(NavPage page) {
+    if (_enabledModules.contains('*')) return true;
+    switch (page) {
+      case NavPage.attendance:
+        return _enabledModules.contains('attendance');
+      case NavPage.tasks:
+      case NavPage.activity:
+        return _enabledModules.contains('tasks');
+      case NavPage.tickets:
+        return _enabledModules.contains('tickets');
+      case NavPage.payroll:
+        return _enabledModules.contains('payroll');
+      case NavPage.feeds:
+        return _enabledModules.contains('feed');
+      case NavPage.crm:
+        return _enabledModules.contains('crm');
+      default:
+        return true;
+    }
+  }
 
   String get pageTitle {
     switch (_currentPage) {

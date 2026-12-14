@@ -84,7 +84,10 @@ export function sanitizePayload(payload) {
   return sanitized;
 }
 
-const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const API_BASE = (import.meta.env.VITE_API_URL || '')
+  .trim()
+  .replace(/\/+$/, '')
+  .replace(/\/api$/i, '');
 const INTEGRATION_KEY = (import.meta.env.VITE_WORKHUB_INTEGRATION_KEY || '').trim();
 
 async function request(endpoint, options = {}) {

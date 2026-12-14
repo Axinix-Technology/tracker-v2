@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 620" fill="none">
+  <defs>
+    <!-- Bright sky-to-electric-blue gradient so the A leg & left corner pop cleanly on dark navy -->
+    <linearGradient id="ax-navy-leg" x1="0%" y1="100%" x2="80%" y2="0%">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="50%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+
+    <!-- Mid azure-to-cyan gradient for inner arch bevel -->
+    <linearGradient id="ax-arch-mid" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#0EA5E9" />
+      <stop offset="100%" stop-color="#22D3EE" />
+    </linearGradient>
+
+    <!-- Bright electric cyan gradient for upper A arch -->
+    <linearGradient id="ax-arch-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#67E8F9" />
+    </linearGradient>
+
+    <!-- Sweeping crossbar inner ribbon (bright sky blue -> cyan-teal) -->
+    <linearGradient id="ax-sweep-body" x1="0%" y1="85%" x2="100%" y2="15%">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="35%" stop-color="#0EA5E9" />
+      <stop offset="75%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#2DD4BF" />
+    </linearGradient>
+
+    <!-- Sweeping crossbar upper/outer highlight -->
+    <linearGradient id="ax-sweep-highlight" x1="15%" y1="100%" x2="90%" y2="0%">
+      <stop offset="0%" stop-color="#0EA5E9" />
+      <stop offset="50%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#2DD4BF" />
+    </linearGradient>
+
+    <!-- Bottom-right X leg inner body -->
+    <linearGradient id="ax-leg-inner" x1="0%" y1="60%" x2="100%" y2="40%">
+      <stop offset="0%" stop-color="#0284C7" />
+      <stop offset="100%" stop-color="#0D9488" />
+    </linearGradient>
+
+    <!-- Bottom-right X leg bright teal-mint bevel -->
+    <linearGradient id="ax-leg-bevel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#2DD4BF" />
+    </linearGradient>
+  </defs>
+
+  <!-- Left / Blue "A" Form -->
+  <g id="axinix-blue-a">
+    <!-- Deep navy main leg & inner foot with subtle sky-blue rim -->
+    <path
+      d="M 2 613 L 250 191 C 296 142 362 138 395 163 L 282 360 L 152 413 L 194 510 L 136 613 Z"
+      fill="url(#ax-navy-leg)"
+      stroke="#93C5FD"
+      stroke-opacity="0.45"
+      stroke-width="2.5"
+      stroke-linejoin="round"
+    />
+
+    <!-- Mid-blue inner arch bevel -->
+    <path
+      d="M 250 191 C 295 102 355 62 418 106 L 514 245 L 476 279 L 395 163 C 362 146 296 150 250 191 Z"
+      fill="url(#ax-arch-mid)"
+    />
+
+    <!-- Bright cyan top arch & wing -->
+    <path
+      d="M 282 140 C 335 30 370 5 394 5 C 422 5 446 25 470 62 L 558 203 L 514 245 L 412 110 C 374 78 320 92 282 140 Z"
+      fill="url(#ax-arch-top)"
+    />
+  </g>
+
+  <!-- Right / Teal "X" Form & Sweeping Crossbar -->
+  <g id="axinix-teal-x">
+    <!-- Sweeping crossbar main body (bright blue -> cyan) -->
+    <path
+      d="M 152 413 C 330 412 505 320 658 109 L 528 109 C 546 46 594 5 660 5 L 776 5 L 675 180 C 548 378 390 482 194 510 L 136 613 L 2 613 L 152 413 Z"
+      fill="url(#ax-sweep-body)"
+      stroke="#7DD3FC"
+      stroke-opacity="0.38"
+      stroke-width="2"
+      stroke-linejoin="round"
+    />
+
+    <!-- Outer bright cyan-teal edge of the sweeping X ribbon -->
+    <path
+      d="M 776 5 L 856 5 C 718 228 548 455 194 510 C 448 446 626 266 776 5 Z"
+      fill="url(#ax-sweep-highlight)"
+    />
+
+    <!-- Bottom-right X leg inner body -->
+    <path
+      d="M 488 473 C 544 494 598 504 658 505 L 582 407 L 622 369 L 800 613 L 644 613 C 570 612 518 556 488 473 Z"
+      fill="url(#ax-leg-inner)"
+    />
+
+    <!-- Bottom-right X leg bright teal outer bevel -->
+    <path
+      d="M 622 369 L 664 329 L 856 613 L 800 613 L 622 369 Z"
+      fill="url(#ax-leg-bevel)"
+    />
+  </g>
+</svg>

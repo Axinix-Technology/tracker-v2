@@ -239,7 +239,7 @@ POPULATE_CONFIG = {
     'ROLE_MODEL': 'users.Role',
     'SUPERADMIN_ROLE_FLAG': 'is_superadmin',
     'ENABLE_TENANT': os.getenv('ENABLE_TENANT', 'False').strip().lower() in ('true', '1', 'yes'),
-    'ENFORCE_TENANT_ISOLATION': os.getenv('ENABLE_TENANT', 'False').strip().lower() in ('true', '1', 'yes'),
+    'ENFORCE_TENANT_ISOLATION': os.getenv('ENFORCE_TENANT_ISOLATION', os.getenv('ENABLE_TENANT', 'False')).strip().lower() in ('true', '1', 'yes'),
     'SHARED_APPS': ['control_plane', 'populate_core', 'auth', 'contenttypes', 'sessions', 'authtoken', 'admin'],
     'MAX_PREFETCH_DEPTH': 3,
     'CHILD_PAGINATION_CEILING': 50,

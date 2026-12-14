@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 620" fill="none">
+  <defs>
+    <linearGradient id="ax-sweep-body" x1="0%" y1="85%" x2="100%" y2="15%">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="35%" stop-color="#0EA5E9" />
+      <stop offset="75%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#2DD4BF" />
+    </linearGradient>
+    <linearGradient id="ax-sweep-highlight" x1="15%" y1="100%" x2="90%" y2="0%">
+      <stop offset="0%" stop-color="#0EA5E9" />
+      <stop offset="50%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#2DD4BF" />
+    </linearGradient>
+    <linearGradient id="ax-leg-inner" x1="0%" y1="60%" x2="100%" y2="40%">
+      <stop offset="0%" stop-color="#0284C7" />
+      <stop offset="100%" stop-color="#0D9488" />
+    </linearGradient>
+    <linearGradient id="ax-leg-bevel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#2DD4BF" />
+    </linearGradient>
+  </defs>
+  <path
+    d="M 152 413 C 330 412 505 320 658 109 L 528 109 C 546 46 594 5 660 5 L 776 5 L 675 180 C 548 378 390 482 194 510 L 136 613 L 2 613 L 152 413 Z"
+    fill="url(#ax-sweep-body)"
+    stroke="#7DD3FC"
+    stroke-opacity="0.38"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M 776 5 L 856 5 C 718 228 548 455 194 510 C 448 446 626 266 776 5 Z"
+    fill="url(#ax-sweep-highlight)"
+  />
+  <path
+    d="M 488 473 C 544 494 598 504 658 505 L 582 407 L 622 369 L 800 613 L 644 613 C 570 612 518 556 488 473 Z"
+    fill="url(#ax-leg-inner)"
+  />
+  <path
+    d="M 622 369 L 664 329 L 856 613 L 800 613 L 622 369 Z"
+    fill="url(#ax-leg-bevel)"
+  />
+</svg>

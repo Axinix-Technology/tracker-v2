@@ -362,6 +362,7 @@ class UserContextView(APIView):
             "tenantId": tenant_id,
             "tenantSlug": tenant_slug,
             "enabled_modules": enabled_modules,
+            "module_entitlements": license_summary.get("moduleEntitlements", {}),
             "license": license_summary,
             "capabilities": [],
             "permissions": permissions,

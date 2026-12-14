@@ -38,7 +38,10 @@ class TenantIsolationMiddleware:
                 if integration and integration.tenant and integration.tenant.status == "Active":
                     tenant_obj = integration.tenant
                     tenant_id = str(tenant_obj.tenant_id)
-                    if tenant_obj.database_name in connections.databases:
+                    if tenant_obj.database_name and tenant_obj.database_name != "default":
+                        if tenant_obj.database_name not in connections.databases:
+                            from control_plane.provisioning import register_tenant_database
+                            register_tenant_database(tenant_obj.database_name)
                         db_alias = tenant_obj.database_name
             except Exception:
                 integration = None

@@ -20,7 +20,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db import connections
+from django.db import connections, transaction
 from django.utils import timezone
 from populate_core.audit.helpers import record_audit_log
 from populate_core.pipeline.context import Action
@@ -122,6 +122,17 @@ def count_active_seats(tenant: Any) -> int:
         ).count()
 
 
+def _invalidate_tenant_context(tenant: Any) -> None:
+    """Bump per-tenant auth context cache version immediately on license mutation."""
+    try:
+        from users.signals import bump_context_version
+        tenant_id = getattr(tenant, "tenant_id", None) or str(tenant or "")
+        if tenant_id:
+            bump_context_version(tenant_id)
+    except Exception:
+        logger.exception("Failed to bump context version for tenant %s", getattr(tenant, "tenant_id", tenant))
+
+
 def _sign_license_payload(lic: Any) -> str:
     priv_pem = get_signing_private_key()
     priv_key = serialization.load_pem_private_key(priv_pem.encode("utf-8"), password=None)
@@ -135,6 +146,7 @@ def _sign_license_payload(lic: Any) -> str:
         "plan": lic.plan,
         "seats": int(lic.seat_limit),
         "modules": list(lic.enabled_modules or []),
+        "module_entitlements": dict(getattr(lic, "module_entitlements", None) or {}),
         "trial": bool(lic.is_trial),
         "grace_days": int(lic.grace_period_days),
         "iat": int(lic.issued_at.timestamp()),
@@ -201,6 +213,7 @@ class LicenseEnforcement:
         plan: str = "Enterprise",
         seat_limit: int = 25,
         enabled_modules: list[str] | None = None,
+        module_entitlements: dict[str, Any] | None = None,
         valid_days: int = 365,
         grace_period_days: int = 7,
         is_trial: bool = False,
@@ -209,12 +222,18 @@ class LicenseEnforcement:
         request_id: str | None = None,
     ) -> Any:
         from control_plane.models import License
+        from control_plane.tier_catalog import build_default_module_entitlements
 
         if int(seat_limit) < 1:
             raise ValidationError("seat_limit must be at least 1.", code="INVALID_SEAT_LIMIT", status_code=400)
 
         now = timezone.now()
         modules = list(enabled_modules if enabled_modules is not None else (tenant.enabled_modules or []))
+        entitlements = (
+            dict(module_entitlements)
+            if module_entitlements is not None
+            else build_default_module_entitlements(modules, plan)
+        )
         expires_at = now + datetime.timedelta(days=int(trial_days if is_trial else valid_days))
         trial_ends_at = expires_at if is_trial else None
         effective_grace = 0 if is_trial else max(0, int(grace_period_days))
@@ -227,6 +246,7 @@ class LicenseEnforcement:
             lic.plan = plan
             lic.seat_limit = int(seat_limit)
             lic.enabled_modules = modules
+            lic.module_entitlements = entitlements
             lic.is_trial = bool(is_trial)
             lic.status = "Trial" if is_trial else "Active"
             lic.issued_at = now
@@ -250,6 +270,7 @@ class LicenseEnforcement:
                 plan=plan,
                 seat_limit=int(seat_limit),
                 enabled_modules=modules,
+                module_entitlements=entitlements,
                 is_trial=bool(is_trial),
                 status="Trial" if is_trial else "Active",
                 issued_at=now,
@@ -271,7 +292,15 @@ class LicenseEnforcement:
             tenant.status = "Active"
         tenant.save(update_fields=["plan", "enabled_modules", "status", "updated_at"])
 
-        _audit_license_event("LICENSE_ISSUE", lic, actor, f"Issued {plan} license for {tenant.tenant_id}", request_id=request_id)
+        _invalidate_tenant_context(tenant)
+        _audit_license_event(
+            "LICENSE_ISSUE",
+            lic,
+            actor,
+            f"Issued {plan} license for {tenant.tenant_id}",
+            extra={"module_entitlements": entitlements},
+            request_id=request_id,
+        )
         return lic
 
     @classmethod
@@ -395,14 +424,17 @@ class LicenseEnforcement:
             )
 
         if check_seats or seat_increment > 0:
-            used = count_active_seats(tenant)
-            if used + seat_increment > lic.seat_limit:
-                raise AuthorizationError(
-                    f"Seat limit reached ({used}/{lic.seat_limit} active users). Upgrade plan to add more seats.",
-                    code="SEAT_LIMIT_EXCEEDED",
-                    status_code=403,
-                    details={"seats_used": used, "seat_limit": lic.seat_limit},
-                )
+            from control_plane.models import License
+            with transaction.atomic(using="default"):
+                locked_lic = License.objects.using("default").select_for_update().filter(pk=lic.pk).first() or lic
+                used = count_active_seats(tenant)
+                if used + seat_increment > locked_lic.seat_limit:
+                    raise AuthorizationError(
+                        f"Seat limit reached ({used}/{locked_lic.seat_limit} active users). Upgrade plan to add more seats.",
+                        code="SEAT_LIMIT_EXCEEDED",
+                        status_code=403,
+                        details={"seats_used": used, "seat_limit": locked_lic.seat_limit},
+                    )
 
         return state
 
@@ -441,15 +473,24 @@ class LicenseEnforcement:
         plan: str | None = None,
         seat_limit: int | None = None,
         enabled_modules: list[str] | None = None,
+        module_entitlements: dict[str, Any] | None = None,
         actor: str = "RootAdmin",
         request_id: str | None = None,
     ) -> Any:
         from control_plane.models import License
+        from control_plane.tier_catalog import build_default_module_entitlements
         lic = License.objects.filter(tenant=tenant).first()
         if not lic:
             raise AuthorizationError("No license exists for tenant.", code="LICENSE_MISSING", status_code=404)
         if lic.status == "Revoked":
             raise AuthorizationError("Revoked license cannot be upgraded.", code="LICENSE_REVOKED", status_code=403)
+
+        before_snapshot = {
+            "plan": lic.plan,
+            "seat_limit": lic.seat_limit,
+            "enabled_modules": list(lic.enabled_modules or []),
+            "module_entitlements": dict(lic.module_entitlements or {}),
+        }
 
         if plan:
             lic.plan = plan
@@ -461,13 +502,36 @@ class LicenseEnforcement:
         if enabled_modules is not None:
             lic.enabled_modules = list(enabled_modules)
             tenant.enabled_modules = list(enabled_modules)
+        if module_entitlements is not None:
+            lic.module_entitlements = dict(module_entitlements)
+        elif enabled_modules is not None or plan:
+            existing_ent = dict(lic.module_entitlements or {})
+            defaults = build_default_module_entitlements(lic.enabled_modules, lic.plan)
+            lic.module_entitlements = {
+                mod: existing_ent[mod] if (mod in existing_ent and not plan) else defaults[mod]
+                for mod in defaults
+            }
 
         lic.token_version += 1
         lic.jti = str(uuid.uuid4())
         lic.signed_token = _sign_license_payload(lic)
         lic.save()
         tenant.save(update_fields=["plan", "enabled_modules", "updated_at"])
-        _audit_license_event("LICENSE_UPGRADE", lic, actor, f"Upgraded license for {tenant.tenant_id}", request_id=request_id)
+        _invalidate_tenant_context(tenant)
+        after_snapshot = {
+            "plan": lic.plan,
+            "seat_limit": lic.seat_limit,
+            "enabled_modules": list(lic.enabled_modules or []),
+            "module_entitlements": dict(lic.module_entitlements or {}),
+        }
+        _audit_license_event(
+            "LICENSE_UPGRADE",
+            lic,
+            actor,
+            f"Upgraded license for {tenant.tenant_id}",
+            extra={"before": before_snapshot, "after": after_snapshot},
+            request_id=request_id,
+        )
         return lic
 
     @classmethod
@@ -483,6 +547,7 @@ class LicenseEnforcement:
         lic.save(update_fields=["status", "suspended_at", "suspension_reason", "token_version", "updated_at"])
         tenant.status = "Suspended"
         tenant.save(update_fields=["status", "updated_at"])
+        _invalidate_tenant_context(tenant)
         _audit_license_event("LICENSE_SUSPEND", lic, actor, f"Suspended license: {reason or 'manual'}", request_id=request_id)
         return lic
 
@@ -500,6 +565,7 @@ class LicenseEnforcement:
         lic.save(update_fields=["status", "revoked_at", "revocation_reason", "token_version", "jti", "updated_at"])
         tenant.status = "Suspended"
         tenant.save(update_fields=["status", "updated_at"])
+        _invalidate_tenant_context(tenant)
         _audit_license_event("LICENSE_REVOKE", lic, actor, f"Revoked license: {reason or 'manual'}", request_id=request_id)
         return lic
 
@@ -513,6 +579,7 @@ class LicenseEnforcement:
         lic.deactivated_at = timezone.now()
         lic.token_version += 1
         lic.save(update_fields=["status", "deactivated_at", "token_version", "updated_at"])
+        _invalidate_tenant_context(tenant)
         _audit_license_event("LICENSE_DEACTIVATE", lic, actor, "Deactivated license", request_id=request_id)
         return lic
 
@@ -555,6 +622,7 @@ class LicenseEnforcement:
             "seatLimit": lic.seat_limit,
             "seatsUsed": count_active_seats(tenant),
             "enabledModules": lic.enabled_modules or [],
+            "moduleEntitlements": dict(lic.module_entitlements or {}),
             "validFrom": lic.valid_from.isoformat() if lic.valid_from else None,
             "expiresAt": effective_expiry.isoformat() if effective_expiry else None,
             "graceUntil": grace_end.isoformat() if grace_end else None,
@@ -609,3 +677,55 @@ def ensure_test_tenant_and_license(
             )
             u.tenant_id = tenant.tenant_id
     return tenant, lic
+
+
+def require_feature(context: Any, module_id: str, feature_key: str) -> None:
+    """
+    Declarative tier/feature guard for service hooks and views.
+    Evaluates authoritative License.module_entitlements (never trusts JWT claims).
+    Raises 403 MODULE_NOT_SUBSCRIBED if module is off, or 403 FEATURE_NOT_ENTITLED
+    if the subscribed tier does not include `feature_key`.
+    """
+    from control_plane.models import Tenant
+    from control_plane.tier_catalog import resolve_module_entitlement
+
+    clean_mod = (module_id or "").strip().lower()
+    tenant_id = getattr(context, "tenant_id", None)
+    if not tenant_id:
+        user = getattr(context, "user", None)
+        tenant_id = getattr(user, "tenant_id", None)
+
+    if not tenant_id:
+        raise AuthorizationError(
+            "Tenant context is required to verify module feature entitlement.",
+            code="TENANT_CONTEXT_REQUIRED",
+            status_code=403,
+        )
+
+    tenant = Tenant.objects.using("default").filter(tenant_id=tenant_id).first()
+    if not tenant:
+        raise AuthorizationError(
+            "Tenant organization not found.",
+            code="TENANT_NOT_FOUND",
+            status_code=403,
+        )
+
+    state = LicenseEnforcement.evaluate_license_state(tenant)
+    enabled_modules = [str(m).strip().lower() for m in (state.get("enabled_modules") or [])]
+    if clean_mod not in enabled_modules:
+        raise AuthorizationError(
+            f"Organization has not subscribed to module '{clean_mod}'.",
+            code="MODULE_NOT_SUBSCRIBED",
+            status_code=403,
+            details={"module": clean_mod, "feature": feature_key},
+        )
+
+    lic = state["license"]
+    ent = resolve_module_entitlement(lic, clean_mod)
+    if feature_key not in (ent.get("features") or []):
+        raise AuthorizationError(
+            f"Current '{ent.get('tier', 'standard')}' tier for '{clean_mod}' does not include '{feature_key}'. Upgrade your plan to access this feature.",
+            code="FEATURE_NOT_ENTITLED",
+            status_code=403,
+            details={"module": clean_mod, "tier": ent.get("tier"), "feature": feature_key},
+        )

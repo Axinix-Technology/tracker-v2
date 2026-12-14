@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 620" fill="none">
+  <defs>
+    <linearGradient id="ax-navy-leg" x1="0%" y1="100%" x2="80%" y2="0%">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="50%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+  </defs>
+  <path
+    d="M 2 613 L 250 191 C 296 142 362 138 395 163 L 282 360 L 152 413 L 194 510 L 136 613 Z"
+    fill="url(#ax-navy-leg)"
+    stroke="#93C5FD"
+    stroke-opacity="0.45"
+    stroke-width="2.5"
+    stroke-linejoin="round"
+  />
+</svg>

@@ -7,92 +7,100 @@ export const ACT_RANGES = [
   {
     id: 'act-1',
     number: '01',
-    label: 'Foundations',
+    label: 'Daily Operations',
     start: 0.0,
     end: 0.12,
-    headline: 'Every great system begins with an idea.',
-    subline: 'Independent foundations hover in open architectural space before structure binds them.',
+    headline: 'Every team starts with clear daily work.',
+    subline: 'Attendance, tasks, client follow-ups, and assets sit in one shared place instead of scattered chats.',
   },
   {
     id: 'act-2',
     number: '02',
-    label: 'Connection',
+    label: 'Team Sync',
     start: 0.12,
     end: 0.32,
-    headline: 'Ideas become systems when everything connects.',
-    subline: 'Modules align onto shared coordinates as structural beams and live pathways lock in.',
+    headline: 'Work moves smoothly from check-in to sign-off.',
+    subline: 'Shift attendance, manager approvals, and task updates connect without manual follow-up.',
   },
   {
     id: 'act-3',
     number: '03',
-    label: 'Engineering Core',
+    label: 'Business Suite',
     start: 0.32,
     end: 0.62,
-    headline: 'Engineered around real-world problems.',
-    subline: 'Five specialized engineering disciplines operate as one layered architectural core.',
+    headline: 'Everything your company needs to run.',
+    subline: 'Attendance, payroll, approvals, CRM, and billing work together for your team.',
   },
   {
     id: 'act-4',
     number: '04',
-    label: 'Expansion',
+    label: 'Multi-Branch',
     start: 0.62,
     end: 0.86,
-    headline: 'Build for what comes next.',
-    subline: 'The core extends outward to multi-site operations, customer touchpoints, and decision systems.',
+    headline: 'Ready as you add branches and teams.',
+    subline: 'Head office, store counters, customer portals, and owner reports stay in sync.',
   },
   {
     id: 'act-5',
     number: '05',
-    label: 'Axinix Identity',
+    label: 'One Business Truth',
     start: 0.86,
     end: 1.0,
-    headline: 'Technology built to solve real-world problems.',
-    subline: 'Technology is not a collection of products. It is an architecture of systems that work together.',
+    headline: 'Software built around how your business actually works.',
+    subline: 'From daily attendance to customer billing, every department runs on one dependable system.',
   },
 ];
 
 export const CAPABILITY_MODULES = [
   {
     id: 'software-products',
-    title: 'Software Products',
-    detail: 'Structured platforms including Workhub, built as one modular tier inside our broader stack.',
+    title: 'Attendance & Shifts',
+    detail: 'Daily check-ins, leave approvals, and shift rosters in one view.',
     focusStart: 0.35,
     focusEnd: 0.40,
   },
   {
     id: 'custom-systems',
-    title: 'Custom Business Systems',
-    detail: 'Tailored operational spines engineered around specific workflows, approvals, and rules.',
+    title: 'Tasks & Approvals',
+    detail: 'Clear team ownership, due dates, and manager sign-offs.',
     focusStart: 0.40,
     focusEnd: 0.45,
   },
   {
     id: 'web-mobile',
-    title: 'Web & Mobile',
-    detail: 'Fast, approachable interfaces connecting staff, branches, and customers across every screen.',
+    title: 'Payroll & Expenses',
+    detail: 'Accurate monthly salary runs, payslips, and travel claims.',
     focusStart: 0.45,
     focusEnd: 0.50,
   },
   {
     id: 'cloud-infra',
-    title: 'Cloud Infrastructure',
-    detail: 'Isolated, resilient compute and storage foundations designed for dependable scale.',
+    title: 'CRM & Quotations',
+    detail: 'Track inquiries, send quotes, and convert orders cleanly.',
     focusStart: 0.50,
     focusEnd: 0.54,
   },
   {
     id: 'system-integration',
-    title: 'System Integration',
-    detail: 'Cross-braced data bridges linking independent tools into a single operational truth.',
+    title: 'Billing & Reports',
+    detail: 'GST invoices, payment ledgers, and live owner summaries.',
     focusStart: 0.54,
     focusEnd: 0.59,
   },
 ];
 
 export const EXPANSION_CLUSTERS = [
-  { id: 'multi-site', label: 'Multi-Site Operations', anchor: [-11.5, 0.2, -5.5] },
-  { id: 'touchpoints', label: 'Customer & Partner Touchpoints', anchor: [11.5, 1.0, -5.0] },
-  { id: 'reporting', label: 'Reporting & Decision Systems', anchor: [3.6, 2.2, -13.0] },
+  { id: 'multi-site', label: 'Branches & Warehouses', anchor: [-11.5, 0.2, -5.5] },
+  { id: 'touchpoints', label: 'Customer Storefronts & Portals', anchor: [11.5, 1.0, -5.0] },
+  { id: 'reporting', label: 'Owner Summary & Profit Reports', anchor: [3.6, 2.2, -13.0] },
+];
+
+export const FOUNDATION_NODES = [
+  { id: 'employee-management', tag: '01', label: 'Employee Management', isCore: false },
+  { id: 'asset-management', tag: '02', label: 'Asset Management', isCore: false },
+  { id: 'workhub', tag: 'CORE', label: 'Workhub', isCore: true },
+  { id: 'project-management', tag: '03', label: 'Project Management', isCore: false },
+  { id: 'crm', tag: '04', label: 'CRM', isCore: false },
 ];
 
 export function clamp01(v) {
@@ -150,71 +158,80 @@ function relativeLuminance([r, g, b]) {
 }
 
 const ENV_STOPS = [
-  { p: 0.0, bg: '#F8FAFC', grid: '#CBD5E1', ambient: 1.15, key: 0.9, accent: 0.0, rim: 0.0 },
-  { p: 0.12, bg: '#F1F5F9', grid: '#CBD5E1', ambient: 1.05, key: 0.95, accent: 0.15, rim: 0.05 },
-  { p: 0.32, bg: '#DCE4EE', grid: '#94A3B8', ambient: 0.85, key: 1.0, accent: 0.45, rim: 0.15 },
-  { p: 0.48, bg: '#26364F', grid: '#475569', ambient: 0.65, key: 1.1, accent: 0.9, rim: 0.45 },
-  { p: 0.62, bg: '#10203D', grid: '#1E3A5F', ambient: 0.52, key: 1.0, accent: 0.95, rim: 0.65 },
-  { p: 0.86, bg: '#09142B', grid: '#172E52', ambient: 0.46, key: 0.95, accent: 0.85, rim: 0.8 },
-  { p: 1.0, bg: '#061126', grid: '#162E56', ambient: 0.48, key: 1.0, accent: 0.65, rim: 0.95 },
+  { p: 0.0, bg: '#EEF5FF', grid: '#97BDF0', accentColor: '#64748B', fogDensity: 0.008, ambient: 1.15, key: 0.95, accent: 0.05, rim: 0.0 },
+  { p: 0.12, bg: '#E6F0FE', grid: '#8FB7EC', accentColor: '#1CC7F4', fogDensity: 0.010, ambient: 1.05, key: 0.95, accent: 0.15, rim: 0.05 },
+  { p: 0.32, bg: '#DCE6F5', grid: '#94B0D4', accentColor: '#0E77C6', fogDensity: 0.011, ambient: 0.85, key: 1.05, accent: 0.55, rim: 0.20 },
+  { p: 0.48, bg: '#1E2E48', grid: '#475569', accentColor: '#1CC7F4', fogDensity: 0.012, ambient: 0.58, key: 1.15, accent: 0.95, rim: 0.45 },
+  { p: 0.62, bg: '#10203D', grid: '#1E3A5F', accentColor: '#05B292', fogDensity: 0.011, ambient: 0.50, key: 1.00, accent: 0.90, rim: 0.65 },
+  { p: 0.86, bg: '#09142B', grid: '#172E52', accentColor: '#1CC7F4', fogDensity: 0.010, ambient: 0.46, key: 0.98, accent: 0.78, rim: 0.90 },
+  { p: 0.94, bg: '#061126', grid: '#162E56', accentColor: '#E5C378', fogDensity: 0.009, ambient: 0.48, key: 1.05, accent: 0.60, rim: 1.15 },
+  { p: 1.0, bg: '#061126', grid: '#162E56', accentColor: '#E5C378', fogDensity: 0.009, ambient: 0.48, key: 1.05, accent: 0.60, rim: 1.15 },
 ];
 
-// Strictly non-decreasing clockwise azimuth (radians, 0 -> 2*PI around +Y)
-// x = -radius * sin(theta), z = radius * cos(theta)
+// Gentle front-facing framing (no 360° spin): subtle ±6° sway while zooming and sliding up/down
 const THETA_KEYS = [
   [0.0, 0.0],
-  [0.12, (24 * Math.PI) / 180],
-  [0.32, (86 * Math.PI) / 180],
-  [0.47, (152 * Math.PI) / 180],
-  [0.62, (216 * Math.PI) / 180],
-  [0.86, (304 * Math.PI) / 180],
-  [1.0, (344 * Math.PI) / 180],
+  [0.12, (4 * Math.PI) / 180],
+  [0.32, (6 * Math.PI) / 180],
+  [0.47, (-4 * Math.PI) / 180],
+  [0.62, (-6 * Math.PI) / 180],
+  [0.86, (3 * Math.PI) / 180],
+  [0.94, 0.0],
+  [1.0, 0.0],
 ];
 
+// Zoom-in from wide overview (5 separate laptops) -> closer Workhub unified system with safe margins
 const RADIUS_KEYS_DESKTOP = [
-  [0.0, 18.0],
-  [0.12, 14.5],
-  [0.32, 11.4],
-  [0.47, 9.6],
-  [0.62, 11.2],
-  [0.86, 19.2],
-  [1.0, 23.5],
+  [0.0, 15.5],
+  [0.12, 14.8],
+  [0.32, 13.4],
+  [0.47, 12.2],
+  [0.62, 11.4],
+  [0.86, 10.8],
+  [0.94, 10.6],
+  [1.0, 10.6],
 ];
 
 const RADIUS_KEYS_MOBILE = [
-  [0.0, 22.0],
-  [0.12, 18.0],
-  [0.32, 14.5],
-  [0.47, 12.2],
-  [0.62, 14.5],
-  [0.86, 36.0],
-  [1.0, 52.0],
+  [0.0, 20.5],
+  [0.12, 19.5],
+  [0.32, 17.6],
+  [0.47, 16.0],
+  [0.62, 15.2],
+  [0.86, 14.6],
+  [0.94, 14.4],
+  [1.0, 14.4],
 ];
 
+// Slide up / down vertical camera motion
 const ELEVATION_KEYS = [
-  [0.0, 5.2],
-  [0.12, 4.4],
-  [0.32, 3.6],
-  [0.47, 2.3],
-  [0.62, 3.4],
-  [0.86, 6.8],
-  [1.0, 7.2],
+  [0.0, 4.4],
+  [0.12, 4.0],
+  [0.32, 3.2],
+  [0.47, 2.7],
+  [0.62, 2.6],
+  [0.86, 2.4],
+  [0.94, 2.3],
+  [1.0, 2.3],
 ];
 
 const LOOK_Z_KEYS = [
-  [0.0, 0.0],
-  [0.32, 0.0],
-  [0.62, -0.5],
-  [0.86, -2.2],
-  [1.0, -2.5],
+  [0.0, 0.4],
+  [0.32, 0.2],
+  [0.62, 0.0],
+  [0.86, -0.3],
+  [0.94, -0.4],
+  [1.0, -0.4],
 ];
 
 const LOOK_Y_KEYS = [
-  [0.0, 0.2],
-  [0.32, 0.5],
-  [0.47, 0.75],
-  [0.62, 0.55],
-  [1.0, 0.25],
+  [0.0, 0.45],
+  [0.12, 0.55],
+  [0.32, 0.75],
+  [0.47, 0.9],
+  [0.62, 0.95],
+  [0.94, 0.95],
+  [1.0, 0.95],
 ];
 
 /**
@@ -243,9 +260,10 @@ export function evaluateTimeline(rawProgress, { isMobile = false } = {}) {
 
   // Consistent/slightly wider FOV on Act 05 pullback so it never counteracts camera distance
   const baseFov = isMobile ? 56 : 44;
-  const fov = baseFov + smoothstep(0.84, 1.0, p) * 2.5;
+  const fov = baseFov + smoothstep(0.84, 0.94, p) * 2.5;
 
   // 2. Geometry & transformation states
+  const foundationLabelOpacity = 1 - smoothstep(0.08, 0.15, p);
   const foundationConverge = smoothstep(0.11, 0.27, p);
   const beamGrowth = smoothstep(0.16, 0.32, p);
   const coreAssemble = smoothstep(0.14, 0.32, p);
@@ -268,8 +286,8 @@ export function evaluateTimeline(rawProgress, { isMobile = false } = {}) {
   const expansionRise = smoothstep(0.60, 0.74, p);
   const bridgeGrowth = smoothstep(0.62, 0.75, p);
 
-  // Act 05: Keystone architectural framing
-  const keystoneReveal = smoothstep(0.84, 0.96, p);
+  // Act 05: Keystone architectural framing (settles by 0.94, holds through 1.00)
+  const keystoneReveal = smoothstep(0.84, 0.94, p);
 
   // 3. Environment & lighting interpolation
   let envStopA = ENV_STOPS[0];
@@ -285,6 +303,8 @@ export function evaluateTimeline(rawProgress, { isMobile = false } = {}) {
   }
   const bgRgb = lerpColor(envStopA.bg, envStopB.bg, envT);
   const gridRgb = lerpColor(envStopA.grid, envStopB.grid, envT);
+  const accentColorRgb = lerpColor(envStopA.accentColor, envStopB.accentColor, envT);
+  const fogDensity = lerp(envStopA.fogDensity, envStopB.fogDensity, envT);
   const envLuminance = relativeLuminance(bgRgb);
 
   // 4. Active Act index
@@ -309,6 +329,7 @@ export function evaluateTimeline(rawProgress, { isMobile = false } = {}) {
       radius,
     },
     geometry: {
+      foundationLabelOpacity,
       foundationConverge,
       beamGrowth,
       coreAssemble,
@@ -324,6 +345,8 @@ export function evaluateTimeline(rawProgress, { isMobile = false } = {}) {
       bgRgb,
       bgCss: `rgb(${bgRgb[0]}, ${bgRgb[1]}, ${bgRgb[2]})`,
       gridRgb,
+      accentColorRgb,
+      fogDensity,
       envLuminance,
       isDarkEnv: envLuminance < 0.32,
       ambientIntensity: lerp(envStopA.ambient, envStopB.ambient, envT),

@@ -389,6 +389,7 @@ class License(models.Model):
     plan = models.CharField(max_length=64, default="Standard", db_index=True)
     seat_limit = models.PositiveIntegerField(default=25)
     enabled_modules = models.JSONField(default=list)
+    module_entitlements = models.JSONField(default=dict)
     is_trial = models.BooleanField(default=False, db_index=True)
     status = models.CharField(
         max_length=32,

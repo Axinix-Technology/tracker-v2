@@ -649,9 +649,34 @@ class LeaveService(BaseService):
         return instance
 
 
-@register_service("regularization")
-class RegularizationService(BaseService):
+def _require_att_feature(context, feature_key: str | None) -> None:
+    if feature_key:
+        from control_plane.licensing import require_feature
+        require_feature(context, "attendance", feature_key)
+
+
+class _AttendanceTierGateMixin:
+    """Enforces declarative attendance tier feature gating on write mutations."""
+    feature_key: str | None = None
+
     def before_create(self, context, data):
+        _require_att_feature(context, self.feature_key)
+        return data
+
+    def before_update(self, context, instance, data):
+        _require_att_feature(context, self.feature_key)
+        return data
+
+    def before_delete(self, context, instance):
+        _require_att_feature(context, self.feature_key)
+
+
+@register_service("regularization")
+class RegularizationService(_AttendanceTierGateMixin, BaseService):
+    feature_key = "regularization"
+
+    def before_create(self, context, data):
+        _require_att_feature(context, self.feature_key)
         att_id = data.get("attendanceId") or data.get("attendanceId_id")
         if not att_id:
             raise ValueError("attendanceId is required for punch regularization.")
@@ -712,7 +737,9 @@ class RegularizationService(BaseService):
 
 
 @register_service("comp_off_request")
-class CompOffService(BaseService):
+class CompOffService(_AttendanceTierGateMixin, BaseService):
+    feature_key = "comp_off"
+
     def after_update(self, context, instance):
         from .models import LeaveTransaction
         if instance.status == "Approved":
@@ -773,7 +800,9 @@ class CompOffService(BaseService):
 
 
 @register_service("wfh_request")
-class WFHService(BaseService):
+class WFHService(_AttendanceTierGateMixin, BaseService):
+    feature_key = "wfh"
+
     def after_update(self, context, instance):
         if instance.status == "Approved":
             from .models import Attendance
@@ -794,7 +823,9 @@ class WFHService(BaseService):
 # ============================================================================
 
 @register_service("permission_transaction")
-class PermissionTransactionService(BaseService):
+class PermissionTransactionService(_AttendanceTierGateMixin, BaseService):
+    feature_key = "short_permissions"
+
     def check_permission(self, context):
         if context.is_superadmin:
             return True
@@ -820,6 +851,7 @@ class PermissionTransactionService(BaseService):
         )
 
     def before_create(self, context, data):
+        _require_att_feature(context, self.feature_key)
         target_emp_id = data.get("employee") or data.get("employee_id") or data.get("employeeId")
 
         from populate_core.policy.engine import PolicyEngine
@@ -871,7 +903,9 @@ class PermissionTransactionService(BaseService):
 
 
 @register_service("permission_balance")
-class PermissionBalanceService(BaseService):
+class PermissionBalanceService(_AttendanceTierGateMixin, BaseService):
+    feature_key = "short_permissions"
+
     def check_permission(self, context):
         if context.is_superadmin:
             return True
@@ -898,7 +932,9 @@ class PermissionBalanceService(BaseService):
 
 
 @register_service("holiday_override")
-class HolidayOverrideService(BaseService):
+class HolidayOverrideService(_AttendanceTierGateMixin, BaseService):
+    feature_key = "holiday_overrides"
+
     def check_permission(self, context):
         if context.is_superadmin:
             return True
@@ -907,3 +943,18 @@ class HolidayOverrideService(BaseService):
             return False
 
         return None
+
+
+@register_service("shift")
+class ShiftService(_AttendanceTierGateMixin, BaseService):
+    feature_key = "shift_rosters"
+
+
+@register_service("shift_assignment")
+class ShiftAssignmentService(_AttendanceTierGateMixin, BaseService):
+    feature_key = "shift_rosters"
+
+
+@register_service("attendance_policy")
+class AttendancePolicyService(_AttendanceTierGateMixin, BaseService):
+    feature_key = "attendance_policies"

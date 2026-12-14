@@ -16,7 +16,8 @@ export const designationFormFields = [
     type: "AutoComplete",
     source: "/populate/read/leave_policies",
     labelField: "name",
-    fieldName: "_id"
+    fieldName: "_id",
+    requiredModule: "attendance"
   },
   {
     name: "attendancePolicy",
@@ -24,7 +25,9 @@ export const designationFormFields = [
     type: "AutoComplete",
     source: "/populate/read/attendance_policies",
     labelField: "name",
-    fieldName: "_id"
+    fieldName: "_id",
+    requiredModule: "attendance",
+    requiredFeature: "attendance_policies"
   },
   { name: "description", label: "Description", type: "textarea", gridClass: "col-span-2" }
 ];

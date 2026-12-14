@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 56" fill="none" role="img" aria-label="AXINIX TECHNOLOGIES">
+  <defs>
+    <linearGradient id="ax-gold-wordmark" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#C99A3B" />
+      <stop offset="35%" stop-color="#F7E2A6" />
+      <stop offset="65%" stop-color="#E5C378" />
+      <stop offset="100%" stop-color="#C99A3B" />
+    </linearGradient>
+    <filter id="ax-wordmark-glow" x="-10%" y="-25%" width="120%" height="150%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#E5C378" flood-opacity="0.22" />
+    </filter>
+  </defs>
+  <text
+    x="320"
+    y="37"
+    text-anchor="middle"
+    fill="url(#ax-gold-wordmark)"
+    filter="url(#ax-wordmark-glow)"
+    font-family="'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif"
+    font-size="26"
+    font-weight="600"
+    letter-spacing="8"
+  >AXINIX TECHNOLOGIES</text>
+</svg>
