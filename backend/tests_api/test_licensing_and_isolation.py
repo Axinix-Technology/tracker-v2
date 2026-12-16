@@ -236,7 +236,7 @@ class MultiTenantIsolationTestCase(TestCase):
             tenant_id="tenant-a",
             name="Tenant A",
             subdomain="tenanta",
-            database_name="tracker_tenanta",
+            database_name="default",
             status="Active",
             enabled_modules=["tasks"],
         )

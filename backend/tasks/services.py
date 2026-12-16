@@ -253,13 +253,11 @@ class TaskService(BaseService):
         from contextlib import nullcontext
         from django.db import IntegrityError, OperationalError, connection
 
-        sqlite_lock_ctx = nullcontext()
-        if connection.vendor == "sqlite":
-            if not hasattr(TaskService, "_sqlite_key_locks"):
-                TaskService._sqlite_key_locks = {}
-                TaskService._sqlite_meta_lock = threading.Lock()
-            with TaskService._sqlite_meta_lock:
-                sqlite_lock_ctx = TaskService._sqlite_key_locks.setdefault(tenant_id, threading.Lock())
+        if not hasattr(TaskService, "_sqlite_key_locks"):
+            TaskService._sqlite_key_locks = {}
+            TaskService._sqlite_meta_lock = threading.Lock()
+        with TaskService._sqlite_meta_lock:
+            sqlite_lock_ctx = TaskService._sqlite_key_locks.setdefault(tenant_id, threading.Lock())
 
         with sqlite_lock_ctx:
             for attempt in range(8):

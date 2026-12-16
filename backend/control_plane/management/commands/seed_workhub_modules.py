@@ -17,7 +17,7 @@ WORKHUB_MODULES = [
         "name": "Attendance & Leave Management",
         "category": "Workforce & HR",
         "icon": "Clock",
-        "price_per_user_monthly": Decimal("25.00"),
+        "price_per_user_monthly": Decimal("111.96"),  # Blueprint v3: 2799 / 25 seats
         "description": "Web and mobile check-in/out tracking, flexible shift rosters, overtime computation, punch regularization, and multi-tier leave approval workflows.",
         "features": [
             "Web & mobile check-in/out with multi-punch session tracking",
@@ -35,7 +35,7 @@ WORKHUB_MODULES = [
         "name": "Payroll & Compensation",
         "category": "Finance & HR",
         "icon": "DollarSign",
-        "price_per_user_monthly": Decimal("40.00"),
+        "price_per_user_monthly": Decimal("139.96"),  # Blueprint v3: 3499 / 25 seats
         "description": "Versioned salary structures, monthly payroll run tracking with approval workflows, digital payslip vouchers, and expense reimbursement claims.",
         "features": [
             "Versioned earnings and deductions salary structures",
@@ -52,7 +52,7 @@ WORKHUB_MODULES = [
         "name": "Tasks & Project Sprints",
         "category": "Operations",
         "icon": "CheckSquare",
-        "price_per_user_monthly": Decimal("30.00"),
+        "price_per_user_monthly": Decimal("159.96"),  # Blueprint v3: 3999 / 25 seats
         "description": "Agile Kanban boards, multi-assignee task distribution, milestone tracking, immutable ticket snapshots, daily work logs, and team velocity metrics.",
         "features": [
             "Interactive Kanban & list views with drag-and-drop",
@@ -70,7 +70,7 @@ WORKHUB_MODULES = [
         "name": "Support & Service Desk",
         "category": "Customer Experience",
         "icon": "Headphones",
-        "price_per_user_monthly": Decimal("35.00"),
+        "price_per_user_monthly": Decimal("119.96"),  # Blueprint v3 tickets_internal: 2999 / 25 seats
         "description": "Multi-agent ticketing queue, dynamic SLA escalation timers, priority routing, customer communication trails, and cross-module task linking.",
         "features": [
             "Multi-agent shared ticketing inbox & assignment",
@@ -88,7 +88,7 @@ WORKHUB_MODULES = [
         "name": "CRM & Sales Opportunity Pipeline",
         "category": "Sales & Growth",
         "icon": "TrendingUp",
-        "price_per_user_monthly": Decimal("45.00"),
+        "price_per_user_monthly": Decimal("279.96"),  # Blueprint v3 crm_billing: 6999 / 25 seats
         "description": "Lead capture and scoring, visual multi-stage deal pipelines, follow-up scheduling, omnichannel customer communication, and sales velocity reporting.",
         "features": [
             "Visual drag-and-drop deal pipeline with customizable stages",
@@ -103,18 +103,16 @@ WORKHUB_MODULES = [
     },
     {
         "module_id": "billing",
-        "name": "Billing & GST Invoicing",
+        "name": "Billing & Client Invoicing",
         "category": "Finance & HR",
         "icon": "Receipt",
-        "price_per_user_monthly": Decimal("40.00"),
-        "description": "Automated GST/tax invoicing, proforma quotations, order acknowledgments, payment gateway integration, credit notes, and real-time financial ledgers.",
+        "price_per_user_monthly": Decimal("0.00"),  # Included in crm_billing unified SKU
+        "description": "Quote-to-Cash invoicing, proforma quotations, order acknowledgments, payment receipts, and client receivables ledgers.",
         "features": [
-            "GST tax invoices with HSN/SAC code lookup",
-            "Proforma invoices, quotes, and Order Acknowledgments (OA)",
-            "Razorpay/Stripe integrated payment links and auto-receipts",
-            "Credit notes, debit adjustments, and client advance ledgers",
-            "Automated overdue payment reminders via WhatsApp/Email",
-            "Export ledgers for Tally / Zoho Books / CA audit",
+            "Quotations and immutable quote revisions",
+            "Order Acknowledgments (OA) and AR invoices",
+            "Payment journals, receipts, and overdue reminders",
+            "Double-entry ClientLedger and PeriodClosure locks",
         ],
         "prerequisites": [],
         "collections": list(CLIENT_BUSINESS_MODULES.get("billing", [])),
@@ -124,7 +122,7 @@ WORKHUB_MODULES = [
         "name": "Enterprise Asset Management",
         "category": "Operations",
         "icon": "Box",
-        "price_per_user_monthly": Decimal("25.00"),
+        "price_per_user_monthly": Decimal("107.96"),  # Blueprint v3: 2699 / 25 seats
         "description": "Physical asset procurement, QR barcode tagging, hardware allocation, depreciation calculation, maintenance schedules, and disposal audit logs.",
         "features": [
             "Hardware and physical inventory asset registry",
@@ -142,7 +140,7 @@ WORKHUB_MODULES = [
         "name": "Recruitment & Applicant Tracking",
         "category": "Workforce & HR",
         "icon": "UserPlus",
-        "price_per_user_monthly": Decimal("30.00"),
+        "price_per_user_monthly": Decimal("0.00"),  # Included in hr_recruitment unified SKU
         "description": "Job requisition workflows, applicant pipeline management, interview scoring rubrics, offer letter generation, and digital candidate onboarding.",
         "features": [
             "Public career portal job postings and applicant capture",
@@ -160,7 +158,7 @@ WORKHUB_MODULES = [
         "name": "HRMS & Employee Records",
         "category": "Workforce & HR",
         "icon": "Users",
-        "price_per_user_monthly": Decimal("20.00"),
+        "price_per_user_monthly": Decimal("119.96"),  # Blueprint v3 hr_recruitment: 2999 / 25 seats
         "description": "Comprehensive employee digital dossiers, document vault, organizational hierarchy charts, lifecycle promotion history, and company policy distribution.",
         "features": [
             "Centralized employee master database and digital dossiers",
@@ -175,10 +173,10 @@ WORKHUB_MODULES = [
     },
     {
         "module_id": "feed",
-        "name": "Internal Feed & Team Channels",
-        "category": "Operations",
+        "name": "Internal Feed & Team Channels (Core)",
+        "category": "Core Platform",
         "icon": "MessageSquare",
-        "price_per_user_monthly": Decimal("15.00"),
+        "price_per_user_monthly": Decimal("0.00"),  # Core module included in all subscriptions
         "description": "Enterprise social feed, department announcements, real-time team messaging channels, pinned notifications, and cross-office communication.",
         "features": [
             "Company-wide announcement broadcast feed with comments",
@@ -189,14 +187,14 @@ WORKHUB_MODULES = [
             "Moderation controls and read receipts for leadership",
         ],
         "prerequisites": [],
-        "collections": list(CLIENT_BUSINESS_MODULES.get("feed", [])),
+        "collections": ["feed_post", "feed_comment", "feed_group", "feed_channel", "team_message"],
     },
     {
         "module_id": "contributions",
         "name": "Work Contributions & Shareholder Equity",
         "category": "Operations & Equity",
         "icon": "Award",
-        "price_per_user_monthly": Decimal("35.00"),
+        "price_per_user_monthly": Decimal("139.96"),  # Blueprint v3: 3499 / 25 seats
         "description": "WhatsApp-style daily work status drops, AI-driven activity extraction, 6-factor deterministic point weighting, in-progress follow-up radar, and shareholder profit dividend distribution.",
         "features": [
             "WhatsApp & Slack style quick status AI ingress",

@@ -236,18 +236,21 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
         fixed lg:relative inset-y-0 left-0 z-40
         h-screen flex flex-col flex-shrink-0
         bg-surface border-r border-hairline-soft
-        transition-all duration-300 ease-in-out overflow-hidden
+        transition-all duration-150 ease-out overflow-hidden
         ${isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
-        ${isExpandedView ? "w-[240px]" : "w-[64px]"}
+        ${isExpandedView ? "w-[232px]" : "w-[52px]"}
       `}
     >
       {/* Brand */}
       <div
-        className={`flex items-center px-4 h-[60px] border-b border-hairline-soft flex-shrink-0 ${isExpandedView ? "justify-between" : "justify-center"
+        className={`flex items-center px-3 h-[44px] border-b border-hairline-soft flex-shrink-0 ${isExpandedView ? "justify-between" : "justify-center"
           }`}
       >
         <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="h-8 w-8 rounded-tracker-md lmx-gradient-hero flex items-center justify-center flex-shrink-0">
+          <div
+            className="h-7 w-7 rounded-[6px] flex items-center justify-center flex-shrink-0"
+            style={{ backgroundColor: "var(--brand-solid, #6c3de8)" }}
+          >
             <span className="text-white font-bold text-xs">W</span>
           </div>
           <span
@@ -302,11 +305,11 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
           type="button"
           onClick={() => triggerReleaseNotesModal()}
           title="View What's New / Release Notes"
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-surface-1 hover:bg-[var(--brand-teal-light)] text-ink-muted hover:text-[var(--brand-solid)] border border-hairline hover:border-purple-300 transition-all cursor-pointer ${
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[10px] font-semibold bg-surface-1 text-ink-muted hover:text-[var(--brand-solid)] border border-hairline transition-colors cursor-pointer ${
             isExpandedView ? "opacity-100" : "px-1.5 py-0.5 text-[9px]"
           }`}
         >
-          <Sparkles className="h-2.5 w-2.5 text-purple-500" />
+          <Sparkles className="h-2.5 w-2.5" style={{ color: "var(--brand-solid, #6c3de8)" }} />
           <span>v{getLatestRelease()?.version || '3.1.8'}</span>
         </button>
       </div>

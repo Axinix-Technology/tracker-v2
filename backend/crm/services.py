@@ -9,12 +9,37 @@ from populate_core.response.exceptions import AuthorizationError, ValidationErro
 logger = logging.getLogger("crm.services")
 
 
+class _CRMTierGateMixin:
+    feature_key: str | None = None
+
+    def _check_tier(self, context):
+        if self.feature_key:
+            from control_plane.licensing import require_feature
+            require_feature(context, "crm_billing", self.feature_key)
+
+    def before_read(self, context, filters):
+        self._check_tier(context)
+        return super().before_read(context, filters)
+
+    def before_create(self, context, data):
+        self._check_tier(context)
+        return data
+
+    def before_update(self, context, instance, data):
+        self._check_tier(context)
+        return data
+
+    def before_delete(self, context, instance):
+        self._check_tier(context)
+
+
 # ============================================================================
 # 1. LEAD TYPE SERVICE (MASTER)
 # ============================================================================
 
 @register_service("lead_type")
-class LeadTypeService(BaseService):
+class LeadTypeService(_CRMTierGateMixin, BaseService):
+    feature_key = "leads"
     def check_permission(self, context):
         if context.is_superadmin:
             return True
@@ -33,7 +58,8 @@ class LeadTypeService(BaseService):
 # ============================================================================
 
 @register_service("reference_type")
-class ReferenceTypeService(BaseService):
+class ReferenceTypeService(_CRMTierGateMixin, BaseService):
+    feature_key = "leads"
     def check_permission(self, context):
         if context.is_superadmin:
             return True
@@ -52,7 +78,8 @@ class ReferenceTypeService(BaseService):
 # ============================================================================
 
 @register_service("contact")
-class ContactService(BaseService):
+class ContactService(_CRMTierGateMixin, BaseService):
+    feature_key = "contacts"
     def check_permission(self, context):
         if context.is_superadmin:
             return True
@@ -127,7 +154,8 @@ class ContactService(BaseService):
 # ============================================================================
 
 @register_service("opportunity")
-class OpportunityService(BaseService):
+class OpportunityService(_CRMTierGateMixin, BaseService):
+    feature_key = "crm_deals"
     STAGE_PROBABILITIES = {
         "New": 10,
         "Discovery": 20,
@@ -202,7 +230,8 @@ class OpportunityService(BaseService):
 # ============================================================================
 
 @register_service("crm_activity")
-class CRMActivityService(BaseService):
+class CRMActivityService(_CRMTierGateMixin, BaseService):
+    feature_key = "crm_deals"
     def check_permission(self, context):
         if context.is_superadmin:
             return True
@@ -241,7 +270,8 @@ class CRMActivityService(BaseService):
 # ============================================================================
 
 @register_service("crm_meeting")
-class CRMMeetingService(BaseService):
+class CRMMeetingService(_CRMTierGateMixin, BaseService):
+    feature_key = "crm_meetings"
     def check_permission(self, context):
         if context.is_superadmin:
             return True

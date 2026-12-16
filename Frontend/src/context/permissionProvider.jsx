@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "./authProvider";
+import { useTenant } from "./TenantContext";
 import axiosInstance from "../api/axiosInstance";
 import {
   getNavCacheScope,
@@ -79,6 +80,19 @@ export const PermissionContext = createContext({
 
 export const PermissionProvider = ({ children }) => {
   const { user, seededContext, setSeededContext } = useAuth();
+  const tenantCtx = useTenant();
+  const updateTenantState = tenantCtx?.updateTenantState;
+
+  const syncTenantFromContext = useCallback((ctx) => {
+    if (!ctx || !updateTenantState) return;
+    updateTenantState({
+      tenantId: ctx.tenant?.tenant_id || ctx.user?.tenantId,
+      tenantSlug: ctx.tenant?.subdomain || ctx.user?.tenantSlug,
+      enabledModules: Array.isArray(ctx.enabled_modules) ? ctx.enabled_modules : [],
+      moduleEntitlements: ctx.module_entitlements || ctx.license?.moduleEntitlements || {},
+      subscription: ctx.license || null,
+    });
+  }, [updateTenantState]);
   
   const [state, setState] = useState(() => {
     try {
@@ -146,6 +160,7 @@ export const PermissionProvider = ({ children }) => {
       if (parsed) {
         versionRef.current = ctx._v || 0;
         setState(parsed);
+        syncTenantFromContext(ctx);
         writeLocalContextCache(ctx.user || user, ctx);
         try {
           sessionStorage.setItem("cached_user_context", JSON.stringify(ctx));
@@ -167,17 +182,24 @@ export const PermissionProvider = ({ children }) => {
   // Expose a refresh function that triggers loading state
   const refreshPermissions = useCallback(() => fetchContext(true), [fetchContext]);
 
+  const prevUserRef = useRef(user);
+
   // Initial fetch when user changes (login/logout)
   useEffect(() => {
+    const hadUser = Boolean(prevUserRef.current);
+    prevUserRef.current = user;
+
     if (!user) {
-      // User logged out — clear everything
-      try {
-        sessionStorage.removeItem("cached_user_context");
-        Object.keys(localStorage)
-          .filter((k) => k.startsWith("auth_ctx_cache:"))
-          .forEach((k) => localStorage.removeItem(k));
-        clearCachedSidebar();
-      } catch (_) {}
+      // Only wipe cached context on explicit logout (truthy -> null), not on initial pre-auth mount
+      if (hadUser) {
+        try {
+          sessionStorage.removeItem("cached_user_context");
+          Object.keys(localStorage)
+            .filter((k) => k.startsWith("auth_ctx_cache:"))
+            .forEach((k) => localStorage.removeItem(k));
+          clearCachedSidebar();
+        } catch (_) {}
+      }
       setState({
         permissions: {},
         navigation: [],
@@ -213,6 +235,7 @@ export const PermissionProvider = ({ children }) => {
       if (parsed) {
         versionRef.current = freshLocalCtx._v ?? 0;
         setState(parsed);
+        syncTenantFromContext(freshLocalCtx);
         return;
       }
     }
@@ -230,6 +253,7 @@ export const PermissionProvider = ({ children }) => {
     if (parsed) {
       versionRef.current = seededContext._v ?? 0;
       setState(parsed);
+      syncTenantFromContext(seededContext);
       writeLocalContextCache(seededContext.user || user, seededContext);
     }
     // Consume the seed so it doesn't persist across manual refreshes
@@ -277,6 +301,7 @@ export const PermissionProvider = ({ children }) => {
           if (parsed) {
             versionRef.current = ctx._v || 0;
             setState(parsed);
+            syncTenantFromContext(ctx);
           }
         }
       } catch {

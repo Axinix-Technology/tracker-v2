@@ -8,11 +8,19 @@ export const TenantProvider = ({ children }) => {
   const { user } = useAuth();
   const [tenantId, setTenantId] = useState(() => localStorage.getItem("x-tenant-id") || "default");
   const [tenantSlug, setTenantSlug] = useState(() => localStorage.getItem("x-tenant-slug") || "admin");
-  const [enabledModules, setEnabledModules] = useState(["*"]);
+  const [enabledModules, setEnabledModules] = useState([]);
   const [moduleEntitlements, setModuleEntitlements] = useState({});
   const [subscription, setSubscription] = useState(null);
+  const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
+    if (!user) {
+      setEnabledModules([]);
+      setModuleEntitlements({});
+      setSubscription(null);
+      setIsHydrated(false);
+      return;
+    }
     if (user?.tenantId) {
       setTenantId(user.tenantId);
       localStorage.setItem("x-tenant-id", user.tenantId);
@@ -32,14 +40,16 @@ export const TenantProvider = ({ children }) => {
       setTenantSlug(info.tenantSlug);
       localStorage.setItem("x-tenant-slug", info.tenantSlug);
     }
-    if (info?.enabledModules) {
+    if (Array.isArray(info?.enabledModules)) {
       setEnabledModules(info.enabledModules);
+      setIsHydrated(true);
     }
     if (info?.moduleEntitlements || info?.subscription?.moduleEntitlements) {
       setModuleEntitlements(info.moduleEntitlements || info.subscription.moduleEntitlements || {});
     }
-    if (info?.subscription) {
+    if (info?.subscription !== undefined) {
       setSubscription(info.subscription);
+      setIsHydrated(true);
     }
   };
 
@@ -51,6 +61,7 @@ export const TenantProvider = ({ children }) => {
         enabledModules,
         moduleEntitlements,
         subscription,
+        isHydrated,
         updateTenantState
       }}
     >

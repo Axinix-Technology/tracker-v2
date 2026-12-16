@@ -18,6 +18,7 @@ _IDEMPOTENT_PATHS_RE = re.compile(r"^/(?:api/)?(?:populate/bulk[-_]create/[^/]+|
 _DISALLOWED_UPLOAD_EXTENSIONS = frozenset({
     ".exe", ".dll", ".bat", ".cmd", ".sh", ".ps1", ".vbs", ".js", ".mjs",
     ".php", ".py", ".rb", ".pl", ".cgi", ".jar", ".msi", ".scr",
+    ".html", ".htm", ".svg", ".xhtml", ".shtml",
 })
 
 
@@ -59,7 +60,7 @@ class ApiHardeningMiddleware(MiddlewareMixin):
             max_bytes = getattr(settings, "FILE_UPLOAD_MAX_MEMORY_SIZE", 10 * 1024 * 1024)
             total_upload_bytes = 0
             for _field, uploaded in request.FILES.items():
-                ext = os.path.splitext(getattr(uploaded, "name", "") or "")[1].lower()
+                ext = os.path.splitext((getattr(uploaded, "name", "") or "").strip())[1].lower()
                 if ext in _DISALLOWED_UPLOAD_EXTENSIONS:
                     return JsonResponse(
                         {
@@ -88,9 +89,7 @@ class ApiHardeningMiddleware(MiddlewareMixin):
             tenant = getattr(request, "tenant", None)
             if tenant is None:
                 user_tenant_id = getattr(getattr(request, "user", None), "tenant_id", None)
-                if not user_tenant_id:
-                    from populate_core.pipeline.context import current_tenant_id_var
-                    user_tenant_id = current_tenant_id_var.get("") or None
+                user_tenant_slug = None
                 if not user_tenant_id:
                     auth_header = (request.META.get("HTTP_AUTHORIZATION") or "").strip()
                     if auth_header.lower().startswith("bearer "):
@@ -98,17 +97,33 @@ class ApiHardeningMiddleware(MiddlewareMixin):
                         try:
                             import jwt as pyjwt
                             claims = pyjwt.decode(raw_jwt, settings.SECRET_KEY, algorithms=["HS256"])
-                            user_tenant_id = claims.get("tenant_id")
+                            user_tenant_id = claims.get("tenantId") or claims.get("tenant_id")
+                            user_tenant_slug = claims.get("tenantSlug")
                         except Exception:
                             user_tenant_id = None
-                if user_tenant_id:
+                if not user_tenant_id:
+                    from populate_core.pipeline.context import current_tenant_id_var
+                    user_tenant_id = current_tenant_id_var.get("") or None
+                if not user_tenant_id:
+                    hdr_tid = (request.META.get("HTTP_X_TENANT_ID") or "").strip()
+                    if hdr_tid and hdr_tid not in ("default", "admin"):
+                        user_tenant_id = hdr_tid
+                if not user_tenant_slug:
+                    hdr_slug = (request.META.get("HTTP_X_TENANT_SLUG") or "").strip()
+                    if hdr_slug and hdr_slug not in ("default", "admin"):
+                        user_tenant_slug = hdr_slug
+                if user_tenant_id and user_tenant_id not in ("default", "admin"):
                     from control_plane.models import Tenant
                     tenant = Tenant.objects.using("default").select_related("license").filter(tenant_id=user_tenant_id).first()
+                elif user_tenant_slug:
+                    from control_plane.models import Tenant
+                    tenant = Tenant.objects.using("default").select_related("license").filter(subdomain=user_tenant_slug).first()
             if tenant is not None and total_upload_bytes > 0:
                 from control_plane.storage import check_storage_quota
                 from populate_core.response.exceptions import AuthorizationError
                 try:
                     check_storage_quota(tenant, total_upload_bytes)
+                    request._pending_storage_upload = (tenant, total_upload_bytes)
                 except AuthorizationError as exc:
                     return JsonResponse(
                         {
@@ -209,6 +224,16 @@ class ApiHardeningMiddleware(MiddlewareMixin):
                 body = json.loads(response.content.decode("utf-8"))
                 cache.set(cache_key, {"status": response.status_code, "body": body}, timeout=86400)
                 response["X-Idempotent-Replayed"] = "false"
+            except Exception:
+                pass
+
+        # Record storage usage on successful multipart upload (skip ticket_attachment which meters in after_create)
+        pending_upload = getattr(request, "_pending_storage_upload", None)
+        if pending_upload and 200 <= response.status_code < 300 and "ticket_attachment" not in path:
+            try:
+                from control_plane.storage import record_storage_usage
+                upload_tenant, upload_bytes = pending_upload
+                record_storage_usage(upload_tenant, upload_bytes)
             except Exception:
                 pass
 

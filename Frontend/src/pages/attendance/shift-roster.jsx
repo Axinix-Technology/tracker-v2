@@ -215,7 +215,7 @@ const ShiftRoster = () => {
   );
 
   return (
-    <div data-module="hr" className="h-full flex flex-col gap-3 overflow-hidden bg-canvas text-ink" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}>
+    <div data-module="hr" className="h-full flex flex-col gap-3 overflow-hidden bg-canvas text-ink">
 
       {/* ─── HEADER ─── */}
       <div className="flex flex-wrap items-center justify-between gap-4 flex-shrink-0">
@@ -276,7 +276,7 @@ const ShiftRoster = () => {
       </div>
 
       {/* ─── ROSTER GRID ─── */}
-      <div className="flex-1 overflow-auto bg-surface rounded-tracker-card border border-hairline shadow-sm">
+      <div className="flex-1 overflow-auto bg-surface rounded-[8px] border border-hairline">
         <table className="w-full border-collapse text-[12px]" style={{ minWidth: "900px" }}>
           <thead className="sticky top-0 z-10 bg-surface-1">
             <tr>
@@ -332,20 +332,15 @@ const ShiftRoster = () => {
                     const shiftTime = shiftData ? `${shiftData.startTime}–${shiftData.endTime}` : "9:00–18:00";
 
                     return (
-                      <td key={i} className={`text-center border-b border-hairline-soft px-1.5 py-2 ${isToday ? 'bg-accent/5' : ''}`}>
+                      <td key={i} className={`text-left border-b border-hairline-soft px-2 py-1.5 ${isToday ? 'bg-accent/5' : ''}`}>
                         {isSun ? (
-                          <div className="text-[10px] text-red-400 dark:text-red-500 font-medium py-1">Week Off</div>
+                          <div className="text-[10px] text-ink-subtle font-medium py-0.5 text-center">Week Off</div>
                         ) : (
-                          <div className={`rounded-[8px] border px-2 py-1.5 ${colors.bg} ${colors.border}`}>
-                            <div className={`text-[11px] font-medium ${colors.text} truncate`}>{shiftName}</div>
-                            <div className="text-[10px] text-ink-tertiary">{shiftTime}</div>
+                          <div className={`border-l-2 pl-2 py-0.5 ${colors.border}`}>
+                            <div className={`text-[11px] font-semibold ${colors.text} truncate`}>{shiftName}</div>
+                            <div className="text-[10px] text-ink-tertiary tabular-nums">{shiftTime}</div>
                             {att && (
-                              <div className={`mt-1 text-[9px] font-medium px-1.5 py-0.5 rounded-full inline-block
-                                ${att.status === "Present" || att.status === "Check-Out" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" :
-                                  att.status === "Late Entry" ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" :
-                                    att.status === "Absent" ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300" :
-                                      "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}
-                              >
+                              <div className="mt-0.5 text-[10px] font-medium text-ink-muted truncate">
                                 {att.status}
                               </div>
                             )}

@@ -39,8 +39,8 @@
 | **Standard** | Up to **25** *(+ ₹55/emp)* | Web/mobile check-in/out, basic leave requests, holiday calendar, 15 GB S3 | ₹4,999 | **₹2,799** | **₹15,099** | **₹26,799** | ₹1,200/mo | **46% – 57%** | **₹14,898** *(₹1,862/partner)* |
 | **Professional** | Up to **25** *(+ ₹75/emp)* | + Shift rosters, WFH, punch regularization, multi-tier leave approvals, 25 GB S3 | ₹4,999 | **₹3,899** | **₹20,999** | **₹37,399** | ₹1,350/mo | **57% – 65%** | **₹23,698** *(₹2,962/partner)* |
 | **Scale** | Up to **25** *(+ ₹100/emp)* | + Overtime rules, comp-off, holiday overrides, monthly permission quotas, 50 GB S3 | ₹4,999 | **₹4,999** | **₹26,999** | **₹47,999** | ₹1,550/mo | **61% – 69%** | **₹31,898** *(₹3,987/partner)* |
-| **Growth** | Up to **25** *(+ ₹125/emp)* | + Biometric sync, geo-fencing, multi-branch attendance analytics, 100 GB S3 | ₹4,999 | **₹6,499** | **₹35,099** | **₹62,399** | ₹1,800/mo | **65% – 72%** | **₹43,298** *(₹5,412/partner)* |
-| **Customization** | **Custom** | Custom shift/OT formulas, Textile/Cafe/One School ERP connector, dedicated SLA | Custom | Custom | Custom | Custom | Custom | **≥65%** | Custom Quote |
+| **Growth** | Up to **25** *(+ ₹125/emp)* | + *[Planned Roadmap]* Biometric sync, geo-fencing, multi-branch attendance analytics, 100 GB S3 | ₹4,999 | **₹6,499** | **₹35,099** | **₹62,399** | ₹1,800/mo | **65% – 72%** | **₹43,298** *(₹5,412/partner)* |
+| **Customization** | **Custom** | *[Planned Roadmap]* Custom shift/OT formulas, Textile/Cafe/One School ERP connector, dedicated SLA | Custom | Custom | Custom | Custom | Custom | **≥65%** | Custom Quote |
 
 ---
 
@@ -148,14 +148,8 @@
 
 ---
 
-### 3.10 `feed` — Internal Feed & Team Channels
-*Market Anchor: Zoho Cliq Pro ₹2,250/mo (25 users) · Slack Pro ₹6,131/mo (25 users)*
-
-| Tier | Employee Limit *(+ Extra Emp)* | Included Features & S3 Quota | Setup | Monthly | 6 Months *(~10% off)* | Yearly *(~20% off)* | Cost Floor | Net Margin *(Yr / Mo)* | Year-1 Net Profit *(÷8 Partners)* |
-|---|---|---|---|---|---|---|---|---|---|
-| **Standard** | Up to **25** *(+ ₹40/emp)* | Company broadcast feed, department channels, media sharing, 15 GB S3 | ₹4,999 | **₹2,299** | **₹12,399** | **₹21,999** | ₹1,100/mo | **40% – 52%** | **₹11,298** *(₹1,412/partner)* |
-| **Professional** | Up to **25** *(+ ₹55/emp)* | + Moderation controls, pinned notices, read receipts, recognition badges, 30 GB S3 | ₹4,999 | **₹3,199** | **₹17,299** | **₹30,699** | ₹1,250/mo | **51% – 61%** | **₹18,198** *(₹2,275/partner)* |
-| **Customization** | **Custom** | Custom retention/DLP policies, external webhook bots | Custom | Custom | Custom | Custom | Custom | **≥60%** | Custom Quote |
+### 3.10 `feed` — Internal Feed & Team Channels *(Included Core Module)*
+*Included automatically in every active Workhub subscription (`₹0` separate module fee; shares tenant S3 quota — 25 GB on Professional).*
 
 ---
 
@@ -189,7 +183,7 @@
 |---|---|---|---|---|---|---|---|
 | **3-Module HRMS Core** | `hr_recruitment` + `attendance` + `payroll` | **18% off** | **₹8,099/mo** | **₹43,699** | **₹73,099** | **80% – 84%** | ₹61,198 *(₹7,650/partner)* |
 | **Revenue & Support** | `crm_billing` + `tickets_external` + `tasks` | **18% off** | **₹12,699/mo** | **₹68,599** | **₹1,21,999** | **88% – 90%** | ₹1,10,098 *(₹13,762/partner)* |
-| **4-Module Service Ops** | `tasks` + `tickets_combined` + `contributions` + `feed` | **20% off** | **₹12,899/mo** | **₹69,799** | **₹1,23,999** | **88% – 90%** | ₹1,12,098 *(₹14,012/partner)* |
+| **Service Ops** | `tasks` + `tickets_combined` + `contributions` *(+ Core `feed`)* | **20% off** | **₹12,899/mo** | **₹69,799** | **₹1,23,999** | **88% – 90%** | ₹1,12,098 *(₹14,012/partner)* |
 | **Full Suite (All Modules)** | All Workhub Modules *(Standard)* | **28% off** | **₹25,399/mo** | **₹1,37,299** | **₹2,43,999** | **90%+** | ₹2,29,098+ *(₹28,637+/partner)* |
 
 ---

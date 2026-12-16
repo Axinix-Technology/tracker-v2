@@ -477,6 +477,134 @@ class ExternalIntegration(models.Model):
         return f"ExternalIntegration[{tenant_label}] -> {self.website_base_url}"
 
 
+# ============================================================================
+# 9. COMMERCIAL LICENSING & SUBSCRIPTION MODELS (BLUEPRINT §6)
+# ============================================================================
+
+@register_model(
+    "module_tier",
+    table_type="system",
+    aliases=["module_tiers"],
+    search_fields=["module_id", "tier", "display_name"],
+    status_field="is_active",
+    public_fields=[],
+)
+class ModuleTier(models.Model):
+    module_id = models.CharField(max_length=64, db_index=True)
+    tier = models.CharField(max_length=32, db_index=True)
+    display_name = models.CharField(max_length=128, blank=True, default="")
+    base_seats = models.PositiveIntegerField(default=25)
+    extra_seat_inr = models.PositiveIntegerField(null=True, blank=True)
+    storage_limit_gb = models.PositiveIntegerField(default=15)
+    monthly_inr = models.PositiveIntegerField(null=True, blank=True)
+    half_yearly_inr = models.PositiveIntegerField(null=True, blank=True)
+    yearly_inr = models.PositiveIntegerField(null=True, blank=True)
+    setup_fee_inr = models.PositiveIntegerField(default=4999)
+    features = models.JSONField(default=list)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "control_plane_module_tiers"
+        unique_together = [("module_id", "tier")]
+        ordering = ["module_id", "monthly_inr"]
+
+    def __str__(self):
+        return f"{self.module_id}:{self.tier}"
+
+
+@register_model(
+    "billing_cycle",
+    table_type="system",
+    aliases=["billing_cycles"],
+    search_fields=["code", "label"],
+    status_field="is_active",
+    public_fields=[],
+)
+class BillingCycle(models.Model):
+    code = models.CharField(max_length=32, unique=True, db_index=True)
+    label = models.CharField(max_length=64)
+    days = models.PositiveIntegerField(unique=True)
+    discount_percent = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        db_table = "control_plane_billing_cycles"
+        ordering = ["days"]
+
+    def __str__(self):
+        return f"{self.label} ({self.days}d)"
+
+
+@register_model(
+    "bundle_rule",
+    table_type="system",
+    aliases=["bundle_rules"],
+    search_fields=["code", "name"],
+    status_field="is_active",
+    public_fields=[],
+)
+class BundleRule(models.Model):
+    code = models.CharField(max_length=64, unique=True, db_index=True)
+    name = models.CharField(max_length=128)
+    module_ids = models.JSONField(default=list)
+    min_modules = models.PositiveIntegerField(default=2)
+    discount_percent = models.PositiveIntegerField(default=12)
+    is_cross_product = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        db_table = "control_plane_bundle_rules"
+        ordering = ["min_modules", "code"]
+
+    def __str__(self):
+        return f"{self.name} (-{self.discount_percent}%)"
+
+
+@register_model(
+    "tenant_module_subscription",
+    table_type="system",
+    aliases=["tenant_module_subscriptions"],
+    search_fields=["module_id", "tier", "status"],
+    status_field="status",
+    public_fields=[],
+)
+class TenantModuleSubscription(models.Model):
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name="module_subscriptions",
+        db_index=True,
+    )
+    module_id = models.CharField(max_length=64, db_index=True)
+    tier = models.CharField(max_length=32, default="standard")
+    billing_cycle = models.ForeignKey(
+        BillingCycle,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
+    seat_limit = models.PositiveIntegerField(default=25)
+    storage_limit_gb = models.PositiveIntegerField(default=15)
+    status = models.CharField(max_length=32, default="Active", db_index=True)
+    started_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField(db_index=True)
+    auto_renew = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "control_plane_tenant_module_subscriptions"
+        unique_together = [("tenant", "module_id")]
+        indexes = [
+            models.Index(fields=["tenant", "status", "expires_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.tenant.tenant_id}:{self.module_id} ({self.tier})"
+
+
 
 
 

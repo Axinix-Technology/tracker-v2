@@ -6,10 +6,13 @@ const profileCache = new Map();
 
 export const useUserProfile = () => {
   const { user } = useAuth();
+  const isPlatformUser = Boolean(
+    user && (user.plane === 'platform' || user.userType === 'platform_admin' || user.isRootAdmin)
+  );
   const targetId = user?.id || user?._id || user?.userId || user?.employeeId;
 
   // Derive initial values immediately from user session token
-  const initialRole = typeof user?.role === 'string' ? user.role : user?.role?.name || null;
+  const initialRole = typeof user?.role === 'string' ? (user?.roleName || user.role) : user?.role?.name || null;
   const initialName = user?.name || [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.first_name || user?.username || null;
 
   // Check memory or sessionStorage cache
@@ -21,7 +24,9 @@ export const useUserProfile = () => {
   const [loading, setLoading] = useState(!cached && !initialName);
 
   useEffect(() => {
-    if (!targetId) {
+    if (!targetId || isPlatformUser) {
+      if (initialName && !userName) setUserName(initialName);
+      if (initialRole && !roleName) setRoleName(initialRole);
       setLoading(false);
       return;
     }

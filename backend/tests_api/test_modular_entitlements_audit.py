@@ -163,9 +163,10 @@ class ModularEntitlementsAuditTestCase(TestCase):
         self.client.force_authenticate(user=self.client_admin)
         headers = {"HTTP_X_TENANT_ID": "acme-corp", "HTTP_X_TENANT_SLUG": "acme"}
 
-        # Attendance Allowed
+        # Attendance Standard Allowed, Scale-only (holiday_override) Blocked with 403
         self.assertEqual(self.client.get("/api/populate/read/leave_type", **headers).status_code, 200)
-        self.assertEqual(self.client.get("/api/populate/read/holiday_override", **headers).status_code, 200)
+        self.assertEqual(self.client.get("/api/populate/read/holiday", **headers).status_code, 200)
+        self.assertEqual(self.client.get("/api/populate/read/holiday_override", **headers).status_code, 403)
 
         # Core Allowed
         self.assertEqual(self.client.get("/api/populate/read/user", **headers).status_code, 200)

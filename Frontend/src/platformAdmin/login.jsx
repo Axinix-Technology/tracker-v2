@@ -67,27 +67,27 @@ export default function PlatformAdminLogin() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex items-center justify-center px-4 py-6">
-      <div className="w-full max-w-md bg-surface border border-hairline rounded-xl shadow-lg p-5 space-y-4">
-        <div className="flex items-center gap-3 border-b border-hairline pb-3">
-          <div className="h-9 w-9 rounded-lg bg-accent/15 text-accent flex items-center justify-center shrink-0">
+      <div className="w-full max-w-md bg-[var(--tracker-surface)] border border-[var(--tracker-border)] rounded-[var(--tracker-radius-lg)] shadow-[var(--tracker-shadow-raised)] p-4 space-y-3">
+        <div className="flex items-center gap-3 border-b border-[var(--tracker-border)] pb-3">
+          <div className="h-9 w-9 rounded-[8px] bg-[var(--brand-solid)]/12 text-[var(--brand-solid)] flex items-center justify-center shrink-0">
             <Shield className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-base font-semibold text-ink leading-tight">
+            <h1 className="text-[16px] font-semibold text-[var(--tracker-ink)] leading-tight">
               Platform Control Plane
             </h1>
-            <p className="text-xs text-ink-muted">
+            <p className="text-[12px] text-[var(--tracker-ink-muted)]">
               Sign in with your platform operator credentials
             </p>
           </div>
         </div>
 
-        <p className="text-[11px] text-ink-muted">* Required fields</p>
+        <p className="text-[11px] text-[var(--tracker-ink-muted)]"><span className="text-[var(--tracker-danger)]">*</span> Required fields</p>
 
         {errorMsg && (
           <div
             role="alert"
-            className="text-xs text-red-500 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2"
+            className="text-[12px] text-[var(--tracker-danger)] bg-[var(--tracker-danger-light)] border border-[var(--tracker-danger)]/30 rounded-[var(--tracker-radius-sm)] px-3 py-2"
           >
             {errorMsg}
           </div>
@@ -95,11 +95,11 @@ export default function PlatformAdminLogin() {
 
         <form onSubmit={handleSubmit} className="space-y-3" noValidate>
           <div className="space-y-1">
-            <label htmlFor="platform-identifier" className="block text-xs font-medium text-ink">
-              Email or Username <span className="text-red-500">*</span>
+            <label htmlFor="platform-identifier" className="block text-[12px] font-medium text-[var(--tracker-ink)]">
+              Email or Username <span className="text-[var(--tracker-danger)]">*</span>
             </label>
             <div className="relative">
-              <Mail className="h-4 w-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Mail className="h-4 w-4 text-[var(--tracker-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="platform-identifier"
                 type="text"
@@ -108,17 +108,17 @@ export default function PlatformAdminLogin() {
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 placeholder="Enter platform email or username"
-                className="w-full pl-9 pr-3 py-2 text-sm bg-canvas border border-hairline rounded-lg text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent"
+                className="lmx-input !pl-9 !pr-3 !py-2 !text-[13px]"
               />
             </div>
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="platform-password" className="block text-xs font-medium text-ink">
-              Password <span className="text-red-500">*</span>
+            <label htmlFor="platform-password" className="block text-[12px] font-medium text-[var(--tracker-ink)]">
+              Password <span className="text-[var(--tracker-danger)]">*</span>
             </label>
             <div className="relative">
-              <Lock className="h-4 w-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Lock className="h-4 w-4 text-[var(--tracker-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="platform-password"
                 type={showPassword ? "text" : "password"}
@@ -127,13 +127,13 @@ export default function PlatformAdminLogin() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="w-full pl-9 pr-9 py-2 text-sm bg-canvas border border-hairline rounded-lg text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent"
+                className="lmx-input !pl-9 !pr-9 !py-2 !text-[13px]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink p-0.5"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] p-0.5"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -143,16 +143,16 @@ export default function PlatformAdminLogin() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-lg bg-accent text-white text-sm font-medium hover:opacity-95 disabled:opacity-60 transition cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 h-[34px] px-4 rounded-[var(--tracker-radius-sm)] bg-[var(--brand-solid)] hover:bg-[var(--tracker-btn-primary-hover)] text-white text-[13px] font-semibold disabled:opacity-60 active:scale-[0.98] transition cursor-pointer"
           >
             <span>{submitting ? "Signing in..." : "Sign in to Control Plane"}</span>
             {!submitting && <ArrowRight className="h-4 w-4" />}
           </button>
         </form>
 
-        <div className="pt-2 border-t border-hairline flex items-center justify-between text-xs text-ink-muted">
+        <div className="pt-2 border-t border-[var(--tracker-border)] flex items-center justify-between text-[12px] text-[var(--tracker-ink-muted)]">
           <span>Looking for a tenant workspace?</span>
-          <Link to="/login" className="text-accent hover:underline font-medium">
+          <Link to="/login" className="text-[var(--brand-solid)] hover:underline font-medium">
             Workspace Login
           </Link>
         </div>

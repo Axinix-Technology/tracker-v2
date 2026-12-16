@@ -483,7 +483,7 @@ export default function AttendanceReports() {
   if (loading) return <PageLoader />;
 
   return (
-    <div data-module="hr" className="h-full flex flex-col gap-3 overflow-y-auto scrollbar-thin bg-canvas text-ink px-4 py-3 sm:px-6 sm:py-4" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}>
+    <div data-module="hr" className="h-full flex flex-col gap-3 overflow-y-auto scrollbar-thin bg-canvas text-ink px-4 py-3">
 
       {/* ─── HEADER COMMAND STRIP (Responsive, zero clipping) ─── */}
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-hairline-soft shrink-0 flex-wrap">
@@ -1080,7 +1080,7 @@ export default function AttendanceReports() {
                 if (typeof loc === "string") return loc;
                 if (loc.address) return loc.address;
                 if (loc.latitude && loc.longitude) return `${loc.latitude.toFixed(4)}, ${loc.longitude.toFixed(4)}`;
-                return JSON.stringify(loc);
+                return "Location recorded";
               };
 
               return (

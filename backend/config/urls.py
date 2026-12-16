@@ -13,6 +13,7 @@ urlpatterns = [
     path('auth/', include('users.urls')),
     path('api/platform/', include('control_plane.urls')),
     path('api/platform/billing/', include('saas_billing.urls')),
+    path('api/admin/', include('control_plane.admin_urls')),
     path('api/export/excel/', ServerExcelExportView.as_view(), name='api-export-excel'),
     path('export/excel/', ServerExcelExportView.as_view(), name='export-excel'),
     path('api/contributions/', include('contributions.urls')),

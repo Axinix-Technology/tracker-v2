@@ -269,9 +269,50 @@
 
   .lmx-topbar {
     @apply sticky top-0 z-20 flex items-center flex-shrink-0 border-b border-hairline-soft bg-surface;
-    height: var(--topbar-height);
-    padding-inline: clamp(12px, 3vw, 24px);
-    box-shadow: var(--tracker-shadow-card);
+    height: 44px;
+    padding-inline: clamp(12px, 2vw, 20px);
+  }
+
+  .wh-type-page {
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .wh-type-section {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .wh-type-body {
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .wh-type-compact {
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .wh-type-eyebrow {
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 
   .lmx-sidebar {

@@ -1005,21 +1005,26 @@ const normalizeAttendance = (r) => {
                     )}
                   </div>
 
-                  {/* Geotag Map Coordinates (If Available) */}
+                  {/* Coordinate Telemetry Strip (If Available) */}
                   {rec?.location?.latitude && rec?.location?.longitude && (
-                    <div className="bg-surface-1 p-4 rounded-xl border border-hairline-soft space-y-2">
-                      <div className="flex items-center justify-between text-xs font-semibold text-ink">
-                        <span className="flex items-center gap-1"><MapPin size={13} className="text-[var(--module-hr)]" /> Verified Geotag Location</span>
-                        <span className="text-ink-subtle tabular-nums">{rec.location.latitude.toFixed(4)}, {rec.location.longitude.toFixed(4)}</span>
-                      </div>
-                      <div className="w-full h-36 rounded-lg overflow-hidden border border-hairline">
-                        <iframe
-                          title="Day Geotag Map"
-                          width="100%"
-                          height="100%"
-                          frameBorder="0"
-                          src={`https://maps.google.com/maps?q=${rec.location.latitude},${rec.location.longitude}&z=15&output=embed`}
-                        />
+                    <div className="py-2.5 border-t border-hairline-soft flex items-center justify-between gap-3 text-xs">
+                      <span className="flex items-center gap-1.5 font-medium text-ink">
+                        <MapPin size={13} className="text-[var(--module-hr)]" />
+                        Punch Coordinates
+                      </span>
+                      <div className="flex items-center gap-2.5">
+                        <span className="font-mono text-ink-muted tabular-nums">
+                          {rec.location.latitude.toFixed(4)}, {rec.location.longitude.toFixed(4)}
+                        </span>
+                        <a
+                          href={`https://maps.google.com/?q=${rec.location.latitude},${rec.location.longitude}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[11px] font-semibold hover:underline"
+                          style={{ color: "var(--brand-solid, #6c3de8)" }}
+                        >
+                          Open in Maps
+                        </a>
                       </div>
                     </div>
                   )}
@@ -1608,21 +1613,21 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
           )}
         </div>
 
-        {/* Geotag Map Coordinates */}
+        {/* Coordinate Telemetry Strip */}
         {record?.location?.latitude && record?.location?.longitude && (
-          <div className="mt-auto pt-3 border-t border-hairline space-y-2">
-            <div className="w-full h-32 rounded-lg overflow-hidden border border-hairline">
-              <iframe
-                title="Geotag Location"
-                width="100%"
-                height="100%"
-                frameBorder="0"
-                src={`https://maps.google.com/maps?q=${record.location.latitude},${record.location.longitude}&z=15&output=embed`}
-              />
-            </div>
-            <div className="flex items-center justify-between text-[10.5px] text-ink-subtle font-medium">
-              <span className="flex items-center gap-1"><MapPin size={11} /> Verified Geotag</span>
-              <span>Lat: {record.location.latitude.toFixed(4)}, Lng: {record.location.longitude.toFixed(4)}</span>
+          <div className="mt-auto pt-3 border-t border-hairline flex items-center justify-between gap-2 text-[11px] text-ink-subtle font-medium">
+            <span className="flex items-center gap-1"><MapPin size={11} /> Punch Coordinates</span>
+            <div className="flex items-center gap-2">
+              <span className="font-mono tabular-nums">{record.location.latitude.toFixed(4)}, {record.location.longitude.toFixed(4)}</span>
+              <a
+                href={`https://maps.google.com/?q=${record.location.latitude},${record.location.longitude}`}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold hover:underline"
+                style={{ color: "var(--brand-solid, #6c3de8)" }}
+              >
+                Open in Maps
+              </a>
             </div>
           </div>
         )}

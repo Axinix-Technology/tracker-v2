@@ -10,6 +10,30 @@ from populate_core.response.exceptions import AuthorizationError, ValidationErro
 logger = logging.getLogger("billing.services")
 
 
+class _BillingTierGateMixin:
+    feature_key: str | None = None
+
+    def _check_tier(self, context):
+        if self.feature_key:
+            from control_plane.licensing import require_feature
+            require_feature(context, "crm_billing", self.feature_key)
+
+    def before_read(self, context, filters):
+        self._check_tier(context)
+        return super().before_read(context, filters)
+
+    def before_create(self, context, data):
+        self._check_tier(context)
+        return data
+
+    def before_update(self, context, instance, data):
+        self._check_tier(context)
+        return data
+
+    def before_delete(self, context, instance):
+        self._check_tier(context)
+
+
 def _generate_sequential_number(model_cls, field_name: str, prefix: str, year: int = None) -> str:
     """
     Atomically generates a sequential YYYY-XXXX billing document number under a short DB lock.
@@ -122,7 +146,8 @@ def _assert_period_open(tx_date) -> None:
 # ============================================================================
 
 @register_service("quotation")
-class QuotationService(BaseService):
+class QuotationService(_BillingTierGateMixin, BaseService):
+    feature_key = "quotations"
     def check_permission(self, context):
         if context.is_superadmin:
             return True
@@ -219,7 +244,8 @@ class QuotationService(BaseService):
 # ============================================================================
 
 @register_service("quotation_revision")
-class QuotationRevisionService(BaseService):
+class QuotationRevisionService(_BillingTierGateMixin, BaseService):
+    feature_key = "quote_revisions"
     def check_permission(self, context):
         if context.is_superadmin:
             return True
@@ -241,7 +267,8 @@ class QuotationRevisionService(BaseService):
 # ============================================================================
 
 @register_service("order_acknowledgement")
-class OrderAcknowledgementService(BaseService):
+class OrderAcknowledgementService(_BillingTierGateMixin, BaseService):
+    feature_key = "order_acknowledgements"
     def check_permission(self, context):
         if context.is_superadmin:
             return True
@@ -285,7 +312,7 @@ class OrderAcknowledgementService(BaseService):
 
     def before_update(self, context, instance, data):
         from control_plane.licensing import require_feature
-        require_feature(context, "crm_billing", "period_closure")
+        require_feature(context, "crm_billing", "order_acknowledgements")
         new_status = data.get("status")
         now = timezone.now()
 
@@ -302,7 +329,8 @@ class OrderAcknowledgementService(BaseService):
 # ============================================================================
 
 @register_service("invoice")
-class InvoiceService(BaseService):
+class InvoiceService(_BillingTierGateMixin, BaseService):
+    feature_key = "invoices"
     def check_permission(self, context):
         if context.is_superadmin:
             return True
@@ -422,7 +450,8 @@ class InvoiceService(BaseService):
 # ============================================================================
 
 @register_service("payment")
-class PaymentService(BaseService):
+class PaymentService(_BillingTierGateMixin, BaseService):
+    feature_key = "payment_receipts"
     def check_permission(self, context):
         if context.is_superadmin:
             return True
@@ -501,7 +530,8 @@ class PaymentService(BaseService):
 # ============================================================================
 
 @register_service("payment_journal")
-class PaymentJournalService(BaseService):
+class PaymentJournalService(_BillingTierGateMixin, BaseService):
+    feature_key = "payment_journals"
     def check_permission(self, context):
         if context.is_superadmin:
             return True
@@ -544,7 +574,7 @@ class PaymentJournalService(BaseService):
 
     def before_update(self, context, instance, data):
         from control_plane.licensing import require_feature
-        require_feature(context, "crm_billing", "period_closure")
+        require_feature(context, "crm_billing", "payment_journals")
         new_status = data.get("status")
         if new_status and new_status != instance.status:
             if new_status == "Verified":
@@ -557,7 +587,8 @@ class PaymentJournalService(BaseService):
 # ============================================================================
 
 @register_service("client_ledger")
-class ClientLedgerService(BaseService):
+class ClientLedgerService(_BillingTierGateMixin, BaseService):
+    feature_key = "client_ledger"
     def check_permission(self, context):
         if context.is_superadmin:
             return True
@@ -582,7 +613,8 @@ class ClientLedgerService(BaseService):
 # ============================================================================
 
 @register_service("period_closure")
-class PeriodClosureService(BaseService):
+class PeriodClosureService(_BillingTierGateMixin, BaseService):
+    feature_key = "period_closure"
     def check_permission(self, context):
         if context.is_superadmin:
             return True

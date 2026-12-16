@@ -35,42 +35,14 @@ const TopNavBar = ({ onToggleSidebar, sidebarOpen }) => {
         <button
           type="button"
           onClick={onToggleSidebar}
-          className="tracker-btn-ghost p-2 flex-shrink-0"
+          className="tracker-btn-ghost p-1.5 flex-shrink-0"
           aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
         >
-          <Menu className="h-5 w-5" />
+          <Menu className="h-4 w-4" />
         </button>
-
-        <form onSubmit={handleSearchSubmit} className="hidden sm:flex items-center gap-2 border border-hairline rounded-tracker-md px-3 bg-surface-1 flex-1 max-w-md lg:max-w-lg">
-          <Search className="h-4 w-4 text-ink-subtle flex-shrink-0" />
-          <input
-            type="search"
-            placeholder="Search..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="bg-transparent border-none focus:outline-none focus:ring-0 placeholder:text-ink-subtle h-9 w-full text-sm text-ink"
-          />
-        </form>
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2">
-        <div className="hidden lg:flex flex-col text-right mr-1">
-          <span className="text-xs font-medium text-ink">
-            {new Date().toLocaleDateString(undefined, {
-              weekday: "short",
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </span>
-          <span className="text-[11px] text-ink-subtle">
-            {new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-          </span>
-        </div>
-
-        <button type="button" className="sm:hidden tracker-btn-ghost p-2" aria-label="Search">
-          <Search className="h-4 w-4" />
-        </button>
 
         <button
           type="button"
@@ -141,7 +113,7 @@ const TopNavBar = ({ onToggleSidebar, sidebarOpen }) => {
                 className="fixed inset-0 z-30"
                 onClick={() => setProfileMenuOpen(false)}
               />
-              <div className="absolute right-0 top-full mt-2 w-48 bg-[var(--tracker-surface)] border border-[var(--tracker-border)] rounded-xl shadow-xl py-1.5 z-40 select-none animate-fade-in">
+              <div className="absolute right-0 top-full mt-1.5 w-48 bg-[var(--tracker-surface)] border border-[var(--tracker-border)] rounded-[8px] py-1 z-40 select-none animate-fade-in">
                 <button
                   type="button"
                   onClick={() => {
@@ -149,7 +121,7 @@ const TopNavBar = ({ onToggleSidebar, sidebarOpen }) => {
                     const tenantSlug = localStorage.getItem("x-tenant-slug") || user?.tenantSlug || "admin";
                     navigate(`/${tenantSlug}/profile`);
                   }}
-                  className="w-full text-left px-4 py-2 text-xs font-semibold text-[var(--tracker-ink)] hover:bg-[var(--tracker-surface-1)] flex items-center gap-2 transition-colors cursor-pointer"
+                  className="w-full text-left px-3.5 py-2 text-xs font-semibold text-[var(--tracker-ink)] hover:bg-[var(--tracker-surface-1)] flex items-center gap-2 transition-colors cursor-pointer"
                 >
                   <User className="h-3.5 w-3.5 text-[var(--tracker-ink-subtle)]" />
                   Profile
@@ -160,7 +132,7 @@ const TopNavBar = ({ onToggleSidebar, sidebarOpen }) => {
                     setProfileMenuOpen(false);
                     setChangePasswordOpen(true);
                   }}
-                  className="w-full text-left px-4 py-2 text-xs font-semibold text-[var(--tracker-ink)] hover:bg-[var(--tracker-surface-1)] flex items-center gap-2 transition-colors cursor-pointer"
+                  className="w-full text-left px-3.5 py-2 text-xs font-semibold text-[var(--tracker-ink)] hover:bg-[var(--tracker-surface-1)] flex items-center gap-2 transition-colors cursor-pointer"
                 >
                   <KeyRound className="h-3.5 w-3.5 text-[var(--tracker-ink-subtle)]" />
                   Edit Password
@@ -171,9 +143,10 @@ const TopNavBar = ({ onToggleSidebar, sidebarOpen }) => {
                     setProfileMenuOpen(false);
                     triggerReleaseNotesModal();
                   }}
-                  className="w-full text-left px-4 py-2 text-xs font-semibold text-purple-600 dark:text-purple-400 hover:bg-[var(--tracker-surface-1)] flex items-center gap-2 transition-colors cursor-pointer"
+                  className="w-full text-left px-3.5 py-2 text-xs font-semibold hover:bg-[var(--tracker-surface-1)] flex items-center gap-2 transition-colors cursor-pointer"
+                  style={{ color: "var(--brand-solid, #6c3de8)" }}
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-purple-500" />
+                  <Sparkles className="h-3.5 w-3.5" style={{ color: "var(--brand-solid, #6c3de8)" }} />
                   What&apos;s New (v{getLatestRelease()?.version || '3.1.8'})
                 </button>
                 <div className="h-px bg-[var(--tracker-border)] my-1" />
@@ -184,7 +157,8 @@ const TopNavBar = ({ onToggleSidebar, sidebarOpen }) => {
                     await logout();
                     navigate("/login");
                   }}
-                  className="w-full text-left px-4 py-2 text-xs font-semibold text-rose-500 hover:bg-[var(--tracker-surface-1)] flex items-center gap-2 transition-colors cursor-pointer"
+                  className="w-full text-left px-3.5 py-2 text-xs font-semibold hover:bg-[var(--tracker-surface-1)] flex items-center gap-2 transition-colors cursor-pointer"
+                  style={{ color: "var(--tracker-danger)" }}
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Logout

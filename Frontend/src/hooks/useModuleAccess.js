@@ -5,7 +5,7 @@ import { useTenant } from '../context/TenantContext';
  * Provides: isModuleEnabled(moduleId), subscription, tenantId, tenantSlug.
  */
 export function useModuleAccess() {
-  const { tenantId, tenantSlug, enabledModules = ['*'], moduleEntitlements = {}, subscription } = useTenant();
+  const { tenantId, tenantSlug, enabledModules = [], moduleEntitlements = {}, subscription, isHydrated = false } = useTenant() || {};
 
   const _expandModules = (mods) => {
     const out = new Set();
@@ -21,13 +21,16 @@ export function useModuleAccess() {
         out.add('crm');
         out.add('billing');
       }
+      if (m === 'tickets_internal' || m === 'tickets_external' || m === 'tickets_combined') {
+        out.add('tickets');
+      }
     });
     return out;
   };
 
   const isModuleEnabled = (moduleId) => {
-    if (!moduleId || moduleId.toLowerCase() === 'core') return true;
-    if (!enabledModules || enabledModules.includes('*')) return true;
+    if (!moduleId || ['core', 'feed'].includes(moduleId.toLowerCase())) return true;
+    if (!isHydrated || !Array.isArray(enabledModules) || enabledModules.length === 0) return false;
     const expanded = _expandModules(enabledModules);
     const target = moduleId.toLowerCase();
     if (expanded.has(target)) return true;
@@ -36,13 +39,20 @@ export function useModuleAccess() {
     return false;
   };
 
+  const _resolveEntitlement = (key) => (
+    moduleEntitlements?.[key] ||
+    ((key === 'hr' || key === 'recruitment') ? moduleEntitlements?.hr_recruitment : null) ||
+    ((key === 'crm' || key === 'billing') ? moduleEntitlements?.crm_billing : null) ||
+    (key === 'tickets'
+      ? (moduleEntitlements?.tickets_combined || moduleEntitlements?.tickets_external || moduleEntitlements?.tickets_internal)
+      : null)
+  );
+
   const getModuleTier = (moduleId) => {
     if (!moduleId) return 'standard';
     const key = moduleId.toLowerCase();
     return (
-      moduleEntitlements?.[key]?.tier ||
-      ((key === 'hr' || key === 'recruitment') ? moduleEntitlements?.hr_recruitment?.tier : null) ||
-      ((key === 'crm' || key === 'billing') ? moduleEntitlements?.crm_billing?.tier : null) ||
+      _resolveEntitlement(key)?.tier ||
       subscription?.plan?.toLowerCase() ||
       'standard'
     );
@@ -51,17 +61,13 @@ export function useModuleAccess() {
   const isFeatureEnabled = (moduleId, featureKey) => {
     if (!isModuleEnabled(moduleId)) return false;
     if (!featureKey) return true;
-    if (!enabledModules || enabledModules.includes('*')) return true;
     const key = moduleId.toLowerCase();
-    const ent =
-      moduleEntitlements?.[key] ||
-      ((key === 'hr' || key === 'recruitment') ? moduleEntitlements?.hr_recruitment : null) ||
-      ((key === 'crm' || key === 'billing') ? moduleEntitlements?.crm_billing : null);
-    if (!ent || !Array.isArray(ent.features)) return true;
+    const ent = _resolveEntitlement(key);
+    if (!ent || !Array.isArray(ent.features)) return false;
     return ent.features.includes(featureKey);
   };
 
-  const subscriptionStatus = (subscription?.status || 'ACTIVE').toUpperCase();
+  const subscriptionStatus = (subscription?.status || (isHydrated ? 'MISSING' : 'LOADING')).toUpperCase();
 
   return {
     isModuleEnabled,
@@ -70,6 +76,7 @@ export function useModuleAccess() {
     moduleEntitlements,
     subscriptionStatus,
     subscription,
+    isHydrated,
     tenantId,
     tenantSlug
   };

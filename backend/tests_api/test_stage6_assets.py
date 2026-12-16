@@ -146,6 +146,6 @@ class Stage6AssetsTests(TestCase):
 
     def test_assets_golden_pricing(self):
         q = calculate_module_quote("assets", "standard", seats=25, billing_cycle_days=30, include_setup_fee=True)
-        self.assertEqual(q["subtotal_inr"], Decimal("7498.00"))
-        self.assertEqual(q["gst_inr"], Decimal("1349.64"))
-        self.assertEqual(q["total_inr"], Decimal("8847.64"))
+        self.assertEqual(q["subtotal_inr"], Decimal("7698.00"))
+        self.assertEqual(q["gst_inr"], Decimal("1385.64"))
+        self.assertEqual(q["total_inr"], Decimal("9083.64"))

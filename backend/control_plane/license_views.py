@@ -62,12 +62,19 @@ class LicenseIssueView(APIView):
             _require_root_admin(request)
             tenant = _resolve_tenant_from_request(request)
             plan = str(request.data.get("plan") or tenant.plan or "Enterprise")
-            seat_limit = int(request.data.get("seat_limit", 25))
+            seat_limit = max(1, int(request.data.get("seat_limit", 25)))
             valid_days = int(request.data.get("valid_days", 365))
             grace_days = int(request.data.get("grace_period_days", 7))
             is_trial = bool(request.data.get("is_trial", False))
             trial_days = int(request.data.get("trial_days", 14))
             enabled_modules = request.data.get("enabled_modules")
+            if enabled_modules is None:
+                enabled_modules = list(tenant.enabled_modules or [])
+            tier = str(request.data.get("tier") or plan)
+            module_entitlements = request.data.get("module_entitlements")
+            if not module_entitlements:
+                from control_plane.tier_catalog import build_default_module_entitlements
+                module_entitlements = build_default_module_entitlements(enabled_modules, tier)
             actor = getattr(request.user, "username", "RootAdmin")
 
             lic = LicenseEnforcement.issue_license(
@@ -75,6 +82,7 @@ class LicenseIssueView(APIView):
                 plan=plan,
                 seat_limit=seat_limit,
                 enabled_modules=enabled_modules,
+                module_entitlements=module_entitlements,
                 valid_days=valid_days,
                 grace_period_days=grace_days,
                 is_trial=is_trial,
@@ -197,11 +205,43 @@ class LicenseUpgradeView(APIView):
         try:
             _require_root_admin(request)
             tenant = _resolve_tenant_from_request(request)
+            plan = request.data.get("plan") or tenant.plan or "Standard"
+            enabled_modules = request.data.get("enabled_modules")
+            if enabled_modules is None:
+                enabled_modules = list(tenant.enabled_modules or [])
+            raw_seat = request.data.get("seat_limit")
+            seat_limit = max(1, int(raw_seat)) if raw_seat is not None else None
+
+            from control_plane.models import License
+            from control_plane.tier_catalog import build_default_module_entitlements
+            existing_lic = License.objects.using("default").filter(tenant=tenant).first()
+            existing_ents = dict(getattr(existing_lic, "module_entitlements", None) or {})
+            explicit_tier = request.data.get("tier")
+            module_entitlements = request.data.get("module_entitlements")
+            if not module_entitlements:
+                if explicit_tier:
+                    module_entitlements = build_default_module_entitlements(enabled_modules, str(explicit_tier))
+                    for mod_k, old_v in existing_ents.items():
+                        if mod_k in module_entitlements and isinstance(old_v, dict):
+                            if old_v.get("expires_at"):
+                                module_entitlements[mod_k]["expires_at"] = old_v["expires_at"]
+                            if old_v.get("ai_enabled"):
+                                module_entitlements[mod_k]["ai_enabled"] = old_v["ai_enabled"]
+                else:
+                    module_entitlements = {}
+                    default_tier = str(plan)
+                    for mod_k in enabled_modules:
+                        if mod_k in existing_ents and isinstance(existing_ents[mod_k], dict):
+                            module_entitlements[mod_k] = existing_ents[mod_k]
+                        else:
+                            module_entitlements[mod_k] = build_default_module_entitlements([mod_k], default_tier)[mod_k]
+
             LicenseEnforcement.upgrade_license(
                 tenant=tenant,
-                plan=request.data.get("plan"),
-                seat_limit=request.data.get("seat_limit"),
-                enabled_modules=request.data.get("enabled_modules"),
+                plan=plan,
+                seat_limit=seat_limit,
+                enabled_modules=enabled_modules,
+                module_entitlements=module_entitlements,
                 actor=getattr(request.user, "username", "RootAdmin"),
                 request_id=getattr(request, "request_id", None),
             )

@@ -169,6 +169,6 @@ class Stage5CRMBillingTests(TestCase):
 
     def test_crm_billing_golden_pricing(self):
         q = calculate_module_quote("crm_billing", "standard", seats=25, billing_cycle_days=30, include_setup_fee=True)
-        self.assertEqual(q["subtotal_inr"], Decimal("8498.00"))
-        self.assertEqual(q["gst_inr"], Decimal("1529.64"))
-        self.assertEqual(q["total_inr"], Decimal("10027.64"))
+        self.assertEqual(q["subtotal_inr"], Decimal("11998.00"))
+        self.assertEqual(q["gst_inr"], Decimal("2159.64"))
+        self.assertEqual(q["total_inr"], Decimal("14157.64"))

@@ -7,8 +7,48 @@ import { useModuleAccess } from '../hooks/useModuleAccess';
  * Renders `children` if target `module` is subscribed and tenant subscription is ACTIVE/PAST_DUE.
  * Returns `fallback` (or default upgrade banner) if unsubscribed or suspended.
  */
+const MODULE_LABELS = {
+  attendance: 'Attendance & Leave',
+  payroll: 'Payroll & Compensation',
+  hr_recruitment: 'HRMS & Recruitment',
+  hr: 'HRMS',
+  recruitment: 'Recruitment',
+  tasks: 'Tasks & Sprints',
+  tickets_internal: 'Internal Helpdesk',
+  tickets_external: 'Customer Support Desk',
+  tickets_combined: 'Unified Support Desk',
+  tickets: 'Support Desk',
+  crm_billing: 'CRM & Client Billing',
+  crm: 'CRM',
+  billing: 'Client Billing',
+  assets: 'Asset Management',
+  feed: 'Internal Feed',
+  contributions: 'Work Contributions',
+};
+
+const FEATURE_LABELS = {
+  shift_rosters: 'Shift Rosters',
+  wfh: 'Work From Home Requests',
+  regularization: 'Punch Regularization',
+  multi_tier_leave: 'Multi-Tier Leave Approvals',
+  attendance_policies: 'Overtime & Attendance Policies',
+  comp_off: 'Comp-Off Management',
+  holiday_overrides: 'Holiday Overrides',
+  short_permissions: 'Monthly Short Permissions',
+};
+
+const formatLabel = (key, map) =>
+  map[String(key || '').toLowerCase()] ||
+  String(key || '')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+
 export default function ModuleGuard({ module, feature = null, fallback = null, children }) {
-  const { isModuleEnabled, isFeatureEnabled, subscriptionStatus } = useModuleAccess();
+  const { isModuleEnabled, isFeatureEnabled, subscriptionStatus, isHydrated } = useModuleAccess();
+
+  if (!isHydrated) {
+    return null;
+  }
 
   const enabled = isModuleEnabled(module);
   const featureAllowed = feature ? isFeatureEnabled(module, feature) : true;
@@ -19,27 +59,43 @@ export default function ModuleGuard({ module, feature = null, fallback = null, c
       return fallback;
     }
 
+    const moduleLabel = formatLabel(module, MODULE_LABELS);
+    const featureLabel = feature ? formatLabel(feature, FEATURE_LABELS) : '';
+
     const title = isSuspended
       ? 'Subscription Suspended'
       : !enabled
-        ? 'Module License Required'
-        : 'Tier Upgrade Required';
+        ? 'Module Subscription Required'
+        : 'Plan Upgrade Required';
 
     const message = isSuspended
-      ? 'Your tenant subscription is currently suspended. Please contact Super Admin or update your billing information to reactivate access.'
+      ? 'Your organization subscription is currently suspended. Contact your administrator to reactivate access.'
       : !enabled
-        ? `Access to the '${module}' module is not included in your current tenant subscription plan. Contact support or your administrator to upgrade.`
-        : `The '${feature}' feature requires a higher tier for '${module}'. Upgrade your plan to unlock it.`;
+        ? `${moduleLabel} is not included in your current organization plan. Contact your administrator to enable it.`
+        : `${featureLabel} requires a higher ${moduleLabel} plan tier. Contact your administrator to upgrade.`;
 
     return (
-      <div className="p-4 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700 text-amber-900 dark:text-amber-200">
-        <div className="flex items-center space-x-3">
-          <svg className="w-5 h-5 text-amber-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <div
+        className="p-4 rounded-[8px] border"
+        style={{
+          borderColor: 'color-mix(in srgb, var(--tracker-warning) 35%, transparent)',
+          backgroundColor: 'var(--tracker-warning-light)',
+          color: 'var(--tracker-ink)',
+        }}
+      >
+        <div className="flex items-center gap-2.5">
+          <svg
+            className="w-4 h-4 shrink-0"
+            style={{ color: 'var(--tracker-warning)' }}
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
           </svg>
-          <h3 className="text-sm font-semibold">{title}</h3>
+          <h3 className="text-[13px] font-semibold">{title}</h3>
         </div>
-        <p className="mt-1.5 text-xs">{message}</p>
+        <p className="mt-1 text-[12px]" style={{ color: 'var(--tracker-ink-muted)' }}>{message}</p>
       </div>
     );
   }

@@ -99,6 +99,6 @@ class Stage8ContributionsTests(TestCase):
 
     def test_contributions_golden_pricing(self):
         q = calculate_module_quote("contributions", "standard", seats=25, billing_cycle_days=30, include_setup_fee=True)
-        self.assertEqual(q["subtotal_inr"], Decimal("6998.00"))
-        self.assertEqual(q["gst_inr"], Decimal("1259.64"))
-        self.assertEqual(q["total_inr"], Decimal("8257.64"))
+        self.assertEqual(q["subtotal_inr"], Decimal("8498.00"))
+        self.assertEqual(q["gst_inr"], Decimal("1529.64"))
+        self.assertEqual(q["total_inr"], Decimal("10027.64"))

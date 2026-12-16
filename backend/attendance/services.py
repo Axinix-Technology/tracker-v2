@@ -336,6 +336,16 @@ class AttendancePunchService(BaseService):
             data["is_open"] = None
         return data
 
+    def after_create(self, context, instance):
+        if instance.attendance_id:
+            _sync_attendance_from_punches(instance.attendance, _get_tenant_tz(context))
+        return instance
+
+    def after_update(self, context, instance):
+        if instance.attendance_id:
+            _sync_attendance_from_punches(instance.attendance, _get_tenant_tz(context))
+        return instance
+
 
 def _get_leave_read_cache(context):
     cache = context.metadata.get("_att_read_cache")
@@ -356,8 +366,13 @@ def _get_leave_read_cache(context):
         for lt in LeaveType.objects.values("id", "name", "max_days_per_year", "max_days_per_month")
     }
 
+    today = datetime.date.today()
     tx_by_pair = {}
-    for tx in LeaveTransaction.objects.filter(status=1).values("employeeId_id", "leaveTypeId_id", "type", "quantity"):
+    for tx in (
+        LeaveTransaction.objects.filter(status=1)
+        .filter(models.Q(expiryDate__isnull=True) | models.Q(expiryDate__gte=today))
+        .values("employeeId_id", "leaveTypeId_id", "type", "quantity")
+    ):
         key = (tx["employeeId_id"], tx["leaveTypeId_id"])
         tx_by_pair.setdefault(key, []).append(tx)
 
@@ -418,12 +433,15 @@ def _compute_available_leave_balance(emp_id, lt, exclude_leave_id=None):
     from .models import Leave, LeaveTransaction
     if not lt or _is_unpaid_leave_type(lt):
         return None
+    today = datetime.date.today()
     txs = list(
         LeaveTransaction.objects.filter(
             employeeId_id=emp_id,
             leaveTypeId_id=lt.pk,
             status=1,
-        ).values("type", "quantity")
+        )
+        .filter(models.Q(expiryDate__isnull=True) | models.Q(expiryDate__gte=today))
+        .values("type", "quantity")
     )
     if any(t["type"] == "LEAVE_CREDIT" for t in txs):
         net_tx = sum(float(t["quantity"]) for t in txs)
@@ -441,9 +459,31 @@ def _compute_available_leave_balance(emp_id, lt, exclude_leave_id=None):
     return round(net_tx - pending_days, 2)
 
 
+def _get_effective_holiday_dates(start_date, end_date, employee_id=None):
+    from .models import Holiday, HolidayOverride
+    holiday_dates = set(
+        Holiday.objects.filter(status=1, date__range=(start_date, end_date)).values_list("date", flat=True)
+    )
+    if not holiday_dates:
+        return holiday_dates
+    overrides = HolidayOverride.objects.filter(
+        status=1,
+        override_type="WORKING_DAY",
+        effective_date__range=(start_date, end_date),
+    )
+    for ov in overrides:
+        if ov.scope == "GLOBAL":
+            holiday_dates.discard(ov.effective_date)
+        elif ov.scope == "EMPLOYEE" and employee_id is not None and str(ov.target_id or "") == str(employee_id):
+            holiday_dates.discard(ov.effective_date)
+    return holiday_dates
+
+
 @register_service("leave")
 class LeaveService(BaseService):
     def before_create(self, context, data):
+        if data.get("approvals") or data.get("currentStepIndex") is not None:
+            _require_att_feature(context, "multi_tier_leave")
         start_date_raw = data.get("startDate")
         end_date_raw = data.get("endDate")
         if not start_date_raw or not end_date_raw:
@@ -469,6 +509,17 @@ class LeaveService(BaseService):
         emp_id = data.get("employeeId") or getattr(context.user, "id", None)
         if not emp_id:
             raise ValidationError("employeeId is required.")
+        caller_id = getattr(getattr(context, "user", None), "id", None)
+        if caller_id and str(emp_id) != str(caller_id):
+            from populate_core.policy.engine import PolicyEngine
+            can_impersonate = bool(
+                getattr(context, "is_superadmin", False)
+                or PolicyEngine.has_capability(context, "leave.approve")
+                or PolicyEngine.has_capability(context, "leave.manage")
+                or PolicyEngine.has_capability(context, "attendance.all")
+            )
+            if not can_impersonate:
+                raise AuthorizationError("You cannot submit leave requests on behalf of another employee.")
         data["employeeId_id"] = emp_id
 
         is_half_day = bool(data.pop("isHalfDay", False) or data.pop("halfDay", False))
@@ -489,10 +540,8 @@ class LeaveService(BaseService):
             if overlapping:
                 raise ValidationError("An overlapping leave request already exists for this date range.")
 
-            # Exclude weekends (Sunday) and configured Holidays
-            holiday_dates = set(
-                Holiday.objects.filter(status=1, date__range=(start_date, end_date)).values_list("date", flat=True)
-            )
+            # Exclude weekends (Sunday) and configured Holidays (respecting active HolidayOverrides)
+            holiday_dates = _get_effective_holiday_dates(start_date, end_date, employee_id=emp_id)
             working_days = 0
             curr = start_date
             while curr <= end_date:
@@ -523,8 +572,12 @@ class LeaveService(BaseService):
 
         data["totalDays"] = total_days
         data["status"] = "Pending"
-
         return data
+
+    def before_update(self, context, instance, data):
+        if isinstance(data, dict) and (data.get("approvals") or data.get("currentStepIndex") is not None or len(getattr(instance, "approvals", None) or []) > 1):
+            _require_att_feature(context, "multi_tier_leave")
+        return _guard_request_mutation(context, instance, data)
 
     def after_create(self, context, instance):
         # Hold per-employee row lock inside transaction.atomic() to serialize concurrent requests
@@ -535,12 +588,15 @@ class LeaveService(BaseService):
             with transaction.atomic():
                 User.objects.select_for_update().filter(pk=instance.employeeId_id).first()
                 lt = instance.leaveTypeId
+                today = datetime.date.today()
                 txs = list(
                     LeaveTransaction.objects.filter(
                         employeeId_id=instance.employeeId_id,
                         leaveTypeId_id=lt.pk,
                         status=1,
-                    ).values("type", "quantity")
+                    )
+                    .filter(models.Q(expiryDate__isnull=True) | models.Q(expiryDate__gte=today))
+                    .values("type", "quantity")
                 )
                 if any(t["type"] == "LEAVE_CREDIT" for t in txs):
                     net_tx = sum(float(t["quantity"]) for t in txs)
@@ -655,9 +711,39 @@ def _require_att_feature(context, feature_key: str | None) -> None:
         require_feature(context, "attendance", feature_key)
 
 
+_ALLOWED_REQUEST_TRANSITIONS = {
+    "Pending": {"Approved", "Rejected", "Cancelled"},
+    "Approved": {"Cancelled"},
+    "Rejected": set(),
+    "Cancelled": set(),
+}
+
+
+def _guard_request_mutation(context, instance, data, employee_field="employeeId_id"):
+    """Enforce valid status transitions and block self-approval/self-rejection."""
+    if not isinstance(data, dict):
+        return data
+    new_status = data.get("status")
+    current_status = getattr(instance, "status", None)
+    if new_status and new_status != current_status:
+        allowed = _ALLOWED_REQUEST_TRANSITIONS.get(current_status, set())
+        if new_status not in allowed:
+            raise ValidationError(f"Illegal status transition from '{current_status}' to '{new_status}'.")
+        owner_id = getattr(instance, employee_field, None)
+        caller_id = getattr(getattr(context, "user", None), "id", None)
+        if new_status in ("Approved", "Rejected") and owner_id is not None and caller_id is not None:
+            if str(owner_id) == str(caller_id) and not getattr(context, "is_superadmin", False):
+                raise AuthorizationError("You cannot approve or reject your own request.")
+    return data
+
+
 class _AttendanceTierGateMixin:
-    """Enforces declarative attendance tier feature gating on write mutations."""
+    """Enforces declarative attendance tier feature gating on read & write operations."""
     feature_key: str | None = None
+
+    def before_read(self, context, filters):
+        _require_att_feature(context, self.feature_key)
+        return super().before_read(context, filters)
 
     def before_create(self, context, data):
         _require_att_feature(context, self.feature_key)
@@ -692,6 +778,10 @@ class RegularizationService(_AttendanceTierGateMixin, BaseService):
 
         data["status"] = "Pending"
         return data
+
+    def before_update(self, context, instance, data):
+        super().before_update(context, instance, data)
+        return _guard_request_mutation(context, instance, data)
 
     def after_read(self, context, data):
         if isinstance(data, dict) and not data.get("employeeName"):
@@ -739,6 +829,22 @@ class RegularizationService(_AttendanceTierGateMixin, BaseService):
 @register_service("comp_off_request")
 class CompOffService(_AttendanceTierGateMixin, BaseService):
     feature_key = "comp_off"
+
+    def before_create(self, context, data):
+        super().before_create(context, data)
+        caller_id = getattr(getattr(context, "user", None), "id", None)
+        emp_id = data.get("employeeId") or data.get("employeeId_id") or caller_id
+        if caller_id and emp_id and str(emp_id) != str(caller_id):
+            from populate_core.policy.engine import PolicyEngine
+            if not (getattr(context, "is_superadmin", False) or PolicyEngine.has_capability(context, "attendance.all")):
+                raise AuthorizationError("You cannot submit comp-off requests for another employee.")
+        data["employeeId_id"] = emp_id
+        data["status"] = "Pending"
+        return data
+
+    def before_update(self, context, instance, data):
+        super().before_update(context, instance, data)
+        return _guard_request_mutation(context, instance, data)
 
     def after_update(self, context, instance):
         from .models import LeaveTransaction
@@ -802,6 +908,22 @@ class CompOffService(_AttendanceTierGateMixin, BaseService):
 @register_service("wfh_request")
 class WFHService(_AttendanceTierGateMixin, BaseService):
     feature_key = "wfh"
+
+    def before_create(self, context, data):
+        super().before_create(context, data)
+        caller_id = getattr(getattr(context, "user", None), "id", None)
+        emp_id = data.get("employeeId") or data.get("employeeId_id") or caller_id
+        if caller_id and emp_id and str(emp_id) != str(caller_id):
+            from populate_core.policy.engine import PolicyEngine
+            if not (getattr(context, "is_superadmin", False) or PolicyEngine.has_capability(context, "attendance.all")):
+                raise AuthorizationError("You cannot submit WFH requests for another employee.")
+        data["employeeId_id"] = emp_id
+        data["status"] = "Pending"
+        return data
+
+    def before_update(self, context, instance, data):
+        super().before_update(context, instance, data)
+        return _guard_request_mutation(context, instance, data)
 
     def after_update(self, context, instance):
         if instance.status == "Approved":
@@ -869,14 +991,57 @@ class PermissionTransactionService(_AttendanceTierGateMixin, BaseService):
         if not data.get("duration_minutes") and not data.get("durationMinutes"):
             raise ValueError("duration_minutes is required.")
 
-        data["duration_minutes"] = data.get("duration_minutes") or data.get("durationMinutes")
+        raw_mins = data.get("duration_minutes") or data.get("durationMinutes")
+        try:
+            dur_mins = int(raw_mins)
+        except (TypeError, ValueError):
+            raise ValidationError("duration_minutes must be a positive integer.")
+        if dur_mins <= 0:
+            raise ValidationError("duration_minutes must be greater than zero.")
+
+        data["duration_minutes"] = dur_mins
         data["status"] = data.get("status", "AutoConsumed")
         data["lifecycle_status"] = 1
+
+        if data["status"] in ("Approved", "AutoConsumed", "Pending"):
+            from .models import PermissionBalance, PermissionTransaction
+            tx_date_raw = data["date"]
+            tx_date = (
+                datetime.date.fromisoformat(str(tx_date_raw)[:10])
+                if isinstance(tx_date_raw, str)
+                else tx_date_raw
+            )
+            hours_requested = float(dur_mins) / 60.0
+            bal = PermissionBalance.objects.filter(
+                employee_id=emp_pk,
+                year=tx_date.year,
+                month=tx_date.month,
+                status=1,
+            ).first()
+            if bal is not None:
+                rem = float(bal.remaining_hours or 0.0)
+            else:
+                policy, _ = _resolve_policy_and_shift(emp_pk, tx_date)
+                rem = float(policy.permission_quota_hours) if policy else 2.0
+            pending_mins = sum(
+                int(m or 0)
+                for m in PermissionTransaction.objects.filter(
+                    employee_id=emp_pk,
+                    date__year=tx_date.year,
+                    date__month=tx_date.month,
+                    status="Pending",
+                    lifecycle_status=1,
+                ).values_list("duration_minutes", flat=True)
+            )
+            effective_rem = max(0.0, rem - (pending_mins / 60.0))
+            if hours_requested > effective_rem:
+                raise ValidationError(
+                    f"Insufficient monthly permission quota ({effective_rem:.2f}h remaining, {hours_requested:.2f}h requested)."
+                )
         return data
 
     def after_create(self, context, instance):
-        # Auto-debit permission balance for employee for this year/month
-        # Note: after_create executes within create.py's atomic transaction
+        # Auto-debit permission balance for employee for this year/month atomically
         if instance.status in ("Approved", "AutoConsumed"):
             from .models import PermissionBalance
             tx_date = instance.date
@@ -884,20 +1049,30 @@ class PermissionTransactionService(_AttendanceTierGateMixin, BaseService):
             policy, _ = _resolve_policy_and_shift(instance.employee, tx_date)
             quota_hrs = float(policy.permission_quota_hours) if policy else 2.0
 
-            bal, created = PermissionBalance.objects.get_or_create(
-                employee=instance.employee,
-                year=tx_date.year,
-                month=tx_date.month,
-                defaults={
-                    "granted_hours": quota_hrs,
-                    "used_hours": 0.0,
-                    "remaining_hours": quota_hrs,
-                    "status": 1
-                }
-            )
-            bal.used_hours = float(bal.used_hours) + hours_debited
-            bal.remaining_hours = max(0.0, float(bal.granted_hours) + float(bal.carried_forward_hours) - bal.used_hours)
-            bal.save()
+            with transaction.atomic():
+                bal = (
+                    PermissionBalance.objects.select_for_update()
+                    .filter(employee=instance.employee, year=tx_date.year, month=tx_date.month)
+                    .first()
+                )
+                if bal is None:
+                    bal = PermissionBalance.objects.create(
+                        employee=instance.employee,
+                        year=tx_date.year,
+                        month=tx_date.month,
+                        granted_hours=quota_hrs,
+                        used_hours=0.0,
+                        remaining_hours=quota_hrs,
+                        status=1,
+                    )
+                total_quota = float(bal.granted_hours) + float(bal.carried_forward_hours)
+                if float(bal.used_hours) + hours_debited > total_quota:
+                    raise ValidationError(
+                        f"Insufficient monthly permission quota ({max(0.0, total_quota - float(bal.used_hours)):.2f}h remaining)."
+                    )
+                bal.used_hours = float(bal.used_hours) + hours_debited
+                bal.remaining_hours = max(0.0, total_quota - bal.used_hours)
+                bal.save()
 
         return instance
 
@@ -958,3 +1133,18 @@ class ShiftAssignmentService(_AttendanceTierGateMixin, BaseService):
 @register_service("attendance_policy")
 class AttendancePolicyService(_AttendanceTierGateMixin, BaseService):
     feature_key = "attendance_policies"
+
+
+@register_service("holiday")
+class HolidayService(_AttendanceTierGateMixin, BaseService):
+    feature_key = "holiday_calendar"
+
+
+@register_service("leave_type")
+class LeaveTypeService(_AttendanceTierGateMixin, BaseService):
+    feature_key = "basic_leave"
+
+
+@register_service("leave_policy")
+class LeavePolicyService(_AttendanceTierGateMixin, BaseService):
+    feature_key = "basic_leave"

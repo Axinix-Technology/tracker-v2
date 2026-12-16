@@ -50,9 +50,43 @@ const STATUS_META = {
   },
 };
 
+export function LicenseGraceBanner({ license, onRefresh }) {
+  if (!license || String(license.status || "").toLowerCase() !== "grace") {
+    return null;
+  }
+  return (
+    <div
+      role="status"
+      className="w-full px-4 py-2 border-b flex items-center justify-between gap-3 text-[12px]"
+      style={{
+        backgroundColor: "var(--tracker-warning-light)",
+        borderColor: "color-mix(in srgb, var(--tracker-warning) 35%, transparent)",
+        color: "var(--tracker-ink)",
+      }}
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        <ShieldAlert className="w-4 h-4 shrink-0" style={{ color: "var(--tracker-warning)" }} />
+        <span className="font-medium truncate">
+          Read-only grace period active — existing records remain viewable, but creating or editing data is paused until renewal.
+        </span>
+      </div>
+      {onRefresh && (
+        <button
+          type="button"
+          onClick={onRefresh}
+          className="shrink-0 px-2.5 py-1 rounded-[6px] border border-hairline bg-surface text-[11px] font-semibold hover:bg-surface-2 transition-colors"
+        >
+          Check Status
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function LicenseLockedScreen({
   license,
   tenantSlug,
+  tenantName,
   onRefresh,
   onLogout,
 }) {
@@ -67,6 +101,11 @@ export default function LicenseLockedScreen({
   const isWarning = meta.tone === "warning";
   const accentColor = isWarning ? "var(--tracker-warning)" : "var(--tracker-danger)";
   const accentLight = isWarning ? "var(--tracker-warning-light)" : "var(--tracker-danger-light)";
+  const orgDisplayName =
+    tenantName ||
+    String(tenantSlug || "Workspace")
+      .replace(/[-_]+/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
 
   const handleCheckAccess = async () => {
     if (!onRefresh || checking) return;
@@ -91,37 +130,18 @@ export default function LicenseLockedScreen({
     >
       <SeoHead title="Access Denied" />
 
-      {/* Top brand accent hairline */}
+      {/* Top status hairline */}
       <div
-        className="relative z-10 h-1 w-full shrink-0"
-        style={{
-          background:
-            "linear-gradient(90deg, var(--brand-from), var(--brand-mid), var(--brand-to))",
-        }}
-      />
-
-      {/* Ambient radial mesh + architectural grid */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          backgroundImage: `
-            radial-gradient(720px circle at 15% 20%, rgb(108 61 232 / 0.12), transparent 60%),
-            radial-gradient(640px circle at 85% 80%, rgb(14 165 233 / 0.10), transparent 60%),
-            linear-gradient(to right, var(--tracker-border-soft) 1px, transparent 1px),
-            linear-gradient(to bottom, var(--tracker-border-soft) 1px, transparent 1px)
-          `,
-          backgroundSize: "100% 100%, 100% 100%, 44px 44px, 44px 44px",
-          opacity: 0.75,
-        }}
+        className="relative z-10 h-[2px] w-full shrink-0"
+        style={{ backgroundColor: accentColor }}
       />
 
       {/* Full-width top utility bar */}
       <header
-        className="relative z-10 w-full border-b backdrop-blur-md"
+        className="relative z-10 w-full border-b"
         style={{
           borderColor: "var(--tracker-border-soft)",
-          backgroundColor: "rgb(255 255 255 / 0.02)",
+          backgroundColor: "var(--tracker-surface)",
         }}
       >
         <div className="max-w-5xl mx-auto px-4 sm:px-8 h-14 flex items-center justify-between gap-3">
@@ -223,16 +243,15 @@ export default function LicenseLockedScreen({
             </div>
           </div>
 
-          {/* Full-width telemetry strip */}
+          {/* Restrained 480px telemetry panel */}
           <div
-            className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x rounded-2xl border backdrop-blur-xl overflow-hidden"
+            className="max-w-[480px] grid grid-cols-1 divide-y rounded-[8px] border overflow-hidden"
             style={{
               backgroundColor: "var(--tracker-surface)",
               borderColor: "var(--tracker-border)",
-              boxShadow: "0 12px 32px -12px rgb(26 29 46 / 0.12)",
             }}
           >
-            <div className="px-4 py-3.5">
+            <div className="px-4 py-2.5 flex items-center justify-between gap-3">
               <div
                 className="text-[11px] font-semibold uppercase tracking-wider"
                 style={{ color: "var(--tracker-ink-subtle)" }}
@@ -240,31 +259,31 @@ export default function LicenseLockedScreen({
                 Organization
               </div>
               <div
-                className="mt-1 flex items-center gap-2 text-sm font-mono font-semibold"
+                className="flex items-center gap-2 text-[13px] font-semibold"
                 style={{ color: "var(--tracker-ink)" }}
               >
-                <Building2 className="w-4 h-4 shrink-0" style={{ color: "var(--tracker-ink-muted)" }} />
-                /{tenantSlug}
+                <Building2 className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--tracker-ink-muted)" }} />
+                {orgDisplayName}
               </div>
             </div>
 
-            <div className="px-4 py-3.5" style={{ borderColor: "var(--tracker-border)" }}>
+            <div className="px-4 py-2.5 flex items-center justify-between gap-3" style={{ borderColor: "var(--tracker-border)" }}>
               <div
                 className="text-[11px] font-semibold uppercase tracking-wider"
                 style={{ color: "var(--tracker-ink-subtle)" }}
               >
-                Gate Status
+                Access Status
               </div>
               <div
-                className="mt-1 flex items-center gap-2 text-sm font-semibold"
+                className="flex items-center gap-1.5 text-[13px] font-semibold"
                 style={{ color: accentColor }}
               >
-                <Lock className="w-4 h-4 shrink-0" />
-                {rawStatus}
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                {meta.badge}
               </div>
             </div>
 
-            <div className="px-4 py-3.5" style={{ borderColor: "var(--tracker-border)" }}>
+            <div className="px-4 py-2.5 flex items-center justify-between gap-3" style={{ borderColor: "var(--tracker-border)" }}>
               <div
                 className="text-[11px] font-semibold uppercase tracking-wider"
                 style={{ color: "var(--tracker-ink-subtle)" }}

@@ -20,17 +20,14 @@ class ContributionCategoryService(BaseService):
     def before_create(self, context, data):
         from control_plane.licensing import require_feature
         require_feature(context, "contributions", "six_factor_weighting")
+        if not data.get("name"):
+            raise ValueError("Category name is required.")
+        data["is_active"] = data.get("is_active", True)
         return data
 
     def before_update(self, context, instance, data):
         from control_plane.licensing import require_feature
         require_feature(context, "contributions", "six_factor_weighting")
-        return data
-
-    def before_create(self, context, data):
-        if not data.get("name"):
-            raise ValueError("Category name is required.")
-        data["is_active"] = data.get("is_active", True)
         return data
 
 
@@ -158,6 +155,9 @@ class WorkContributionService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        if isinstance(data, dict) and any(f in data for f in self.FACTOR_WEIGHTS):
+            from control_plane.licensing import require_feature
+            require_feature(context, "contributions", "six_factor_weighting")
         data = self._calculate_points(data, existing_instance=instance)
         return data
 

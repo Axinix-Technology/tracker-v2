@@ -26,6 +26,10 @@ PLATFORM_MODELS: Set[str] = {
     "audit_log",
     "subscription_order",
     "payment_transaction",
+    "module_tier",
+    "billing_cycle",
+    "bundle_rule",
+    "tenant_module_subscription",
 }
 
 # ============================================================================
@@ -76,6 +80,12 @@ CLIENT_CORE_MODELS: Set[str] = {
     "showcase_solution",
     "showcase_stat",
     "showcase_testimonial",
+    # Feed & Team Channels — Core module included in every subscription
+    "feed_post",
+    "feed_comment",
+    "feed_group",
+    "feed_channel",
+    "team_message",
 }
 
 # ============================================================================
@@ -171,13 +181,6 @@ CLIENT_BUSINESS_MODULES: Dict[str, Set[str]] = {
         "employee_lifecycle_history",
         "user_override",
     },
-    "feed": {
-        "feed_post",
-        "feed_comment",
-        "feed_group",
-        "feed_channel",
-        "team_message",
-    },
     "contributions": {
         "contribution_category",
         "contribution_factor",
@@ -215,6 +218,9 @@ def get_module_for_model(model_name: str) -> Optional[str]:
 COMMERCIAL_SKU_EXPANSIONS: Dict[str, tuple[str, ...]] = {
     "hr_recruitment": ("hr", "recruitment"),
     "crm_billing": ("crm", "billing"),
+    "tickets_internal": ("tickets",),
+    "tickets_external": ("tickets",),
+    "tickets_combined": ("tickets",),
 }
 
 

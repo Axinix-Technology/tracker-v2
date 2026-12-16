@@ -167,15 +167,25 @@ def get_user_navigation(user: Any, enabled_modules: List[str] = None, is_superad
     if enabled_modules is None:
         enabled_modules = []
 
-    enabled_set = set(m.lower() for m in enabled_modules)
+    enabled_set = set()
+    for m in enabled_modules:
+        ml = str(m or "").lower().strip()
+        if not ml:
+            continue
+        enabled_set.add(ml)
+        if ml == "hr_recruitment":
+            enabled_set.update(("hr", "recruitment"))
+        elif ml == "crm_billing":
+            enabled_set.update(("crm", "billing"))
+        elif ml in ("tickets_internal", "tickets_external", "tickets_combined"):
+            enabled_set.add("tickets")
 
-    # If is_superadmin and has all or many modules, allow full module list
     filtered = []
     for node in base_tree:
         title_lower = (node.get("title") or "").lower()
         route_lower = (node.get("mainRoute") or "").lower()
 
-        # Core items always visible
+        # Core items always visible (feed is included as a Core module in every subscription)
         if title_lower in ("dashboard", "feed", "master data", "settings", "teams", "policies", "messages", "reports", "j.a.r.v.i.s."):
             filtered.append(node)
             continue
@@ -188,12 +198,9 @@ def get_user_navigation(user: Any, enabled_modules: List[str] = None, is_superad
                 break
 
         if not matched_mod:
-            # Undefined module item, show for superadmin
-            if is_superadmin:
-                filtered.append(node)
             continue
 
-        if is_superadmin or matched_mod in enabled_set:
+        if matched_mod in enabled_set:
             filtered.append(node)
 
     return filtered

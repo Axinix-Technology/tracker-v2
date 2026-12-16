@@ -167,10 +167,10 @@ class Stage1PricingAndRazorpayUPITests(TestCase):
 
         q2 = calculate_module_quote("tasks", "professional", seats=35, billing_cycle_days=180, include_setup_fee=False)
         self.assertEqual(q2["extra_seats"], 10)
-        self.assertEqual(q2["extra_seat_price_inr"], Decimal("4500.00"))
-        self.assertEqual(q2["subtotal_inr"], Decimal("23899.00"))
-        self.assertEqual(q2["gst_inr"], Decimal("4301.82"))
-        self.assertEqual(q2["total_inr"], Decimal("28200.82"))
+        self.assertEqual(q2["extra_seat_price_inr"], Decimal("9000.00"))
+        self.assertEqual(q2["subtotal_inr"], Decimal("38699.00"))
+        self.assertEqual(q2["gst_inr"], Decimal("6965.82"))
+        self.assertEqual(q2["total_inr"], Decimal("45664.82"))
 
     def test_missing_razorpay_credentials_fails_closed(self):
         with patch.dict(os.environ, {"RAZORPAY_KEY_ID": "", "RAZORPAY_KEY_SECRET": ""}):
@@ -313,8 +313,8 @@ class Stage1PricingAndRazorpayUPITests(TestCase):
         self.assertEqual(lic.module_entitlements["tasks"]["tier"], "scale")
         self.assertEqual(PaymentTransaction.objects.get(order=order).upi_vpa, "buyer@ybl")
 
-        # 4. Existing license renewal/upgrade extends expires_at by billing_cycle_days
-        prev_expiry = lic.expires_at
+        # 4. Purchasing a second module adds its own per-module expiry without extending existing module expiry
+        prev_tasks_exp = lic.module_entitlements["tasks"].get("expires_at") or lic.expires_at.isoformat()
         with patch.object(RazorpayPaymentAdapter, "_create_remote_order", return_value={"id": "order_RENEW_4004"}):
             renew_order, _, _ = SaasBillingService.create_order(
                 tenant=self.tenant,
@@ -325,7 +325,8 @@ class Stage1PricingAndRazorpayUPITests(TestCase):
             )
         renew_sig = self._sign_payment("order_RENEW_4004", "pay_RENEW_4004")
         _, renewed_lic = SaasBillingService.verify_and_settle_razorpay("order_RENEW_4004", "pay_RENEW_4004", renew_sig)
-        self.assertGreater(renewed_lic.expires_at, prev_expiry)
+        self.assertIn("expires_at", renewed_lic.module_entitlements["attendance"])
+        self.assertEqual(renewed_lic.module_entitlements["tasks"]["expires_at"], prev_tasks_exp)
         self.assertIn("attendance", renewed_lic.enabled_modules)
         self.assertIn("tasks", renewed_lic.enabled_modules)
 

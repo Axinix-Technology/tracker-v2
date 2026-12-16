@@ -1,4 +1,5 @@
 import uuid
+import datetime
 from decimal import Decimal
 
 from django.db import transaction
@@ -151,12 +152,15 @@ class SaasBillingService:
         tenant = order.tenant
         existing_lic = License.objects.using("default").select_for_update().filter(tenant=tenant).first()
         new_ent = build_default_module_entitlements([order.module_id], order.tier)[order.module_id]
+        module_expiry_dt = now + datetime.timedelta(days=int(order.billing_cycle_days or 30))
+        new_ent["expires_at"] = module_expiry_dt.isoformat()
+        effective_seats = max(25, int(order.seats or 25))
 
         if existing_lic is None:
             lic = LicenseEnforcement.issue_license(
                 tenant=tenant,
                 plan=order.tier.title(),
-                seat_limit=order.seats,
+                seat_limit=effective_seats,
                 enabled_modules=[order.module_id],
                 module_entitlements={order.module_id: new_ent},
                 valid_days=order.billing_cycle_days,
@@ -165,19 +169,21 @@ class SaasBillingService:
         else:
             merged_modules = list(dict.fromkeys([*(existing_lic.enabled_modules or []), order.module_id]))
             merged_entitlements = dict(existing_lic.module_entitlements or {})
+            # Preserve existing per-module expiry dates so buying one module never extends others for free
+            for mod_key in existing_lic.enabled_modules or []:
+                if mod_key != order.module_id:
+                    mod_ent = dict(merged_entitlements.get(mod_key) or {})
+                    if not mod_ent.get("expires_at") and existing_lic.expires_at:
+                        mod_ent["expires_at"] = existing_lic.expires_at.isoformat()
+                    merged_entitlements[mod_key] = mod_ent
             merged_entitlements[order.module_id] = new_ent
-            new_seat_limit = max(int(existing_lic.seat_limit or 0), int(order.seats))
+            new_seat_limit = max(25, int(existing_lic.seat_limit or 0), effective_seats)
             lic = LicenseEnforcement.upgrade_license(
                 tenant=tenant,
                 plan=existing_lic.plan,
                 seat_limit=new_seat_limit,
                 enabled_modules=merged_modules,
                 module_entitlements=merged_entitlements,
-                actor=confirmed_by,
-            )
-            lic = LicenseEnforcement.renew_license(
-                tenant=tenant,
-                extend_days=order.billing_cycle_days,
                 actor=confirmed_by,
             )
         return order, lic

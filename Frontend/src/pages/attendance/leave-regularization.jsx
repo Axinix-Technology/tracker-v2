@@ -115,7 +115,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
         if (matchedPolicies.length > 0) {
           const policyMap = new Map();
           matchedPolicies.forEach((p) => {
-            (p.leaves || []).forEach((item) => {
+            (p.leaves_config || p.leaves || []).forEach((item) => {
               if (item.leaveType) {
                 const lt =
                   typeof item.leaveType === "object"

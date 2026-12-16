@@ -10,6 +10,18 @@ from populate_core.pipeline.context import current_tenant_db_var, current_tenant
 User = get_user_model()
 
 
+def _resolve_auth_db_alias(db_name: str | None) -> str:
+    default_db_name = str((connections.databases.get("default") or {}).get("NAME") or "")
+    if not db_name or db_name == "default" or (default_db_name and db_name == default_db_name):
+        return "default"
+    if db_name not in connections.databases:
+        from control_plane.provisioning import register_tenant_database
+        register_tenant_database(db_name)
+    if db_name not in connections.databases:
+        raise exceptions.AuthenticationFailed("Tenant database unavailable.")
+    return db_name
+
+
 def _bind_tenant_context(request, user, claimed_tenant_id=None, claimed_slug=None):
     """
     Strictly resolves the authenticated user's Tenant and DB alias, rejecting
@@ -40,12 +52,14 @@ def _bind_tenant_context(request, user, claimed_tenant_id=None, claimed_slug=Non
 
     mismatch = False
     if tenant_obj:
+        if getattr(tenant_obj, "status", "Active") != "Active":
+            raise exceptions.AuthenticationFailed("Organization is inactive or suspended.")
         if header_tid and header_tid not in ("default", "admin", tenant_obj.tenant_id):
             mismatch = True
         if header_slug and header_slug not in ("default", "admin", tenant_obj.subdomain, tenant_obj.tenant_id):
             mismatch = True
         bound_tid = tenant_obj.tenant_id
-        db_alias = tenant_obj.database_name if tenant_obj.database_name in connections.databases else "default"
+        db_alias = _resolve_auth_db_alias(tenant_obj.database_name)
     else:
         if header_tid and header_tid not in ("default", "admin"):
             mismatch = True
@@ -114,12 +128,12 @@ class DualTokenAndBearerAuthentication(BaseAuthentication):
                     platform_user.is_superuser = platform_user.is_root_admin
                     return (platform_user, token_str)
 
-            # Client Plane User Resolution (route to tenant DB if configured)
+            # Client Plane User Resolution (route to tenant DB if configured; fail closed on unknown/unavailable tenant)
             if user_id:
                 claimed_tid = payload.get("tenantId") or payload.get("tenant_id")
                 claimed_slug = payload.get("tenantSlug")
                 db_alias = "default"
-                if claimed_tid or claimed_slug:
+                if (claimed_tid and claimed_tid not in ("default", "admin")) or (claimed_slug and claimed_slug not in ("default", "admin")):
                     from control_plane.models import Tenant
                     t_obj = (
                         Tenant.objects.using("default").filter(tenant_id=claimed_tid).first()
@@ -130,8 +144,10 @@ class DualTokenAndBearerAuthentication(BaseAuthentication):
                         if claimed_slug and claimed_slug not in ("default", "admin")
                         else None
                     )
-                    if t_obj and t_obj.database_name in connections.databases:
-                        db_alias = t_obj.database_name
+                    if not t_obj or getattr(t_obj, "status", "Active") != "Active":
+                        raise exceptions.AuthenticationFailed("Unknown or inactive tenant.")
+                    db_alias = _resolve_auth_db_alias(t_obj.database_name)
+                    if db_alias != "default":
                         current_tenant_db_var.set(db_alias)
 
                 user = User.objects.using(db_alias).select_related("role").filter(pk=user_id).first()
@@ -144,15 +160,41 @@ class DualTokenAndBearerAuthentication(BaseAuthentication):
         except (jwt.InvalidTokenError, jwt.ExpiredSignatureError):
             pass
 
-        # 2. Second, attempt matching as DRF Database Token
+        # 2. Second, attempt matching as DRF Database Token (route to tenant DB when tenant headers provided)
         try:
-            token_obj = Token.objects.using("default").select_related("user", "user__role").get(key=token_str)
+            header_tid = (
+                (request.headers.get("X-Tenant-ID") if hasattr(request, "headers") else None)
+                or request.META.get("HTTP_X_TENANT_ID")
+            )
+            header_slug = (
+                (request.headers.get("X-Tenant-Slug") if hasattr(request, "headers") else None)
+                or request.META.get("HTTP_X_TENANT_SLUG")
+            )
+            token_db = "default"
+            if (header_tid and header_tid not in ("default", "admin")) or (header_slug and header_slug not in ("default", "admin")):
+                from control_plane.models import Tenant
+                t_obj = (
+                    Tenant.objects.using("default").filter(tenant_id=header_tid).first()
+                    if header_tid and header_tid not in ("default", "admin")
+                    else None
+                ) or (
+                    Tenant.objects.using("default").filter(subdomain=header_slug).first()
+                    if header_slug and header_slug not in ("default", "admin")
+                    else None
+                )
+                if not t_obj or getattr(t_obj, "status", "Active") != "Active":
+                    raise exceptions.AuthenticationFailed("Unknown or inactive tenant.")
+                token_db = _resolve_auth_db_alias(t_obj.database_name)
+                if token_db != "default":
+                    current_tenant_db_var.set(token_db)
+
+            token_obj = Token.objects.using(token_db).select_related("user", "user__role").get(key=token_str)
             if not token_obj.user.is_active:
                 raise exceptions.AuthenticationFailed("User inactive or deleted.")
             token_obj.user.plane = "client"
             token_obj.user.is_root_admin = False
             token_obj.user.is_super_admin = getattr(getattr(token_obj.user, "role", None), "is_superadmin", False)
-            _bind_tenant_context(request, token_obj.user)
+            _bind_tenant_context(request, token_obj.user, claimed_tenant_id=header_tid, claimed_slug=header_slug)
             return (token_obj.user, token_obj)
         except Token.DoesNotExist:
             pass

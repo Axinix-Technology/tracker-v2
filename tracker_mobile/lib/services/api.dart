@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute;
@@ -15,6 +16,7 @@ class ApiService {
   late final Dio dio;
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   String? _deviceUuid;
+  Future<bool>? _refreshFuture;
 
   ApiService._internal() {
     dio = Dio(
@@ -42,10 +44,18 @@ class ApiService {
           options.headers['x-device-uuid'] = uuid;
           options.headers['deviceuuid'] = uuid;
 
-          // 2. Inject Auth Token
+          // 2. Inject Auth Token & Tenant Context Headers
           final token = await getAccessToken();
           if (token != null) {
             options.headers['Authorization'] = 'Bearer $token';
+          }
+          final tenantId = await getTenantId();
+          if (tenantId != null && tenantId.isNotEmpty) {
+            options.headers['x-tenant-id'] = tenantId;
+          }
+          final tenantSlug = await getTenantSlug();
+          if (tenantSlug != null && tenantSlug.isNotEmpty) {
+            options.headers['x-tenant-slug'] = tenantSlug;
           }
 
           return handler.next(options);
@@ -157,24 +167,70 @@ class ApiService {
     return await _secureStorage.read(key: 'session_id');
   }
 
+  Future<String?> getTenantId() async {
+    return await _secureStorage.read(key: 'tenant_id');
+  }
+
+  Future<String?> getTenantSlug() async {
+    return await _secureStorage.read(key: 'tenant_slug');
+  }
+
+  Map<String, dynamic>? _decodeJwtClaims(String token) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return null;
+      final normalized = base64Url.normalize(parts[1]);
+      final decoded = utf8.decode(base64Url.decode(normalized));
+      final map = jsonDecode(decoded);
+      return map is Map<String, dynamic> ? map : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> saveAuthData({
     required String accessToken,
     required String refreshToken,
     required String sessionId,
+    String? tenantId,
+    String? tenantSlug,
   }) async {
     await _secureStorage.write(key: 'access_token', value: accessToken);
     await _secureStorage.write(key: 'refresh_token', value: refreshToken);
     await _secureStorage.write(key: 'session_id', value: sessionId);
+    final claims = _decodeJwtClaims(accessToken);
+    final resolvedTid = tenantId ?? claims?['tenantId']?.toString() ?? claims?['tenant_id']?.toString();
+    final resolvedSlug = tenantSlug ?? claims?['tenantSlug']?.toString();
+    if (resolvedTid != null && resolvedTid.isNotEmpty) {
+      await _secureStorage.write(key: 'tenant_id', value: resolvedTid);
+    }
+    if (resolvedSlug != null && resolvedSlug.isNotEmpty) {
+      await _secureStorage.write(key: 'tenant_slug', value: resolvedSlug);
+    }
   }
 
   Future<void> clearAuthData() async {
     await _secureStorage.delete(key: 'access_token');
     await _secureStorage.delete(key: 'refresh_token');
     await _secureStorage.delete(key: 'session_id');
+    await _secureStorage.delete(key: 'tenant_id');
+    await _secureStorage.delete(key: 'tenant_slug');
   }
 
-  // --- Refresh Token Flow ---
+  // --- Refresh Token Flow (mutex-guarded against concurrent 401 races) ---
   Future<bool> refreshAuthTokens() async {
+    if (_refreshFuture != null) {
+      return await _refreshFuture!;
+    }
+    _refreshFuture = _performRefreshAuthTokens();
+    try {
+      return await _refreshFuture!;
+    } finally {
+      _refreshFuture = null;
+    }
+  }
+
+  Future<bool> _performRefreshAuthTokens() async {
     try {
       final refreshToken = await getRefreshToken();
       if (refreshToken == null) return false;

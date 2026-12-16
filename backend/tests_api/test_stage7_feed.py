@@ -54,37 +54,19 @@ class Stage7FeedTests(TestCase):
         )
 
     def test_feed_tier_matrix(self):
-        with self.assertRaises(AuthorizationError) as ctx_off:
-            require_feature(self.ctx_alice, "feed", "feed_posts")
-        self.assertEqual(ctx_off.exception.code, "MODULE_NOT_SUBSCRIBED")
+        # Feed is a Core module included in every active subscription (even when enabled_modules=[])
+        require_feature(self.ctx_alice, "feed", "feed_posts")
 
-        # Standard -> regular posts ok; broadcast (moderation), read_receipts, external channels blocked
-        self._set_tier("standard")
         post_data = FeedPostService().before_create(self.ctx_alice, {"content": "Hello team"})
         self.assertEqual(post_data["author_id"], self.alice.id)
 
-        with self.assertRaises(AuthorizationError) as ctx_mod:
-            FeedPostService().before_create(self.ctx_alice, {"content": "Announcement", "is_broadcast": True})
-        self.assertEqual(ctx_mod.exception.code, "FEATURE_NOT_ENTITLED")
+        broadcast_data = FeedPostService().before_create(self.ctx_alice, {"content": "Announcement", "is_broadcast": True})
+        self.assertTrue(broadcast_data["is_broadcast"])
 
         post = FeedPost.objects.create(author=self.alice, content="Regular")
-        with self.assertRaises(AuthorizationError) as ctx_rr:
-            FeedPostService().before_update(self.ctx_alice, post, {"record_view": True})
-        self.assertEqual(ctx_rr.exception.code, "FEATURE_NOT_ENTITLED")
+        updated = FeedPostService().before_update(self.ctx_alice, post, {"record_view": True})
+        self.assertEqual(updated["views_count"], 1)
 
-        with self.assertRaises(AuthorizationError) as ctx_ext:
-            FeedChannelService().before_create(self.ctx_alice, {"name": "Partner", "is_external": True})
-        self.assertEqual(ctx_ext.exception.code, "FEATURE_NOT_ENTITLED")
-
-        # Professional -> broadcast & read_receipts ok; external channels still blocked
-        self._set_tier("professional")
-        FeedPostService().before_create(self.ctx_alice, {"content": "Announcement", "is_broadcast": True})
-        FeedPostService().before_update(self.ctx_alice, post, {"record_view": True})
-        with self.assertRaises(AuthorizationError):
-            FeedChannelService().before_create(self.ctx_alice, {"name": "Partner", "is_external": True})
-
-        # Scale -> external channels ok
-        self._set_tier("scale")
         ch = FeedChannelService().before_create(self.ctx_alice, {"name": "Partner", "is_external": True})
         self.assertTrue(ch["is_external"])
 
@@ -110,6 +92,6 @@ class Stage7FeedTests(TestCase):
 
     def test_feed_golden_pricing(self):
         q = calculate_module_quote("feed", "standard", seats=25, billing_cycle_days=30, include_setup_fee=True)
-        self.assertEqual(q["subtotal_inr"], Decimal("6498.00"))
-        self.assertEqual(q["gst_inr"], Decimal("1169.64"))
-        self.assertEqual(q["total_inr"], Decimal("7667.64"))
+        self.assertEqual(q["subtotal_inr"], Decimal("7298.00"))
+        self.assertEqual(q["gst_inr"], Decimal("1313.64"))
+        self.assertEqual(q["total_inr"], Decimal("8611.64"))

@@ -292,5 +292,9 @@ class ApiHardeningTests(TestCase):
 
         r_ver = self.client.get("/api/version/")
         self.assertEqual(r_ver.status_code, 200)
-        self.assertEqual(r_ver.data["version"], "4.5.0")
+        import json
+        from pathlib import Path
+        from django.conf import settings as dj_settings
+        ver_data = json.loads((Path(dj_settings.BASE_DIR).parent / "version.json").read_text(encoding="utf-8"))
+        self.assertEqual(r_ver.data["version"], ver_data["version"])
 

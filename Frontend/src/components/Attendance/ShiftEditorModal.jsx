@@ -103,7 +103,7 @@ export default function ShiftEditorModal({ shiftData, isOpen, onClose, onSave })
             </button>
             <button
               type="submit"
-              className="tracker-btn-brand cursor-pointer shadow-md"
+              className="tracker-btn-accent cursor-pointer"
             >
               Save Shift Profile
             </button>

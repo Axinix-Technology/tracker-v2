@@ -78,6 +78,7 @@ export default function StatCard({
   icon: Icon,
   color = "blue",
   trend,
+  trendLabel = "",
   trendUp,
   loading = false,
   className = "",
@@ -98,14 +99,21 @@ export default function StatCard({
 
           {trend && (
             <span
-              className={`inline-flex items-center gap-0.5 text-[12px] font-medium px-2 py-0.5 rounded-[4px] ${
-                trendUp !== false && (trendUp || trend.startsWith("+"))
-                  ? "bg-[#0bdf50]/10 text-[#0bdf50]"
-                  : "bg-[#c41c1c]/10 text-[#c41c1c]"
-              }`}
+              className="inline-flex items-center gap-0.5 text-[11px] font-semibold px-1.5 py-0.5 rounded-[4px] tabular-nums"
+              style={
+                trendUp !== false && (trendUp || String(trend).startsWith("+"))
+                  ? {
+                      backgroundColor: "var(--tracker-success-light)",
+                      color: "var(--tracker-success)",
+                    }
+                  : {
+                      backgroundColor: "var(--tracker-danger-light)",
+                      color: "var(--tracker-danger)",
+                    }
+              }
             >
               <svg
-                className={`w-3 h-3 ${trendUp !== false && (trendUp || trend.startsWith("+")) ? "" : "rotate-180"}`}
+                className={`w-3 h-3 ${trendUp !== false && (trendUp || String(trend).startsWith("+")) ? "" : "rotate-180"}`}
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -133,10 +141,8 @@ export default function StatCard({
         {subtitle && !trend && !loading && (
           <p className={STAT_CARD.subtitle}>{subtitle}</p>
         )}
-        {trend && !loading && (
-          <p className={STAT_CARD.subtitle}>
-            from last month
-          </p>
+        {trend && trendLabel && !loading && (
+          <p className={STAT_CARD.subtitle}>{trendLabel}</p>
         )}
       </div>
     </div>
