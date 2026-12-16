@@ -54,9 +54,10 @@ class ApiHardeningMiddleware(MiddlewareMixin):
         path = request.path or ""
         method = (request.method or "").upper()
 
-        # 1. Multipart upload validation (extension + max size)
+        # 1. Multipart upload validation (extension + max size + tenant storage quota)
         if request.FILES:
             max_bytes = getattr(settings, "FILE_UPLOAD_MAX_MEMORY_SIZE", 10 * 1024 * 1024)
+            total_upload_bytes = 0
             for _field, uploaded in request.FILES.items():
                 ext = os.path.splitext(getattr(uploaded, "name", "") or "")[1].lower()
                 if ext in _DISALLOWED_UPLOAD_EXTENSIONS:
@@ -70,7 +71,8 @@ class ApiHardeningMiddleware(MiddlewareMixin):
                         },
                         status=400,
                     )
-                if getattr(uploaded, "size", 0) > max_bytes:
+                file_size = int(getattr(uploaded, "size", 0) or 0)
+                if file_size > max_bytes:
                     return JsonResponse(
                         {
                             "success": False,
@@ -80,6 +82,44 @@ class ApiHardeningMiddleware(MiddlewareMixin):
                             },
                         },
                         status=413,
+                    )
+                total_upload_bytes += file_size
+
+            tenant = getattr(request, "tenant", None)
+            if tenant is None:
+                user_tenant_id = getattr(getattr(request, "user", None), "tenant_id", None)
+                if not user_tenant_id:
+                    from populate_core.pipeline.context import current_tenant_id_var
+                    user_tenant_id = current_tenant_id_var.get("") or None
+                if not user_tenant_id:
+                    auth_header = (request.META.get("HTTP_AUTHORIZATION") or "").strip()
+                    if auth_header.lower().startswith("bearer "):
+                        raw_jwt = auth_header[7:].strip()
+                        try:
+                            import jwt as pyjwt
+                            claims = pyjwt.decode(raw_jwt, settings.SECRET_KEY, algorithms=["HS256"])
+                            user_tenant_id = claims.get("tenant_id")
+                        except Exception:
+                            user_tenant_id = None
+                if user_tenant_id:
+                    from control_plane.models import Tenant
+                    tenant = Tenant.objects.using("default").select_related("license").filter(tenant_id=user_tenant_id).first()
+            if tenant is not None and total_upload_bytes > 0:
+                from control_plane.storage import check_storage_quota
+                from populate_core.response.exceptions import AuthorizationError
+                try:
+                    check_storage_quota(tenant, total_upload_bytes)
+                except AuthorizationError as exc:
+                    return JsonResponse(
+                        {
+                            "success": False,
+                            "error": {
+                                "code": exc.code,
+                                "message": exc.message,
+                                "details": exc.details,
+                            },
+                        },
+                        status=403,
                     )
 
         # 2. Idempotency-Key replay check for bulk-create and license activation

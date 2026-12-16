@@ -12,10 +12,12 @@ urlpatterns = [
     path('api/auth/', include('users.urls')),
     path('auth/', include('users.urls')),
     path('api/platform/', include('control_plane.urls')),
+    path('api/platform/billing/', include('saas_billing.urls')),
     path('api/export/excel/', ServerExcelExportView.as_view(), name='api-export-excel'),
     path('export/excel/', ServerExcelExportView.as_view(), name='export-excel'),
     path('api/contributions/', include('contributions.urls')),
     path('contributions/', include('contributions.urls')),
+    path('api/payroll/', include('payroll.urls')),
     path('api/populate/', include(('populate_core.urls', 'populate'), namespace='populate')),
     path('populate/', include(('populate_core.urls', 'populate-direct'), namespace='populate-direct')),
 ]

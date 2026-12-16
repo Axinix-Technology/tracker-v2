@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import ModuleGuard from '@components/ModuleGuard';
 import axiosInstance from '@api/axiosInstance';
 import {
   ChevronLeft,
@@ -372,4 +373,10 @@ const MarketingCalendar = () => {
   );
 };
 
-export default MarketingCalendar;
+export default function GuardedMarketingCalendar() {
+  return (
+    <ModuleGuard module="crm_billing" feature="crm_meetings">
+      <MarketingCalendar />
+    </ModuleGuard>
+  );
+}

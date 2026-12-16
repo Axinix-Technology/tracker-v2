@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     'system',                  # <--- Platform: Status Master, Email Config, Release Notes, Resources & Workflows
     'contributions',           # <--- Product: Work Contributions, Follow-ups & Shareholder Equity
     'control_plane.apps.ControlPlaneConfig', # <--- Control Plane: Multi-Tenant Provisioning, User Logins & Module Entitlements
+    'saas_billing.apps.SaasBillingConfig', # <--- Platform: Commercial SaaS Subscription Billing (COD & Adapters)
 ]
 
 MIDDLEWARE = [
@@ -240,7 +241,7 @@ POPULATE_CONFIG = {
     'SUPERADMIN_ROLE_FLAG': 'is_superadmin',
     'ENABLE_TENANT': os.getenv('ENABLE_TENANT', 'False').strip().lower() in ('true', '1', 'yes'),
     'ENFORCE_TENANT_ISOLATION': os.getenv('ENFORCE_TENANT_ISOLATION', os.getenv('ENABLE_TENANT', 'False')).strip().lower() in ('true', '1', 'yes'),
-    'SHARED_APPS': ['control_plane', 'populate_core', 'auth', 'contenttypes', 'sessions', 'authtoken', 'admin'],
+    'SHARED_APPS': ['control_plane', 'saas_billing', 'populate_core', 'auth', 'contenttypes', 'sessions', 'authtoken', 'admin'],
     'MAX_PREFETCH_DEPTH': 3,
     'CHILD_PAGINATION_CEILING': 50,
     'ENABLE_WORKFLOWS': True,

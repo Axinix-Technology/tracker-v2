@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from "react";
+import ModuleGuard from "../../components/ModuleGuard";
 import ContributionSubNav from "../../components/Contributions/ContributionSubNav";
 import FollowUpTracker from "../../components/Contributions/FollowUpTracker";
 import contributionService from "../../services/contributionService";
 import ModernLoader from "../../components/Common/ModernLoader";
 import SeoHead from "../../components/SeoHead";
 
-export default function ContributionsFollowUpsPage() {
+function ContributionsFollowUpsPage() {
   const [contributions, setContributions] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -42,6 +43,14 @@ export default function ContributionsFollowUpsPage() {
         <FollowUpTracker contributions={contributions} onRefetch={loadData} />
       )}
     </div>
+  );
+}
+
+export default function GuardedContributionsFollowUpsPage() {
+  return (
+    <ModuleGuard module="contributions" feature="stalled_activity_radar">
+      <ContributionsFollowUpsPage />
+    </ModuleGuard>
   );
 }
 

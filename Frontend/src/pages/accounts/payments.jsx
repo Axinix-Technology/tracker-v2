@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import ModuleGuard from '../../components/ModuleGuard';
 import axiosInstance from '../../api/axiosInstance';
 import { 
   CreditCard, 
@@ -494,4 +495,10 @@ const RecordPayment = () => {
   );
 };
 
-export default RecordPayment;
+export default function GuardedRecordPayment() {
+  return (
+    <ModuleGuard module="crm_billing">
+      <RecordPayment />
+    </ModuleGuard>
+  );
+}

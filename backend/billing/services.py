@@ -103,6 +103,20 @@ def _compute_invoice_totals(raw_items):
     }
 
 
+def _assert_period_open(tx_date) -> None:
+    if not tx_date:
+        return
+    from .models import PeriodClosure
+    check_date = str(tx_date)[:10]
+    if PeriodClosure.objects.filter(
+        lifecycle_status=1,
+        status="Closed",
+        start_date__lte=check_date,
+        end_date__gte=check_date,
+    ).exists():
+        raise ValidationError("Accounting period is closed for this date.", code="PERIOD_CLOSED")
+
+
 # ============================================================================
 # 1. QUOTATION SERVICE
 # ============================================================================
@@ -127,8 +141,8 @@ class QuotationService(BaseService):
         if PolicyEngine.has_capability(context, "quotation.read") or PolicyEngine.has_capability(context, "quotation.all"):
             return Q(lifecycle_status=1)
 
-        # Standard sales representative: can view quotes they prepared or where client matches
-        return Q(lifecycle_status=1)
+        # Standard sales representative: only quotes they prepared
+        return Q(lifecycle_status=1, prepared_by=context.user)
 
     def before_create(self, context, data):
         from .models import Quotation
@@ -216,6 +230,11 @@ class QuotationRevisionService(BaseService):
     def get_policy_scope(self, context):
         return Q(status=1)
 
+    def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "crm_billing", "quote_revisions")
+        return data
+
 
 # ============================================================================
 # 3. ORDER ACKNOWLEDGEMENT SERVICE (CONTRACT / OA)
@@ -236,9 +255,11 @@ class OrderAcknowledgementService(BaseService):
         from populate_core.policy.engine import PolicyEngine
         if PolicyEngine.has_capability(context, "order_acknowledgement.read") or PolicyEngine.has_capability(context, "order_acknowledgement.all"):
             return Q(lifecycle_status=1)
-        return Q(lifecycle_status=1)
+        return Q(lifecycle_status=1, created_by=context.user)
 
     def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "crm_billing", "order_acknowledgements")
         from .models import OrderAcknowledgement
 
         if not data.get("client") and not data.get("client_id") and not data.get("clientId"):
@@ -263,6 +284,8 @@ class OrderAcknowledgementService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "crm_billing", "period_closure")
         new_status = data.get("status")
         now = timezone.now()
 
@@ -293,7 +316,7 @@ class InvoiceService(BaseService):
         from populate_core.policy.engine import PolicyEngine
         if PolicyEngine.has_capability(context, "invoice.read") or PolicyEngine.has_capability(context, "invoice.all"):
             return Q(lifecycle_status=1)
-        return Q(lifecycle_status=1)
+        return Q(lifecycle_status=1, created_by=context.user)
 
     def before_create(self, context, data):
         from .models import Invoice
@@ -307,6 +330,7 @@ class InvoiceService(BaseService):
         if not data.get("due_date") and not data.get("dueDate"):
             raise ValueError("due_date is required for invoice.")
         data["due_date"] = data.get("due_date") or data.get("dueDate")
+        _assert_period_open(data.get("invoice_date") or timezone.now().date())
 
         # 1. Server-authoritative sequential invoice number: INV-YYYY-XXXX
         data["invoice_number"] = _generate_sequential_number(Invoice, "invoice_number", "INV")
@@ -324,6 +348,7 @@ class InvoiceService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        _assert_period_open(data.get("invoice_date") or getattr(instance, "invoice_date", None) or timezone.now().date())
         # Never allow client updates to tamper with server-generated invoice_number
         data.pop("invoice_number", None)
 
@@ -406,7 +431,12 @@ class PaymentService(BaseService):
         return None
 
     def get_policy_scope(self, context):
-        return Q(lifecycle_status=1)
+        if context.is_superadmin:
+            return Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "payment.read") or PolicyEngine.has_capability(context, "payment.all"):
+            return Q(lifecycle_status=1)
+        return Q(lifecycle_status=1, received_by=context.user)
 
     def before_create(self, context, data):
         client_id = data.get("client") or data.get("client_id") or data.get("clientId")
@@ -419,6 +449,7 @@ class PaymentService(BaseService):
             raise ValueError("Payment amount must be greater than zero.")
 
         data["amount"] = round(amt, 2)
+        _assert_period_open(data.get("payment_date") or data.get("paymentDate") or timezone.now().date())
         data["payment_date"] = data.get("payment_date") or data.get("paymentDate") or timezone.now().date()
         data["created_by_id"] = getattr(context.user, "id", None)
         data["status"] = data.get("status", "Confirmed")
@@ -479,9 +510,16 @@ class PaymentJournalService(BaseService):
         return None
 
     def get_policy_scope(self, context):
-        return Q(lifecycle_status=1)
+        if context.is_superadmin:
+            return Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "payment_journal.read") or PolicyEngine.has_capability(context, "payment_journal.all"):
+            return Q(lifecycle_status=1)
+        return Q(lifecycle_status=1, received_by=context.user)
 
     def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "crm_billing", "payment_journals")
         from .models import PaymentJournal
 
         client_id = data.get("client") or data.get("client_id") or data.get("clientId")
@@ -497,6 +535,7 @@ class PaymentJournalService(BaseService):
         amt = Decimal(str(data.get("amount") or 0))
         data["amount"] = round(amt, 2)
         data["payment_date"] = data.get("payment_date") or data.get("paymentDate") or now.date()
+        _assert_period_open(data["payment_date"])
         data["received_by_id"] = getattr(context.user, "id", None)
         data["status"] = data.get("status", "Draft")
         data["meta_status"] = "active"
@@ -504,6 +543,8 @@ class PaymentJournalService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "crm_billing", "period_closure")
         new_status = data.get("status")
         if new_status and new_status != instance.status:
             if new_status == "Verified":
@@ -528,7 +569,12 @@ class ClientLedgerService(BaseService):
         raise AuthorizationError("Direct modification of client ledger is prohibited. Entries are generated via accounting transactions.")
 
     def get_policy_scope(self, context):
-        return Q(status=1)
+        if context.is_superadmin:
+            return Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "client_ledger.read") or PolicyEngine.has_capability(context, "client_ledger.all"):
+            return Q(status=1)
+        return Q(pk__in=[])
 
 
 # ============================================================================
@@ -545,9 +591,16 @@ class PeriodClosureService(BaseService):
         return None
 
     def get_policy_scope(self, context):
-        return Q(lifecycle_status=1)
+        if context.is_superadmin:
+            return Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "period_closure.read") or PolicyEngine.has_capability(context, "period_closure.all"):
+            return Q(lifecycle_status=1)
+        return Q(pk__in=[])
 
     def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "crm_billing", "period_closure")
         from .models import PeriodClosure
 
         start_date = data.get("start_date") or data.get("startDate")
@@ -577,6 +630,8 @@ class PeriodClosureService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "crm_billing", "period_closure")
         new_status = data.get("status")
         now = timezone.now()
 

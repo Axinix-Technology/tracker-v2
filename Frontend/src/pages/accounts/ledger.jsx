@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import ModuleGuard from '../../components/ModuleGuard';
 import axiosInstance from '../../api/axiosInstance';
 import {
   CreditCard,
@@ -390,4 +391,10 @@ const ClientLedger = () => {
   );
 };
 
-export default ClientLedger;
+export default function GuardedClientLedger() {
+  return (
+    <ModuleGuard module="crm_billing" feature="client_ledger">
+      <ClientLedger />
+    </ModuleGuard>
+  );
+}

@@ -34,6 +34,7 @@ class Tenant(models.Model):
         default="AXN",
         validators=[RegexValidator(r"^[A-Z0-9]{2,10}$", "task_key_prefix must be 2-10 uppercase letters or digits.")],
     )
+    storage_used_bytes = models.BigIntegerField(default=0)
     lifecycle_status = models.SmallIntegerField(default=1, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -15,6 +15,19 @@ class TicketLifecycleAndSecurityTestCase(TestCase):
         self.role_emp, _ = Role.objects.get_or_create(
             name="Employee", defaults={"is_superadmin": False, "status": 1}
         )
+        for m_name in (
+            "ticket",
+            "ticket_comment",
+            "ticket_attachment",
+            "ticket_activity_log",
+            "ticket_participant",
+            "ticket_status_history",
+        ):
+            AccessPolicy.objects.get_or_create(
+                role=self.role_emp,
+                model_name=m_name,
+                defaults={"actions": ["read", "create", "update"], "status": 1},
+            )
 
         self.alice = User.objects.create_user(
             username="alice",
@@ -243,7 +256,7 @@ class TicketLifecycleAndSecurityTestCase(TestCase):
         AccessPolicy.objects.get_or_create(
             role=role_mgr,
             model_name="ticket",
-            defaults={"actions": ["read", "create", "update", "approve_due_date"], "status": 1},
+            defaults={"actions": ["read", "create", "update", "all", "approve_due_date"], "status": 1},
         )
         manager = User.objects.create_user(
             username="manager_approver",

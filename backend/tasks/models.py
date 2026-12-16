@@ -141,6 +141,7 @@ class Task(models.Model):
     referenceUrl = models.CharField(max_length=512, blank=True, null=True, db_column="reference_url")
     attachments = models.JSONField(default=list)
     tags = models.JSONField(default=list)
+    checklist = models.JSONField(default=list, blank=True)
 
     # Agile Metrics & Progress
     priorityLevel = models.CharField(max_length=32, default="Medium", db_index=True, db_column="priority_level")

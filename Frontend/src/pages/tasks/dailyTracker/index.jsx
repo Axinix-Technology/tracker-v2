@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import ModuleGuard from "../../../components/ModuleGuard.jsx";
 import { useAuth } from "../../../context/authProvider.jsx";
 import useGenericAPI from "../../../components/useGenericAPI";
 import { generateDailyWorkSummary } from "../../../services/aiSummarizer.js";
@@ -875,4 +876,10 @@ const DailyTracker = () => {
   );
 };
 
-export default DailyTracker;
+export default function GuardedDailyTracker() {
+  return (
+    <ModuleGuard module="tasks" feature="daily_activity">
+      <DailyTracker />
+    </ModuleGuard>
+  );
+}

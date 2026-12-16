@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import ModuleGuard from "../../../components/ModuleGuard";
 import useGenericAPI from "../../../components/useGenericAPI";
 import PageLoader from "../../../components/Common/PageLoader";
 import {
@@ -30,7 +31,7 @@ const STATUS_COLORS = {
   Paid:       "bg-blue-100 text-blue-700 dark:bg-blue-900/20 dark:text-blue-300",
 };
 
-export default function PayslipDetail() {
+function PayslipDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { readDetailed } = useGenericAPI();
@@ -222,5 +223,13 @@ export default function PayslipDetail() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function GuardedPayslipDetail() {
+  return (
+    <ModuleGuard module="payroll" feature="digital_payslips">
+      <PayslipDetail />
+    </ModuleGuard>
   );
 }

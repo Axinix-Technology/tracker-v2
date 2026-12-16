@@ -9,6 +9,12 @@ from populate_core.response.exceptions import AuthorizationError, ValidationErro
 logger = logging.getLogger(__name__)
 
 
+def _require_payroll_feature(context, feature_key: str) -> None:
+    from control_plane.licensing import require_feature
+
+    require_feature(context, "payroll", feature_key)
+
+
 # ============================================================================
 # 1. SALARY STRUCTURE SERVICE
 # ============================================================================
@@ -55,24 +61,49 @@ class SalaryStructureService(BaseService):
         data["created_by_id"] = getattr(context.user, "id", None)
 
         # 1. Lock only the target employee's User row by pk to serialize versioning without table locks
+        import threading
+        import time
+        from contextlib import nullcontext
         from django.contrib.auth import get_user_model
-        User = get_user_model()
-        User.objects.select_for_update().only("id").get(pk=emp_id)
+        from django.db import OperationalError, connection
 
-        # 2. Versioning: Find latest version and increment
-        latest = SalaryStructure.objects.filter(employee_id=emp_id).order_by("-version").first()
-        data["version"] = (latest.version + 1) if latest else 1
+        sqlite_lock_ctx = nullcontext()
+        if connection.vendor == "sqlite":
+            if not hasattr(SalaryStructureService, "_sqlite_emp_locks"):
+                SalaryStructureService._sqlite_emp_locks = {}
+                SalaryStructureService._sqlite_meta_lock = threading.Lock()
+            with SalaryStructureService._sqlite_meta_lock:
+                sqlite_lock_ctx = SalaryStructureService._sqlite_emp_locks.setdefault(emp_id, threading.Lock())
 
-        # 2. Close previous open version
-        if latest and latest.effective_to is None:
-            eff_from_date = (
-                datetime.date.fromisoformat(str(eff_from)[:10])
-                if isinstance(eff_from, str)
-                else eff_from
-            )
-            prev_end = eff_from_date - datetime.timedelta(days=1)
-            latest.effective_to = prev_end
-            latest.save()
+        with sqlite_lock_ctx:
+            for attempt in range(10):
+                try:
+                    with transaction.atomic():
+                        User = get_user_model()
+                        User.objects.select_for_update().only("id").get(pk=emp_id)
+
+                        # 2. Versioning: Find latest version and increment
+                        latest = SalaryStructure.objects.filter(employee_id=emp_id).order_by("-version").first()
+                        next_version = (latest.version + 1) if latest else 1
+                        if next_version > 1:
+                            _require_payroll_feature(context, "salary_versioning")
+                        data["version"] = next_version
+
+                        # 3. Close previous open version
+                        if latest and latest.effective_to is None:
+                            eff_from_date = (
+                                datetime.date.fromisoformat(str(eff_from)[:10])
+                                if isinstance(eff_from, str)
+                                else eff_from
+                            )
+                            prev_end = eff_from_date - datetime.timedelta(days=1)
+                            latest.effective_to = prev_end
+                            latest.save()
+                    break
+                except OperationalError:
+                    if attempt == 9:
+                        raise
+                    time.sleep(0.03 * (attempt + 1))
 
         data["status"] = 1
         return data
@@ -103,9 +134,15 @@ class PayrollRunService(BaseService):
         return None
 
     def get_policy_scope(self, context):
-        return Q(status=1)
+        if getattr(context, "is_superadmin", False):
+            return Q(status=1)
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "payroll_run.all") or PolicyEngine.has_capability(context, "payroll.all"):
+            return Q(status=1)
+        return Q(pk__in=[])
 
     def before_create(self, context, data):
+        _require_payroll_feature(context, "payroll_run")
         from .models import PayrollRun
 
         month = data.get("month")
@@ -130,6 +167,7 @@ class PayrollRunService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        _require_payroll_feature(context, "payroll_run")
         new_status = data.get("run_status")
         now = timezone.now()
 
@@ -147,7 +185,59 @@ class PayrollRunService(BaseService):
             if new_status not in allowed:
                 raise ValueError(f"Invalid state transition from {instance.run_status} to {new_status}.")
 
-            if new_status == "Approved":
+            if new_status == "Computed":
+                from decimal import Decimal
+                from .engine import compute_payroll_for_employee
+                from .models import Payroll, SalaryStructure
+
+                emp_ids = list(
+                    SalaryStructure.objects.filter(status=1, effective_to__isnull=True)
+                    .values_list("employee_id", flat=True)
+                    .distinct()
+                )
+                total_gross = Decimal("0.00")
+                total_net = Decimal("0.00")
+                processed = 0
+                failed = 0
+                for eid in emp_ids:
+                    try:
+                        calc = compute_payroll_for_employee(eid, instance.month, instance.year, context=context)
+                        Payroll.objects.update_or_create(
+                            employee_id=eid,
+                            month=instance.month,
+                            year=instance.year,
+                            status=1,
+                            defaults={
+                                "payroll_run": instance,
+                                "salary_structure": calc["salary_structure"],
+                                "working_days": calc["working_days"],
+                                "present_days": calc["present_days"],
+                                "leave_days": calc["leave_days"],
+                                "lop_days": calc["lop_days"],
+                                "overtime_hours": calc["overtime_hours"],
+                                "overtime_pay": calc["overtime_pay"],
+                                "earned_breakdown": calc["earned_breakdown"],
+                                "deduction_breakdown": calc["deduction_breakdown"],
+                                "gross_salary": calc["gross_salary"],
+                                "net_salary": calc["net_salary"],
+                                "pf_employer_contribution": calc["pf_employer_contribution"],
+                                "esi_employer_contribution": calc["esi_employer_contribution"],
+                                "payroll_status": "Computed",
+                                "processed_by_id": getattr(context.user, "id", None),
+                                "processed_at": now,
+                            },
+                        )
+                        total_gross += calc["gross_salary"]
+                        total_net += calc["net_salary"]
+                        processed += 1
+                    except Exception:
+                        failed += 1
+                data["total_employees"] = len(emp_ids)
+                data["processed_count"] = processed
+                data["failed_count"] = failed
+                data["total_gross"] = total_gross
+                data["total_net"] = total_net
+            elif new_status == "Approved":
                 data["approved_by_id"] = getattr(context.user, "id", None)
                 data["approved_at"] = now
             elif new_status == "Paid":
@@ -249,6 +339,34 @@ class PayrollService(BaseService):
             "Paid": [],
         }
         new_status = data.get("payroll_status")
+        if new_status == "Computed" and instance.payroll_status in ("Draft", "Processing"):
+            from .engine import compute_payroll_for_employee
+            att_override = {
+                k: data[k]
+                for k in ("working_days", "present_days", "leave_days", "lop_days", "overtime_hours")
+                if k in data
+            }
+            calc = compute_payroll_for_employee(
+                instance.employee_id,
+                instance.month,
+                instance.year,
+                attendance_override=att_override or None,
+                context=context,
+            )
+            data["salary_structure"] = calc["salary_structure"]
+            data["working_days"] = calc["working_days"]
+            data["present_days"] = calc["present_days"]
+            data["leave_days"] = calc["leave_days"]
+            data["lop_days"] = calc["lop_days"]
+            data["overtime_hours"] = calc["overtime_hours"]
+            data["overtime_pay"] = calc["overtime_pay"]
+            data["earned_breakdown"] = calc["earned_breakdown"]
+            data["deduction_breakdown"] = calc["deduction_breakdown"]
+            data["gross_salary"] = calc["gross_salary"]
+            data["net_salary"] = calc["net_salary"]
+            data["pf_employer_contribution"] = calc["pf_employer_contribution"]
+            data["esi_employer_contribution"] = calc["esi_employer_contribution"]
+
         if new_status and new_status != instance.payroll_status:
             allowed = valid_transitions.get(instance.payroll_status, [])
             if new_status not in allowed:
@@ -300,6 +418,7 @@ class ExpenseService(BaseService):
         ) & Q(status=1)
 
     def before_create(self, context, data):
+        _require_payroll_feature(context, "expense_claims")
         target_emp = data.get("employee") or data.get("employee_id") or data.get("employeeId")
 
         from populate_core.policy.engine import PolicyEngine
@@ -338,6 +457,7 @@ class ExpenseService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        _require_payroll_feature(context, "expense_claims")
         new_status = data.get("expense_status")
 
         if new_status and new_status != instance.expense_status:

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import ModuleGuard from "@components/ModuleGuard";
 import axiosInstance from "@api/axiosInstance";
 import TableGenerator from "@components/Common/TableGenerator";
 import toast from "react-hot-toast";
@@ -300,4 +301,10 @@ const Payments = () => {
   );
 };
 
-export default Payments;
+export default function GuardedPayments() {
+  return (
+    <ModuleGuard module="assets" feature="asset_payments">
+      <Payments />
+    </ModuleGuard>
+  );
+}

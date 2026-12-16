@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
+import ModuleGuard from "../../components/ModuleGuard";
 import { useAuth } from "../../context/authProvider.jsx";
 import useGenericAPI from "../../components/useGenericAPI";
 import axiosInstance from "../../api/axiosInstance";
@@ -184,4 +185,10 @@ const PayrollDashboard = () => {
   );
 };
 
-export default PayrollDashboard;
+export default function GuardedPayrollDashboard() {
+  return (
+    <ModuleGuard module="payroll" feature="payroll_analytics">
+      <PayrollDashboard />
+    </ModuleGuard>
+  );
+}

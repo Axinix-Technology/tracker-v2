@@ -17,6 +17,31 @@ def _standard_check_permission(context):
     return None
 
 
+def _is_tickets_entitled(context) -> bool:
+    """Optional bridge guard: only touch `tickets` module when tenant is subscribed to it."""
+    tenant_id = getattr(context, "tenant_id", None) or getattr(getattr(context, "user", None), "tenant_id", None)
+    if not tenant_id:
+        return False
+    try:
+        from control_plane.models import Tenant
+        from control_plane.licensing import LicenseEnforcement
+        from control_plane.registry import is_model_entitled
+
+        tenant = Tenant.objects.using("default").filter(tenant_id=tenant_id).first()
+        if not tenant:
+            return False
+        state = LicenseEnforcement.evaluate_license_state(tenant)
+        return is_model_entitled("ticket", state.get("enabled_modules") or [])
+    except Exception:
+        return False
+
+
+def _require_tasks_feature(context, feature_key: str) -> None:
+    from control_plane.licensing import require_feature
+
+    require_feature(context, "tasks", feature_key)
+
+
 def _visible_task_ids_for_user(user):
     from .models import Task
     return list(
@@ -79,6 +104,7 @@ class TaskTypeService(BaseService):
         return Q(status=1)
 
     def before_create(self, context, data):
+        _require_tasks_feature(context, "sprints")
         if not data.get("name"):
             raise ValueError("TaskType name is required.")
         data["isActive"] = data.get("isActive", True)
@@ -98,6 +124,7 @@ class SprintService(BaseService):
         return Q(status=1)
 
     def before_create(self, context, data):
+        _require_tasks_feature(context, "sprints")
         if not data.get("name"):
             raise ValueError("Sprint name is required.")
 
@@ -114,6 +141,7 @@ class SprintService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        _require_tasks_feature(context, "sprints")
         start_date = data.get("startDate", instance.startDate)
         end_date = data.get("endDate", instance.endDate)
         if start_date and end_date and str(start_date) > str(end_date):
@@ -145,6 +173,7 @@ class MilestoneService(BaseService):
         return Q(status_code=1)
 
     def before_create(self, context, data):
+        _require_tasks_feature(context, "milestones")
         if not data.get("title"):
             raise ValueError("Milestone title is required.")
         if not data.get("clientId") and not data.get("clientId_id"):
@@ -159,6 +188,10 @@ class MilestoneService(BaseService):
                 raise ValueError("Milestone billingPercentage must be between 0 and 100.")
 
         data["status"] = data.get("status", "Pending")
+        return data
+
+    def before_update(self, context, instance, data):
+        _require_tasks_feature(context, "milestones")
         return data
 
 
@@ -215,32 +248,47 @@ class TaskService(BaseService):
             raise ValidationError("Tenant task_key_prefix must be 2-10 uppercase letters or digits.")
 
         # Lock per-tenant counter row (never whole table). Handle cold-start safely without InnoDB gap-lock deadlocks.
-        from django.db import IntegrityError, OperationalError
-        for attempt in range(4):
-            try:
-                counter = TaskKeyCounter.objects.select_for_update().filter(tenant_id=tenant_id).first()
-                if counter is None:
-                    max_num = 0
-                    for existing_key in Task.objects.filter(tenant_id=tenant_id).exclude(task_key__isnull=True).values_list("task_key", flat=True):
-                        m = re.search(r"-(\d+)$", str(existing_key))
-                        if m:
-                            max_num = max(max_num, int(m.group(1)))
-                    try:
-                        with transaction.atomic():
-                            TaskKeyCounter.objects.create(tenant_id=tenant_id, last_number=max_num)
-                    except IntegrityError:
-                        pass
-                    counter = TaskKeyCounter.objects.select_for_update().get(tenant_id=tenant_id)
-                break
-            except OperationalError:
-                if attempt == 3:
-                    raise
-        for existing_key in Task.objects.filter(tenant_id=tenant_id).exclude(task_key__isnull=True).values_list("task_key", flat=True):
-            m = re.search(r"-(\d+)$", str(existing_key))
-            if m and int(m.group(1)) > counter.last_number:
-                counter.last_number = int(m.group(1))
-        counter.last_number += 1
-        counter.save(update_fields=["last_number", "updated_at"])
+        import threading
+        import time
+        from contextlib import nullcontext
+        from django.db import IntegrityError, OperationalError, connection
+
+        sqlite_lock_ctx = nullcontext()
+        if connection.vendor == "sqlite":
+            if not hasattr(TaskService, "_sqlite_key_locks"):
+                TaskService._sqlite_key_locks = {}
+                TaskService._sqlite_meta_lock = threading.Lock()
+            with TaskService._sqlite_meta_lock:
+                sqlite_lock_ctx = TaskService._sqlite_key_locks.setdefault(tenant_id, threading.Lock())
+
+        with sqlite_lock_ctx:
+            for attempt in range(8):
+                try:
+                    with transaction.atomic():
+                        counter = TaskKeyCounter.objects.select_for_update().filter(tenant_id=tenant_id).first()
+                        if counter is None:
+                            max_num = 0
+                            for existing_key in Task.objects.filter(tenant_id=tenant_id).exclude(task_key__isnull=True).values_list("task_key", flat=True):
+                                m = re.search(r"-(\d+)$", str(existing_key))
+                                if m:
+                                    max_num = max(max_num, int(m.group(1)))
+                            try:
+                                with transaction.atomic():
+                                    TaskKeyCounter.objects.create(tenant_id=tenant_id, last_number=max_num)
+                            except IntegrityError:
+                                pass
+                            counter = TaskKeyCounter.objects.select_for_update().get(tenant_id=tenant_id)
+                        for existing_key in Task.objects.filter(tenant_id=tenant_id).exclude(task_key__isnull=True).values_list("task_key", flat=True):
+                            m = re.search(r"-(\d+)$", str(existing_key))
+                            if m and int(m.group(1)) > counter.last_number:
+                                counter.last_number = int(m.group(1))
+                        counter.last_number += 1
+                        counter.save(update_fields=["last_number", "updated_at"])
+                    break
+                except OperationalError:
+                    if attempt == 7:
+                        raise
+                    time.sleep(0.02 * (attempt + 1))
         data["task_key"] = f"{prefix}-{counter.last_number}"
 
         # Prevent circular self-parenting on create
@@ -256,6 +304,12 @@ class TaskService(BaseService):
             data["createdBy_id"] = user.id
 
         if data.get("linkedTicketId") or data.get("linkedTicketId_id"):
+            if not _is_tickets_entitled(context):
+                raise AuthorizationError(
+                    "Cannot link a ticket because the 'tickets' module is not subscribed.",
+                    code="MODULE_NOT_SUBSCRIBED",
+                    status_code=403,
+                )
             data["isFromTicket"] = True
             tck_id = data.get("linkedTicketId_id") or data.get("linkedTicketId")
             if isinstance(tck_id, (int, str)):
@@ -290,6 +344,12 @@ class TaskService(BaseService):
         # Resolve parent task id from any field alias sent by the client
         parent_id = data.get("parentTask_id") or data.get("parentTask") or data.get("parent_id")
         if data.get("linkedTicketId") or data.get("linkedTicketId_id"):
+            if not _is_tickets_entitled(context):
+                raise AuthorizationError(
+                    "Cannot link a ticket because the 'tickets' module is not subscribed.",
+                    code="MODULE_NOT_SUBSCRIBED",
+                    status_code=403,
+                )
             data["isFromTicket"] = True
             tck_id = data.get("linkedTicketId_id") or data.get("linkedTicketId")
             if isinstance(tck_id, (int, str)):
@@ -305,7 +365,7 @@ class TaskService(BaseService):
                         }
                 except Exception:
                     pass
-        elif instance.linkedTicketId and not instance.ticket_snapshot:
+        elif instance.linkedTicketId_id and not instance.ticket_snapshot and _is_tickets_entitled(context):
             # Ensure existing linked tickets are backfilled into snapshot
             try:
                 tck = instance.linkedTicketId
@@ -391,7 +451,7 @@ class TaskService(BaseService):
                         path=f"/tasks/{instance.id}"
                     )
                 # Sync linked ticket status if applicable
-                if instance.linkedTicketId and not getattr(instance, "_skip_linked_sync", False):
+                if instance.linkedTicketId_id and not getattr(instance, "_skip_linked_sync", False) and _is_tickets_entitled(context):
                     from tickets.models import Ticket, TicketStatusHistory, TicketActivityLog
                     from tickets.services import TASK_TO_TICKET_STATUS
                     ticket = Ticket.objects.filter(id=instance.linkedTicketId_id).first()
@@ -437,7 +497,7 @@ class TaskService(BaseService):
 
         def on_commit_task_update():
             try:
-                if status_changed and instance.linkedTicketId and not getattr(instance, "_skip_linked_sync", False):
+                if status_changed and instance.linkedTicketId_id and not getattr(instance, "_skip_linked_sync", False) and _is_tickets_entitled(context):
                     from tickets.models import Ticket, TicketStatusHistory, TicketActivityLog
                     from tickets.services import TASK_TO_TICKET_STATUS
                     ticket = Ticket.objects.filter(id=instance.linkedTicketId_id).first()
@@ -549,6 +609,7 @@ class TimeTrackerSessionService(BaseService):
         return Decimal("0.00")
 
     def before_create(self, context, data):
+        _require_tasks_feature(context, "time_tracker")
         task_ref = data.get("taskId") or data.get("taskId_id")
         if not task_ref:
             raise ValidationError("TimeTrackerSession requires a valid taskId.")
@@ -595,6 +656,7 @@ class TimeTrackerSessionService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        _require_tasks_feature(context, "time_tracker")
         new_status = data.get("status")
         now = timezone.now()
 
@@ -703,7 +765,12 @@ class EmployeeTaskQueueService(BaseService):
             | Q(employeeId__professionalInfo__team_lead=user)
         )
 
+    def before_create(self, context, data):
+        _require_tasks_feature(context, "task_queue")
+        return data
+
     def before_update(self, context, instance, data):
+        _require_tasks_feature(context, "task_queue")
         new_queue = data.get("queue")
         if new_queue is not None:
             # Deduplicate preserving order
@@ -740,6 +807,7 @@ class EmployeeTaskQueueRequestService(BaseService):
         )
 
     def before_create(self, context, data):
+        _require_tasks_feature(context, "task_queue")
         if not data.get("taskId") and not data.get("taskId_id"):
             raise ValueError("taskId is required for task queue request.")
         user = getattr(context, "user", None)
@@ -767,6 +835,7 @@ class CommentsThreadService(BaseService):
         return Q(status=1, taskId_id__in=_visible_task_ids_for_user(context.user))
 
     def before_create(self, context, data):
+        _require_tasks_feature(context, "time_tracker")
         task_ref = data.get("taskId") or data.get("taskId_id")
         if task_ref:
             from .models import Task
@@ -903,6 +972,7 @@ class DailyActivityService(BaseService):
         )
 
     def before_create(self, context, data):
+        _require_tasks_feature(context, "daily_activity")
         target_user = data.get("user") or data.get("user_id")
 
         from populate_core.policy.engine import PolicyEngine
@@ -920,4 +990,8 @@ class DailyActivityService(BaseService):
         data["status"] = data.get("status", "Pending")
         data["meta_status"] = data.get("meta_status", "active")
         data["lifecycle_status"] = 1
+        return data
+
+    def before_update(self, context, instance, data):
+        _require_tasks_feature(context, "daily_activity")
         return data

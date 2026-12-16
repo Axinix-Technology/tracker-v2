@@ -7,6 +7,12 @@ from populate_core.response.exceptions import AuthorizationError
 logger = logging.getLogger(__name__)
 
 
+def _require_hr_feature(context, feature_key: str) -> None:
+    from control_plane.licensing import require_feature
+
+    require_feature(context, "hr_recruitment", feature_key)
+
+
 # ============================================================================
 # 1. EMPLOYEE DOCUMENT SERVICE
 # ============================================================================
@@ -40,6 +46,7 @@ class EmployeeDocumentService(BaseService):
         return Q(employee=context.user, lifecycle_status=1)
 
     def before_create(self, context, data):
+        _require_hr_feature(context, "document_vault")
         target_emp_id = data.get("employee") or data.get("employee_id") or data.get("employeeId")
 
         from populate_core.policy.engine import PolicyEngine
@@ -64,6 +71,7 @@ class EmployeeDocumentService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        _require_hr_feature(context, "document_vault")
         new_status = data.get("status")
 
         # Status transition (Approved / Rejected) records approving user
@@ -102,6 +110,7 @@ class EmployeeLifecycleHistoryService(BaseService):
         return Q(employee=context.user, lifecycle_status=1, is_deleted=False)
 
     def before_create(self, context, data):
+        _require_hr_feature(context, "lifecycle_history")
         target_emp_id = data.get("employee") or data.get("employee_id") or data.get("employeeId")
         if not target_emp_id:
             raise ValueError("employee is required.")
@@ -153,6 +162,7 @@ class HRPolicyService(BaseService):
         return Q(lifecycle_status=1) & (Q(status="Active") | Q(is_public=True))
 
     def before_create(self, context, data):
+        _require_hr_feature(context, "hr_policies")
         if not data.get("title"):
             raise ValueError("title is required for HR policy.")
         if not data.get("content"):
@@ -166,12 +176,18 @@ class HRPolicyService(BaseService):
 
     def before_update(self, context, instance, data):
         new_acknowledgment = data.get("new_acknowledgment")
+        if new_acknowledgment:
+            _require_hr_feature(context, "policy_acknowledgments")
+        else:
+            _require_hr_feature(context, "hr_policies")
 
         from populate_core.policy.engine import PolicyEngine
         is_manager = context.is_superadmin or PolicyEngine.has_capability(context, "hr_policy.update")
 
         # Employee self-acknowledgment security guard: strictly sanitize payload to ONLY the acknowledgment
         if new_acknowledgment and not is_manager:
+            if getattr(instance, "status", None) != "Active" and not getattr(instance, "is_public", False):
+                raise AuthorizationError("Cannot acknowledge an unpublished policy.", code="FORBIDDEN", status_code=403)
             ack_entry = {
                 "employeeId": context.user.id,
                 "acknowledgedAt": timezone.now().isoformat(),
@@ -235,3 +251,11 @@ class UserOverrideService(BaseService):
             return Q()
 
         return Q(user=context.user)
+
+    def before_create(self, context, data):
+        _require_hr_feature(context, "user_override")
+        return data
+
+    def before_update(self, context, instance, data):
+        _require_hr_feature(context, "user_override")
+        return data

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import ModuleGuard from "@components/ModuleGuard";
 import axiosInstance from "@api/axiosInstance";
 import toast from "react-hot-toast";
 
@@ -306,4 +307,10 @@ const Categories = () => {
   );
 };
 
-export default Categories;
+export default function GuardedCategories() {
+  return (
+    <ModuleGuard module="assets">
+      <Categories />
+    </ModuleGuard>
+  );
+}

@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import ModuleGuard from "../../components/ModuleGuard";
+import { useModuleAccess } from "../../hooks/useModuleAccess";
 import axiosInstance from "../../api/axiosInstance";
 import InlineEdit from "../../components/Common/InLineEdit";
 import FileViewerModal from "../../components/Common/FileViewerModal";
@@ -566,6 +568,8 @@ const TicketDetailPage = () => {
   const navigate = useNavigate();
   const { user, permissions } = useAuth();
   const { socket } = useNotification();
+  const { isModuleEnabled, isFeatureEnabled } = useModuleAccess();
+  const canConvertToTask = isFeatureEnabled("tickets", "ticket_to_task") && isModuleEnabled("tasks");
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [ticket, setTicket] = useState(null);
@@ -1017,7 +1021,7 @@ const TicketDetailPage = () => {
                 <Pencil size={11} />
                 Edit
               </button>
-              {!ticketLinkedTask && (
+              {!ticketLinkedTask && canConvertToTask && (
                 <button
                   onClick={handleConvertToTask}
                   className="hidden sm:inline-flex items-center gap-1.5 text-[11.5px] font-semibold px-2.5 py-1 rounded-lg bg-[var(--tracker-surface-2)] text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] border border-[var(--tracker-border)] transition-all cursor-pointer"
@@ -1617,7 +1621,7 @@ const TicketDetailPage = () => {
                         </div>
                         <ExternalLink size={12} className="text-emerald-600 shrink-0" />
                       </button>
-                    ) : (
+                    ) : canConvertToTask ? (
                       <div className="text-center py-2">
                         <p className="text-[12px] text-[var(--tracker-ink-subtle)] mb-3 leading-snug">
                           No task linked yet. Convert this ticket into a synchronized task.
@@ -1630,6 +1634,10 @@ const TicketDetailPage = () => {
                           Convert to Task
                         </button>
                       </div>
+                    ) : (
+                      <p className="text-[12px] text-[var(--tracker-ink-subtle)] py-2">
+                        Ticket-to-Task conversion requires Tasks module &amp; Scale tier.
+                      </p>
                     )}
                   </div>
                 </div>
@@ -1709,4 +1717,10 @@ const TicketDetailPage = () => {
   );
 };
 
-export default TicketDetailPage;
+export default function GuardedTicketDetailPage() {
+  return (
+    <ModuleGuard module="tickets">
+      <TicketDetailPage />
+    </ModuleGuard>
+  );
+}

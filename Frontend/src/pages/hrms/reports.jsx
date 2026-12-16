@@ -1,8 +1,9 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import ModuleGuard from '../../components/ModuleGuard';
 import { Users, FileText, Calendar, DollarSign, ShieldCheck, ChevronRight, Building2 } from 'lucide-react';
 
-export default function HRMSReportsDirectory() {
+function HRMSReportsDirectory() {
   const navigate = useNavigate();
 
   const reportRoutes = [
@@ -99,5 +100,13 @@ export default function HRMSReportsDirectory() {
         ))}
       </div>
     </div>
+  );
+}
+
+export default function GuardedHRMSReportsDirectory() {
+  return (
+    <ModuleGuard module="hr_recruitment">
+      <HRMSReportsDirectory />
+    </ModuleGuard>
   );
 }

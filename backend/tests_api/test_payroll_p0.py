@@ -150,8 +150,8 @@ class PayrollScopeP0TestCase(TestCase):
         self.assertIn(res_get.status_code, (403, 404))
 
         res_detail = client.post(
-            "/api/populate/read_detailed/payrolls",
-            {"id": self.pay_b.id},
+            "/api/populate/read/payrolls",
+            {"filter": {"id": self.pay_b.id}},
             format="json",
             HTTP_X_TENANT_ID="acme-pay",
         )

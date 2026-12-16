@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import ModuleGuard from '@components/ModuleGuard';
 import axiosInstance from '@api/axiosInstance';
 import TableGenerator from '@components/Common/TableGenerator';
 import FilterDropdown from '@components/Common/FilterDropdown';
@@ -528,4 +529,10 @@ const TicketReports = () => {
   );
 };
 
-export default TicketReports;
+export default function GuardedTicketReports() {
+  return (
+    <ModuleGuard module="tickets" feature="sla_analytics">
+      <TicketReports />
+    </ModuleGuard>
+  );
+}

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import ModuleGuard from "../../../components/ModuleGuard";
 import { useAuth } from "../../../context/authProvider";
 import { useUserRole } from "../../../hooks/useUserRole";
 import axiosInstance from "../../../api/axiosInstance";
@@ -537,4 +538,10 @@ const ExpenseTracker = () => {
   );
 };
 
-export default ExpenseTracker;
+export default function GuardedExpenseTracker() {
+  return (
+    <ModuleGuard module="payroll" feature="expense_claims">
+      <ExpenseTracker />
+    </ModuleGuard>
+  );
+}
