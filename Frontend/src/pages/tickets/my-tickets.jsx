@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import ModuleGuard from "@components/ModuleGuard";
 import axiosInstance from "@api/axiosInstance";
 import { useAuth } from "@providers/AuthProvider";
 import TableGenerator from "@components/Common/TableGenerator";
@@ -276,4 +277,10 @@ const MyTickets = () => {
   );
 };
 
-export default MyTickets;
+export default function GuardedMyTickets() {
+  return (
+    <ModuleGuard module="tickets">
+      <MyTickets />
+    </ModuleGuard>
+  );
+}

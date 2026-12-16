@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import ModuleGuard from "@components/ModuleGuard";
 import axiosInstance from "@api/axiosInstance";
 import toast from "react-hot-toast";
 import FileViewerModal from "@components/Common/FileViewerModal";
@@ -967,4 +968,10 @@ const TicketsFormPage = () => {
   );
 };
 
-export default TicketsFormPage;
+export default function GuardedTicketsFormPage() {
+  return (
+    <ModuleGuard module="tickets">
+      <TicketsFormPage />
+    </ModuleGuard>
+  );
+}

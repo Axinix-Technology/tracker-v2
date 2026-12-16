@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import ModuleGuard from "@components/ModuleGuard";
 import axiosInstance from "@api/axiosInstance";
 import { useAuth } from "@providers/AuthProvider";
 import TableGenerator from "@components/Common/TableGenerator";
@@ -517,4 +518,10 @@ const TicketsPage = () => {
   );
 };
 
-export default TicketsPage;
+export default function GuardedTicketsPage() {
+  return (
+    <ModuleGuard module="tickets">
+      <TicketsPage />
+    </ModuleGuard>
+  );
+}

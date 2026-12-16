@@ -1,12 +1,15 @@
 import { useState, useEffect } from "react";
+import ModuleGuard from "@components/ModuleGuard";
+import { useModuleAccess } from "../../hooks/useModuleAccess";
 import { BadgeDollarSign, Play, Users, Receipt } from "lucide-react";
 import { useCapability } from "@hooks/useCapability";
 import PayrollRunsTab from "@components/payroll/PayrollRunsTab";
 import SalaryStructuresTab from "@components/payroll/SalaryStructuresTab";
 import MyPayslipsTab from "@components/payroll/MyPayslipsTab";
 
-export default function PayrollPage({ initialTab = "" }) {
+function PayrollPage({ initialTab = "" }) {
   const { isSuperAdmin, hasAnyCapability } = useCapability();
+  const { isFeatureEnabled } = useModuleAccess();
   const [active, setActive] = useState(initialTab);
 
   useEffect(() => {
@@ -14,7 +17,7 @@ export default function PayrollPage({ initialTab = "" }) {
   }, [initialTab]);
 
   const visibleTabs = [
-    (isSuperAdmin || hasAnyCapability(['payroll_runs:view', 'payroll_runs:create', 'payroll_runs:approve'])) && { key: "runs", label: "Payroll Runs", icon: Play },
+    isFeatureEnabled("payroll", "payroll_run") && (isSuperAdmin || hasAnyCapability(['payroll_runs:view', 'payroll_runs:create', 'payroll_runs:approve'])) && { key: "runs", label: "Payroll Runs", icon: Play },
     (isSuperAdmin || hasAnyCapability(['salary_structures:view', 'salary_structures:create', 'salary_structures:update'])) && { key: "structures", label: "Salary Structures", icon: Users },
     { key: "payslips", label: "My Payslips", icon: Receipt },
   ].filter(Boolean);
@@ -56,5 +59,13 @@ export default function PayrollPage({ initialTab = "" }) {
       {resolvedActive === "structures" && <SalaryStructuresTab />}
       {resolvedActive === "payslips" && <MyPayslipsTab />}
     </div>
+  );
+}
+
+export default function GuardedPayrollPage(props) {
+  return (
+    <ModuleGuard module="payroll">
+      <PayrollPage {...props} />
+    </ModuleGuard>
   );
 }

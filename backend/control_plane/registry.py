@@ -24,6 +24,8 @@ PLATFORM_MODELS: Set[str] = {
     "retention_policy",
     "retention_event",
     "audit_log",
+    "subscription_order",
+    "payment_transaction",
 }
 
 # ============================================================================
@@ -210,6 +212,24 @@ def get_module_for_model(model_name: str) -> Optional[str]:
     return None
 
 
+COMMERCIAL_SKU_EXPANSIONS: Dict[str, tuple[str, ...]] = {
+    "hr_recruitment": ("hr", "recruitment"),
+    "crm_billing": ("crm", "billing"),
+}
+
+
+def expand_enabled_modules(enabled_modules: List[str] | set[str] | None) -> Set[str]:
+    expanded: Set[str] = set()
+    for raw in enabled_modules or []:
+        clean = str(raw).strip().lower()
+        if not clean:
+            continue
+        expanded.add(clean)
+        for tech_mod in COMMERCIAL_SKU_EXPANSIONS.get(clean, ()):
+            expanded.add(tech_mod)
+    return expanded
+
+
 def is_model_entitled(model_name: str, enabled_modules: List[str]) -> bool:
     """
     Checks if an organization's enabled_modules contains the module for model_name.
@@ -222,5 +242,5 @@ def is_model_entitled(model_name: str, enabled_modules: List[str]) -> bool:
     if not mod:
         # Unknown/unmapped model: fail closed
         return False
-    return mod in enabled_modules
+    return mod in expand_enabled_modules(enabled_modules)
 

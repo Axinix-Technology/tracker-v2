@@ -18,6 +18,16 @@ class ContributionCategoryService(BaseService):
         return None
 
     def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "contributions", "six_factor_weighting")
+        return data
+
+    def before_update(self, context, instance, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "contributions", "six_factor_weighting")
+        return data
+
+    def before_create(self, context, data):
         if not data.get("name"):
             raise ValueError("Category name is required.")
         data["is_active"] = data.get("is_active", True)
@@ -36,6 +46,16 @@ class ContributionFactorService(BaseService):
         if getattr(context.user, "is_superadmin", False):
             return True
         return None
+
+    def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "contributions", "six_factor_weighting")
+        return data
+
+    def before_update(self, context, instance, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "contributions", "six_factor_weighting")
+        return data
 
 
 # ============================================================================
@@ -122,6 +142,10 @@ class WorkContributionService(BaseService):
 
         if not data.get("activity"):
             raise ValueError("Work description (activity) is required.")
+
+        if any(f in data for f in self.FACTOR_WEIGHTS):
+            from control_plane.licensing import require_feature
+            require_feature(context, "contributions", "six_factor_weighting")
 
         data["date"] = data.get("date") or timezone.now().date()
         data["scope"] = data.get("scope", "Company Contribution")

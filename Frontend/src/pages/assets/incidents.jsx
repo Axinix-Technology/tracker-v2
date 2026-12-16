@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import ModuleGuard from "@components/ModuleGuard";
 import axiosInstance from "@api/axiosInstance";
 import { useAuth } from "@providers/AuthProvider";
 import toast from "react-hot-toast";
@@ -278,4 +279,10 @@ const Incidents = () => {
   );
 };
 
-export default Incidents;
+export default function GuardedIncidents() {
+  return (
+    <ModuleGuard module="assets" feature="asset_incidents">
+      <Incidents />
+    </ModuleGuard>
+  );
+}

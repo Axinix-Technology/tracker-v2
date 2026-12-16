@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import ModuleGuard from '../../components/ModuleGuard';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import PostCard, { normalizeFeedPost } from '../../components/Feeds/PostCard';
@@ -15,7 +16,7 @@ import JarvisFeedSummarizer from '../../components/Jarvis/JarvisFeedSummarizer';
 
 dayjs.extend(relativeTime);
 
-export default function Feeds() {
+function Feeds() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('All');
   const [activeNav, setActiveNav] = useState('All Posts');
@@ -1135,5 +1136,13 @@ function MemberSelect({ employees, selectedMembers, onChange }) {
         )}
       </div>
     </div>
+  );
+}
+
+export default function GuardedFeeds() {
+  return (
+    <ModuleGuard module="feed">
+      <Feeds />
+    </ModuleGuard>
   );
 }

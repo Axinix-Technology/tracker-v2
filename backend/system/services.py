@@ -345,6 +345,27 @@ class WebsiteInquiryService(BaseService):
         req = getattr(context, "request", None)
         integration = getattr(req, "external_integration", None) if req else None
 
+        # Only ingest into crm.Contact if tenant is subscribed to `crm` / `crm_billing`
+        crm_entitled = False
+        try:
+            from control_plane.licensing import LicenseEnforcement
+            from control_plane.models import Tenant
+            from control_plane.registry import is_model_entitled
+
+            tenant = getattr(integration, "tenant", None) if integration is not None else None
+            if tenant is None:
+                tid = getattr(context, "tenant_id", None)
+                if tid:
+                    tenant = Tenant.objects.using("default").filter(tenant_id=tid).first()
+            if tenant is not None:
+                state = LicenseEnforcement.evaluate_license_state(tenant)
+                crm_entitled = is_model_entitled("contact", state.get("enabled_modules") or [])
+        except Exception:
+            crm_entitled = False
+
+        if not crm_entitled:
+            return instance
+
         try:
             from crm.models import Contact
             parts = str(instance.full_name or "").strip().split(None, 1)

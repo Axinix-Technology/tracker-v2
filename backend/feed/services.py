@@ -56,6 +56,10 @@ class FeedPostService(BaseService):
         if not data.get("content"):
             raise ValueError("Post content is required.")
 
+        if data.get("is_broadcast") or data.get("isBroadcast"):
+            from control_plane.licensing import require_feature
+            require_feature(context, "feed", "feed_moderation")
+
         # Sender identity: always derive from authenticated user
         author_id = user.id
         req_author = data.get("author") or data.get("author_id")
@@ -147,6 +151,9 @@ class FeedPostService(BaseService):
             context.metadata["_pending_mentions"] = [int(m) for m in raw_mentions if str(m).isdigit()]
 
         # If mutating content, subject, attachments, or channel/group: must be author or superadmin
+        if "is_broadcast" in data:
+            from control_plane.licensing import require_feature
+            require_feature(context, "feed", "feed_moderation")
         content_fields = {"content", "subject", "attachments", "group", "channel", "is_broadcast", "poll_options"}
         if any(f in data for f in content_fields):
             if instance.author_id != user.id and not is_admin:
@@ -170,6 +177,8 @@ class FeedPostService(BaseService):
 
         # Record view cleanly without clobbering
         if data.get("record_view"):
+            from control_plane.licensing import require_feature
+            require_feature(context, "feed", "feed_read_receipts")
             current_views = list(instance.viewed_by)
             if not any(v.get("user_id") == user.id for v in current_views):
                 current_views.append({
@@ -266,6 +275,17 @@ class FeedCommentService(BaseService):
         if not user or not getattr(user, "is_authenticated", False):
             return False
         return None
+
+    def get_policy_scope(self, context):
+        user = getattr(context, "user", None)
+        if not user or not getattr(user, "is_authenticated", False):
+            return models.Q(pk__isnull=True)
+        if getattr(user, "is_superadmin", False):
+            return models.Q(status=1)
+        from .models import FeedPost
+        post_scope = FeedPostService().get_policy_scope(context)
+        visible_posts = FeedPost.objects.filter(post_scope, is_deleted=False).values_list("id", flat=True)
+        return models.Q(status=1, post_id__in=visible_posts)
 
     def before_read(self, context, queryset):
         queryset = super().before_read(context, queryset)
@@ -568,6 +588,10 @@ class FeedChannelService(BaseService):
         if not data.get("name"):
             raise ValueError("Channel name is required.")
 
+        if data.get("is_external"):
+            from control_plane.licensing import require_feature
+            require_feature(context, "feed", "feed_external_channels")
+
         data["created_by_id"] = user.id
         data["status"] = data.get("status", 1)
         return data
@@ -580,6 +604,9 @@ class FeedChannelService(BaseService):
         data.pop("created_by_id", None)
         if instance.created_by_id != user.id and not is_admin:
             raise AuthorizationError("Only the channel creator or an administrator can modify this channel.")
+        if data.get("is_external"):
+            from control_plane.licensing import require_feature
+            require_feature(context, "feed", "feed_external_channels")
         return data
 
     def before_delete(self, context, instance):

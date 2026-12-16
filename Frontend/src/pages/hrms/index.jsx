@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
+import ModuleGuard from "../../components/ModuleGuard";
 import useGenericAPI from "../../components/useGenericAPI";
 import PageLoader from "../../components/Common/PageLoader";
 import StatCard from "../../components/Common/StatCard";
@@ -24,7 +25,7 @@ const STAGE_META = {
 
 import { useCapability } from "@hooks/useCapability";
 
-export default function HRMSDashboard() {
+function HRMSDashboard() {
   const { read, create, update } = useGenericAPI();
   const { isSuperAdmin, hasAnyCapability } = useCapability();
   const [activeTab, setActiveTab] = useState("dashboard"); // dashboard, jobs, pipeline, onboarding
@@ -1259,5 +1260,13 @@ export default function HRMSDashboard() {
         }
       `}</style>
     </div >
+  );
+}
+
+export default function GuardedHRMSDashboard() {
+  return (
+    <ModuleGuard module="hr_recruitment">
+      <HRMSDashboard />
+    </ModuleGuard>
   );
 }

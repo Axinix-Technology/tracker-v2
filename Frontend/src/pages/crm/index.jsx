@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import ModuleGuard from "@components/ModuleGuard";
 import { Link } from "react-router-dom";
 import { useGenericAPI } from "@hooks/useGenericAPI";
 import PageLoader from "@components/Common/PageLoader";
@@ -36,7 +37,7 @@ const fmtCurrency = (n) => {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
 };
 
-export default function CRMIndex() {
+function CRMIndex() {
   const { read, update } = useGenericAPI();
   const [activeTab, setActiveTab] = useState("dashboard"); // dashboard, pipeline, inquiries, analytics
   const [clients, setClients] = useState([]);
@@ -531,5 +532,13 @@ export default function CRMIndex() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function GuardedCRMIndex() {
+  return (
+    <ModuleGuard module="crm_billing">
+      <CRMIndex />
+    </ModuleGuard>
   );
 }

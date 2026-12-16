@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import ModuleGuard from "@components/ModuleGuard";
 import axiosInstance from "@api/axiosInstance";
 import { useAuth } from "@providers/AuthProvider";
 import toast from "react-hot-toast";
@@ -248,4 +249,10 @@ const Allocations = () => {
   );
 };
 
-export default Allocations;
+export default function GuardedAllocations() {
+  return (
+    <ModuleGuard module="assets">
+      <Allocations />
+    </ModuleGuard>
+  );
+}

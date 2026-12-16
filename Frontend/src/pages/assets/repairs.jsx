@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import ModuleGuard from "@components/ModuleGuard";
 import axiosInstance from "@api/axiosInstance";
 import TableGenerator from "@components/Common/TableGenerator";
 import toast from "react-hot-toast";
@@ -244,4 +245,10 @@ const Repairs = () => {
   );
 };
 
-export default Repairs;
+export default function GuardedRepairs() {
+  return (
+    <ModuleGuard module="assets" feature="asset_repairs">
+      <Repairs />
+    </ModuleGuard>
+  );
+}

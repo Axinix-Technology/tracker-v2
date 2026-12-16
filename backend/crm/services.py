@@ -153,6 +153,8 @@ class OpportunityService(BaseService):
         return Q(lifecycle_status=1) & Q(owner=context.user)
 
     def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "crm_billing", "crm_deals")
         if not data.get("name"):
             raise ValueError("Opportunity name is required.")
 
@@ -209,9 +211,16 @@ class CRMActivityService(BaseService):
         return None
 
     def get_policy_scope(self, context):
-        return Q(lifecycle_status=1)
+        if context.is_superadmin:
+            return Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "crm_activity.read") or PolicyEngine.has_capability(context, "crm_activity.all"):
+            return Q(lifecycle_status=1)
+        return Q(lifecycle_status=1, performed_by=context.user)
 
     def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "crm_billing", "crm_meetings")
         client_id = data.get("client") or data.get("client_id") or data.get("clientId")
         if not client_id:
             raise ValueError("client is required for CRM activity.")
@@ -241,9 +250,16 @@ class CRMMeetingService(BaseService):
         return None
 
     def get_policy_scope(self, context):
-        return Q(lifecycle_status=1)
+        if context.is_superadmin:
+            return Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "crm_meeting.read") or PolicyEngine.has_capability(context, "crm_meeting.all"):
+            return Q(lifecycle_status=1)
+        return Q(lifecycle_status=1, created_by=context.user)
 
     def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "crm_billing", "crm_meetings")
         client_id = data.get("client") or data.get("client_id") or data.get("clientId")
         if not client_id:
             raise ValueError("client is required for CRM meeting.")
@@ -268,6 +284,8 @@ class CRMMeetingService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "crm_billing", "crm_meetings")
         new_status = data.get("status")
         now = timezone.now()
 

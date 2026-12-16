@@ -9,6 +9,43 @@ from populate_core.response.exceptions import AuthorizationError, ValidationErro
 logger = logging.getLogger("recruitment.services")
 
 
+def _require_recruitment_feature(context, feature_key: str) -> None:
+    from control_plane.licensing import require_feature
+
+    require_feature(context, "hr_recruitment", feature_key)
+
+
+def _is_public_recruitment_entitled(context, model_name: str) -> bool:
+    """
+    Fail-closed guard for PUBLIC_READ_MODELS / PUBLIC_CREATE_MODELS (`job_opening`, `candidate`).
+    Verifies that the resolved tenant (from ExternalIntegration or context) is subscribed.
+    """
+    req = getattr(context, "request", None)
+    integration = getattr(req, "external_integration", None) if req else None
+    if integration is not None and not getattr(integration, "careers_enabled", False):
+        return False
+
+    tenant = getattr(integration, "tenant", None) if integration is not None else None
+    if tenant is None:
+        tid = getattr(context, "tenant_id", None)
+        if not tid and req is not None:
+            tid = (req.headers.get("X-Tenant-Id") or req.META.get("HTTP_X_TENANT_ID") or "").strip()
+        if tid:
+            from control_plane.models import Tenant
+            tenant = Tenant.objects.using("default").filter(tenant_id=tid).first()
+
+    if tenant is None:
+        return False
+    try:
+        from control_plane.licensing import LicenseEnforcement
+        from control_plane.registry import is_model_entitled
+
+        state = LicenseEnforcement.evaluate_license_state(tenant)
+        return is_model_entitled(model_name, state.get("enabled_modules") or [])
+    except Exception:
+        return False
+
+
 # ============================================================================
 # 1. JOB CATEGORY SERVICE (MASTER)
 # ============================================================================
@@ -54,17 +91,13 @@ class JobTypeService(BaseService):
 @register_service("job_opening")
 class JobOpeningService(BaseService):
     def check_permission(self, context):
-        if context.is_superadmin:
+        if getattr(context, "is_superadmin", False):
             return True
 
-        # Public job board read access
+        # Public job board read access (only if tenant has subscribed to recruitment/hr_recruitment)
         if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
-            req = getattr(context, "request", None)
-            integration = getattr(req, "external_integration", None) if req else None
-            if integration and not integration.careers_enabled:
-                return False
             if context.action in ("read", "report", "statistics", "aggregate"):
-                return True
+                return _is_public_recruitment_entitled(context, "job_opening")
             return False
 
         # Authenticated employees can read internal postings
@@ -121,17 +154,13 @@ class CandidateService(BaseService):
     ]
 
     def check_permission(self, context):
-        if context.is_superadmin:
+        if getattr(context, "is_superadmin", False):
             return True
 
-        # Allow external candidate applications (Careers Portal public apply)
+        # Allow external candidate applications (Careers Portal public apply) only when tenant is entitled
         if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
-            req = getattr(context, "request", None)
-            integration = getattr(req, "external_integration", None) if req else None
-            if integration and not integration.careers_enabled:
-                return False
             if context.action == "create":
-                return True
+                return _is_public_recruitment_entitled(context, "candidate")
             return False
 
         # Defer candidate evaluation/pipeline stages to PolicyEngine
@@ -143,7 +172,7 @@ class CandidateService(BaseService):
         from populate_core.policy.engine import PolicyEngine
         if PolicyEngine.has_capability(context, "candidate.read") or PolicyEngine.has_capability(context, "candidate.all"):
             return Q(lifecycle_status=1)
-        return Q(lifecycle_status=1)
+        return Q(pk__in=[])
 
     def before_create(self, context, data):
         from .models import Candidate
@@ -247,10 +276,15 @@ class OnboardingTemplateService(BaseService):
         return Q(lifecycle_status=1, is_active=True)
 
     def before_create(self, context, data):
+        _require_recruitment_feature(context, "onboarding")
         if not data.get("title"):
             raise ValueError("title is required for onboarding template.")
         data["created_by_id"] = getattr(context.user, "id", None)
         data["lifecycle_status"] = 1
+        return data
+
+    def before_update(self, context, instance, data):
+        _require_recruitment_feature(context, "onboarding")
         return data
 
 
@@ -278,6 +312,7 @@ class OnboardingService(BaseService):
         return Q(employee=context.user, lifecycle_status=1)
 
     def before_create(self, context, data):
+        _require_recruitment_feature(context, "onboarding")
         from .models import OnboardingTemplate
 
         emp_id = data.get("employee") or data.get("employee_id") or data.get("employeeId")
@@ -328,6 +363,7 @@ class OnboardingService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        _require_recruitment_feature(context, "onboarding")
         checklist = list(data.get("checklist") or instance.checklist or [])
         now = timezone.now()
 

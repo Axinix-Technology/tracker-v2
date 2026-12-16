@@ -56,6 +56,8 @@ class AssetCategoryService(BaseService):
         return None
 
     def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "assets", "asset_vendors")
         if not data.get("name"):
             raise ValueError("Category name is required.")
 
@@ -96,6 +98,8 @@ class AssetVendorService(BaseService):
         return None
 
     def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "assets", "asset_vendors")
         if not data.get("name"):
             raise ValueError("Vendor name is required.")
         data["status"] = data.get("status", 1)
@@ -263,6 +267,8 @@ class AssetPurchaseService(BaseService):
         return round(total_calculated, 2)
 
     def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "assets", "asset_purchases")
         from .models import AssetPurchase
 
         if "items" in data:
@@ -295,6 +301,8 @@ class AssetPurchaseService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "assets", "asset_purchases")
         # Save previous status for transition detection
         if not hasattr(context, "metadata"):
             context.metadata = {}
@@ -398,6 +406,15 @@ class AssetAllocationService(BaseService):
             return False
         return None
 
+    def get_policy_scope(self, context):
+        user = getattr(context, "user", None)
+        if getattr(context, "is_superadmin", False) or getattr(user, "is_superadmin", False):
+            return models.Q(status=1)
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "asset_allocation.read") or PolicyEngine.has_capability(context, "asset_allocation.all"):
+            return models.Q(status=1)
+        return models.Q(status=1, employee=user)
+
     def before_create(self, context, data):
         from .models import Asset, AssetAllocation
         from django.contrib.auth import get_user_model
@@ -466,6 +483,8 @@ class AssetAllocationService(BaseService):
         return data
 
     def before_update(self, context, instance, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "assets", "asset_repairs")
         if not hasattr(context, "metadata"):
             context.metadata = {}
         context.metadata["prev_allocation_status"] = instance.allocation_status
@@ -579,6 +598,8 @@ class AssetRepairService(BaseService):
         return None
 
     def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "assets", "asset_repairs")
         from .models import Asset
         asset_id = data.get("asset") or data.get("asset_id")
         if not asset_id:
@@ -623,6 +644,8 @@ class AssetRepairService(BaseService):
         return instance
 
     def before_update(self, context, instance, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "assets", "asset_repairs")
         if not hasattr(context, "metadata"):
             context.metadata = {}
         context.metadata["prev_repair_status"] = instance.repair_status
@@ -691,7 +714,18 @@ class AssetIncidentService(BaseService):
             return False
         return None
 
+    def get_policy_scope(self, context):
+        user = getattr(context, "user", None)
+        if getattr(context, "is_superadmin", False) or getattr(user, "is_superadmin", False):
+            return models.Q(status=1)
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "asset_incident.read") or PolicyEngine.has_capability(context, "asset_incident.all"):
+            return models.Q(status=1)
+        return models.Q(status=1, employee=user)
+
     def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "assets", "asset_incidents")
         from .models import Asset, AssetAllocation
         asset_id = data.get("asset") or data.get("asset_id")
         if not asset_id:
@@ -771,6 +805,8 @@ class AssetInvoiceService(BaseService):
         return models.Q(lifecycle_status=1)
 
     def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "assets", "asset_invoices")
         purchase_id = data.get("purchase") or data.get("purchase_id") or data.get("purchaseId")
         if not purchase_id:
             raise ValueError("purchase is required for asset invoice.")
@@ -795,6 +831,13 @@ class AssetInvoiceService(BaseService):
         data["lifecycle_status"] = 1
         return data
 
+    def before_update(self, context, instance, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "assets", "asset_invoices")
+        if instance.status == "Paid":
+            raise ValidationError("Paid asset invoices are immutable and cannot be modified.")
+        return data
+
 
 # ============================================================================
 # 10. ASSET PAYMENT SERVICE
@@ -813,6 +856,8 @@ class AssetPaymentService(BaseService):
         return models.Q(lifecycle_status=1)
 
     def before_create(self, context, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "assets", "asset_payments")
         invoice_id = data.get("invoice") or data.get("invoice_id") or data.get("invoiceId")
         if not invoice_id:
             raise ValueError("invoice is required for asset payment.")
@@ -826,6 +871,13 @@ class AssetPaymentService(BaseService):
         data["payment_date"] = data.get("payment_date") or data.get("paymentDate") or timezone.now().date()
         data["status"] = data.get("status", "Success")
         data["lifecycle_status"] = 1
+        return data
+
+    def before_update(self, context, instance, data):
+        from control_plane.licensing import require_feature
+        require_feature(context, "assets", "asset_payments")
+        if instance.status == "Success":
+            raise ValidationError("Settled asset payments are immutable and cannot be modified.")
         return data
 
     def after_create(self, context, instance):

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import ModuleGuard from '../../components/ModuleGuard';
 import toast from 'react-hot-toast';
 import axiosInstance from '../../api/axiosInstance';
 import { getUserFriendlyError } from '../../utils/formatters';
@@ -9,7 +10,7 @@ import {
   Briefcase, Download, Search, TrendingUp, DollarSign
 } from 'lucide-react';
 
-export default function CRMReports() {
+function CRMReports() {
   const [departmentsList, setDepartmentsList] = useState([{ id: 'all', name: 'All Departments' }]);
   const [selectedDepartment, setSelectedDepartment] = useState('all');
   const [activeReport, setActiveReport] = useState('client-profitability');
@@ -214,5 +215,13 @@ export default function CRMReports() {
         columns={columns}
       />
     </div>
+  );
+}
+
+export default function GuardedCRMReports() {
+  return (
+    <ModuleGuard module="crm_billing" feature="crm_forecasting">
+      <CRMReports />
+    </ModuleGuard>
   );
 }

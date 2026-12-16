@@ -711,8 +711,11 @@ def require_feature(context: Any, module_id: str, feature_key: str) -> None:
         )
 
     state = LicenseEnforcement.evaluate_license_state(tenant)
-    enabled_modules = [str(m).strip().lower() for m in (state.get("enabled_modules") or [])]
-    if clean_mod not in enabled_modules:
+    from control_plane.registry import COMMERCIAL_SKU_EXPANSIONS, expand_enabled_modules
+    enabled_modules = expand_enabled_modules(state.get("enabled_modules") or [])
+    sku_members = COMMERCIAL_SKU_EXPANSIONS.get(clean_mod, ())
+    is_entitled = clean_mod in enabled_modules or any(m in enabled_modules for m in sku_members)
+    if not is_entitled:
         raise AuthorizationError(
             f"Organization has not subscribed to module '{clean_mod}'.",
             code="MODULE_NOT_SUBSCRIBED",
@@ -728,4 +731,53 @@ def require_feature(context: Any, module_id: str, feature_key: str) -> None:
             code="FEATURE_NOT_ENTITLED",
             status_code=403,
             details={"module": clean_mod, "tier": ent.get("tier"), "feature": feature_key},
+        )
+
+
+def is_ai_enabled(tenant: Any, license_obj: Any = None) -> bool:
+    """
+    S0-09: Per-tenant AI opt-in / isolation check (fail-closed by default).
+    AI is enabled only if:
+    - `Tenant.settings["ai_enabled"]` is explicitly True, OR
+    - Any active entry in `License.module_entitlements` sets `ai_enabled=True`
+      or includes `ai_parser` / `ai_assistant` in its `features`.
+    """
+    if tenant is None:
+        return False
+    settings_map = getattr(tenant, "settings", None) or {}
+    if isinstance(settings_map, dict) and settings_map.get("ai_enabled") is True:
+        return True
+
+    lic = license_obj or getattr(tenant, "license", None)
+    if lic is not None:
+        raw_map = getattr(lic, "module_entitlements", None) or {}
+        if isinstance(raw_map, dict):
+            for _mod, entry in raw_map.items():
+                if not isinstance(entry, dict):
+                    continue
+                if entry.get("ai_enabled") is True:
+                    return True
+                feats = entry.get("features") or []
+                if "ai_parser" in feats or "ai_assistant" in feats:
+                    return True
+    return False
+
+
+def require_ai_access(tenant: Any, feature_key: str = "ai_parser") -> None:
+    """
+    S0-09: Enforce tenant AI isolation before any external LLM call.
+    Raises 403 FEATURE_NOT_ENTITLED when the tenant has not opted into AI features.
+    """
+    if tenant is None:
+        raise AuthorizationError(
+            "Organization context missing.",
+            code="TENANT_UNBOUND",
+            status_code=403,
+        )
+    if not is_ai_enabled(tenant):
+        raise AuthorizationError(
+            "AI features are disabled for this organization.",
+            code="FEATURE_NOT_ENTITLED",
+            status_code=403,
+            details={"feature": feature_key, "ai_enabled": False},
         )

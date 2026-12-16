@@ -40,15 +40,8 @@ const TaskDetailPage = () => {
   const [projectTypes, setProjectTypes] = useState([]);
   const [taskTypes, setTaskTypes] = useState([]);
 
-  // Checklist State
-  const [checklist, setChecklist] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`task_checklist_${id}`);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  // Checklist State (server-backed via task.checklist)
+  const [checklist, setChecklist] = useState([]);
 
   const assignRef = useRef(null);
   const moreRef = useRef(null);
@@ -69,11 +62,17 @@ const TaskDetailPage = () => {
     return () => document.removeEventListener("mousedown", handler);
   }, [id]);
 
-  useEffect(() => {
-    if (id) {
-      localStorage.setItem(`task_checklist_${id}`, JSON.stringify(checklist));
+  const checklistSaveTimerRef = useRef(null);
+  const persistChecklist = (nextChecklist, immediate = false) => {
+    if (checklistSaveTimerRef.current) clearTimeout(checklistSaveTimerRef.current);
+    if (immediate) {
+      handleUpdate("checklist", nextChecklist);
+    } else {
+      checklistSaveTimerRef.current = setTimeout(() => {
+        handleUpdate("checklist", nextChecklist);
+      }, 450);
     }
-  }, [checklist, id]);
+  };
 
   const fetchTask = async () => {
     try {
@@ -91,6 +90,7 @@ const TaskDetailPage = () => {
       });
       const taskData = res.data.data;
       setTask(taskData);
+      setChecklist(Array.isArray(taskData.checklist) ? taskData.checklist : []);
       setTitleInput(taskData.title || "");
       setDescInput(taskData.userStory || "");
       setEstHoursInput(taskData.estimatedHours != null ? String(taskData.estimatedHours) : "");
@@ -117,6 +117,7 @@ const TaskDetailPage = () => {
       const res = await axiosInstance.post(`/populate/read/tasks/${id}`, { populateFields });
       const taskData = res.data.data;
       setTask(taskData);
+      if (Array.isArray(taskData.checklist)) setChecklist(taskData.checklist);
     } catch (e) {
       console.error('[silentRefreshTask]', e);
     }
@@ -322,19 +323,35 @@ const TaskDetailPage = () => {
 
   // Checklist Actions
   const addChecklistItem = () => {
-    setChecklist(prev => [...prev, { id: Date.now(), text: "New checklist item", done: false }]);
+    setChecklist(prev => {
+      const next = [...prev, { id: Date.now(), text: "New checklist item", done: false }];
+      persistChecklist(next, true);
+      return next;
+    });
   };
 
   const toggleChecklistItem = (itemId) => {
-    setChecklist(prev => prev.map(item => item.id === itemId ? { ...item, done: !item.done } : item));
+    setChecklist(prev => {
+      const next = prev.map(item => item.id === itemId ? { ...item, done: !item.done } : item);
+      persistChecklist(next, true);
+      return next;
+    });
   };
 
   const removeChecklistItem = (itemId) => {
-    setChecklist(prev => prev.filter(item => item.id !== itemId));
+    setChecklist(prev => {
+      const next = prev.filter(item => item.id !== itemId);
+      persistChecklist(next, true);
+      return next;
+    });
   };
 
   const updateChecklistItemText = (itemId, text) => {
-    setChecklist(prev => prev.map(item => item.id === itemId ? { ...item, text } : item));
+    setChecklist(prev => {
+      const next = prev.map(item => item.id === itemId ? { ...item, text } : item);
+      persistChecklist(next, false);
+      return next;
+    });
   };
 
   const isAssigned = (empId) =>

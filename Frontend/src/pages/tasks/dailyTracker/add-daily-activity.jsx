@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import ModuleGuard from "../../../components/ModuleGuard.jsx";
 import { useAuth } from "@providers/AuthProvider";
 import { useGenericAPI } from "@hooks/useGenericAPI";
 import FormPageLayout from "@components/Forms/FormPageLayout";
@@ -52,4 +53,10 @@ const AddDailyEntry = () => {
   );
 };
 
-export default AddDailyEntry;
+export default function GuardedAddDailyEntry() {
+  return (
+    <ModuleGuard module="tasks" feature="daily_activity">
+      <AddDailyEntry />
+    </ModuleGuard>
+  );
+}

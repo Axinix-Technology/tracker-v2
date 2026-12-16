@@ -26,9 +26,13 @@ class WorkStatusAIParser:
     ]
 
     @classmethod
-    def parse_raw_text(cls, raw_text: str, default_member=None, target_date=None):
+    def parse_raw_text(cls, raw_text: str, default_member=None, target_date=None, tenant=None):
         if not raw_text or not raw_text.strip():
             return []
+
+        if tenant is not None:
+            from control_plane.licensing import require_ai_access
+            require_ai_access(tenant, feature_key="ai_parser")
 
         # 1. Attempt Amazon Bedrock LLM Parsing if configured
         api_key = os.getenv("OPENAI_API_KEY")

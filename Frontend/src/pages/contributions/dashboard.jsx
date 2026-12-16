@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from "react";
+import ModuleGuard from "../../components/ModuleGuard";
 import ContributionSubNav from "../../components/Contributions/ContributionSubNav";
 import ContributionMatrixTable from "../../components/Contributions/ContributionMatrixTable";
 import contributionService from "../../services/contributionService";
 import ModernLoader from "../../components/Common/ModernLoader";
 import SeoHead from "../../components/SeoHead";
 
-export default function ContributionsDashboard() {
+function ContributionsDashboard() {
   const [contributions, setContributions] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -42,6 +43,14 @@ export default function ContributionsDashboard() {
         <ContributionMatrixTable contributions={contributions} />
       )}
     </div>
+  );
+}
+
+export default function GuardedContributionsDashboard() {
+  return (
+    <ModuleGuard module="contributions">
+      <ContributionsDashboard />
+    </ModuleGuard>
   );
 }
 

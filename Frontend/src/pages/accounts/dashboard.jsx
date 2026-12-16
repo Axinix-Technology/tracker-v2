@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import ModuleGuard from "../../components/ModuleGuard";
 import axiosInstance from "../../api/axiosInstance";
 import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
@@ -18,7 +19,7 @@ function formatCurrency(amount) {
   return `₹${(amount || 0).toLocaleString("en-IN")}`;
 }
 
-export default function AccountsDashboard() {
+function AccountsDashboard() {
   const [loading, setLoading] = useState(true);
   const [expenses, setExpenses] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -225,5 +226,13 @@ export default function AccountsDashboard() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function GuardedAccountsDashboard() {
+  return (
+    <ModuleGuard module="crm_billing">
+      <AccountsDashboard />
+    </ModuleGuard>
   );
 }

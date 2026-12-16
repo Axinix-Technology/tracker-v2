@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import ModuleGuard from "@components/ModuleGuard";
 import axiosInstance from "@api/axiosInstance";
 import TableGenerator from "@components/Common/TableGenerator";
 import toast from "react-hot-toast";
@@ -202,4 +203,10 @@ const Reports = () => {
   );
 };
 
-export default Reports;
+export default function GuardedReports() {
+  return (
+    <ModuleGuard module="assets" feature="asset_analytics">
+      <Reports />
+    </ModuleGuard>
+  );
+}

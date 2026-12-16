@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import ModuleGuard from "../../components/ModuleGuard";
 import ContributionSubNav from "../../components/Contributions/ContributionSubNav";
 import QuickStatusDrop from "../../components/Contributions/QuickStatusDrop";
 import contributionService from "../../services/contributionService";
@@ -6,7 +7,7 @@ import ModernLoader from "../../components/Common/ModernLoader";
 import SeoHead from "../../components/SeoHead";
 import { useNavigate } from "react-router-dom";
 
-export default function ContributionsAddPage() {
+function ContributionsAddPage() {
   const navigate = useNavigate();
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -43,6 +44,14 @@ export default function ContributionsAddPage() {
         />
       )}
     </div>
+  );
+}
+
+export default function GuardedContributionsAddPage() {
+  return (
+    <ModuleGuard module="contributions">
+      <ContributionsAddPage />
+    </ModuleGuard>
   );
 }
 

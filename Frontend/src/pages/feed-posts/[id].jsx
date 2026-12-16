@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import ModuleGuard from '../../components/ModuleGuard';
 import { useParams, useNavigate } from 'react-router-dom';
 import useGenericAPI from '../../components/useGenericAPI';
 import PostCard from '../../components/Feeds/PostCard';
 import { FiChevronLeft, FiLoader } from 'react-icons/fi';
 
-export default function FeedPostDetail() {
+function FeedPostDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { readPaginated, loading } = useGenericAPI();
@@ -56,5 +57,13 @@ export default function FeedPostDetail() {
         <PostCard post={post} onRefresh={fetchPost} />
       ) : null}
     </div>
+  );
+}
+
+export default function GuardedFeedPostDetail() {
+  return (
+    <ModuleGuard module="feed">
+      <FeedPostDetail />
+    </ModuleGuard>
   );
 }

@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from "react";
+import ModuleGuard from "../../components/ModuleGuard";
 import ContributionSubNav from "../../components/Contributions/ContributionSubNav";
 import ContributionReportsView from "../../components/Contributions/ContributionReportsView";
 import contributionService from "../../services/contributionService";
 import ModernLoader from "../../components/Common/ModernLoader";
 import SeoHead from "../../components/SeoHead";
 
-export default function ContributionsReportsPage() {
+function ContributionsReportsPage() {
   const [contributions, setContributions] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -47,6 +48,14 @@ export default function ContributionsReportsPage() {
         <ContributionReportsView contributions={contributions} categories={categories} />
       )}
     </div>
+  );
+}
+
+export default function GuardedContributionsReportsPage() {
+  return (
+    <ModuleGuard module="contributions" feature="profit_pool_export">
+      <ContributionsReportsPage />
+    </ModuleGuard>
   );
 }
 

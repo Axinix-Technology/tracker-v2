@@ -8,7 +8,7 @@ from populate_core.response.exceptions import PopulateEngineError
 from populate_core.audit.helpers import record_audit_log
 from contributions.ai_parser import WorkStatusAIParser
 from control_plane.models import Tenant
-from control_plane.licensing import LicenseEnforcement
+from control_plane.licensing import LicenseEnforcement, require_ai_access
 from control_plane.registry import is_model_entitled
 
 
@@ -26,6 +26,7 @@ class WorkStatusAIParseView(APIView):
             state = LicenseEnforcement.validate_access(tenant=tenant, action="create", model_name="work_contribution")
             if not is_model_entitled("work_contribution", state["enabled_modules"]):
                 return Response({"success": False, "error": {"code": "MODULE_NOT_SUBSCRIBED", "message": "Organization has not subscribed to module 'contributions'."}}, status=403)
+            require_ai_access(tenant, feature_key="ai_parser")
         except PopulateEngineError as exc:
             return Response({"success": False, "error": {"code": exc.code, "message": exc.message, "details": exc.details}}, status=exc.status_code)
 
@@ -40,7 +41,8 @@ class WorkStatusAIParseView(APIView):
         items = WorkStatusAIParser.parse_raw_text(
             raw_text=raw_text,
             default_member=member_id,
-            target_date=target_date
+            target_date=target_date,
+            tenant=tenant,
         )
 
         try:

@@ -35,6 +35,65 @@ TASK_TO_TICKET_STATUS = {
 }
 
 
+def _standard_check_permission(context):
+    user = getattr(context, "user", None)
+    if getattr(context, "is_superadmin", False) or getattr(user, "is_superadmin", False):
+        return True
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    return None
+
+
+def _is_tasks_entitled(context) -> bool:
+    """Optional bridge guard: only touch `tasks` module when tenant is subscribed to it."""
+    tenant_id = getattr(context, "tenant_id", None) or getattr(getattr(context, "user", None), "tenant_id", None)
+    if not tenant_id:
+        return False
+    try:
+        from control_plane.models import Tenant
+        from control_plane.licensing import LicenseEnforcement
+        from control_plane.registry import is_model_entitled
+
+        tenant = Tenant.objects.using("default").filter(tenant_id=tenant_id).first()
+        if not tenant:
+            return False
+        state = LicenseEnforcement.evaluate_license_state(tenant)
+        return is_model_entitled("task", state.get("enabled_modules") or [])
+    except Exception:
+        return False
+
+
+def _require_tickets_feature(context, feature_key: str) -> None:
+    from control_plane.licensing import require_feature
+
+    require_feature(context, "tickets", feature_key)
+
+
+def _visible_ticket_ids_for_user(user):
+    from .models import Ticket
+
+    return list(
+        Ticket.objects.filter(
+            Q(meta_status="active", status=1)
+            & (Q(created_by=user) | Q(assignee=user) | Q(participants__user=user))
+        )
+        .values_list("id", flat=True)
+        .distinct()
+    )
+
+
+def _ticket_child_policy_scope(context):
+    if getattr(context, "is_superadmin", False) or getattr(getattr(context, "user", None), "is_superadmin", False):
+        return Q()
+    from populate_core.policy.engine import PolicyEngine
+    if PolicyEngine.has_capability(context, "ticket.all"):
+        return Q()
+    user = getattr(context, "user", None)
+    if not user or not getattr(user, "is_authenticated", False):
+        return Q(pk__in=[])
+    return Q(ticket_id__in=_visible_ticket_ids_for_user(user))
+
+
 def _can_approve_due_date(context):
     if getattr(context, "is_superadmin", False):
         return True
@@ -45,7 +104,8 @@ def _can_approve_due_date(context):
         return True
     from populate_core.policy.engine import PolicyEngine
     return (
-        PolicyEngine.has_capability(context, "ticket.approve-due-date")
+        PolicyEngine.has_capability(context, "ticket.approve_due_date")
+        or PolicyEngine.has_capability(context, "ticket.approve-due-date")
         or PolicyEngine.has_capability(context, "ticket.all")
     )
 
@@ -96,32 +156,52 @@ def _create_linked_task_for_ticket(context, ticket):
 @register_service("ticket")
 class TicketService(BaseService):
     def check_permission(self, context):
-        if getattr(context.user, "is_superadmin", False):
-            return True
-        if getattr(context.user, "is_authenticated", False):
-            return True
-        return None
+        return _standard_check_permission(context)
 
     def get_policy_scope(self, context):
-        if getattr(context.user, "is_superadmin", False):
-            return Q()
-        return Q(meta_status="active", status=1)
+        if getattr(context, "is_superadmin", False) or getattr(getattr(context, "user", None), "is_superadmin", False):
+            return Q(meta_status="active", status=1)
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "ticket.all"):
+            return Q(meta_status="active", status=1)
+        user = getattr(context, "user", None)
+        if not user or not getattr(user, "is_authenticated", False):
+            return Q(pk__in=[])
+        return Q(id__in=_visible_ticket_ids_for_user(user))
 
     def before_create(self, context, data):
+        desk_type = (data.get("desk_type") or data.get("channel") or "").strip().lower()
+        if desk_type in ("internal", "external"):
+            _require_tickets_feature(context, f"{desk_type}_desk")
+        if data.get("sla_due_at"):
+            _require_tickets_feature(context, "sla_timers")
+
         if not data.get("title"):
             raise ValueError("Ticket title is required.")
 
         from .models import Ticket
 
-        # 1. Sequential ticket_id generation (TCK-1, TCK-2, ...)
+        # 1. Sequential ticket_id generation (TCK-1, TCK-2, ...) with row/process lock
         if not data.get("ticket_id"):
-            last_ticket = Ticket.objects.order_by("-id").first()
-            next_num = (last_ticket.id + 1) if last_ticket else 1
-            generated_key = f"TCK-{next_num}"
-            while Ticket.objects.filter(ticket_id=generated_key).exists():
-                next_num += 1
-                generated_key = f"TCK-{next_num}"
-            data["ticket_id"] = generated_key
+            import threading
+            from contextlib import nullcontext
+            from django.db import connection
+
+            lock_ctx = nullcontext()
+            if connection.vendor == "sqlite":
+                if not hasattr(TicketService, "_sqlite_ticket_id_lock"):
+                    TicketService._sqlite_ticket_id_lock = threading.Lock()
+                lock_ctx = TicketService._sqlite_ticket_id_lock
+
+            with lock_ctx:
+                with transaction.atomic():
+                    last_ticket = Ticket.objects.select_for_update().order_by("-id").first()
+                    next_num = (last_ticket.id + 1) if last_ticket else 1
+                    generated_key = f"TCK-{next_num}"
+                    while Ticket.objects.filter(ticket_id=generated_key).exists():
+                        next_num += 1
+                        generated_key = f"TCK-{next_num}"
+                    data["ticket_id"] = generated_key
 
         # 2. Defaults
         data["ticket_status"] = data.get("ticket_status", "Open")
@@ -189,8 +269,8 @@ class TicketService(BaseService):
                         path=f"/tickets/{instance.id}"
                     )
 
-                # Link back to Task if linked_task was set
-                if instance.linked_task:
+                # Link back to Task if linked_task was set and tasks module is subscribed
+                if instance.linked_task_id and _is_tasks_entitled(context):
                     task = instance.linked_task
                     if not task.linkedTicketId:
                         task.linkedTicketId = instance
@@ -209,8 +289,23 @@ class TicketService(BaseService):
 
         # 2. Push-to-task flag (Convert to Task)
         push_sync = data.pop("pushTaskSync", None)
-        if push_sync:
+        if push_sync in (True, "true", "True", 1, "1"):
+            _require_tickets_feature(context, "ticket_to_task")
+            if not _is_tasks_entitled(context):
+                raise AuthorizationError(
+                    "Cannot convert ticket to task because the 'tasks' module is not subscribed.",
+                    code="MODULE_NOT_SUBSCRIBED",
+                    status_code=403,
+                )
             context.metadata["push_task_sync"] = True
+
+        desk_type = (data.get("desk_type") or data.get("channel") or "").strip().lower()
+        if desk_type in ("internal", "external"):
+            _require_tickets_feature(context, f"{desk_type}_desk")
+        if data.get("csat_rating") is not None or data.get("csat_score") is not None:
+            _require_tickets_feature(context, "csat")
+        if data.get("sla_due_at") is not None:
+            _require_tickets_feature(context, "sla_timers")
 
         # 3. Task-based due date approval flow
         due_date_action = data.pop("due_date_action", None)
@@ -355,7 +450,7 @@ class TicketService(BaseService):
                 from notifications.models import Notification
 
                 # Sync approved due date to linked task
-                if due_date_action == "approve" and instance.linked_task_id:
+                if due_date_action == "approve" and instance.linked_task_id and _is_tasks_entitled(context):
                     from tasks.models import Task
                     Task.objects.filter(id=instance.linked_task_id).update(endDate=instance.due_date)
 
@@ -380,7 +475,7 @@ class TicketService(BaseService):
                     )
 
                 # Full bi-directional status sync: Ticket -> Linked Task
-                if status_changed and instance.linked_task_id and not context.metadata.get("_skip_linked_sync"):
+                if status_changed and instance.linked_task_id and not context.metadata.get("_skip_linked_sync") and _is_tasks_entitled(context):
                     from tasks.models import Task
                     task = Task.objects.filter(id=instance.linked_task_id).first()
                     target_task_status = TICKET_TO_TASK_STATUS.get(instance.ticket_status)
@@ -434,11 +529,10 @@ class TicketService(BaseService):
 @register_service("ticket_comment")
 class TicketCommentService(BaseService):
     def check_permission(self, context):
-        if getattr(context.user, "is_superadmin", False):
-            return True
-        if getattr(context.user, "is_authenticated", False):
-            return True
-        return None
+        return _standard_check_permission(context)
+
+    def get_policy_scope(self, context):
+        return _ticket_child_policy_scope(context)
 
     def before_create(self, context, data):
         if not data.get("content"):
@@ -517,9 +611,10 @@ class TicketCommentService(BaseService):
 @register_service("ticket_attachment")
 class TicketAttachmentService(BaseService):
     def check_permission(self, context):
-        if getattr(context.user, "is_authenticated", False):
-            return True
-        return None
+        return _standard_check_permission(context)
+
+    def get_policy_scope(self, context):
+        return _ticket_child_policy_scope(context)
 
     def before_create(self, context, data):
         # Unwrap QueryDict single-value lists from multipart/form-data requests
@@ -537,13 +632,44 @@ class TicketAttachmentService(BaseService):
 
         uploaded = data.pop("attachments", None) or data.pop("file", None)
         if uploaded is not None and hasattr(uploaded, "read") and hasattr(uploaded, "name"):
-            safe_name = os.path.basename(uploaded.name or "attachment")
+            from control_plane.models import Tenant
+            from control_plane.storage import (
+                build_tenant_storage_key,
+                check_storage_quota,
+                sanitize_filename,
+            )
+
+            safe_name = sanitize_filename(uploaded.name or "attachment")
             ticket_folder = str(data.get("ticket_id") or data.get("ticket") or "general")
-            rel_path = f"tickets/{ticket_folder}/{uuid.uuid4().hex}_{safe_name}"
+            file_size = int(getattr(uploaded, "size", 0) or 0)
+
+            tenant = None
+            req = getattr(context, "request", None)
+            tenant_id = getattr(getattr(req, "tenant", None), "tenant_id", None) or getattr(
+                getattr(context, "user", None), "tenant_id", None
+            )
+            if tenant_id:
+                tenant = Tenant.objects.using("default").select_related("license").filter(tenant_id=tenant_id).first()
+
+            if tenant is not None:
+                check_storage_quota(tenant, file_size, module_name="tickets")
+                rel_path = build_tenant_storage_key(
+                    tenant_id=tenant.tenant_id,
+                    module_name="tickets",
+                    model_name="ticket_attachment",
+                    filename=safe_name,
+                    subdir=ticket_folder,
+                )
+            else:
+                rel_path = f"tickets/{ticket_folder}/{uuid.uuid4().hex}_{safe_name}"
+
             saved_path = default_storage.save(rel_path, uploaded)
+            if tenant is not None and file_size > 0:
+                context.metadata["_uploaded_tenant_id"] = tenant.tenant_id
+                context.metadata["_uploaded_file_size"] = file_size
             data["file_url"] = default_storage.url(saved_path)
             data["file_name"] = safe_name[:255]
-            data["file_size"] = int(getattr(uploaded, "size", 0) or 0)
+            data["file_size"] = file_size
 
         if not data.get("file_url") or not data.get("file_name"):
             raise ValueError("file_url and file_name are required.")
@@ -559,13 +685,40 @@ class TicketAttachmentService(BaseService):
         return data
 
     def after_create(self, context, instance):
+        from django.db import transaction
         from .models import TicketActivityLog
+
+        uploaded_tid = context.metadata.get("_uploaded_tenant_id")
+        uploaded_size = int(context.metadata.get("_uploaded_file_size") or 0)
+        if uploaded_tid and uploaded_size > 0:
+            def _commit_storage():
+                from control_plane.models import Tenant
+                from control_plane.storage import record_storage_usage
+                t = Tenant.objects.using("default").filter(tenant_id=uploaded_tid).first()
+                if t is not None:
+                    record_storage_usage(t, uploaded_size)
+            transaction.on_commit(_commit_storage)
+
         TicketActivityLog.objects.create(
             ticket=instance.ticket,
             action="attachment_uploaded",
             performed_by=instance.uploaded_by,
             details={"file_name": instance.file_name, "file_size": instance.file_size}
         )
+        return instance
+
+    def after_delete(self, context, instance):
+        from django.db import transaction
+        file_size = int(getattr(instance, "file_size", 0) or 0)
+        tenant_id = getattr(getattr(context, "user", None), "tenant_id", None) or getattr(context, "tenant_id", None)
+        if tenant_id and file_size > 0:
+            def _reclaim_storage():
+                from control_plane.models import Tenant
+                from control_plane.storage import record_storage_usage
+                t = Tenant.objects.using("default").filter(tenant_id=tenant_id).first()
+                if t is not None:
+                    record_storage_usage(t, -file_size)
+            transaction.on_commit(_reclaim_storage)
         return instance
 
 
@@ -576,22 +729,25 @@ class TicketAttachmentService(BaseService):
 @register_service("ticket_activity_log")
 class TicketActivityLogService(BaseService):
     def check_permission(self, context):
-        if context.action in ("read", "report", "statistics", "aggregate") and getattr(context.user, "is_authenticated", False):
-            return True
-        return None
+        return _standard_check_permission(context)
+
+    def get_policy_scope(self, context):
+        return _ticket_child_policy_scope(context)
 
 
 @register_service("ticket_participant")
 class TicketParticipantService(BaseService):
     def check_permission(self, context):
-        if getattr(context.user, "is_authenticated", False):
-            return True
-        return None
+        return _standard_check_permission(context)
+
+    def get_policy_scope(self, context):
+        return _ticket_child_policy_scope(context)
 
 
 @register_service("ticket_status_history")
 class TicketStatusHistoryService(BaseService):
     def check_permission(self, context):
-        if context.action in ("read", "report", "statistics", "aggregate") and getattr(context.user, "is_authenticated", False):
-            return True
-        return None
+        return _standard_check_permission(context)
+
+    def get_policy_scope(self, context):
+        return _ticket_child_policy_scope(context)

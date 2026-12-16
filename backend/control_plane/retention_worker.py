@@ -83,6 +83,16 @@ class StorageRetentionWorker:
             except Exception as exc:
                 logger.warning(f"Error purging S3 storage for {tenant_id}/{module_name}: {exc}")
 
+        if reclaimed_bytes > 0:
+            try:
+                from control_plane.models import Tenant
+                from control_plane.storage import record_storage_usage
+                tenant = Tenant.objects.using("default").filter(tenant_id=tenant_id).first()
+                if tenant is not None:
+                    record_storage_usage(tenant, -reclaimed_bytes)
+            except Exception as exc:
+                logger.warning(f"Error updating storage meter on purge for {tenant_id}: {exc}")
+
         return {
             "reclaimed_bytes": reclaimed_bytes,
             "reclaimed_files_count": reclaimed_files_count,

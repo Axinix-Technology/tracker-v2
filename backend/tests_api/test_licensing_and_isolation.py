@@ -51,6 +51,7 @@ class LicensingLifecycleAndFailuresTestCase(TestCase):
             plan="Standard",
             status="Active",
             enabled_modules=["tasks", "contributions"],
+            settings={"ai_enabled": True},
         )
         self.super_role, _ = Role.objects.get_or_create(name="SuperAdmin", defaults={"is_superadmin": True, "status": 1})
         self.alpha_admin = User.objects.create_user(
