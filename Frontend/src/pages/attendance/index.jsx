@@ -126,6 +126,7 @@ const Ring = ({ pct, size = 52, sw = 5, color }) => {
    ════════════════════════════════ */
 import { usePermissions } from "../../hooks/usePermissions";
 import { useCapability } from "../../hooks/useCapability";
+import { useModuleAccess } from "../../hooks/useModuleAccess";
 
 const AttendancePage = () => {
   const { user, loading: authLoading } = useAuth();
@@ -155,18 +156,17 @@ const AttendancePage = () => {
   const canViewTeam = Boolean(
     isSuperAdmin ||
     hasAnyCapability(['team_attendance:view', 'attendance:team:view']) ||
-    can('read', 'team_attendance') ||
-    user?.isManager === true ||
-    user?.departmentHead === true ||
-    user?.subordinatesCount > 0
+    can('read', 'team_attendance')
   );
 
   const canViewApprovals = Boolean(
     isSuperAdmin ||
     hasAnyCapability(['pending_approvals:view', 'attendance_approvals:view', 'pending_approvals:approve']) ||
     can('read', 'pending_approvals') ||
-    user?.isManager === true ||
-    user?.departmentHead === true
+    can('approve', 'leaves') ||
+    can('approve', 'regularizations') ||
+    can('approve', 'wfh_requests') ||
+    can('approve', 'comp_off_requests')
   );
 
   // ── My Attendance States ──
@@ -183,8 +183,27 @@ const AttendancePage = () => {
   const [weekOffset, setWeekOffset]     = useState(0);
   const [selectedDayOffset, setSelectedDayOffset] = useState(0);
 
-  // Drawer state for day details & self-service regularization
-  const [detailDate, setDetailDate]     = useState(null);
+  const { isModuleEnabled, isFeatureEnabled, isHydrated } = useModuleAccess();
+  const isAttendanceLicensed = !isHydrated || isModuleEnabled("attendance");
+  const canRegularize = isFeatureEnabled("attendance", "regularization");
+  const scrollContainerRef = useRef(null);
+  const savedScrollTopRef = useRef(0);
+
+  const openDayDetails = (d) => {
+    if (scrollContainerRef.current) {
+      savedScrollTopRef.current = scrollContainerRef.current.scrollTop;
+    }
+    setDetailDate(d);
+  };
+
+  const closeDayDetails = () => {
+    setDetailDate(null);
+    requestAnimationFrame(() => {
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = savedScrollTopRef.current;
+      }
+    });
+  };
 
   // ── Team Presence States ──
   const [teamPresence, setTeamPresence] = useState([]);
@@ -219,7 +238,7 @@ const AttendancePage = () => {
         teamSearchRef.current?.focus();
       }
       if (e.key === "Escape" && detailDate) {
-        setDetailDate(null);
+        closeDayDetails();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -231,14 +250,17 @@ const AttendancePage = () => {
   const [targetHours, setTargetHours] = useState(DEFAULT_TARGET_HOURS);
   const TARGET = targetHours;
 
+  const [detailDate, setDetailDate]     = useState(null);
+
   useEffect(() => {
+    if (authLoading || !user?.id) return;
     axiosInstance.post('/populate/read/attendance_policies', { limit: 1, filter: { status: 1 } })
       .then((res) => {
         const pol = res.data?.data?.[0];
         if (pol?.full_day_threshold_hours) setTargetHours(Number(pol.full_day_threshold_hours));
       })
       .catch(() => {});
-  }, []);
+  }, [authLoading, user?.id]);
 
   const {
     pendingApprovals,
@@ -246,7 +268,7 @@ const AttendancePage = () => {
     actionBusy: approvalActionBusy,
     fetchPendingApprovals,
     resolveApproval,
-  } = usePendingApprovals(canViewTeam);
+  } = usePendingApprovals(canViewApprovals);
 
   /* Clock ticking */
   useEffect(() => {
@@ -351,89 +373,15 @@ const normalizeAttendance = (r) => {
     }
   }, [user?.id, activeDaysList, fetchTodayRecord]);
 
-  /* Fetch Team Live Presence */
-  const fetchTeamPresence = useCallback(async () => {
-    if (!canViewTeam) return;
-    try {
-      setTeamLoading(true);
-      const todayStr = getLocalDateString();
-      const [attRes, empRes] = await Promise.all([
-        axiosInstance.post('/populate/read/attendances', {
-          filter: {
-            date: todayStr,
-          },
-          populateFields: {
-            employee: 'first_name,last_name,username,email'
-          },
-          limit: 500
-        }),
-        axiosInstance.post('/populate/read/employees', {
-          populate: ['basicInfo', 'professionalInfo', 'department', 'designation'],
-          filter: { is_active: true },
-          limit: 500
-        })
-      ]);
-
-      const attendances = (attRes.data?.data || []).map(normalizeAttendance);
-      const allEmployees = empRes.data?.data || [];
-
-      const attMap = {};
-      attendances.forEach(a => {
-        const empId = a.employeeId || a.employee?._id || a.employee?.id || a.employee;
-        if (empId) attMap[String(empId)] = a;
-      });
-
-      const presenceList = allEmployees.map(emp => {
-        const empId = emp._id ?? emp.id;
-        const att = attMap[String(empId)];
-        const hasIn = Boolean(att?.checkIn);
-        const hasOut = Boolean(att?.checkOut);
-        const isOnline = hasIn && !hasOut;
-        const isLeave = att?.status === 'Leave';
-
-        let status = 'Absent';
-        if (isLeave) status = 'On Leave';
-        else if (isOnline) status = 'Checked In';
-        else if (hasIn && hasOut) status = 'Completed Shift';
-
-        const firstName = emp.basicInfo?.firstName || emp.firstName || emp.first_name || emp.username || emp.email?.split('@')[0] || 'Employee';
-        const lastName = emp.basicInfo?.lastName || emp.lastName || emp.last_name || '';
-        const profileImage = emp.basicInfo?.profileImage || emp.profileImage || emp.profile_image || null;
-
-        return {
-          _id: emp._id,
-          employee: emp,
-          firstName,
-          lastName,
-          profileImage,
-          attendance: att,
-          status,
-          checkIn: att?.checkIn,
-          checkOut: att?.checkOut,
-          workHours: att?.workHours,
-          department: emp.department?.name || emp.professionalInfo?.department?.name || emp.professionalInfo?.department || 'General',
-          designation: emp.designation?.title || emp.designation?.name || emp.professionalInfo?.designation?.title || emp.professionalInfo?.designation || 'Staff'
-        };
-      });
-
-      setTeamPresence(presenceList);
-    } catch (e) {
-      console.error('Failed to fetch team presence', e);
-    } finally {
-      setTeamLoading(false);
-    }
-  }, [canViewTeam]);
-
   useEffect(() => {
     if (!user?.id || authLoading) return;
     fetchAll();
   }, [user?.id, authLoading, fetchAll]);
 
   useEffect(() => {
-    if (!user?.id || authLoading || !canViewTeam) return;
-    fetchTeamPresence();
+    if (!user?.id || authLoading || !canViewApprovals) return;
     fetchPendingApprovals();
-  }, [user?.id, authLoading, canViewTeam, fetchTeamPresence, fetchPendingApprovals]);
+  }, [user?.id, authLoading, canViewApprovals, fetchPendingApprovals]);
 
   /* Check in handler */
   const handleCheckIn = async () => {
@@ -633,6 +581,18 @@ const normalizeAttendance = (r) => {
   const onLeaveCount = teamPresence.filter(p => p.status === 'On Leave').length;
   const absentCount = teamPresence.filter(p => p.status === 'Absent').length;
 
+  if (!authLoading && !isAttendanceLicensed) return (
+    <div data-module="hr" data-attendance-theme="teal" className="h-full flex items-center justify-center bg-canvas text-ink p-4">
+      <div className="max-w-md rounded-xl border border-hairline bg-surface p-5 text-center space-y-2" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+        <AlertCircle size={28} className="mx-auto" style={{ color: "var(--att-warning)" }} />
+        <h1 className="text-base font-semibold">Attendance Module Not Enabled</h1>
+        <p className="text-xs text-ink-muted max-w-[65ch] mx-auto">
+          Your current workspace subscription does not include the Attendance module. Contact your administrator to enable it.
+        </p>
+      </div>
+    </div>
+  );
+
   if (pageLoading) return (
     <div className="flex items-center justify-center h-full bg-canvas text-ink py-20">
       <div className="h-8 w-8 border-4 border-hairline border-t-[var(--module-hr)] rounded-full animate-spin" />
@@ -642,86 +602,74 @@ const normalizeAttendance = (r) => {
   const detailRecord = detailDate ? getDayRec(detailDate) : null;
 
   return (
-    <div data-module="hr" data-attendance-theme="teal" className="h-full flex flex-col gap-4 overflow-y-auto bg-canvas text-ink p-1 sm:p-2">
+    <div ref={scrollContainerRef} data-module="hr" data-attendance-theme="teal" className="h-full flex flex-col gap-4 overflow-y-auto bg-canvas text-ink p-1 sm:p-2 pb-20 sm:pb-2">
       
-      {/* ─── CONTROL CENTER HEADER & SEGMENTED TABS ─── */}
+      {/* ─── CONTROL CENTER HEADER & ROUTE-LINKED ROLE SWITCHER ─── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-hairline-soft pb-3">
         <div>
           <p className="lmx-page-eyebrow mb-0">HUMAN RESOURCES</p>
           <h1 className="text-[19px] font-semibold text-ink flex items-center gap-2 tracking-tight">
             <Clock size={19} className="text-[var(--module-hr)]" />
-            Attendance Control Center
+            My Attendance
           </h1>
         </div>
 
-        {/* Tab Navigation (Context-Aware Persona Routing — sliding indicator + active-tab label on mobile) */}
-        <div ref={tabBarRef} data-slider-ready={sliderStyle.ready ? "true" : "false"} className="lmx-tab-bar" role="tablist" aria-label="Attendance views">
-          {sliderStyle.ready && (
-            <span
-              aria-hidden="true"
-              className="lmx-tab-slider"
-              style={{ width: `${sliderStyle.width}px`, transform: `translateX(${sliderStyle.x}px)` }}
-            />
-          )}
-          <button
-            ref={(el) => { tabBtnRefs.current.my = el; }}
-            role="tab"
-            aria-selected={activeTab === "my"}
-            onClick={() => switchTab("my")}
-            aria-label="My Attendance"
-            title="My Attendance"
-            className={`lmx-tab ${activeTab === "my" ? "lmx-tab-active" : ""}`}
-          >
-            <Clock size={14} aria-hidden="true" />
-            <span className={activeTab === "my" ? "inline" : "hidden sm:inline"}>My Attendance</span>
-          </button>
-
-          {canViewTeam && (
-            <button
-              ref={(el) => { tabBtnRefs.current.team = el; }}
-              role="tab"
-              aria-selected={activeTab === "team"}
-              onClick={() => switchTab("team")}
-              aria-label={`Team Live Presence (${teamPresence.length})`}
-              title="Team Live Presence"
-              className={`lmx-tab ${activeTab === "team" ? "lmx-tab-active" : ""}`}
-            >
-              <Users size={14} aria-hidden="true" />
-              <span className={activeTab === "team" ? "inline sm:hidden" : "hidden"}>Team Live</span>
-              <span className="hidden sm:inline">Team Live Presence</span>
+        {(canViewTeam || canViewApprovals) && (
+          <div ref={tabBarRef} data-slider-ready={sliderStyle.ready ? "true" : "false"} className="lmx-tab-bar" role="navigation" aria-label="Attendance views">
+            {sliderStyle.ready && (
               <span
-                className="ml-0.5 sm:ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold att-tx"
-                style={activeTab === "team" ? { background: "rgba(255,255,255,0.22)", color: "#FFFFFF" } : { background: "var(--module-hr-light)", color: "var(--module-hr)" }}
-              >
-                {teamPresence.length}
-              </span>
-            </button>
-          )}
-
-          {canViewApprovals && (
+                aria-hidden="true"
+                className="lmx-tab-slider"
+                style={{ width: `${sliderStyle.width}px`, transform: `translateX(${sliderStyle.x}px)` }}
+              />
+            )}
             <button
-              ref={(el) => { tabBtnRefs.current.approvals = el; }}
-              role="tab"
-              aria-selected={activeTab === "approvals"}
-              onClick={() => switchTab("approvals")}
-              aria-label={`Approvals Queue${pendingApprovals.length > 0 ? ` (${pendingApprovals.length})` : ""}`}
-              title="Approvals Queue"
-              className={`lmx-tab ${activeTab === "approvals" ? "lmx-tab-active" : ""}`}
+              ref={(el) => { tabBtnRefs.current.my = el; }}
+              aria-current="page"
+              onClick={() => navigate("/attendance")}
+              aria-label="My Attendance"
+              title="My Attendance"
+              className="lmx-tab lmx-tab-active"
             >
-              <CheckSquare size={14} aria-hidden="true" />
-              <span className={activeTab === "approvals" ? "inline sm:hidden" : "hidden"}>Approvals</span>
-              <span className="hidden sm:inline">Approvals Queue</span>
-              {pendingApprovals.length > 0 && (
-                <span
-                  className="ml-0.5 sm:ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold att-tx"
-                  style={activeTab === "approvals" ? { background: "rgba(255,255,255,0.22)", color: "#FFFFFF" } : { background: "var(--tracker-danger-light)", color: "var(--tracker-danger)" }}
-                >
-                  {pendingApprovals.length}
-                </span>
-              )}
+              <Clock size={14} aria-hidden="true" />
+              <span>My Attendance</span>
             </button>
-          )}
-        </div>
+
+            {canViewTeam && (
+              <button
+                ref={(el) => { tabBtnRefs.current.team = el; }}
+                onClick={() => navigate("/attendance/team")}
+                aria-label="My Team Presence"
+                title="My Team Presence"
+                className="lmx-tab"
+              >
+                <Users size={14} aria-hidden="true" />
+                <span className="hidden sm:inline">My Team</span>
+              </button>
+            )}
+
+            {canViewApprovals && (
+              <button
+                ref={(el) => { tabBtnRefs.current.approvals = el; }}
+                onClick={() => navigate("/attendance/pending-approvals")}
+                aria-label={`Approvals Queue${pendingApprovals.length > 0 ? ` (${pendingApprovals.length})` : ""}`}
+                title="Approvals Queue"
+                className="lmx-tab"
+              >
+                <CheckSquare size={14} aria-hidden="true" />
+                <span className="hidden sm:inline">Approvals</span>
+                {pendingApprovals.length > 0 && (
+                  <span
+                    className="ml-0.5 sm:ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold att-tx"
+                    style={{ background: "var(--tracker-danger-light)", color: "var(--tracker-danger)" }}
+                  >
+                    {pendingApprovals.length}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ══════════════════════════════════════════════════════════════════
@@ -729,19 +677,27 @@ const normalizeAttendance = (r) => {
           ══════════════════════════════════════════════════════════════════ */}
       {activeTab === "my" && (
         <div key="tab-my" className={`space-y-5 ${tabDir === "forward" ? "att-panel-forward" : "att-panel-backward"}`}>
-          {/* ─── TODAY LIVE PUNCH BAR (Elevated Surface Card) ─── */}
+          {/* ─── TODAY LIVE PUNCH BAR (Biometric 1-Line Compact Bar OR Web-Punch Card) ─── */}
+          {!canPunchIn && !canPunchOut ? (
+            <div className="rounded-xl border border-hairline bg-surface px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-[var(--module-hr)]" />
+                <span className="font-semibold text-ink">Today:</span>
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${hasIn ? 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]' : 'bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]'}`}>
+                  {hasIn ? <CheckCircle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
+                  {hasIn ? `Checked In ${fmt12(todayRec.checkIn)}` : "No Synced Punch Yet"}
+                </span>
+                <span className="font-mono text-ink-muted tabular-nums">· {fmtHM(activeHours)} logged</span>
+              </div>
+              <span className="text-[11px] font-mono text-ink-muted">Biometric / Admin-Synced Policy</span>
+            </div>
+          ) : (
           <div className="rounded-xl border border-hairline bg-surface p-4" style={{ boxShadow: "var(--att-shadow-sm)" }}>
             <div className="flex items-center justify-between mb-3 flex-wrap gap-2 pb-2.5 border-b border-hairline-soft">
               <div className="flex items-center gap-2.5">
                 <Clock className="h-4 w-4 text-[var(--module-hr)]" />
                 <span className="text-[14px] font-semibold text-ink leading-tight">Today&apos;s Shift</span>
                 <span className="text-[11px] font-mono text-ink-muted hidden sm:inline">· Target {TARGET}h</span>
-                {isCurrentlyCheckedIn && (
-                  <span className="relative flex h-2 w-2" aria-hidden="true">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ background: "var(--att-success)" }} />
-                    <span className="relative inline-flex rounded-full h-2 w-2" style={{ background: "var(--att-success)" }} />
-                  </span>
-                )}
                 <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${hasIn ? 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]' : 'bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]'}`}>
                   {hasIn ? <CheckCircle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
                   {hasIn ? "Present" : "Not Checked In"}
@@ -849,6 +805,7 @@ const normalizeAttendance = (r) => {
               </div>
             </div>
           </div>
+          )}
 
           {/* ─── PERIOD SUMMARY STRIP (3 Context-Rich Metric Cards) ─── */}
           {viewType !== "daywise" && (
@@ -1025,7 +982,7 @@ const normalizeAttendance = (r) => {
                         {sty.label}
                       </span>
                       <button
-                        onClick={() => setDetailDate(d)}
+                        onClick={() => openDayDetails(d)}
                         className="att-tx att-press inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-[var(--module-hr-light)] text-[var(--module-hr)] hover:opacity-85 rounded-lg cursor-pointer"
                       >
                         <FileText size={12} />
@@ -1144,35 +1101,42 @@ const normalizeAttendance = (r) => {
                     <button
                       key={i}
                       type="button"
-                      onClick={() => setDetailDate(d)}
-                      style={{ animationDelay: `${Math.min(i * 22, 160)}ms` }}
-                      className={`att-tx att-row-stagger w-full text-left grid grid-cols-[1fr_auto] sm:grid-cols-[150px_130px_1fr_1fr_100px_110px] items-center gap-2 px-4 py-2.5 cursor-pointer hover:bg-surface-1/70 active:scale-[0.995] ${tod ? "bg-[var(--module-hr-light)]/50 border-l-2 border-l-[var(--module-hr)]" : ""}`}
+                      onClick={() => openDayDetails(d)}
+                      className={`att-tx w-full text-left grid grid-cols-1 sm:grid-cols-[150px_130px_1fr_1fr_100px_110px] items-center gap-2 px-4 py-2.5 cursor-pointer hover:bg-surface-1/70 active:scale-[0.995] ${tod ? "bg-[var(--module-hr-light)]/50 border-l-2 border-l-[var(--module-hr)]" : ""}`}
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="text-[13px] font-semibold text-ink w-8">{DAY_LABELS[d.getDay()]}</span>
-                        <span className="text-[12px] text-ink-muted">{d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
-                        {tod && (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold" style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}>Today</span>
-                        )}
+                      <div className="flex items-center justify-between sm:justify-start gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[13px] font-semibold text-ink w-8">{DAY_LABELS[d.getDay()]}</span>
+                          <span className="text-[12px] text-ink-muted">{d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
+                          {tod && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold" style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}>Today</span>
+                          )}
+                        </div>
+                        <span className={`sm:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${sty.bg}`}>
+                          {st === "present" ? <CheckCircle size={11} /> : st === "absent" ? <XCircle size={11} /> : st === "leave" ? <AlertCircle size={11} /> : <Clock size={11} />}
+                          {sty.label}
+                        </span>
                       </div>
 
-                      <div>
+                      <div className="hidden sm:block">
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${sty.bg}`}>
                           {st === "present" ? <CheckCircle size={11} /> : st === "absent" ? <XCircle size={11} /> : st === "leave" ? <AlertCircle size={11} /> : <Clock size={11} />}
                           {sty.label}
                         </span>
                       </div>
 
-                      <div className="hidden sm:block text-xs font-mono tabular-nums text-ink">
-                        {rec?.checkIn ? fmt12(rec.checkIn) : <span className="text-ink-muted">—</span>}
-                      </div>
-
-                      <div className="hidden sm:block text-xs font-mono tabular-nums text-ink">
-                        {rec?.checkOut ? fmt12(rec.checkOut) : <span className="text-ink-muted">—</span>}
-                      </div>
-
-                      <div className="hidden sm:block text-xs font-mono font-semibold tabular-nums text-ink">
-                        {hrs != null ? fmtHM(hrs) : <span className="text-ink-muted">—</span>}
+                      <div className="flex sm:contents items-center justify-between gap-3 text-xs font-mono tabular-nums text-ink">
+                        <div>
+                          <span className="sm:hidden text-ink-muted mr-1">In:</span>
+                          {rec?.checkIn ? fmt12(rec.checkIn) : <span className="text-ink-muted">—</span>}
+                        </div>
+                        <div>
+                          <span className="sm:hidden text-ink-muted mr-1">Out:</span>
+                          {rec?.checkOut ? fmt12(rec.checkOut) : <span className="text-ink-muted">—</span>}
+                        </div>
+                        <div className="font-semibold">
+                          {hrs != null ? fmtHM(hrs) : <span className="text-ink-muted">—</span>}
+                        </div>
                       </div>
 
                       <div className="hidden sm:flex items-center justify-end gap-1 text-xs font-semibold" style={{ color: "var(--module-hr)" }}>
@@ -1211,7 +1175,7 @@ const normalizeAttendance = (r) => {
                         <button
                           key={i}
                           type="button"
-                          onClick={() => setDetailDate(d)}
+                          onClick={() => openDayDetails(d)}
                           className={`min-h-[84px] p-2 text-left flex flex-col justify-between transition-colors cursor-pointer ${
                             tod ? "bg-[var(--module-hr-light)]/50 ring-1 ring-inset ring-[var(--module-hr)]/40" : "hover:bg-surface-1/60"
                           }`}
@@ -1245,252 +1209,6 @@ const normalizeAttendance = (r) => {
         </div>
       )}
 
-      {/* ══════════════════════════════════════════════════════════════════
-          TAB 2: TEAM REAL-TIME PRESENCE (Manager/Admin Control Center)
-          ══════════════════════════════════════════════════════════════════ */}
-      {activeTab === "team" && canViewTeam && (
-        <div key="tab-team" className={`space-y-4 ${tabDir === "forward" ? "att-panel-forward" : "att-panel-backward"}`}>
-          {/* Team Summary Strip (4 Aligned Surface Cards) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-hairline bg-surface p-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-              <p className="text-[11px] font-medium text-ink-muted uppercase">Total Team</p>
-              <p className="text-[18px] font-bold text-ink tabular-nums mt-0.5">{teamPresence.length}</p>
-            </div>
-
-            <div className="rounded-xl border border-hairline bg-surface p-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-              <p className="text-[11px] font-medium uppercase flex items-center gap-1.5" style={{ color: "var(--att-success)" }}>
-                <span className="relative flex h-2 w-2" aria-hidden="true">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ background: "var(--att-success)" }} />
-                  <span className="relative inline-flex rounded-full h-2 w-2" style={{ background: "var(--att-success)" }} />
-                </span>
-                Checked In
-              </p>
-              <p className="text-[18px] font-bold tabular-nums mt-0.5" style={{ color: "var(--att-success)" }}>{checkedInCount}</p>
-            </div>
-
-            <div className="rounded-xl border border-hairline bg-surface p-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-              <p className="text-[11px] font-medium uppercase" style={{ color: "var(--att-warning)" }}>On Leave</p>
-              <p className="text-[18px] font-bold tabular-nums mt-0.5" style={{ color: "var(--att-warning)" }}>{onLeaveCount}</p>
-            </div>
-
-            <div className="rounded-xl border border-hairline bg-surface p-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-              <p className="text-[11px] font-medium uppercase" style={{ color: "var(--att-error)" }}>Absent / Not In</p>
-              <p className="text-[18px] font-bold tabular-nums mt-0.5" style={{ color: "var(--att-error)" }}>{absentCount}</p>
-            </div>
-          </div>
-
-          {/* Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-hairline-soft">
-            <div className="relative flex-1 min-w-[220px]">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle pointer-events-none" aria-hidden="true" />
-              <input
-                ref={teamSearchRef}
-                type="search"
-                value={teamSearch}
-                onChange={e => setTeamSearch(e.target.value)}
-                placeholder="Search team members by name or title…"
-                aria-label="Search team members by name or title"
-                className="att-tx w-full pl-9 pr-12 py-1.5 text-xs rounded-lg border border-hairline bg-surface-1 text-ink outline-none focus:border-[var(--module-hr)]"
-              />
-              <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono rounded border border-hairline bg-surface text-ink-subtle pointer-events-none">⌘K</kbd>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <select
-                value={deptFilter}
-                onChange={e => setDeptFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs rounded-lg border border-hairline bg-surface text-ink cursor-pointer outline-none"
-              >
-                {departments.map(d => (
-                  <option key={d} value={d}>{d === "all" ? "All Departments" : d}</option>
-                ))}
-              </select>
-
-              <button
-                onClick={fetchTeamPresence}
-                disabled={teamLoading}
-                aria-label="Refresh team presence"
-                className="att-tx att-press p-1.5 rounded-lg border border-hairline bg-surface hover:bg-surface-1 text-ink-muted hover:text-ink cursor-pointer"
-                title="Refresh team presence"
-              >
-                <RefreshCw size={13} className={teamLoading ? "animate-spin" : ""} />
-              </button>
-            </div>
-          </div>
-
-          {/* Team Members Unified List */}
-          <div className="border border-hairline rounded-xl overflow-hidden divide-y divide-hairline-soft">
-            <div className="hidden sm:grid grid-cols-[1.6fr_1.2fr_120px_90px_90px] px-4 py-2 bg-surface-1 text-[11px] font-semibold text-ink-subtle uppercase tracking-wider">
-              <span>Employee</span>
-              <span>Role & Department</span>
-              <span>Status</span>
-              <span className="text-right">In</span>
-              <span className="text-right">Out</span>
-            </div>
-            {filteredTeamPresence.map((member, idx) => (
-              <div
-                key={member._id || member.id || `${member.firstName}-${member.lastName}-${idx}`}
-                className="grid grid-cols-1 sm:grid-cols-[1.6fr_1.2fr_120px_90px_90px] items-center gap-2 px-4 py-2.5 hover:bg-surface-1/50 transition-colors"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <ProfileImage
-                    profileImage={member.profileImage}
-                    firstName={member.firstName}
-                    lastName={member.lastName}
-                    px={30}
-                  />
-                  <span className="text-[13px] font-semibold text-ink truncate">
-                    {member.firstName} {member.lastName}
-                  </span>
-                </div>
-
-                <span className="text-xs text-ink-muted truncate">
-                  {member.designation} · {member.department}
-                </span>
-
-                <div>
-                  <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold inline-block ${
-                    member.status === "Checked In" ? "bg-[var(--tracker-success-light)] text-[var(--tracker-success)]" :
-                    member.status === "On Leave" ? "bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]" :
-                    member.status === "Completed Shift" ? "bg-surface-2 text-ink-muted" :
-                    "bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]"
-                  }`}>
-                    {member.status}
-                  </span>
-                </div>
-
-                <div className="flex sm:contents items-center gap-4 text-xs font-medium tabular-nums text-ink">
-                  <span className="sm:text-right">
-                    <span className="sm:hidden text-ink-muted mr-1">In:</span>
-                    {member.checkIn ? fmt12(member.checkIn) : "—"}
-                  </span>
-
-                  <span className="sm:text-right">
-                    <span className="sm:hidden text-ink-muted mr-1">Out:</span>
-                    {member.checkOut ? fmt12(member.checkOut) : "—"}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ══════════════════════════════════════════════════════════════════
-          TAB 3: APPROVALS & REGULARIZATIONS (Anti-Popup Inline Queue)
-          ══════════════════════════════════════════════════════════════════ */}
-      {activeTab === "approvals" && canViewApprovals && (
-        <div key="tab-approvals" className={`space-y-4 ${tabDir === "forward" ? "att-panel-forward" : "att-panel-backward"}`}>
-          <div className="flex items-center justify-between bg-surface p-4 rounded-xl border border-hairline shadow-xs">
-            <div>
-              <h2 className="text-[15px] font-semibold text-ink">Pending Regularizations & Leave Requests</h2>
-              <p className="text-xs text-ink-muted mt-0.5">Review, verify, and resolve staff attendance exceptions in real-time.</p>
-            </div>
-            <button
-              onClick={fetchPendingApprovals}
-              disabled={approvalsLoading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-hairline rounded-lg bg-surface text-ink hover:bg-surface-1 cursor-pointer"
-            >
-              <RefreshCw size={12} className={approvalsLoading ? "animate-spin" : ""} />
-              Refresh
-            </button>
-          </div>
-
-          {pendingApprovals.length === 0 ? (
-            <div className="bg-surface rounded-2xl border border-dashed border-hairline py-8 px-4 text-center">
-              <ShieldCheck size={36} className="mx-auto mb-2 opacity-80" style={{ color: "var(--att-success)" }} />
-              <p className="text-sm font-semibold text-ink">No Pending Requests</p>
-              <p className="text-xs text-ink-subtle mt-1">All regularization and leave requests have been resolved.</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {pendingApprovals.map(reqItem => {
-                const emp = reqItem.employeeId;
-                const empName = (
-                  emp?.basicInfo
-                    ? `${emp.basicInfo.firstName || ""} ${emp.basicInfo.lastName || ""}`.trim()
-                    : `${emp?.first_name || ""} ${emp?.last_name || ""}`.trim()
-                ) || reqItem.employeeName || emp?.username || emp?.email || "Employee";
-                const isReg = reqItem.requestType === "Regularization";
-
-                return (
-                  <div
-                    key={reqItem._id || reqItem.id}
-                    className="bg-surface rounded-xl border border-hairline p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs hover:border-[var(--module-hr)] transition-all"
-                  >
-                    <div className="flex items-start gap-3">
-                      <ProfileImage
-                        profileImage={emp?.basicInfo?.profileImage}
-                        firstName={emp?.basicInfo?.firstName || emp?.first_name || empName}
-                        lastName={emp?.basicInfo?.lastName || emp?.last_name}
-                        px={36}
-                      />
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[13px] font-bold text-ink">{empName}</span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold" style={isReg ? { background: "var(--module-hr-light)", color: "var(--module-hr)" } : { background: "var(--att-warning-bg)", color: "var(--att-warning)" }}>
-                            {reqItem.requestType}
-                          </span>
-                          {!isReg && reqItem.leaveName && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-subtle text-ink-muted border border-hairline">
-                              {reqItem.leaveName}
-                            </span>
-                          )}
-                          {!isReg && reqItem.totalDays != null && (
-                            <span className="text-[11px] font-medium text-ink-muted">
-                              {reqItem.totalDays} {reqItem.totalDays === 1 ? "day" : "days"}
-                            </span>
-                          )}
-                          {!isReg && reqItem.availableBalance != null && (
-                            <span className="text-[11px] font-medium" style={{ color: "var(--att-success)" }}>
-                              Balance: {reqItem.availableBalance}d
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11.5px] text-ink-subtle mt-0.5">
-                          Date: <strong className="text-ink">{new Date(reqItem.requestDate || reqItem.startDate).toLocaleDateString()}</strong>
-                          {!isReg && reqItem.endDate && reqItem.endDate !== reqItem.startDate && (
-                            <> – <strong className="text-ink">{new Date(reqItem.endDate).toLocaleDateString()}</strong></>
-                          )}
-                          {reqItem.reason && ` · Reason: "${reqItem.reason}"`}
-                        </p>
-                        {isReg && (
-                          <p className="text-[11px] text-ink-muted mt-1 font-medium">
-                            Requested Times: In: <span className="font-semibold" style={{ color: "var(--att-success)" }}>{fmt12(reqItem.requestedCheckIn)}</span> · Out: <span className="font-semibold" style={{ color: "var(--att-warning)" }}>{fmt12(reqItem.requestedCheckOut)}</span>
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Quick Approve / Reject Actions */}
-                    <div className="flex items-center gap-2 self-end sm:self-center">
-                      <button
-                        onClick={() => handleQuickApproval(reqItem, "Approved")}
-                        disabled={approvalActionBusy}
-                        className="att-tx att-press inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-xs cursor-pointer disabled:opacity-50"
-                        style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
-                      >
-                        <Check size={12} />
-                        Approve
-                      </button>
-                      <button
-                        onClick={() => handleQuickApproval(reqItem, "Rejected")}
-                        disabled={approvalActionBusy}
-                        className="att-tx att-press inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
-                        style={{ background: "var(--att-error-bg)", color: "var(--att-error)" }}
-                      >
-                        <X size={12} />
-                        Reject
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
       {/* ─── SLIDE-OVER DETAIL & REGULARIZATION DRAWER (Anti-Popup Law) ─── */}
       {detailDate && (
         <DayDetailsDrawer 
@@ -1498,33 +1216,79 @@ const normalizeAttendance = (r) => {
           record={detailRecord}
           targetHours={TARGET}
           currentUserId={user?.id}
-          onClose={() => setDetailDate(null)}
+          canRegularize={canRegularize}
+          onClose={closeDayDetails}
           onRegularizationSubmitted={() => {
             fetchAll();
-            if (canViewTeam) fetchPendingApprovals();
+            if (canViewApprovals) fetchPendingApprovals();
           }}
         />
+      )}
+
+      {/* Mobile Sticky Thumb-Zone Primary Action Bar (Same spot for thumb memory) */}
+      {(canPunchIn || canPunchOut) && (
+        <div className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-hairline bg-surface/95 backdrop-blur-md px-4 py-2.5 flex items-center justify-between gap-3" style={{ boxShadow: "0 -4px 16px rgba(15,27,29,0.08)" }}>
+          <div className="min-w-0">
+            <div className="text-[10px] font-mono uppercase text-ink-muted">Today&apos;s Shift</div>
+            <div className="text-xs font-bold tabular-nums text-ink truncate">
+              {hasIn ? `${fmtHM(activeHours)} logged` : "Not checked in"}
+            </div>
+          </div>
+          {!hasIn || !isCurrentlyCheckedIn ? (
+            canPunchIn && (
+              <button
+                type="button"
+                onClick={handleCheckIn}
+                disabled={actionBusy}
+                className="att-tx att-press inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
+                style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+              >
+                {actionBusy ? <Loader2 size={14} className="animate-spin" /> : <LogIn size={14} />}
+                {hasIn ? "Clock In Again" : "Clock In"}
+              </button>
+            )
+          ) : (
+            canPunchOut && (
+              <button
+                type="button"
+                onClick={handleCheckOut}
+                disabled={actionBusy}
+                className="att-tx att-press inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
+                style={{ background: "var(--att-cta-bg)", color: "var(--att-cta-ink)" }}
+              >
+                {actionBusy ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />}
+                Clock Out
+              </button>
+            )
+          )}
+        </div>
       )}
     </div>
   );
 };
 
 /* ══════════════════════════════════════════════════════════════════
-   SLIDE-OVER DRAWER WITH INLINE REGULARIZATION (Zero Popup Law)
+   SLIDE-OVER DRAWER / MOBILE BOTTOM SHEET WITH 2-STEP REGULARIZATION
    ══════════════════════════════════════════════════════════════════ */
-function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, currentUserId, onClose, onRegularizationSubmitted }) {
+function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, currentUserId, canRegularize = true, onClose, onRegularizationSubmitted }) {
   const TARGET = targetHours;
   if (!date) return null;
   const isWeekendDay = isWeekend(date);
   const status = record ? record.status : isWeekendDay ? "Weekend" : "Absent";
   const punches = record?.punches || [];
-  
-  // Inline regularization state
+
+  // Multi-step inline regularization state
   const [showRegForm, setShowRegForm] = useState(false);
+  const [regStep, setRegStep]         = useState(1); // 1 = Adjust Times, 2 = Reason & Confirm
   const [reqCheckIn, setReqCheckIn]   = useState("");
   const [reqCheckOut, setReqCheckOut] = useState("");
   const [reason, setReason]           = useState("");
   const [isSubmittingReg, setIsSubmittingReg] = useState(false);
+
+  const attRecordId = record?._id || record?.id;
+  const timeOrderInvalid = Boolean(reqCheckIn && reqCheckOut && reqCheckOut <= reqCheckIn);
+  const step1Invalid = !reqCheckIn || !reqCheckOut || timeOrderInvalid;
+  const reasonInvalid = reason.trim().length < 10;
 
   const startDt = parseAttTime(record?.checkIn, record?.date || date);
   const endDt = record?.checkOut ? parseAttTime(record.checkOut, record?.date || date) : new Date();
@@ -1536,38 +1300,36 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
 
   const handleCreateRegularization = async (e) => {
     e.preventDefault();
-    if (!reason.trim()) {
-      toast.error("Please provide a reason for regularization");
-      return;
-    }
+    if (step1Invalid || reasonInvalid) return;
     setIsSubmittingReg(true);
     try {
       const targetDateStr = getLocalDateString(date);
       await axiosInstance.post('/populate/create/regularizations', {
+        ...(attRecordId ? { attendanceId: attRecordId } : {}),
         employeeId: currentUserId,
         requestDate: targetDateStr,
         originalCheckIn: record?.checkIn || null,
         originalCheckOut: record?.checkOut || null,
-        requestedCheckIn: reqCheckIn ? `${targetDateStr}T${reqCheckIn}:00.000Z` : null,
-        requestedCheckOut: reqCheckOut ? `${targetDateStr}T${reqCheckOut}:00.000Z` : null,
+        requestedCheckIn: `${reqCheckIn}:00`,
+        requestedCheckOut: `${reqCheckOut}:00`,
         reason: reason.trim(),
         status: "Pending"
       });
-      toast.success("Regularization request submitted!");
+      toast.success("Regularization request submitted for manager approval.");
       setShowRegForm(false);
+      setRegStep(1);
       if (onRegularizationSubmitted) onRegularizationSubmitted();
     } catch (err) {
-      console.error(err);
-      toast.error(err.response?.data?.message || "Failed to submit regularization");
+      toast.error(err.response?.data?.message || err.response?.data?.error || "Unable to submit regularization. Verify times and try again.");
     } finally {
       setIsSubmittingReg(false);
     }
   };
 
   return createPortal(
-    <div data-attendance-theme="teal" className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs att-backdrop-in h-dvh w-screen">
+    <div data-attendance-theme="teal" className="fixed inset-0 z-50 flex items-end sm:items-stretch justify-center sm:justify-end bg-black/40 backdrop-blur-xs att-backdrop-in h-dvh w-screen">
       <div className="absolute inset-0" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label="Attendance day details" className="relative w-full max-w-md bg-surface h-dvh flex flex-col p-4 att-drawer-in overflow-y-auto border-l border-hairline" style={{ boxShadow: "var(--att-shadow-drawer)" }}>
+      <div role="dialog" aria-modal="true" aria-label="Attendance day details" className="relative w-full sm:max-w-md bg-surface max-h-[88dvh] sm:h-dvh rounded-t-2xl sm:rounded-none flex flex-col p-4 att-drawer-in overflow-y-auto border-t sm:border-t-0 sm:border-l border-hairline" style={{ boxShadow: "var(--att-shadow-drawer)" }}>
         
         {/* Drawer Header */}
         <div className="flex items-center justify-between pb-4 border-b border-hairline">
@@ -1575,7 +1337,7 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
             <h3 className="text-[17px] font-semibold text-ink">
               {new Date(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}
             </h3>
-            <p className="text-xs text-ink-muted mt-0.5">Attendance Ledger & Geotag Details</p>
+            <p className="text-xs text-ink-muted mt-0.5">Attendance Ledger &amp; Shift Details</p>
           </div>
           <button onClick={onClose} aria-label="Close attendance detail drawer" className="att-tx p-1.5 hover:bg-surface-1 rounded-lg text-ink-muted hover:text-ink cursor-pointer">
             <X size={18} aria-hidden="true" />
@@ -1644,67 +1406,134 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
           </div>
         ) : (
           <div className="my-2 p-3 bg-surface-1 rounded-xl border border-hairline-soft">
-            {!showRegForm ? (
-              <div className="flex items-center justify-between">
+            {!canRegularize ? (
+              <div className="text-xs text-ink-muted">
+                <p className="font-semibold text-ink">Punch Regularization Unavailable</p>
+                <p className="mt-0.5 max-w-[65ch]">Your current workspace plan does not include self-service regularization. Contact HR to adjust this day&apos;s punch.</p>
+              </div>
+            ) : !showRegForm ? (
+              <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold text-ink">Need an adjustment?</p>
-                  <p className="text-[11px] text-ink-subtle">Missed punch or incorrect hours logged.</p>
+                  <p className="text-[11px] text-ink-subtle max-w-[65ch]">Missed punch or incorrect hours logged.</p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowRegForm(true)}
-                  className="att-tx att-press px-2.5 py-1 text-xs font-semibold rounded-lg hover:opacity-90 cursor-pointer"
+                  onClick={() => { setShowRegForm(true); setRegStep(1); }}
+                  className="att-tx att-press px-2.5 py-1 text-xs font-semibold rounded-lg hover:opacity-90 cursor-pointer shrink-0"
                   style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
                 >
                   Request Regularization
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleCreateRegularization} className="space-y-2.5 animate-in fade-in duration-150">
-                <div className="flex items-center justify-between pb-1 border-b border-hairline-soft">
-                  <span className="text-xs font-bold text-ink">Regularization Request</span>
-                  <button type="button" onClick={() => setShowRegForm(false)} className="text-xs text-ink-subtle hover:text-ink">Cancel</button>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
+              <form onSubmit={handleCreateRegularization} className="space-y-3">
+                <div className="flex items-center justify-between pb-1.5 border-b border-hairline-soft">
                   <div>
-                    <label className="text-[10px] font-semibold text-ink-subtle uppercase block mb-0.5">Req In Time</label>
-                    <input
-                      type="time"
-                      value={reqCheckIn}
-                      onChange={e => setReqCheckIn(e.target.value)}
-                      className="w-full px-2 py-1 text-xs rounded border border-hairline bg-surface text-ink outline-none"
-                    />
+                    <span className="text-[10px] font-mono font-bold uppercase" style={{ color: "var(--module-hr)" }}>
+                      Step {regStep} of 2
+                    </span>
+                    <span className="text-xs font-bold text-ink ml-2">
+                      {regStep === 1 ? "Adjust Punch Times" : "Reason & Confirm"}
+                    </span>
                   </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-ink-subtle uppercase block mb-0.5">Req Out Time</label>
-                    <input
-                      type="time"
-                      value={reqCheckOut}
-                      onChange={e => setReqCheckOut(e.target.value)}
-                      className="w-full px-2 py-1 text-xs rounded border border-hairline bg-surface text-ink outline-none"
-                    />
-                  </div>
+                  <button type="button" onClick={() => { setShowRegForm(false); setRegStep(1); }} className="text-xs text-ink-subtle hover:text-ink cursor-pointer">Cancel</button>
                 </div>
-                <div>
-                  <label className="text-[10px] font-semibold text-ink-subtle uppercase block mb-0.5">Reason <span style={{ color: "var(--att-error)" }}>*</span></label>
-                  <textarea
-                    rows={2}
-                    required
-                    value={reason}
-                    onChange={e => setReason(e.target.value)}
-                    placeholder="Enter reason for attendance regularization"
-                    className="w-full p-1.5 text-xs rounded border border-hairline bg-surface text-ink outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={isSubmittingReg}
-                  className="att-tx att-press w-full py-1.5 rounded-lg text-xs font-bold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-1 cursor-pointer"
-                  style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
-                >
-                  {isSubmittingReg ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
-                  Submit Request
-                </button>
+
+                {regStep === 1 ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label htmlFor="reg-in" className="text-[11px] font-semibold text-ink block mb-1">
+                          Clock-In Time <span style={{ color: "var(--att-error)" }}>*</span>
+                        </label>
+                        <input
+                          id="reg-in"
+                          type="time"
+                          value={reqCheckIn}
+                          onChange={e => setReqCheckIn(e.target.value)}
+                          className="w-full px-2 py-1.5 text-xs rounded border border-hairline bg-surface text-ink outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="reg-out" className="text-[11px] font-semibold text-ink block mb-1">
+                          Clock-Out Time <span style={{ color: "var(--att-error)" }}>*</span>
+                        </label>
+                        <input
+                          id="reg-out"
+                          type="time"
+                          value={reqCheckOut}
+                          onChange={e => setReqCheckOut(e.target.value)}
+                          className="w-full px-2 py-1.5 text-xs rounded border border-hairline bg-surface text-ink outline-none"
+                        />
+                      </div>
+                    </div>
+                    {timeOrderInvalid && (
+                      <p className="text-[11px]" style={{ color: "var(--att-error)" }}>
+                        Enter a clock-out time that is after your clock-in time.
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      disabled={step1Invalid}
+                      onClick={() => setRegStep(2)}
+                      className="att-tx att-press w-full py-1.5 rounded-lg text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+                    >
+                      Continue to Step 2
+                    </button>
+                    {step1Invalid && !timeOrderInvalid && (
+                      <p className="text-[11px] text-ink-muted">
+                        Enter both Clock-In and Clock-Out times to continue to Step 2.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <label htmlFor="reg-reason" className="text-[11px] font-semibold text-ink block mb-1">
+                        Reason for Regularization <span style={{ color: "var(--att-error)" }}>*</span>
+                      </label>
+                      <textarea
+                        id="reg-reason"
+                        rows={2}
+                        required
+                        value={reason}
+                        onChange={e => setReason(e.target.value)}
+                        placeholder="Explain why the punch was missed or needs adjustment (min 10 characters)"
+                        className="w-full p-2 text-xs rounded border border-hairline bg-surface text-ink outline-none"
+                      />
+                      {reasonInvalid && reason.length > 0 && (
+                        <p className="text-[11px] mt-1" style={{ color: "var(--att-error)" }}>
+                          Enter at least 10 characters explaining the missed or incorrect punch.
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setRegStep(1)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-hairline bg-surface text-ink cursor-pointer"
+                      >
+                        Back
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSubmittingReg || reasonInvalid}
+                        className="att-tx att-press flex-1 py-1.5 rounded-lg text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1 cursor-pointer"
+                        style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+                      >
+                        {isSubmittingReg ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
+                        Submit Request
+                      </button>
+                    </div>
+                    {reasonInvalid && (
+                      <p className="text-[11px] text-ink-muted">
+                        Submit is disabled until you enter at least 10 characters above.
+                      </p>
+                    )}
+                  </>
+                )}
               </form>
             )}
           </div>
@@ -1718,8 +1547,10 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
           </h4>
 
           {punches.length === 0 ? (
-            <div className="text-center py-4 text-ink-subtle text-xs">
-              {record?.checkIn ? "Single check-in/out session recorded." : "No punch logs for this date."}
+            <div className="text-center py-4 text-ink-subtle text-xs max-w-[65ch] mx-auto">
+              {record?.checkIn
+                ? "Single check-in/out session recorded for this shift."
+                : "No punch logs recorded for this date. Use Request Regularization above if you worked this day."}
             </div>
           ) : (
             <div className="relative border-l border-hairline ml-3 pl-4 space-y-3">
@@ -1736,25 +1567,6 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
             </div>
           )}
         </div>
-
-        {/* Coordinate Telemetry Strip */}
-        {record?.location?.latitude && record?.location?.longitude && (
-          <div className="mt-auto pt-3 border-t border-hairline flex items-center justify-between gap-2 text-[11px] text-ink-subtle font-medium">
-            <span className="flex items-center gap-1"><MapPin size={11} /> Punch Coordinates</span>
-            <div className="flex items-center gap-2">
-              <span className="font-mono tabular-nums">{record.location.latitude.toFixed(4)}, {record.location.longitude.toFixed(4)}</span>
-              <a
-                href={`https://maps.google.com/?q=${record.location.latitude},${record.location.longitude}`}
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold hover:underline"
-                style={{ color: "var(--module-hr)" }}
-              >
-                Open in Maps
-              </a>
-            </div>
-          </div>
-        )}
 
       </div>
     </div>,

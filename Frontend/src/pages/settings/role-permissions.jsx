@@ -21,23 +21,26 @@ import {
 import { WIDGET_REGISTRY, WIDGET_GROUPS } from '@components/dashboard/config/dashboardConfig';
 import { usePermission } from '@context/permissionProvider';
 import { useTenant } from '@context/TenantContext';
+import { usePermissions } from '../../hooks/usePermissions';
+import { useModuleAccess } from '../../hooks/useModuleAccess';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const ACTIONS = ['read', 'create', 'update', 'delete'];
+const ACTIONS = ['read', 'create', 'update', 'delete', 'approve'];
 
 const ACTION_META = {
     read: { label: 'Read', gradient: 'from-sky-500 to-blue-600', bg: 'bg-sky-50 dark:bg-sky-950/40', text: 'text-sky-700 dark:text-sky-300', border: 'border-sky-200 dark:border-sky-800', glow: 'shadow-sky-200/50 dark:shadow-sky-900/30' },
     create: { label: 'Create', gradient: 'from-emerald-500 to-teal-600', bg: 'bg-emerald-50 dark:bg-emerald-950/40', text: 'text-emerald-700 dark:text-emerald-300', border: 'border-emerald-200 dark:border-emerald-800', glow: 'shadow-emerald-200/50 dark:shadow-emerald-900/30' },
     update: { label: 'Update', gradient: 'from-amber-500 to-orange-600', bg: 'bg-amber-50 dark:bg-amber-950/40', text: 'text-amber-700 dark:text-amber-300', border: 'border-amber-200 dark:border-amber-800', glow: 'shadow-amber-200/50 dark:shadow-amber-900/30' },
     delete: { label: 'Delete', gradient: 'from-rose-500 to-red-600', bg: 'bg-rose-50 dark:bg-rose-950/40', text: 'text-rose-700 dark:text-rose-300', border: 'border-rose-200 dark:border-rose-800', glow: 'shadow-rose-200/50 dark:shadow-rose-900/30' },
+    approve: { label: 'Approve', gradient: 'from-teal-600 to-cyan-700', bg: 'bg-teal-50 dark:bg-teal-950/40', text: 'text-teal-700 dark:text-teal-300', border: 'border-teal-200 dark:border-teal-800', glow: 'shadow-teal-200/50 dark:shadow-teal-900/30' },
 };
 
 const REGISTRY_FUNCTIONS = [
     { key: 'isSelf', label: 'Is Self', desc: 'Allows user to access their own record (matched by _id, userId, employee)', icon: '👤' },
-    { key: 'isTeamMember', label: 'Is Team Member', desc: 'Allows manager to access records of their direct reports', icon: '👥' },
-    { key: 'isManager', label: 'Is Manager', desc: 'Allows users with Manager role to access these records', icon: '🏢' },
-    { key: 'isHR', label: 'Is HR', desc: 'Allows users with HR role to access these records', icon: '📋' },
+    { key: 'isTeamMember', label: 'Is Team Member', desc: 'Allows reporting manager or team lead to access direct-report records', icon: '👥' },
+    { key: 'isManager', label: 'Reporting Scope', desc: 'Grants scoped access via reporting hierarchy policy', icon: '🏢' },
+    { key: 'isHR', label: 'Org Policy Scope', desc: 'Grants org-wide access via attendance.all / hr.all policy capability', icon: '📋' },
     { key: 'isAssigned', label: 'Is Assigned', desc: 'Allows access when user is assigned to the record (assignedTo field)', icon: '📌' },
     { key: 'isCreatedBy', label: 'Is Created By', desc: 'Allows access when user created the record (createdBy, assignedBy, author)', icon: '✏️' },
     { key: 'isRecipient', label: 'Is Recipient', desc: 'Allows access when user is the recipient of a notification/message', icon: '📨' },
@@ -87,6 +90,7 @@ const TabButton = ({ active, onClick, icon: Icon, label }) => (
 
 const ActionBadge = ({ action, active, onClick }) => {
     const meta = ACTION_META[action];
+
     return (
         <button
             onClick={onClick}
@@ -167,6 +171,7 @@ const DataAccessTab = ({ models, policies, navMap, navChanges, sidebars, onToggl
     // Navigation grouping from sidebars list
     const parents = sidebars.filter(i => i.isParent || !i.parentId);
     const children = sidebars.filter(i => i.parentId);
+
 
     return (
         <div className="flex flex-col flex-1 min-h-0 gap-4">
@@ -294,7 +299,8 @@ const DataAccessTab = ({ models, policies, navMap, navChanges, sidebars, onToggl
                                         const isNavPublic = effectiveNavVisibility === 'public';
                                         const isNavChanged = navChanges[navItemIdStr] !== undefined;
 
-                                        return (
+
+    return (
                                             <tr
                                                 key={model}
                                                 className={`
@@ -391,6 +397,7 @@ const DataAccessTab = ({ models, policies, navMap, navChanges, sidebars, onToggl
 
 const FieldCheckList = ({ fields, selected, onToggle, onSelectAll, onClearAll, searchQuery }) => {
     const filtered = fields.filter(f => f.toLowerCase().includes(searchQuery.toLowerCase()));
+
     return (
         <div className="flex flex-col gap-3 flex-1">
             <div className="flex items-center justify-between">
@@ -412,7 +419,8 @@ const FieldCheckList = ({ fields, selected, onToggle, onSelectAll, onClearAll, s
                 ) : (
                     filtered.map(field => {
                         const isSelected = selected.includes(field);
-                        return (
+
+    return (
                             <label
                                 key={field}
                                 className={`
@@ -512,7 +520,8 @@ const FieldPoliciesTab = ({ selectedRole, models, fieldMap, onSave, saving, mess
     const handleSave = () => onSave(selectedModel, fieldPolicies);
 
     if (!selectedModel) {
-        return (
+
+    return (
             <div className="flex flex-col flex-1 min-h-0 gap-3">
                 <p className="text-sm font-semibold text-gray-500 dark:text-gray-400">
                     Select a model to configure field-level access
@@ -550,6 +559,7 @@ const FieldPoliciesTab = ({ selectedRole, models, fieldMap, onSave, saving, mess
     const allowFields = fieldPolicies.allowAccess?.[activeAction] || [];
     const forbiddenFields = fieldPolicies.forbiddenAccess?.[activeAction] || [];
 
+
     return (
         <div className="flex flex-col flex-1 min-h-0 gap-3">
             {/* Breadcrumb + hint */}
@@ -576,7 +586,8 @@ const FieldPoliciesTab = ({ selectedRole, models, fieldMap, onSave, saving, mess
                     const meta = ACTION_META[action];
                     const isActive = activeAction === action;
                     const count = (fieldPolicies.allowAccess?.[action] || []).length + (fieldPolicies.forbiddenAccess?.[action] || []).length;
-                    return (
+
+    return (
                         <button
                             key={action}
                             onClick={() => setActiveAction(action)}
@@ -701,6 +712,7 @@ const RegistryTab = ({ selectedRole, models, onSave, saving, message }) => {
 
     const handleSave = () => onSave(selectedModel, { registry: [...activeRegistry] });
 
+
     return (
         <div className="flex flex-col flex-1 min-h-0 gap-3">
             {/* Model Selector */}
@@ -760,7 +772,8 @@ const RegistryTab = ({ selectedRole, models, onSave, saving, message }) => {
                         <div>
                             {REGISTRY_FUNCTIONS.map((fn, i) => {
                                 const isOn = activeRegistry.has(fn.key);
-                                return (
+
+    return (
                                     <div
                                         key={fn.key}
                                         onClick={() => toggleRegistry(fn.key)}
@@ -903,13 +916,15 @@ const DashboardWidgetsTab = ({ selectedRole }) => {
     };
 
     if (loading) {
-        return (
+
+    return (
             <div className="flex-1 flex items-center justify-center py-20 text-gray-400">
                 <ArrowPathIcon className="w-6 h-6 animate-spin mr-3" />
                 <span className="font-semibold">Loading widget config…</span>
             </div>
         );
     }
+
 
     return (
         <div className="flex flex-col gap-3 flex-1 min-h-0">
@@ -930,7 +945,8 @@ const DashboardWidgetsTab = ({ selectedRole }) => {
                 {grouped.map(({ key, label, color, widgets }) => {
                     const allOn = widgets.every((w) => enabledWidgets.has(w.id));
                     const someOn = widgets.some((w) => enabledWidgets.has(w.id));
-                    return (
+
+    return (
                         <PremiumCard key={key} noPad className="overflow-hidden">
                             <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-gray-50 to-gray-100/50 dark:from-gray-800 dark:to-gray-750 border-b border-gray-100 dark:border-gray-700">
                                 <div className="flex items-center gap-4">
@@ -951,7 +967,8 @@ const DashboardWidgetsTab = ({ selectedRole }) => {
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                                 {widgets.map((widget, i) => {
                                     const isOn = enabledWidgets.has(widget.id);
-                                    return (
+
+    return (
                                         <div
                                             key={widget.id}
                                             className={`
@@ -1028,8 +1045,8 @@ const RoleCapabilitiesTab = ({ selectedRole }) => {
                 setCapabilities(allCaps);
 
                 const roleDoc = roleRes.data?.data;
-                const existingCaps = (roleDoc?.capabilities || []).map(c => typeof c === 'object' ? c._id : c);
-                setAssignedCaps(new Set(existingCaps.map(String)));
+                const existingCaps = (roleDoc?.capabilities || []).map(c => typeof c === 'object' ? (c._id || c.id) : c);
+                setAssignedCaps(new Set(existingCaps.filter(Boolean).map(String)));
             } catch (err) {
                 console.error('[RoleCapabilitiesTab] Load failed:', err);
             } finally {
@@ -1054,7 +1071,7 @@ const RoleCapabilitiesTab = ({ selectedRole }) => {
         setAssignedCaps(prev => {
             const next = new Set(prev);
             moduleCaps.forEach(c => {
-                const idStr = String(c._id);
+                const idStr = String(c._id || c.id);
                 if (enable) next.add(idStr);
                 else next.delete(idStr);
             });
@@ -1072,7 +1089,7 @@ const RoleCapabilitiesTab = ({ selectedRole }) => {
             });
             if (res.data?.success) {
                 setMessage('✓ Capabilities saved!');
-                await axiosInstance.post('/config/refresh-policy');
+                await axiosInstance.post('/config/refresh-policy').catch(() => {});
                 await refreshPermissions();
             } else {
                 setMessage('Save failed');
@@ -1113,7 +1130,8 @@ const RoleCapabilitiesTab = ({ selectedRole }) => {
     }, [capabilities]);
 
     if (loading) {
-        return (
+
+    return (
             <PremiumCard className="flex-1 flex items-center justify-center py-16">
                 <div className="flex items-center gap-2 text-gray-400">
                     <ArrowPathIcon className="w-5 h-5 animate-spin" />
@@ -1122,6 +1140,7 @@ const RoleCapabilitiesTab = ({ selectedRole }) => {
             </PremiumCard>
         );
     }
+
 
     return (
         <div className="flex flex-col flex-1 min-h-0 gap-4">
@@ -1160,7 +1179,8 @@ const RoleCapabilitiesTab = ({ selectedRole }) => {
                 ) : (
                     Object.entries(groupedCaps).map(([moduleName, moduleCaps]) => {
                         const allAssigned = moduleCaps.every(c => assignedCaps.has(String(c._id)));
-                        return (
+
+    return (
                             <PremiumCard key={moduleName} className="flex flex-col gap-3">
                                 <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700/50 pb-2">
                                     <div className="flex items-center gap-2">
@@ -1181,7 +1201,8 @@ const RoleCapabilitiesTab = ({ selectedRole }) => {
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                                     {moduleCaps.map(cap => {
                                         const isAssigned = assignedCaps.has(String(cap._id));
-                                        return (
+
+    return (
                                             <div
                                                 key={cap._id}
                                                 onClick={() => handleToggle(cap._id)}
@@ -1223,8 +1244,11 @@ const RoleCapabilitiesTab = ({ selectedRole }) => {
 // ─── Main Component ────────────────────────────────────────────────────────────
 
 const RoleAccessPolicy = () => {
-    const { refresh: refreshPermissions } = usePermission();
+    const { refresh: refreshPermissions, isSuperAdmin } = usePermission();
+    const { can } = usePermissions();
+    const { isModuleEnabled } = useModuleAccess();
     const { enabledModules } = useTenant();
+    const canManageRoles = Boolean(isSuperAdmin || can('update', 'roles') || can('manage', 'roles'));
     const [activeTab, setActiveTab] = useState('rbac');
 
     const [roles, setRoles] = useState([]);
@@ -1252,13 +1276,14 @@ const RoleAccessPolicy = () => {
     const [regMessage, setRegMessage] = useState('');
 
     useEffect(() => {
+        if (!canManageRoles) return;
         const fetchData = async () => {
             try {
                 const [rolesRes, modelsRes, sidebarRes, resourceRes] = await Promise.all([
                     axiosInstance.post('/populate/read/roles'),
-                    axiosInstance.get('/config/models', { params: { fields: true } }),
+                    axiosInstance.get('/config/models', { params: { fields: true } }).catch(() => ({ data: { models: [], fields: {} } })),
                     axiosInstance.post('/populate/read/sidebars', {
-                        filter: { isDeleted: { $ne: true } }, limit: 200,
+                        limit: 200,
                     }),
                     axiosInstance.post('/populate/read/resources', {
                         filter: { isActive: true }, limit: 200,
@@ -1266,12 +1291,16 @@ const RoleAccessPolicy = () => {
                 ]);
                 const normalizedRoles = (rolesRes.data.data || []).map(r => ({ ...r, _id: r._id?.$oid || r._id }));
                 setRoles(normalizedRoles);
-                let rawModels = modelsRes.data.models || [];
+                const attVirtualModels = isModuleEnabled('attendance')
+                    ? ['attendances', 'team_attendance', 'pending_approvals', 'leaves', 'regularizations', 'wfh_requests', 'comp_off_requests']
+                    : [];
+                let rawModels = Array.from(new Set([...(modelsRes.data.models || []), ...attVirtualModels]));
                 if (enabledModules && Array.isArray(enabledModules) && !enabledModules.includes('*') && enabledModules.length > 0) {
                     const normalizedMods = enabledModules.map(m => m.toString().toLowerCase());
                     rawModels = rawModels.filter(m => {
                         const mLower = m.toLowerCase();
                         if (['user', 'employee', 'department', 'designation', 'role', 'sidebar', 'notification', 'auditlog', 'company'].some(c => mLower.includes(c))) return true;
+                        if (attVirtualModels.includes(mLower)) return true;
                         return normalizedMods.some(modKey => mLower.includes(modKey) || modKey.includes(mLower));
                     });
                 }
@@ -1319,7 +1348,7 @@ const RoleAccessPolicy = () => {
             }
         };
         fetchData();
-    }, []);
+    }, [canManageRoles]);
 
     useEffect(() => {
         if (!selectedRole) return;
@@ -1374,8 +1403,10 @@ const RoleAccessPolicy = () => {
         });
     };
     const handleGlobalToggle = () => {
+        const allSelected = models.every(m => ACTIONS.every(a => policies[m]?.[a]));
+        const actionWord = allSelected ? 'clear ALL' : 'grant ALL';
+        if (!window.confirm(`Are you sure you want to ${actionWord} permissions (including Approve and Delete) across every model for this role?`)) return;
         setPolicies(prev => {
-            const allSelected = models.every(m => ACTIONS.every(a => prev[m]?.[a]));
             const target = !allSelected;
             const next = { ...prev };
             models.forEach(m => {
@@ -1490,7 +1521,7 @@ const RoleAccessPolicy = () => {
 
             if (res.data.success) {
                 setRbacMessage(`✓ Saved ${res.data.count} policies${Object.keys(navChanges).length > 0 ? ' + nav' : ''}`);
-                await axiosInstance.post('/config/refresh-policy');
+                await axiosInstance.post('/config/refresh-policy').catch(() => {});
                 await refreshPermissions();
             } else {
                 setRbacMessage('Save failed');
@@ -1512,7 +1543,7 @@ const RoleAccessPolicy = () => {
             }]);
             if (res.data.success) {
                 setFbacMessage('✓ Field policies saved!');
-                await axiosInstance.post('/config/refresh-policy');
+                await axiosInstance.post('/config/refresh-policy').catch(() => {});
                 await refreshPermissions();
             } else {
                 setFbacMessage('Save failed');
@@ -1534,7 +1565,7 @@ const RoleAccessPolicy = () => {
             }]);
             if (res.data.success) {
                 setRegMessage('✓ Registry saved!');
-                await axiosInstance.post('/config/refresh-policy');
+                await axiosInstance.post('/config/refresh-policy').catch(() => {});
                 await refreshPermissions();
             } else {
                 setRegMessage('Save failed');
@@ -1548,7 +1579,7 @@ const RoleAccessPolicy = () => {
     };
     const handleRefreshCache = async () => {
         try {
-            await axiosInstance.post('/config/refresh-policy');
+            await axiosInstance.post('/config/refresh-policy').catch(() => {});
             await refreshPermissions();
             toast.success('Policy Cache Refreshed!');
         } catch {
@@ -1566,6 +1597,20 @@ const RoleAccessPolicy = () => {
         { key: 'widgets', label: 'Dashboard', icon: SquaresPlusIcon },
     ];
 
+    if (!canManageRoles) {
+        return (
+            <div className="h-full flex items-center justify-center p-6 bg-canvas text-ink">
+                <div className="max-w-md rounded-xl border border-hairline bg-surface p-5 text-center space-y-2 shadow-sm">
+                    <ShieldCheckIcon className="w-8 h-8 mx-auto text-amber-500" />
+                    <h1 className="text-base font-semibold">Role Permissions Access Restricted</h1>
+                    <p className="text-xs text-ink-muted max-w-[65ch] mx-auto">
+                        Only workspace administrators with role-management permissions can view or modify RBAC and field policies.
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="min-h-full flex flex-col gap-3">
             {/* ── Page Header ── */}
@@ -1582,7 +1627,9 @@ const RoleAccessPolicy = () => {
                     </div>
                 </div>
                 <button
+                    type="button"
                     onClick={handleRefreshCache}
+                    aria-label="Refresh role policy cache"
                     title="Refresh Cache"
                     className="
                         p-2 text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400
@@ -1607,7 +1654,12 @@ const RoleAccessPolicy = () => {
                             {roles.map(r => (
                                 <button
                                     key={r._id}
-                                    onClick={() => { setSelectedRole(r._id); setRbacMessage(''); setFbacMessage(''); setRegMessage(''); }}
+                                    type="button"
+                                    onClick={() => {
+                                        if (Object.keys(navChanges).length > 0 && !window.confirm('You have unsaved navigation changes. Switch role and discard them?')) return;
+                                        setNavChanges({});
+                                        setSelectedRole(r._id); setRbacMessage(''); setFbacMessage(''); setRegMessage('');
+                                    }}
                                     className={`
                                         w-full px-4 py-2.5 text-sm font-bold text-left rounded-xl border transition-all duration-300
                                         ${selectedRole === r._id

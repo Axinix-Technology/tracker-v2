@@ -168,6 +168,12 @@ class AttendanceService(BaseService):
         punch_action = data.pop("punchAction", None) or data.pop("punch_action", None)
         has_checkin = (punch_action == "check_in") or ("checkIn" in data) or ("check_in" in data)
         has_checkout = (punch_action == "check_out") or ("checkOut" in data) or ("check_out" in data)
+        if has_checkin or has_checkout:
+            caller_id = getattr(getattr(context, "user", None), "id", None)
+            if caller_id is not None and str(getattr(instance, "employee_id", "")) != str(caller_id):
+                from populate_core.policy.engine import PolicyEngine
+                if not (getattr(context, "is_superadmin", False) or PolicyEngine.has_capability(context, "attendance.all")):
+                    raise AuthorizationError("You can only punch in or out for your own attendance record.")
         loc = data.get("location") if isinstance(data.get("location"), dict) else {}
 
         if "workType" in data and "work_type" not in data:
@@ -237,12 +243,21 @@ class AttendanceService(BaseService):
 
         punches_qs = AttendancePunch.objects.filter(attendance_id=att_id, status=1).order_by("check_in")
         punches_list = []
+        caller_id = getattr(getattr(context, "user", None), "id", None)
+        emp_id = data.get("employee") or data.get("employee_id")
+        can_view_loc = getattr(context, "is_superadmin", False) or (
+            caller_id is not None and emp_id is not None and str(emp_id) == str(caller_id)
+        )
+        if not can_view_loc:
+            from populate_core.policy.engine import PolicyEngine
+            can_view_loc = PolicyEngine.has_capability(context, "attendance.location.view")
+
         for p in punches_qs:
             punches_list.append({
                 "id": p.id,
                 "checkIn": p.check_in.astimezone(tenant_tz).isoformat(),
                 "checkOut": p.check_out.astimezone(tenant_tz).isoformat() if p.check_out else None,
-                "location": p.check_in_location or {},
+                "location": (p.check_in_location or {}) if can_view_loc else {},
             })
 
         if punches_list:
@@ -269,7 +284,7 @@ class AttendanceService(BaseService):
                     "id": None,
                     "checkIn": ci_iso,
                     "checkOut": co_iso,
-                    "location": data.get("location") or {},
+                    "location": (data.get("location") or {}) if can_view_loc else {},
                 })
             data["checkIn"] = ci_iso
             data["checkOut"] = co_iso
@@ -279,6 +294,18 @@ class AttendanceService(BaseService):
         data["overtimeHours"] = data.get("overtime_hours", 0.0)
         data["workType"] = data.get("work_type", "fixed")
         data["_id"] = att_id
+
+        # Derive isLate against 09:15 local grace cutoff when not explicitly persisted
+        is_late = bool(data.get("is_late", False) or data.get("isLate", False))
+        ci_val = data.get("checkIn")
+        if not is_late and ci_val:
+            try:
+                ci_dt = datetime.datetime.fromisoformat(str(ci_val))
+                ci_local = ci_dt.astimezone(tenant_tz) if ci_dt.tzinfo else ci_dt
+                is_late = (ci_local.hour, ci_local.minute) > (9, 15)
+            except Exception:
+                pass
+        data["isLate"] = is_late
         return data
 
 
@@ -481,6 +508,18 @@ def _get_effective_holiday_dates(start_date, end_date, employee_id=None):
 
 @register_service("leave")
 class LeaveService(BaseService):
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return models.Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "attendance.all"):
+            return models.Q()
+        return (
+            models.Q(employeeId=context.user)
+            | models.Q(employeeId__professionalInfo__reporting_manager=context.user)
+            | models.Q(employeeId__professionalInfo__team_lead=context.user)
+        )
+
     def before_create(self, context, data):
         if data.get("approvals") or data.get("currentStepIndex") is not None:
             _require_att_feature(context, "multi_tier_leave")
@@ -732,8 +771,19 @@ def _guard_request_mutation(context, instance, data, employee_field="employeeId_
         owner_id = getattr(instance, employee_field, None)
         caller_id = getattr(getattr(context, "user", None), "id", None)
         if new_status in ("Approved", "Rejected") and owner_id is not None and caller_id is not None:
-            if str(owner_id) == str(caller_id) and not getattr(context, "is_superadmin", False):
+            is_sa = getattr(context, "is_superadmin", False)
+            if str(owner_id) == str(caller_id) and not is_sa:
                 raise AuthorizationError("You cannot approve or reject your own request.")
+            if not is_sa:
+                from populate_core.policy.engine import PolicyEngine
+                if not PolicyEngine.has_capability(context, "attendance.all"):
+                    from users.models import User
+                    owner = User.objects.select_related("professionalInfo").filter(pk=owner_id).first()
+                    prof = getattr(owner, "professionalInfo", None) if owner else None
+                    rm_id = getattr(prof, "reporting_manager_id", None)
+                    tl_id = getattr(prof, "team_lead_id", None)
+                    if str(caller_id) not in {str(rm_id), str(tl_id)}:
+                        raise AuthorizationError("Only the employee's reporting manager, team lead, or HR admin can approve or reject this request.")
     return data
 
 
@@ -761,20 +811,56 @@ class _AttendanceTierGateMixin:
 class RegularizationService(_AttendanceTierGateMixin, BaseService):
     feature_key = "regularization"
 
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return models.Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "attendance.all"):
+            return models.Q()
+        return (
+            models.Q(employeeId=context.user)
+            | models.Q(employeeId__professionalInfo__reporting_manager=context.user)
+            | models.Q(employeeId__professionalInfo__team_lead=context.user)
+        )
+
     def before_create(self, context, data):
         _require_att_feature(context, self.feature_key)
+        caller_id = getattr(getattr(context, "user", None), "id", None)
         att_id = data.get("attendanceId") or data.get("attendanceId_id")
-        if not att_id:
-            raise ValueError("attendanceId is required for punch regularization.")
+        from .models import Attendance, Regularization
 
-        from .models import Regularization
+        if not att_id:
+            req_date_raw = data.get("requestDate")
+            target_emp_id = data.get("employeeId") or data.get("employeeId_id") or caller_id
+            if not req_date_raw or not target_emp_id:
+                raise ValidationError("Either attendanceId or requestDate is required for punch regularization.")
+            req_date = datetime.date.fromisoformat(str(req_date_raw)[:10]) if isinstance(req_date_raw, str) else req_date_raw
+            att, _ = Attendance.objects.get_or_create(
+                employee_id=target_emp_id,
+                date=req_date,
+                defaults={"tenant_id": getattr(context, "tenant_id", None), "status": "Absent"},
+            )
+            att_id = att.pk
+            data["attendanceId_id"] = att_id
+        else:
+            att = Attendance.objects.filter(pk=att_id).first()
+            if not att:
+                raise ValidationError("Referenced attendance record was not found.")
+
+        if caller_id is not None and not getattr(context, "is_superadmin", False):
+            from populate_core.policy.engine import PolicyEngine
+            if not PolicyEngine.has_capability(context, "attendance.all"):
+                if str(att.employee_id) != str(caller_id):
+                    raise AuthorizationError("You can only submit regularization requests for your own attendance record.")
+                data["employeeId_id"] = caller_id
+
         pending = Regularization.objects.filter(
             attendanceId_id=att_id,
             status="Pending"
         ).exists()
 
         if pending:
-            raise ValueError("A pending regularization request already exists for this attendance record.")
+            raise ValidationError("A pending regularization request already exists for this attendance record.")
 
         data["status"] = "Pending"
         return data
@@ -829,6 +915,18 @@ class RegularizationService(_AttendanceTierGateMixin, BaseService):
 @register_service("comp_off_request")
 class CompOffService(_AttendanceTierGateMixin, BaseService):
     feature_key = "comp_off"
+
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return models.Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "attendance.all"):
+            return models.Q()
+        return (
+            models.Q(employeeId=context.user)
+            | models.Q(employeeId__professionalInfo__reporting_manager=context.user)
+            | models.Q(employeeId__professionalInfo__team_lead=context.user)
+        )
 
     def before_create(self, context, data):
         super().before_create(context, data)
@@ -908,6 +1006,18 @@ class CompOffService(_AttendanceTierGateMixin, BaseService):
 @register_service("wfh_request")
 class WFHService(_AttendanceTierGateMixin, BaseService):
     feature_key = "wfh"
+
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return models.Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "attendance.all"):
+            return models.Q()
+        return (
+            models.Q(employeeId=context.user)
+            | models.Q(employeeId__professionalInfo__reporting_manager=context.user)
+            | models.Q(employeeId__professionalInfo__team_lead=context.user)
+        )
 
     def before_create(self, context, data):
         super().before_create(context, data)
