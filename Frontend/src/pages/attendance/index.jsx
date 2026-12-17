@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo, useRef } from "react";
+?import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import "../../styles/attendanceTheme.css";
 import { createPortal } from "react-dom";
 import { useAuth } from "@providers/AuthProvider";
@@ -188,6 +188,7 @@ const AttendancePage = () => {
   const canRegularize = isFeatureEnabled("attendance", "regularization");
   const scrollContainerRef = useRef(null);
   const savedScrollTopRef = useRef(0);
+  const [detailDate, setDetailDate]     = useState(null);
 
   const openDayDetails = (d) => {
     if (scrollContainerRef.current) {
@@ -249,8 +250,6 @@ const AttendancePage = () => {
   const [selectedApproval, setSelectedApproval] = useState(null);
   const [targetHours, setTargetHours] = useState(DEFAULT_TARGET_HOURS);
   const TARGET = targetHours;
-
-  const [detailDate, setDetailDate]     = useState(null);
 
   useEffect(() => {
     if (authLoading || !user?.id) return;
