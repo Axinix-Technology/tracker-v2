@@ -1,0 +1,231 @@
+/**
+ * Attendance Control Center — #00A6A6 Teal SaaS Colour System (Light & Dark)
+ * Derived from palette-preview.html (WCAG 2.2 AA verified)
+ */
+
+[data-attendance-theme] {
+  --att-primary-50: #E8F9F9;
+  --att-primary-100: #CDF2F1;
+  --att-primary-200: #9AE6E5;
+  --att-primary-300: #5CD1D1;
+  --att-primary-400: #2CBCBC;
+  --att-primary-500: #00A6A6;
+  --att-primary-600: #007D7D;
+  --att-primary-700: #0F6969;
+
+  --att-secondary-500: #2872CB;
+  --att-secondary-600: #0053A6;
+
+  --att-accent-amber: #D97706;
+  --att-cta-bg: #B45309;
+  --att-cta-hover: #92400E;
+  --att-cta-ink: #FFFFFF;
+
+  --att-canvas: #F7FAFA;
+  --att-surface: #FFFFFF;
+  --att-elevated: #EEF5F5;
+  --att-glass: rgba(247, 250, 250, 0.86);
+
+  --att-ink: #0F1B1D;
+  --att-ink-muted: #47585B;
+  --att-border: #D8E4E4;
+  --att-border-interactive: #769396;
+
+  --att-success: #047857;
+  --att-success-bg: #D1FAE5;
+  --att-warning: #B45309;
+  --att-warning-bg: #FEF3C7;
+  --att-error: #DC2626;
+  --att-error-bg: #FEE2E2;
+  --att-info: #0369A1;
+  --att-info-bg: #DBEAFE;
+
+  --att-shadow-sm: 0 1px 3px rgba(0, 125, 125, 0.08), 0 1px 2px rgba(15, 27, 29, 0.04);
+  --att-shadow-drawer: -12px 0 32px rgba(15, 27, 29, 0.14);
+
+  /* Override module accent & brand tab tokens cleanly inside Attendance Control Center */
+  --brand-solid: var(--att-primary-600);
+  --brand-from: var(--att-primary-600);
+  --brand-mid: var(--att-primary-500);
+  --brand-to: var(--att-secondary-500);
+  --tracker-accent: var(--att-primary-600);
+  --module-hr: var(--att-primary-600);
+  --module-hr-light: var(--att-primary-50);
+  --module-accent: var(--att-primary-600);
+  --module-accent-light: var(--att-primary-50);
+  --tracker-canvas: var(--att-canvas);
+  --tracker-surface: var(--att-surface);
+  --tracker-surface-1: var(--att-elevated);
+  --tracker-ink: var(--att-ink);
+  --tracker-ink-muted: var(--att-ink-muted);
+  --tracker-ink-subtle: var(--att-ink-muted);
+  --tracker-border: var(--att-border-interactive);
+  --tracker-border-soft: var(--att-border);
+  --tracker-success: var(--att-success);
+  --tracker-success-light: var(--att-success-bg);
+  --tracker-warning: var(--att-warning);
+  --tracker-warning-light: var(--att-warning-bg);
+  --tracker-danger: var(--att-error);
+  --tracker-danger-light: var(--att-error-bg);
+  --tracker-info: var(--att-info);
+  --tracker-info-light: var(--att-info-bg);
+}
+
+.dark [data-attendance-theme] {
+  --att-cta-bg: #2DD4BF;
+  --att-cta-hover: #5EEAD4;
+  --att-cta-ink: #0A1214;
+
+  --att-canvas: #0A1214;
+  --att-surface: #111D20;
+  --att-elevated: #18292D;
+  --att-glass: rgba(10, 18, 20, 0.88);
+
+  --att-ink: #ECF6F6;
+  --att-ink-muted: #9FB3B6;
+  --att-border: #24393E;
+  --att-border-interactive: #5C7E84;
+
+  --att-success: #34D399;
+  --att-success-bg: rgba(4, 120, 87, 0.22);
+  --att-warning: #FBBF24;
+  --att-warning-bg: rgba(180, 83, 9, 0.24);
+  --att-error: #F87171;
+  --att-error-bg: rgba(220, 38, 38, 0.22);
+  --att-info: #38BDF8;
+  --att-info-bg: rgba(3, 105, 161, 0.24);
+
+  --att-shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.45);
+  --att-shadow-drawer: -12px 0 36px rgba(0, 0, 0, 0.65);
+
+  --brand-solid: var(--att-primary-500);
+  --tracker-accent: var(--att-primary-400);
+  --module-hr: var(--att-primary-400);
+  --module-hr-light: rgba(0, 166, 166, 0.16);
+  --module-accent: var(--att-primary-400);
+  --module-accent-light: rgba(0, 166, 166, 0.16);
+}
+
+[data-attendance-theme] .lmx-tab-bar {
+  position: relative;
+  background: var(--att-surface);
+  border: 1px solid var(--att-border);
+  box-shadow: var(--att-shadow-sm);
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
+
+[data-attendance-theme] .lmx-tab-slider {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: calc(100% - 8px);
+  border-radius: 7px;
+  background: var(--att-primary-600);
+  box-shadow: 0 1px 3px rgba(0, 125, 125, 0.28);
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), width 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-attendance-theme] .lmx-tab {
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+  transition: color 160ms ease-out, transform 100ms ease-out;
+}
+
+[data-attendance-theme] .lmx-tab:active {
+  transform: scale(0.97);
+}
+
+[data-attendance-theme] .lmx-tab-active {
+  background: var(--att-primary-600) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 1px 3px rgba(0, 125, 125, 0.28);
+}
+
+[data-attendance-theme] .lmx-tab-bar[data-slider-ready="true"] .lmx-tab-active {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+[data-attendance-theme] :focus-visible {
+  outline: 2px solid var(--att-primary-500);
+  outline-offset: 2px;
+}
+
+.att-tx {
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out, transform 120ms ease-out, box-shadow 140ms ease-out;
+}
+
+.att-press:active {
+  transform: scale(0.98);
+}
+
+@keyframes attPanelForward {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes attPanelBackward {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes attViewEnter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes attDrawerIn {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes attBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.att-panel-forward {
+  animation: attPanelForward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.att-panel-backward {
+  animation: attPanelBackward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.att-view-enter {
+  animation: attViewEnter 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.att-row-stagger {
+  animation: attViewEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.att-drawer-in {
+  animation: attDrawerIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.att-backdrop-in {
+  animation: attBackdropIn 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-attendance-theme] *,
+  .att-tx,
+  .att-press:active,
+  .att-panel-forward,
+  .att-panel-backward,
+  .att-view-enter,
+  .att-row-stagger,
+  .att-drawer-in,
+  .att-backdrop-in,
+  [data-attendance-theme] .lmx-tab-slider {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

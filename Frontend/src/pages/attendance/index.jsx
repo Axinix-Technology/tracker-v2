@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import "../../styles/attendanceTheme.css";
 import { createPortal } from "react-dom";
 import { useAuth } from "@providers/AuthProvider";
 import { useNavigate } from "react-router-dom";
@@ -135,6 +136,17 @@ const AttendancePage = () => {
 
   // Active Control Center Tab: "my" | "team" | "approvals"
   const [activeTab, setActiveTab] = useState("my");
+  const [tabDir, setTabDir] = useState("forward");
+  const tabOrder = ["my", "team", "approvals"];
+  const tabBarRef = useRef(null);
+  const tabBtnRefs = useRef({});
+  const [sliderStyle, setSliderStyle] = useState({ width: 0, x: 0, ready: false });
+
+  const switchTab = (nextTab) => {
+    if (nextTab === activeTab) return;
+    setTabDir(tabOrder.indexOf(nextTab) >= tabOrder.indexOf(activeTab) ? "forward" : "backward");
+    setActiveTab(nextTab);
+  };
 
   // Dynamic capability resolution via Central CBAC Gateway
   const canPunchIn = can('create', 'attendances');
@@ -179,6 +191,40 @@ const AttendancePage = () => {
   const [teamLoading, setTeamLoading]   = useState(false);
   const [teamSearch, setTeamSearch]     = useState("");
   const [deptFilter, setDeptFilter]     = useState("all");
+  const teamSearchRef                   = useRef(null);
+
+  useEffect(() => {
+    const updateSlider = () => {
+      const btn = tabBtnRefs.current[activeTab];
+      if (!btn) return;
+      setSliderStyle({ width: btn.offsetWidth, x: btn.offsetLeft, ready: true });
+    };
+    const raf = requestAnimationFrame(updateSlider);
+    const ro = typeof ResizeObserver !== "undefined" && tabBarRef.current
+      ? new ResizeObserver(updateSlider)
+      : null;
+    if (ro && tabBarRef.current) ro.observe(tabBarRef.current);
+    window.addEventListener("resize", updateSlider);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+      window.removeEventListener("resize", updateSlider);
+    };
+  }, [activeTab, pageLoading, teamPresence.length]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && activeTab === "team") {
+        e.preventDefault();
+        teamSearchRef.current?.focus();
+      }
+      if (e.key === "Escape" && detailDate) {
+        setDetailDate(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeTab, detailDate]);
 
   // ── Approvals Queue States ──
   const [selectedApproval, setSelectedApproval] = useState(null);
@@ -596,7 +642,7 @@ const normalizeAttendance = (r) => {
   const detailRecord = detailDate ? getDayRec(detailDate) : null;
 
   return (
-    <div data-module="hr" className="h-full flex flex-col gap-4 overflow-y-auto bg-canvas text-ink p-1 sm:p-2">
+    <div data-module="hr" data-attendance-theme="teal" className="h-full flex flex-col gap-4 overflow-y-auto bg-canvas text-ink p-1 sm:p-2">
       
       {/* ─── CONTROL CENTER HEADER & SEGMENTED TABS ─── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-hairline-soft pb-3">
@@ -608,24 +654,45 @@ const normalizeAttendance = (r) => {
           </h1>
         </div>
 
-        {/* Tab Navigation (Context-Aware Persona Routing) */}
-        <div className="lmx-tab-bar">
+        {/* Tab Navigation (Context-Aware Persona Routing — sliding indicator + active-tab label on mobile) */}
+        <div ref={tabBarRef} data-slider-ready={sliderStyle.ready ? "true" : "false"} className="lmx-tab-bar" role="tablist" aria-label="Attendance views">
+          {sliderStyle.ready && (
+            <span
+              aria-hidden="true"
+              className="lmx-tab-slider"
+              style={{ width: `${sliderStyle.width}px`, transform: `translateX(${sliderStyle.x}px)` }}
+            />
+          )}
           <button
-            onClick={() => setActiveTab("my")}
+            ref={(el) => { tabBtnRefs.current.my = el; }}
+            role="tab"
+            aria-selected={activeTab === "my"}
+            onClick={() => switchTab("my")}
+            aria-label="My Attendance"
+            title="My Attendance"
             className={`lmx-tab ${activeTab === "my" ? "lmx-tab-active" : ""}`}
           >
-            <Clock size={13} />
-            My Attendance
+            <Clock size={14} aria-hidden="true" />
+            <span className={activeTab === "my" ? "inline" : "hidden sm:inline"}>My Attendance</span>
           </button>
 
           {canViewTeam && (
             <button
-              onClick={() => setActiveTab("team")}
+              ref={(el) => { tabBtnRefs.current.team = el; }}
+              role="tab"
+              aria-selected={activeTab === "team"}
+              onClick={() => switchTab("team")}
+              aria-label={`Team Live Presence (${teamPresence.length})`}
+              title="Team Live Presence"
               className={`lmx-tab ${activeTab === "team" ? "lmx-tab-active" : ""}`}
             >
-              <Users size={13} />
-              Team Live Presence
-              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-[var(--module-hr-light)] text-[var(--module-hr)] font-bold">
+              <Users size={14} aria-hidden="true" />
+              <span className={activeTab === "team" ? "inline sm:hidden" : "hidden"}>Team Live</span>
+              <span className="hidden sm:inline">Team Live Presence</span>
+              <span
+                className="ml-0.5 sm:ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold att-tx"
+                style={activeTab === "team" ? { background: "rgba(255,255,255,0.22)", color: "#FFFFFF" } : { background: "var(--module-hr-light)", color: "var(--module-hr)" }}
+              >
                 {teamPresence.length}
               </span>
             </button>
@@ -633,13 +700,22 @@ const normalizeAttendance = (r) => {
 
           {canViewApprovals && (
             <button
-              onClick={() => setActiveTab("approvals")}
+              ref={(el) => { tabBtnRefs.current.approvals = el; }}
+              role="tab"
+              aria-selected={activeTab === "approvals"}
+              onClick={() => switchTab("approvals")}
+              aria-label={`Approvals Queue${pendingApprovals.length > 0 ? ` (${pendingApprovals.length})` : ""}`}
+              title="Approvals Queue"
               className={`lmx-tab ${activeTab === "approvals" ? "lmx-tab-active" : ""}`}
             >
-              <CheckSquare size={13} />
-              Approvals Queue
+              <CheckSquare size={14} aria-hidden="true" />
+              <span className={activeTab === "approvals" ? "inline sm:hidden" : "hidden"}>Approvals</span>
+              <span className="hidden sm:inline">Approvals Queue</span>
               {pendingApprovals.length > 0 && (
-                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)] font-bold">
+                <span
+                  className="ml-0.5 sm:ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold att-tx"
+                  style={activeTab === "approvals" ? { background: "rgba(255,255,255,0.22)", color: "#FFFFFF" } : { background: "var(--tracker-danger-light)", color: "var(--tracker-danger)" }}
+                >
                   {pendingApprovals.length}
                 </span>
               )}
@@ -652,17 +728,18 @@ const normalizeAttendance = (r) => {
           TAB 1: MY ATTENDANCE (Individual Employee Self-Service)
           ══════════════════════════════════════════════════════════════════ */}
       {activeTab === "my" && (
-        <div className="space-y-5">
-          {/* ─── TODAY LIVE PUNCH BAR (Unified Canvas) ─── */}
-          <div className="pb-5 border-b border-hairline-soft">
-            <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+        <div key="tab-my" className={`space-y-5 ${tabDir === "forward" ? "att-panel-forward" : "att-panel-backward"}`}>
+          {/* ─── TODAY LIVE PUNCH BAR (Elevated Surface Card) ─── */}
+          <div className="rounded-xl border border-hairline bg-surface p-4" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+            <div className="flex items-center justify-between mb-3 flex-wrap gap-2 pb-2.5 border-b border-hairline-soft">
               <div className="flex items-center gap-2.5">
-                <Clock className="h-4.5 w-4.5 text-[var(--module-hr)]" />
-                <span className="text-[15px] font-semibold text-ink leading-tight">Today</span>
+                <Clock className="h-4 w-4 text-[var(--module-hr)]" />
+                <span className="text-[14px] font-semibold text-ink leading-tight">Today&apos;s Shift</span>
+                <span className="text-[11px] font-mono text-ink-muted hidden sm:inline">· Target {TARGET}h</span>
                 {isCurrentlyCheckedIn && (
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                  <span className="relative flex h-2 w-2" aria-hidden="true">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ background: "var(--att-success)" }} />
+                    <span className="relative inline-flex rounded-full h-2 w-2" style={{ background: "var(--att-success)" }} />
                   </span>
                 )}
                 <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${hasIn ? 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]' : 'bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]'}`}>
@@ -681,7 +758,7 @@ const normalizeAttendance = (r) => {
               <div className="flex flex-wrap items-center gap-6 sm:gap-8">
                 {/* Check In */}
                 <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-surface-1 flex items-center justify-center text-emerald-600 dark:text-emerald-400 border border-hairline-soft">
+                  <div className="h-10 w-10 rounded-xl bg-surface-1 flex items-center justify-center border border-hairline-soft" style={{ color: "var(--att-success)" }}>
                     <LogIn className="h-5 w-5" />
                   </div>
                   <div>
@@ -694,7 +771,7 @@ const normalizeAttendance = (r) => {
 
                 {/* Check Out */}
                 <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-surface-1 flex items-center justify-center text-amber-600 dark:text-amber-400 border border-hairline-soft">
+                  <div className="h-10 w-10 rounded-xl bg-surface-1 flex items-center justify-center border border-hairline-soft" style={{ color: "var(--att-warning)" }}>
                     <LogOut className="h-5 w-5" />
                   </div>
                   <div>
@@ -721,13 +798,14 @@ const normalizeAttendance = (r) => {
               </div>
 
               {/* Check-In / Check-Out Action Button (ABAC Gated) */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
                 {!hasIn ? (
                   canPunchIn ? (
                     <button
                       onClick={handleCheckIn}
                       disabled={actionBusy}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                      className="att-tx att-press w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold shadow-xs cursor-pointer disabled:opacity-50"
+                      style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
                     >
                       {actionBusy ? <Loader2 size={15} className="animate-spin" /> : <LogIn size={15} />}
                       Clock In
@@ -742,7 +820,8 @@ const normalizeAttendance = (r) => {
                     <button
                       onClick={handleCheckOut}
                       disabled={actionBusy}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-semibold bg-amber-600 hover:bg-amber-700 text-white transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                      className="att-tx att-press w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold shadow-xs cursor-pointer disabled:opacity-50"
+                      style={{ background: "var(--att-cta-bg)", color: "var(--att-cta-ink)" }}
                     >
                       {actionBusy ? <Loader2 size={15} className="animate-spin" /> : <LogOut size={15} />}
                       Clock Out
@@ -756,40 +835,51 @@ const normalizeAttendance = (r) => {
                   <button
                     onClick={handleCheckIn}
                     disabled={actionBusy}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                    className="att-tx att-press w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold shadow-xs cursor-pointer disabled:opacity-50"
+                    style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
                   >
                     {actionBusy ? <Loader2 size={15} className="animate-spin" /> : <LogIn size={15} />}
                     Clock In Again
                   </button>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-2 text-ink-muted">
-                    <CheckCircle size={13} className="text-emerald-500" /> Shift Completed
+                    <CheckCircle size={13} style={{ color: "var(--att-success)" }} /> Shift Completed
                   </span>
                 )}
               </div>
             </div>
           </div>
 
-          {/* ─── INLINE PERIOD SUMMARY STRIP (Shown for Weekly/Monthly; omitted in Daywise to avoid repeating Today) ─── */}
+          {/* ─── PERIOD SUMMARY STRIP (3 Context-Rich Metric Cards) ─── */}
           {viewType !== "daywise" && (
-            <div className="grid grid-cols-3 divide-x divide-hairline-soft border-b border-hairline-soft pb-4">
-              <div className="pr-4">
-                <p className="text-[11px] font-medium text-ink-subtle">
-                  {viewType === "monthly" ? "Days Present (Month)" : "Days Present (Week)"}
-                </p>
-                <p className="text-[18px] font-bold text-ink tabular-nums mt-0.5">{presentDays} / {workDaysPassed} d</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div className="rounded-xl border border-hairline bg-surface p-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-medium text-ink-muted">{viewType === "monthly" ? "Days Present (Month)" : "Days Present (Week)"}</span>
+                  <span className="font-mono text-[10.5px] font-semibold" style={{ color: "var(--module-hr)" }}>{workDaysPassed} workdays</span>
+                </div>
+                <p className="text-[18px] font-bold text-ink tabular-nums mt-1">{presentDays} <span className="text-xs font-medium text-ink-muted">/ {workDaysPassed} d</span></p>
               </div>
-              <div className="px-4">
-                <p className="text-[11px] font-medium text-ink-subtle">
-                  {viewType === "monthly" ? "Monthly Logged Hours" : "Weekly Logged Hours"}
-                </p>
-                <p className="text-[18px] font-bold text-ink tabular-nums mt-0.5">{fmtHM(totalHrs)}</p>
+              <div className="rounded-xl border border-hairline bg-surface p-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-medium text-ink-muted">{viewType === "monthly" ? "Monthly Logged Hours" : "Weekly Logged Hours"}</span>
+                  <span className="font-mono text-[10.5px] font-semibold text-ink-muted">Target {workDaysPassed * TARGET}h</span>
+                </div>
+                <p className="text-[18px] font-bold text-ink tabular-nums mt-1">{fmtHM(totalHrs)}</p>
               </div>
-              <div className="pl-4">
-                <p className="text-[11px] font-medium text-ink-subtle">
-                  {viewType === "monthly" ? "Monthly Attendance Rate" : "Weekly Attendance Rate"}
-                </p>
-                <p className="text-[18px] font-bold text-ink tabular-nums mt-0.5">{attendRate}%</p>
+              <div className="col-span-2 sm:col-span-1 rounded-xl border border-hairline bg-surface p-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-medium text-ink-muted">{viewType === "monthly" ? "Monthly Attendance Rate" : "Weekly Attendance Rate"}</span>
+                  <span className="font-mono text-[10.5px] font-semibold" style={{ color: attendRate >= 80 ? "var(--att-success)" : "var(--att-warning)" }}>
+                    {attendRate >= 80 ? "On Track" : "Needs Attention"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2.5 mt-1">
+                  <p className="text-[18px] font-bold text-ink tabular-nums">{attendRate}%</p>
+                  <div className="flex-1 h-1.5 rounded-full bg-surface-1 overflow-hidden">
+                    <div className="h-full rounded-full att-tx" style={{ width: `${Math.min(attendRate, 100)}%`, background: "var(--att-primary-500)" }} />
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -936,7 +1026,7 @@ const normalizeAttendance = (r) => {
                       </span>
                       <button
                         onClick={() => setDetailDate(d)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-[var(--module-hr-light)] text-[var(--module-hr)] hover:bg-[var(--module-hr)] hover:text-white rounded-lg transition-colors cursor-pointer"
+                        className="att-tx att-press inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-[var(--module-hr-light)] text-[var(--module-hr)] hover:opacity-85 rounded-lg cursor-pointer"
                       >
                         <FileText size={12} />
                         {st === "leave" || st === "weekend" || st === "holiday" ? "View Details" : "Details & Regularize"}
@@ -968,7 +1058,7 @@ const normalizeAttendance = (r) => {
                     <div className="bg-surface-1 p-3 rounded-xl border border-hairline-soft flex items-center justify-between">
                       <div>
                         <span className="text-[11px] font-semibold text-ink-subtle uppercase block mb-0.5">Target ({TARGET}h)</span>
-                        <span className={`text-xs font-bold ${hrs >= TARGET ? "text-emerald-600" : "text-ink-muted"}`}>
+                        <span className="text-xs font-bold" style={{ color: hrs >= TARGET ? "var(--att-success)" : "var(--att-ink-muted)" }}>
                           {hrs >= TARGET ? "Goal Met ✓" : `${Math.round(((hrs || 0) / TARGET) * 100)}%`}
                         </span>
                       </div>
@@ -993,9 +1083,9 @@ const normalizeAttendance = (r) => {
                           <div key={idx} className="bg-surface p-2.5 rounded-lg border border-hairline flex items-center justify-between text-xs shadow-2xs">
                             <span className="font-bold text-ink-subtle">Session #{idx + 1}</span>
                             <div className="flex items-center gap-2 tabular-nums">
-                              <span className="text-emerald-600 font-semibold">{fmt12(p.checkIn)}</span>
+                              <span className="font-semibold" style={{ color: "var(--att-success)" }}>{fmt12(p.checkIn)}</span>
                               <span className="text-ink-subtle">➔</span>
-                              <span className={p.checkOut ? "text-amber-600 font-semibold" : "text-emerald-600 font-extrabold"}>
+                              <span className={p.checkOut ? "font-semibold" : "font-extrabold"} style={{ color: p.checkOut ? "var(--att-warning)" : "var(--att-success)" }}>
                                 {p.checkOut ? fmt12(p.checkOut) : "Active"}
                               </span>
                             </div>
@@ -1021,7 +1111,7 @@ const normalizeAttendance = (r) => {
                           target="_blank"
                           rel="noreferrer"
                           className="text-[11px] font-semibold hover:underline"
-                          style={{ color: "var(--brand-solid, #6c3de8)" }}
+                          style={{ color: "var(--module-hr)" }}
                         >
                           Open in Maps
                         </a>
@@ -1032,9 +1122,17 @@ const normalizeAttendance = (r) => {
               );
             })()}
 
-            {/* ── Weekly Ledger (List) ── */}
+            {/* ── Weekly Ledger (Structured Surface Table) ── */}
             {viewType === "weekly" && (
-              <div className="divide-y divide-hairline-soft">
+              <div key={`wk-${weekOffset}`} className="att-view-enter rounded-xl border border-hairline bg-surface overflow-hidden divide-y divide-hairline-soft" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+                <div className="hidden sm:grid grid-cols-[150px_130px_1fr_1fr_100px_110px] px-4 py-2 bg-surface-1 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                  <span>Day</span>
+                  <span>Status</span>
+                  <span>Clock In</span>
+                  <span>Clock Out</span>
+                  <span>Duration</span>
+                  <span className="text-right">Action</span>
+                </div>
                 {activeDaysList.map((d, i) => {
                   const rec = getDayRec(d);
                   const hrs = getDayHrs(d);
@@ -1043,32 +1141,45 @@ const normalizeAttendance = (r) => {
                   const tod = isToday(d);
 
                   return (
-                    <div
+                    <button
                       key={i}
+                      type="button"
                       onClick={() => setDetailDate(d)}
-                      className={`flex items-center justify-between p-3 rounded-xl transition-all cursor-pointer ${tod ? "bg-surface-1 border border-hairline-soft font-semibold" : "hover:bg-surface-1/50"}`}
+                      style={{ animationDelay: `${Math.min(i * 22, 160)}ms` }}
+                      className={`att-tx att-row-stagger w-full text-left grid grid-cols-[1fr_auto] sm:grid-cols-[150px_130px_1fr_1fr_100px_110px] items-center gap-2 px-4 py-2.5 cursor-pointer hover:bg-surface-1/70 active:scale-[0.995] ${tod ? "bg-[var(--module-hr-light)]/50 border-l-2 border-l-[var(--module-hr)]" : ""}`}
                     >
-                      <div className="flex items-center gap-3 min-w-[120px]">
-                        <span className="text-[13px] font-bold text-ink w-8">{DAY_LABELS[d.getDay()]}</span>
-                        <span className="text-[12px] text-ink-subtle">{d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[13px] font-semibold text-ink w-8">{DAY_LABELS[d.getDay()]}</span>
+                        <span className="text-[12px] text-ink-muted">{d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
+                        {tod && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold" style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}>Today</span>
+                        )}
                       </div>
 
-                      <div className="flex items-center gap-3">
-                        <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold ${sty.bg}`}>
+                      <div>
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${sty.bg}`}>
+                          {st === "present" ? <CheckCircle size={11} /> : st === "absent" ? <XCircle size={11} /> : st === "leave" ? <AlertCircle size={11} /> : <Clock size={11} />}
                           {sty.label}
                         </span>
                       </div>
 
-                      <div className="hidden sm:flex items-center gap-4 text-xs tabular-nums text-ink">
-                        <div>In: <span className="font-semibold">{rec?.checkIn ? fmt12(rec.checkIn) : "--:--"}</span></div>
-                        <div>Out: <span className="font-semibold">{rec?.checkOut ? fmt12(rec.checkOut) : "--:--"}</span></div>
+                      <div className="hidden sm:block text-xs font-mono tabular-nums text-ink">
+                        {rec?.checkIn ? fmt12(rec.checkIn) : <span className="text-ink-muted">—</span>}
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold tabular-nums text-ink">{hrs != null ? fmtHM(hrs) : "—"}</span>
-                        <ChevronRight size={14} className="text-ink-subtle" />
+                      <div className="hidden sm:block text-xs font-mono tabular-nums text-ink">
+                        {rec?.checkOut ? fmt12(rec.checkOut) : <span className="text-ink-muted">—</span>}
                       </div>
-                    </div>
+
+                      <div className="hidden sm:block text-xs font-mono font-semibold tabular-nums text-ink">
+                        {hrs != null ? fmtHM(hrs) : <span className="text-ink-muted">—</span>}
+                      </div>
+
+                      <div className="hidden sm:flex items-center justify-end gap-1 text-xs font-semibold" style={{ color: "var(--module-hr)" }}>
+                        <span>{st === "absent" ? "Regularize" : "Details"}</span>
+                        <ChevronRight size={13} />
+                      </div>
+                    </button>
                   );
                 })}
               </div>
@@ -1082,7 +1193,7 @@ const normalizeAttendance = (r) => {
                 <div className="border border-hairline rounded-xl overflow-hidden">
                   <div className="grid grid-cols-7 bg-surface-1 border-b border-hairline-soft text-[11px] font-semibold text-ink-subtle text-center py-2">
                     {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((lbl, idx) => (
-                      <div key={lbl} className={idx >= 5 ? "text-rose-500/80" : ""}>{lbl}</div>
+                      <div key={lbl} style={idx >= 5 ? { color: "var(--att-error)" } : undefined}>{lbl}</div>
                     ))}
                   </div>
                   <div className="grid grid-cols-7 divide-x divide-y divide-hairline-soft">
@@ -1107,8 +1218,8 @@ const normalizeAttendance = (r) => {
                         >
                           <div className="flex items-center justify-between gap-1">
                             <span className={`text-xs font-semibold tabular-nums ${
-                              tod ? "inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--module-hr)] text-white" : "text-ink"
-                            }`}>
+                              tod ? "inline-flex items-center justify-center w-5 h-5 rounded-full text-white" : "text-ink"
+                            }`} style={tod ? { background: "var(--att-primary-600)" } : undefined}>
                               {d.getDate()}
                             </span>
                             <span className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold leading-none ${sty.bg}`}>
@@ -1138,47 +1249,50 @@ const normalizeAttendance = (r) => {
           TAB 2: TEAM REAL-TIME PRESENCE (Manager/Admin Control Center)
           ══════════════════════════════════════════════════════════════════ */}
       {activeTab === "team" && canViewTeam && (
-        <div className="space-y-4 animate-in fade-in duration-150">
-          {/* Team Summary Strip (Unified Canvas, Hairline Divided) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-hairline-soft border-b border-hairline-soft pb-3">
-            <div className="pr-4">
-              <p className="text-[11px] font-medium text-ink-subtle uppercase">Total Team</p>
+        <div key="tab-team" className={`space-y-4 ${tabDir === "forward" ? "att-panel-forward" : "att-panel-backward"}`}>
+          {/* Team Summary Strip (4 Aligned Surface Cards) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="rounded-xl border border-hairline bg-surface p-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+              <p className="text-[11px] font-medium text-ink-muted uppercase">Total Team</p>
               <p className="text-[18px] font-bold text-ink tabular-nums mt-0.5">{teamPresence.length}</p>
             </div>
 
-            <div className="px-4">
-              <p className="text-[11px] font-medium text-emerald-600 uppercase flex items-center gap-1.5">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+            <div className="rounded-xl border border-hairline bg-surface p-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+              <p className="text-[11px] font-medium uppercase flex items-center gap-1.5" style={{ color: "var(--att-success)" }}>
+                <span className="relative flex h-2 w-2" aria-hidden="true">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ background: "var(--att-success)" }} />
+                  <span className="relative inline-flex rounded-full h-2 w-2" style={{ background: "var(--att-success)" }} />
                 </span>
                 Checked In
               </p>
-              <p className="text-[18px] font-bold text-emerald-600 tabular-nums mt-0.5">{checkedInCount}</p>
+              <p className="text-[18px] font-bold tabular-nums mt-0.5" style={{ color: "var(--att-success)" }}>{checkedInCount}</p>
             </div>
 
-            <div className="px-4">
-              <p className="text-[11px] font-medium text-amber-600 uppercase">On Leave</p>
-              <p className="text-[18px] font-bold text-amber-600 tabular-nums mt-0.5">{onLeaveCount}</p>
+            <div className="rounded-xl border border-hairline bg-surface p-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+              <p className="text-[11px] font-medium uppercase" style={{ color: "var(--att-warning)" }}>On Leave</p>
+              <p className="text-[18px] font-bold tabular-nums mt-0.5" style={{ color: "var(--att-warning)" }}>{onLeaveCount}</p>
             </div>
 
-            <div className="pl-4">
-              <p className="text-[11px] font-medium text-red-600 uppercase">Absent / Not In</p>
-              <p className="text-[18px] font-bold text-red-600 tabular-nums mt-0.5">{absentCount}</p>
+            <div className="rounded-xl border border-hairline bg-surface p-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+              <p className="text-[11px] font-medium uppercase" style={{ color: "var(--att-error)" }}>Absent / Not In</p>
+              <p className="text-[18px] font-bold tabular-nums mt-0.5" style={{ color: "var(--att-error)" }}>{absentCount}</p>
             </div>
           </div>
 
           {/* Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-hairline-soft">
             <div className="relative flex-1 min-w-[220px]">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle pointer-events-none" aria-hidden="true" />
               <input
-                type="text"
+                ref={teamSearchRef}
+                type="search"
                 value={teamSearch}
                 onChange={e => setTeamSearch(e.target.value)}
                 placeholder="Search team members by name or title…"
-                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-hairline bg-surface-1 text-ink outline-none focus:border-[var(--module-hr)]"
+                aria-label="Search team members by name or title"
+                className="att-tx w-full pl-9 pr-12 py-1.5 text-xs rounded-lg border border-hairline bg-surface-1 text-ink outline-none focus:border-[var(--module-hr)]"
               />
+              <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono rounded border border-hairline bg-surface text-ink-subtle pointer-events-none">⌘K</kbd>
             </div>
 
             <div className="flex items-center gap-2">
@@ -1195,7 +1309,8 @@ const normalizeAttendance = (r) => {
               <button
                 onClick={fetchTeamPresence}
                 disabled={teamLoading}
-                className="p-1.5 rounded-lg border border-hairline bg-surface hover:bg-surface-1 text-ink-muted hover:text-ink cursor-pointer"
+                aria-label="Refresh team presence"
+                className="att-tx att-press p-1.5 rounded-lg border border-hairline bg-surface hover:bg-surface-1 text-ink-muted hover:text-ink cursor-pointer"
                 title="Refresh team presence"
               >
                 <RefreshCw size={13} className={teamLoading ? "animate-spin" : ""} />
@@ -1212,9 +1327,9 @@ const normalizeAttendance = (r) => {
               <span className="text-right">In</span>
               <span className="text-right">Out</span>
             </div>
-            {filteredTeamPresence.map(member => (
+            {filteredTeamPresence.map((member, idx) => (
               <div
-                key={member._id}
+                key={member._id || member.id || `${member.firstName}-${member.lastName}-${idx}`}
                 className="grid grid-cols-1 sm:grid-cols-[1.6fr_1.2fr_120px_90px_90px] items-center gap-2 px-4 py-2.5 hover:bg-surface-1/50 transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -1244,13 +1359,17 @@ const normalizeAttendance = (r) => {
                   </span>
                 </div>
 
-                <span className="text-xs font-medium tabular-nums text-ink sm:text-right">
-                  {member.checkIn ? fmt12(member.checkIn) : "—"}
-                </span>
+                <div className="flex sm:contents items-center gap-4 text-xs font-medium tabular-nums text-ink">
+                  <span className="sm:text-right">
+                    <span className="sm:hidden text-ink-muted mr-1">In:</span>
+                    {member.checkIn ? fmt12(member.checkIn) : "—"}
+                  </span>
 
-                <span className="text-xs font-medium tabular-nums text-ink sm:text-right">
-                  {member.checkOut ? fmt12(member.checkOut) : "—"}
-                </span>
+                  <span className="sm:text-right">
+                    <span className="sm:hidden text-ink-muted mr-1">Out:</span>
+                    {member.checkOut ? fmt12(member.checkOut) : "—"}
+                  </span>
+                </div>
               </div>
             ))}
           </div>
@@ -1260,8 +1379,8 @@ const normalizeAttendance = (r) => {
       {/* ══════════════════════════════════════════════════════════════════
           TAB 3: APPROVALS & REGULARIZATIONS (Anti-Popup Inline Queue)
           ══════════════════════════════════════════════════════════════════ */}
-      {activeTab === "approvals" && canViewTeam && (
-        <div className="space-y-4 animate-in fade-in duration-150">
+      {activeTab === "approvals" && canViewApprovals && (
+        <div key="tab-approvals" className={`space-y-4 ${tabDir === "forward" ? "att-panel-forward" : "att-panel-backward"}`}>
           <div className="flex items-center justify-between bg-surface p-4 rounded-xl border border-hairline shadow-xs">
             <div>
               <h2 className="text-[15px] font-semibold text-ink">Pending Regularizations & Leave Requests</h2>
@@ -1278,8 +1397,8 @@ const normalizeAttendance = (r) => {
           </div>
 
           {pendingApprovals.length === 0 ? (
-            <div className="bg-surface rounded-2xl border border-dashed border-hairline p-12 text-center">
-              <ShieldCheck size={36} className="mx-auto text-emerald-500 mb-2 opacity-80" />
+            <div className="bg-surface rounded-2xl border border-dashed border-hairline py-8 px-4 text-center">
+              <ShieldCheck size={36} className="mx-auto mb-2 opacity-80" style={{ color: "var(--att-success)" }} />
               <p className="text-sm font-semibold text-ink">No Pending Requests</p>
               <p className="text-xs text-ink-subtle mt-1">All regularization and leave requests have been resolved.</p>
             </div>
@@ -1309,7 +1428,7 @@ const normalizeAttendance = (r) => {
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-[13px] font-bold text-ink">{empName}</span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isReg ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300" : "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"}`}>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold" style={isReg ? { background: "var(--module-hr-light)", color: "var(--module-hr)" } : { background: "var(--att-warning-bg)", color: "var(--att-warning)" }}>
                             {reqItem.requestType}
                           </span>
                           {!isReg && reqItem.leaveName && (
@@ -1323,7 +1442,7 @@ const normalizeAttendance = (r) => {
                             </span>
                           )}
                           {!isReg && reqItem.availableBalance != null && (
-                            <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                            <span className="text-[11px] font-medium" style={{ color: "var(--att-success)" }}>
                               Balance: {reqItem.availableBalance}d
                             </span>
                           )}
@@ -1337,7 +1456,7 @@ const normalizeAttendance = (r) => {
                         </p>
                         {isReg && (
                           <p className="text-[11px] text-ink-muted mt-1 font-medium">
-                            Requested Times: In: <span className="font-semibold text-emerald-600">{fmt12(reqItem.requestedCheckIn)}</span> · Out: <span className="font-semibold text-amber-600">{fmt12(reqItem.requestedCheckOut)}</span>
+                            Requested Times: In: <span className="font-semibold" style={{ color: "var(--att-success)" }}>{fmt12(reqItem.requestedCheckIn)}</span> · Out: <span className="font-semibold" style={{ color: "var(--att-warning)" }}>{fmt12(reqItem.requestedCheckOut)}</span>
                           </p>
                         )}
                       </div>
@@ -1348,7 +1467,8 @@ const normalizeAttendance = (r) => {
                       <button
                         onClick={() => handleQuickApproval(reqItem, "Approved")}
                         disabled={approvalActionBusy}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+                        className="att-tx att-press inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-xs cursor-pointer disabled:opacity-50"
+                        style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
                       >
                         <Check size={12} />
                         Approve
@@ -1356,7 +1476,8 @@ const normalizeAttendance = (r) => {
                       <button
                         onClick={() => handleQuickApproval(reqItem, "Rejected")}
                         disabled={approvalActionBusy}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-50 text-red-600 dark:bg-red-950/30 dark:text-red-400 hover:bg-red-100 transition-colors cursor-pointer disabled:opacity-50"
+                        className="att-tx att-press inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        style={{ background: "var(--att-error-bg)", color: "var(--att-error)" }}
                       >
                         <X size={12} />
                         Reject
@@ -1444,9 +1565,9 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs transition-opacity h-dvh w-screen">
+    <div data-attendance-theme="teal" className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs att-backdrop-in h-dvh w-screen">
       <div className="absolute inset-0" onClick={onClose} />
-      <div className="relative w-full max-w-md bg-surface h-dvh shadow-2xl flex flex-col p-6 animate-slide-in overflow-y-auto border-l border-hairline">
+      <div role="dialog" aria-modal="true" aria-label="Attendance day details" className="relative w-full max-w-md bg-surface h-dvh flex flex-col p-4 att-drawer-in overflow-y-auto border-l border-hairline" style={{ boxShadow: "var(--att-shadow-drawer)" }}>
         
         {/* Drawer Header */}
         <div className="flex items-center justify-between pb-4 border-b border-hairline">
@@ -1456,8 +1577,8 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
             </h3>
             <p className="text-xs text-ink-muted mt-0.5">Attendance Ledger & Geotag Details</p>
           </div>
-          <button onClick={onClose} className="p-1.5 hover:bg-surface-1 rounded-lg text-ink-muted hover:text-ink cursor-pointer">
-            <X size={18} />
+          <button onClick={onClose} aria-label="Close attendance detail drawer" className="att-tx p-1.5 hover:bg-surface-1 rounded-lg text-ink-muted hover:text-ink cursor-pointer">
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
@@ -1498,7 +1619,7 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
               </span>
             </div>
             {hrs >= TARGET && (
-              <span className="text-[11px] text-emerald-600 font-bold bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md">
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-md" style={{ color: "var(--att-success)", background: "var(--att-success-bg)" }}>
                 Goal Met ✓
               </span>
             )}
@@ -1507,8 +1628,8 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
 
         {/* Inline Self-Service Regularization (Only for workdays / missed punch days) */}
         {status === "Leave" ? (
-          <div className="my-2 p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
-            <span className="h-2 w-2 rounded-full bg-amber-500 shrink-0" />
+          <div className="my-2 p-3 rounded-xl flex items-center gap-2 text-xs border" style={{ background: "var(--att-warning-bg)", borderColor: "var(--att-warning)", color: "var(--att-warning)" }}>
+            <span className="h-2 w-2 rounded-full shrink-0" style={{ background: "var(--att-warning)" }} />
             <span>Approved Leave Record • No regularization required for authorized time off.</span>
           </div>
         ) : status === "Weekend" ? (
@@ -1532,7 +1653,8 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
                 <button
                   type="button"
                   onClick={() => setShowRegForm(true)}
-                  className="px-2.5 py-1 text-xs font-semibold bg-[var(--module-hr)] text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
+                  className="att-tx att-press px-2.5 py-1 text-xs font-semibold rounded-lg hover:opacity-90 cursor-pointer"
+                  style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
                 >
                   Request Regularization
                 </button>
@@ -1564,19 +1686,21 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
                   </div>
                 </div>
                 <div>
-                  <label className="text-[10px] font-semibold text-ink-subtle uppercase block mb-0.5">Reason</label>
+                  <label className="text-[10px] font-semibold text-ink-subtle uppercase block mb-0.5">Reason <span style={{ color: "var(--att-error)" }}>*</span></label>
                   <textarea
                     rows={2}
+                    required
                     value={reason}
                     onChange={e => setReason(e.target.value)}
-                    placeholder="Reason for regularization..."
+                    placeholder="Enter reason for attendance regularization"
                     className="w-full p-1.5 text-xs rounded border border-hairline bg-surface text-ink outline-none"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isSubmittingReg}
-                  className="w-full py-1.5 rounded-lg text-xs font-bold bg-[var(--module-hr)] text-white hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-1 cursor-pointer"
+                  className="att-tx att-press w-full py-1.5 rounded-lg text-xs font-bold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-1 cursor-pointer"
+                  style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
                 >
                   {isSubmittingReg ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
                   Submit Request
@@ -1624,7 +1748,7 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
                 target="_blank"
                 rel="noreferrer"
                 className="font-semibold hover:underline"
-                style={{ color: "var(--brand-solid, #6c3de8)" }}
+                style={{ color: "var(--module-hr)" }}
               >
                 Open in Maps
               </a>
