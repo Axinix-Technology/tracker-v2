@@ -1,4 +1,4 @@
-?import { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import "../../styles/attendanceTheme.css";
 import { createPortal } from "react-dom";
 import { useAuth } from "@providers/AuthProvider";
