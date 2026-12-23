@@ -1,4 +1,5 @@
 import datetime
+import math
 from zoneinfo import ZoneInfo
 from django.db import models, transaction
 from django.utils import timezone
@@ -58,18 +59,107 @@ def _resolve_policy_and_shift(employee, target_date):
     return policy, shift
 
 
+def _haversine_meters(lat1, lon1, lat2, lon2):
+    r = 6371000.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlam = math.radians(lon2 - lon1)
+    a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlam / 2) ** 2
+    return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
+def _is_wfh_exempt(employee, target_date, att_status=None):
+    if str(att_status or "").strip().lower() == "work from home":
+        return True
+    if not employee or not target_date:
+        return False
+    try:
+        from .models import WFHRequest
+        return WFHRequest.objects.filter(
+            employeeId=employee,
+            status="Approved",
+            startDate__lte=target_date,
+            endDate__gte=target_date,
+        ).exists()
+    except Exception:
+        return False
+
+
+def _validate_geofence(policy, loc, employee=None, target_date=None, att_status=None):
+    """
+    Validates location against AttendancePolicy geo-fence settings.
+    - Rejects NaN, Inf, and out-of-range coordinates (-90..90, -180..180).
+    - Fails safe (blocks) if strict_block=True and office coords/radius are invalid.
+    - Exempts approved Work From Home employees.
+    """
+    if not policy or not getattr(policy, "geo_fence_enabled", False):
+        return
+    if not getattr(policy, "geo_fence_strict_block", False):
+        return
+    if _is_wfh_exempt(employee, target_date, att_status=att_status):
+        return
+
+    office_lat = getattr(policy, "office_latitude", None)
+    office_lon = getattr(policy, "office_longitude", None)
+    if office_lat is None or office_lon is None:
+        raise ValidationError(
+            "Geo-fence strict mode is enabled, but office coordinates are not configured. Contact your administrator."
+        )
+
+    try:
+        o_lat = float(office_lat)
+        o_lon = float(office_lon)
+        radius = float(getattr(policy, "geo_fence_radius_meters", 200))
+    except (TypeError, ValueError):
+        raise ValidationError(
+            "Geo-fence policy settings are invalid. Contact your administrator."
+        )
+
+    if not (math.isfinite(o_lat) and math.isfinite(o_lon) and math.isfinite(radius) and radius > 0):
+        raise ValidationError(
+            "Geo-fence policy settings are invalid (radius must be positive). Contact your administrator."
+        )
+
+    if not isinstance(loc, dict):
+        raise ValidationError(
+            "Location is required to punch in or out for your organization. Please allow location access and try again."
+        )
+    raw_lat = loc.get("latitude")
+    raw_lon = loc.get("longitude")
+    if raw_lat is None or raw_lon is None:
+        raise ValidationError(
+            "Location is required to punch in or out for your organization. Please enable location services and try again."
+        )
+    try:
+        lat = float(raw_lat)
+        lon = float(raw_lon)
+    except (TypeError, ValueError):
+        raise ValidationError("Invalid location coordinates received. Please try again.")
+
+    if not (math.isfinite(lat) and math.isfinite(lon) and -90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        raise ValidationError("Invalid location coordinates received. Please enable accurate location services and try again.")
+
+    distance = _haversine_meters(lat, lon, o_lat, o_lon)
+    if not math.isfinite(distance) or distance > radius:
+        raise ValidationError(
+            f"You are {int(round(distance))}m away from the office. Punch is restricted to within {int(round(radius))}m."
+        )
+
+
 def _sync_attendance_from_punches(att, tenant_tz):
     from .models import AttendancePunch
     punches = list(AttendancePunch.objects.filter(attendance=att, status=1).order_by("check_in"))
     if not punches:
         return att
 
-    first_in = punches[0].check_in
-    closed_outs = [p.check_out for p in punches if p.check_out is not None]
-    last_out = closed_outs[-1] if closed_outs else None
+    work_punches = [p for p in punches if getattr(p, "punch_type", "work") != "break"]
+    first_in = work_punches[0].check_in if work_punches else punches[0].check_in
+    closed_work_outs = [p.check_out for p in work_punches if p.check_out is not None]
+    has_open = any(p.is_open for p in punches)
+    last_out = None if has_open else (closed_work_outs[-1] if closed_work_outs else None)
     total_seconds = sum(
         (p.check_out - p.check_in).total_seconds()
-        for p in punches
+        for p in work_punches
         if p.check_out is not None and p.check_out >= p.check_in
     )
 
@@ -141,6 +231,14 @@ class AttendanceService(BaseService):
             emp = data["employee"]
             data["employee_id"] = emp.id if hasattr(emp, "id") else emp
 
+        if has_checkin_intent:
+            target_date = data.get("date") or timezone.now().date()
+            if isinstance(target_date, str):
+                target_date = datetime.date.fromisoformat(target_date[:10])
+            emp_ref = data.get("employee_id") or getattr(context.user, "id", None)
+            policy, _ = _resolve_policy_and_shift(emp_ref, target_date)
+            _validate_geofence(policy, loc, employee=emp_ref, target_date=target_date, att_status=data.get("status"))
+
         context.metadata["_pending_punch_action"] = "check_in" if has_checkin_intent else None
         context.metadata["_pending_punch_loc"] = loc
         return data
@@ -158,6 +256,7 @@ class AttendanceService(BaseService):
                     attendance=att,
                     tenant_id=getattr(context, "tenant_id", None),
                     check_in=timezone.now(),
+                    punch_type="work",
                     is_open=True,
                     check_in_location=loc,
                 )
@@ -168,7 +267,10 @@ class AttendanceService(BaseService):
         punch_action = data.pop("punchAction", None) or data.pop("punch_action", None)
         has_checkin = (punch_action == "check_in") or ("checkIn" in data) or ("check_in" in data)
         has_checkout = (punch_action == "check_out") or ("checkOut" in data) or ("check_out" in data)
-        if has_checkin or has_checkout:
+        has_start_break = punch_action == "start_break"
+        has_end_break = punch_action == "end_break"
+
+        if has_checkin or has_checkout or has_start_break or has_end_break:
             caller_id = getattr(getattr(context, "user", None), "id", None)
             if caller_id is not None and str(getattr(instance, "employee_id", "")) != str(caller_id):
                 from populate_core.policy.engine import PolicyEngine
@@ -184,16 +286,28 @@ class AttendanceService(BaseService):
         for k in ("employeeName", "managerId"):
             data.pop(k, None)
 
+        if has_checkin or has_checkout:
+            policy, _ = _resolve_policy_and_shift(instance.employee, instance.date)
+            _validate_geofence(policy, loc, employee=instance.employee, target_date=instance.date, att_status=instance.status)
+
+        from .models import AttendancePunch
+        open_punch = AttendancePunch.objects.filter(attendance=instance, is_open=True).first()
         if has_checkin:
-            from .models import AttendancePunch
-            if AttendancePunch.objects.filter(attendance=instance, is_open=True).exists():
-                raise ValidationError("An open punch session already exists. Please check out first.")
+            if open_punch:
+                raise ValidationError("An open session already exists. Please check out or resume work first.")
             context.metadata["_pending_punch_action"] = "check_in"
         elif has_checkout:
-            from .models import AttendancePunch
-            if not AttendancePunch.objects.filter(attendance=instance, is_open=True).exists():
+            if not open_punch:
                 raise ValidationError("No open check-in session found to check out.")
             context.metadata["_pending_punch_action"] = "check_out"
+        elif has_start_break:
+            if not open_punch or getattr(open_punch, "punch_type", "work") != "work":
+                raise ValidationError("You can only start a break while punched in and working.")
+            context.metadata["_pending_punch_action"] = "start_break"
+        elif has_end_break:
+            if not open_punch or getattr(open_punch, "punch_type", "work") != "break":
+                raise ValidationError("No active break found to resume from.")
+            context.metadata["_pending_punch_action"] = "end_break"
         else:
             context.metadata["_pending_punch_action"] = None
         context.metadata["_pending_punch_loc"] = loc
@@ -201,35 +315,66 @@ class AttendanceService(BaseService):
 
     def after_update(self, context, instance):
         action = context.metadata.get("_pending_punch_action")
-        if action in ("check_in", "check_out"):
+        if action in ("check_in", "check_out", "start_break", "end_break"):
             from .models import Attendance, AttendancePunch
             tenant_tz = _get_tenant_tz(context)
             loc = context.metadata.get("_pending_punch_loc") or {}
             now = timezone.now()
             with transaction.atomic():
                 att = Attendance.objects.select_for_update().get(pk=instance.pk)
+                open_punch = (
+                    AttendancePunch.objects.select_for_update()
+                    .filter(attendance=att, is_open=True)
+                    .first()
+                )
                 if action == "check_in":
-                    if AttendancePunch.objects.filter(attendance=att, is_open=True).exists():
-                        raise ValueError("An open punch session already exists. Please check out first.")
+                    if open_punch:
+                        raise ValueError("An open session already exists. Please check out first.")
                     AttendancePunch.objects.create(
                         attendance=att,
                         tenant_id=getattr(context, "tenant_id", None),
                         check_in=now,
+                        punch_type="work",
                         is_open=True,
                         check_in_location=loc,
                     )
                 elif action == "check_out":
-                    open_punch = (
-                        AttendancePunch.objects.select_for_update()
-                        .filter(attendance=att, is_open=True)
-                        .first()
-                    )
                     if not open_punch:
                         raise ValueError("No open check-in session found to check out.")
                     open_punch.check_out = now
                     open_punch.is_open = None
                     open_punch.check_out_location = loc
                     open_punch.save(update_fields=["check_out", "is_open", "check_out_location"])
+                elif action == "start_break":
+                    if not open_punch or getattr(open_punch, "punch_type", "work") != "work":
+                        raise ValueError("No active work session found to pause.")
+                    open_punch.check_out = now
+                    open_punch.is_open = None
+                    open_punch.check_out_location = loc
+                    open_punch.save(update_fields=["check_out", "is_open", "check_out_location"])
+                    AttendancePunch.objects.create(
+                        attendance=att,
+                        tenant_id=getattr(context, "tenant_id", None),
+                        check_in=now,
+                        punch_type="break",
+                        is_open=True,
+                        check_in_location=loc,
+                    )
+                elif action == "end_break":
+                    if not open_punch or getattr(open_punch, "punch_type", "work") != "break":
+                        raise ValueError("No active break found to resume from.")
+                    open_punch.check_out = now
+                    open_punch.is_open = None
+                    open_punch.check_out_location = loc
+                    open_punch.save(update_fields=["check_out", "is_open", "check_out_location"])
+                    AttendancePunch.objects.create(
+                        attendance=att,
+                        tenant_id=getattr(context, "tenant_id", None),
+                        check_in=now,
+                        punch_type="work",
+                        is_open=True,
+                        check_in_location=loc,
+                    )
                 _sync_attendance_from_punches(att, tenant_tz)
         return instance
 
@@ -252,18 +397,49 @@ class AttendanceService(BaseService):
             from populate_core.policy.engine import PolicyEngine
             can_view_loc = PolicyEngine.has_capability(context, "attendance.location.view")
 
+        break_seconds = 0
+        is_on_break = False
+        work_punches_ordered = []
+        explicit_break_windows = []
         for p in punches_qs:
+            ptype = getattr(p, "punch_type", "work") or "work"
+            if ptype == "break":
+                if p.is_open:
+                    is_on_break = True
+                if p.check_out and p.check_out >= p.check_in:
+                    break_seconds += (p.check_out - p.check_in).total_seconds()
+                    explicit_break_windows.append((p.check_in, p.check_out))
+            else:
+                work_punches_ordered.append(p)
             punches_list.append({
                 "id": p.id,
+                "punchType": ptype,
                 "checkIn": p.check_in.astimezone(tenant_tz).isoformat(),
                 "checkOut": p.check_out.astimezone(tenant_tz).isoformat() if p.check_out else None,
                 "location": (p.check_in_location or {}) if can_view_loc else {},
             })
 
+        # Automatically derive break time from gaps between consecutive work sessions
+        # (handles biometric IN/OUT-only devices without double-counting explicit break rows)
+        for prev_p, next_p in zip(work_punches_ordered, work_punches_ordered[1:]):
+            if prev_p.check_out and next_p.check_in > prev_p.check_out:
+                gap_start, gap_end = prev_p.check_out, next_p.check_in
+                gap_secs = (gap_end - gap_start).total_seconds()
+                already_covered = any(
+                    b_start <= gap_start + datetime.timedelta(seconds=5)
+                    and b_end >= gap_end - datetime.timedelta(seconds=5)
+                    for b_start, b_end in explicit_break_windows
+                )
+                if not already_covered and gap_secs >= 60:
+                    break_seconds += gap_secs
+
         if punches_list:
-            data["checkIn"] = punches_list[0]["checkIn"]
-            closed_outs = [p["checkOut"] for p in punches_list if p["checkOut"]]
-            data["checkOut"] = closed_outs[-1] if closed_outs else None
+            work_only = [p for p in punches_list if p.get("punchType") != "break"]
+            src_list = work_only or punches_list
+            data["checkIn"] = src_list[0]["checkIn"]
+            has_open_any = any(not p["checkOut"] for p in punches_list)
+            closed_outs = [p["checkOut"] for p in src_list if p["checkOut"]]
+            data["checkOut"] = None if has_open_any else (closed_outs[-1] if closed_outs else None)
         else:
             # Legacy TimeField fallback using tenant timezone (handles overnight shifts)
             raw_date = data.get("date")
@@ -282,6 +458,7 @@ class AttendanceService(BaseService):
                     co_iso = _combine_local_dt(out_date, t_out, tenant_tz).isoformat()
                 punches_list.append({
                     "id": None,
+                    "punchType": "work",
                     "checkIn": ci_iso,
                     "checkOut": co_iso,
                     "location": (data.get("location") or {}) if can_view_loc else {},
@@ -290,19 +467,30 @@ class AttendanceService(BaseService):
             data["checkOut"] = co_iso
 
         data["punches"] = punches_list
+        data["breakMinutes"] = int(round(break_seconds / 60.0))
+        data["isOnBreak"] = is_on_break
         data["workHours"] = data.get("work_hours", 0.0)
         data["overtimeHours"] = data.get("overtime_hours", 0.0)
         data["workType"] = data.get("work_type", "fixed")
         data["_id"] = att_id
 
-        # Derive isLate against 09:15 local grace cutoff when not explicitly persisted
+        # Derive isLate dynamically from assigned Shift + grace_period_mins (fallback AttendancePolicy)
         is_late = bool(data.get("is_late", False) or data.get("isLate", False))
         ci_val = data.get("checkIn")
         if not is_late and ci_val:
             try:
                 ci_dt = datetime.datetime.fromisoformat(str(ci_val))
                 ci_local = ci_dt.astimezone(tenant_tz) if ci_dt.tzinfo else ci_dt
-                is_late = (ci_local.hour, ci_local.minute) > (9, 15)
+                target_d = datetime.date.fromisoformat(str(data.get("date"))[:10]) if data.get("date") else ci_local.date()
+                policy, shift = _resolve_policy_and_shift(emp_id, target_d)
+                grace_mins = (
+                    int(shift.grace_period_mins)
+                    if shift and shift.grace_period_mins is not None
+                    else (int(policy.grace_period_mins) if policy else 15)
+                )
+                shift_start = shift.start_time if shift and shift.start_time else datetime.time(9, 0)
+                cutoff_dt = datetime.datetime.combine(target_d, shift_start, tzinfo=tenant_tz) + datetime.timedelta(minutes=grace_mins)
+                is_late = ci_local > cutoff_dt
             except Exception:
                 pass
         data["isLate"] = is_late
@@ -562,6 +750,21 @@ class LeaveService(BaseService):
         data["employeeId_id"] = emp_id
 
         is_half_day = bool(data.pop("isHalfDay", False) or data.pop("halfDay", False))
+        half_session = str(data.pop("halfDaySession", "") or "").strip().lower()
+
+        # Server-side enforcement: no past-date leave, no same-day full-day leave, no passed half
+        tenant_tz = _get_tenant_tz(context)
+        now_local = timezone.now().astimezone(tenant_tz)
+        today_local = now_local.date()
+        if start_date < today_local:
+            raise ValidationError("Leave cannot be applied for past dates. Use Regularization instead.")
+        if start_date == today_local:
+            if not is_half_day or start_date != end_date:
+                raise ValidationError("Full-day leave cannot be applied for today. Choose a future date or a half day.")
+            if now_local.hour >= 18:
+                raise ValidationError("Both halves for today have already passed. Select a future date.")
+            if half_session == "first_half" and now_local.hour >= 13:
+                raise ValidationError("First half has already passed today. You can only apply for the second half.")
 
         with transaction.atomic():
             # Serialize concurrent leave submissions for the same employee
@@ -610,6 +813,18 @@ class LeaveService(BaseService):
                     )
 
         data["totalDays"] = total_days
+        # Normalize ISO datetime strings to TimeField format (HH:MM:SS) for older/mobile clients
+        tenant_tz = _get_tenant_tz(context)
+        for tf_key in ("originalCheckIn", "originalCheckOut", "requestedCheckIn", "requestedCheckOut"):
+            val = data.get(tf_key)
+            if isinstance(val, str) and "T" in val:
+                try:
+                    dt = datetime.datetime.fromisoformat(val.replace("Z", "+00:00"))
+                    dt_local = dt.astimezone(tenant_tz) if dt.tzinfo else dt
+                    data[tf_key] = dt_local.strftime("%H:%M:%S")
+                except ValueError:
+                    pass
+
         data["status"] = "Pending"
         return data
 
@@ -866,6 +1081,18 @@ class RegularizationService(_AttendanceTierGateMixin, BaseService):
         if pending:
             raise ValidationError("A pending regularization request already exists for this attendance record.")
 
+        # Normalize ISO datetime strings to TimeField format (HH:MM:SS) for older/mobile clients
+        tenant_tz = _get_tenant_tz(context)
+        for tf_key in ("originalCheckIn", "originalCheckOut", "requestedCheckIn", "requestedCheckOut"):
+            val = data.get(tf_key)
+            if isinstance(val, str) and "T" in val:
+                try:
+                    dt = datetime.datetime.fromisoformat(val.replace("Z", "+00:00"))
+                    dt_local = dt.astimezone(tenant_tz) if dt.tzinfo else dt
+                    data[tf_key] = dt_local.strftime("%H:%M:%S")
+                except ValueError:
+                    pass
+
         data["status"] = "Pending"
         return data
 
@@ -941,6 +1168,18 @@ class CompOffService(_AttendanceTierGateMixin, BaseService):
             if not (getattr(context, "is_superadmin", False) or PolicyEngine.has_capability(context, "attendance.all")):
                 raise AuthorizationError("You cannot submit comp-off requests for another employee.")
         data["employeeId_id"] = emp_id
+        # Normalize ISO datetime strings to TimeField format (HH:MM:SS) for older/mobile clients
+        tenant_tz = _get_tenant_tz(context)
+        for tf_key in ("originalCheckIn", "originalCheckOut", "requestedCheckIn", "requestedCheckOut"):
+            val = data.get(tf_key)
+            if isinstance(val, str) and "T" in val:
+                try:
+                    dt = datetime.datetime.fromisoformat(val.replace("Z", "+00:00"))
+                    dt_local = dt.astimezone(tenant_tz) if dt.tzinfo else dt
+                    data[tf_key] = dt_local.strftime("%H:%M:%S")
+                except ValueError:
+                    pass
+
         data["status"] = "Pending"
         return data
 
@@ -1032,6 +1271,18 @@ class WFHService(_AttendanceTierGateMixin, BaseService):
             if not (getattr(context, "is_superadmin", False) or PolicyEngine.has_capability(context, "attendance.all")):
                 raise AuthorizationError("You cannot submit WFH requests for another employee.")
         data["employeeId_id"] = emp_id
+        # Normalize ISO datetime strings to TimeField format (HH:MM:SS) for older/mobile clients
+        tenant_tz = _get_tenant_tz(context)
+        for tf_key in ("originalCheckIn", "originalCheckOut", "requestedCheckIn", "requestedCheckOut"):
+            val = data.get(tf_key)
+            if isinstance(val, str) and "T" in val:
+                try:
+                    dt = datetime.datetime.fromisoformat(val.replace("Z", "+00:00"))
+                    dt_local = dt.astimezone(tenant_tz) if dt.tzinfo else dt
+                    data[tf_key] = dt_local.strftime("%H:%M:%S")
+                except ValueError:
+                    pass
+
         data["status"] = "Pending"
         return data
 

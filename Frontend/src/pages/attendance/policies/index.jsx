@@ -184,12 +184,161 @@ export default function attendance_policiesPage() {
         </div>
       )}
 
+      {/* Geo-Fence Safe Block & Self-Service Biometric API Notes */}
+      {!showEditor && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <GeoFencePolicyCard
+            policy={policies[0]}
+            canManage={canManagePolicies}
+            onSaved={fetchPolicies}
+          />
+          <BiometricGuideCard />
+        </div>
+      )}
+
       {/* Sandbox Simulation Modal */}
       <AttendancePreviewModal
         policy={sandboxPolicy}
         isOpen={showSandbox}
         onClose={() => setShowSandbox(false)}
       />
+    </div>
+  );
+}
+
+function GeoFencePolicyCard({ policy, canManage, onSaved }) {
+  const [enabled, setEnabled] = useState(Boolean(policy?.geo_fence_enabled));
+  const [strictBlock, setStrictBlock] = useState(Boolean(policy?.geo_fence_strict_block));
+  const [lat, setLat] = useState(policy?.office_latitude ?? '');
+  const [lon, setLon] = useState(policy?.office_longitude ?? '');
+  const [radius, setRadius] = useState(policy?.geo_fence_radius_meters ?? 200);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setEnabled(Boolean(policy?.geo_fence_enabled));
+    setStrictBlock(Boolean(policy?.geo_fence_strict_block));
+    setLat(policy?.office_latitude ?? '');
+    setLon(policy?.office_longitude ?? '');
+    setRadius(policy?.geo_fence_radius_meters ?? 200);
+  }, [policy?.id, policy?.geo_fence_enabled, policy?.geo_fence_strict_block, policy?.office_latitude, policy?.office_longitude, policy?.geo_fence_radius_meters]);
+
+  const handleSave = async () => {
+    if (!policy?.id) {
+      toast.error('Create an attendance policy first before configuring geo-fencing.');
+      return;
+    }
+    if (enabled && strictBlock && (lat === '' || lon === '' || Number(radius) <= 0)) {
+      toast.error('Enter valid office latitude, longitude, and a positive radius before enabling strict block.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await axiosInstance.put(`/populate/update/attendance_policies/${policy.id}`, {
+        geo_fence_enabled: enabled,
+        geo_fence_strict_block: strictBlock,
+        office_latitude: lat === '' ? null : Number(lat),
+        office_longitude: lon === '' ? null : Number(lon),
+        geo_fence_radius_meters: Number(radius) || 200,
+      });
+      toast.success('Geo-fence settings saved');
+      onSaved?.();
+    } catch (err) {
+      toast.error(getUserFriendlyError(err, 'Failed to save geo-fence settings'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="tracker-card p-5 space-y-3.5">
+      <div>
+        <h2 className="text-sm font-bold text-ink">Geo-Fence Safe Block</h2>
+        <p className="text-xs text-ink-muted mt-0.5">
+          Optionally restrict punch in &amp; out to your office radius. Approved WFH requests are automatically exempted.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-4 text-xs">
+        <label className="inline-flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" checked={enabled} disabled={!canManage} onChange={(e) => setEnabled(e.target.checked)} />
+          <span>Enable geo-fencing</span>
+        </label>
+        <label className="inline-flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" checked={strictBlock} disabled={!canManage || !enabled} onChange={(e) => setStrictBlock(e.target.checked)} />
+          <span>Strict block outside radius</span>
+        </label>
+      </div>
+      <div className="grid grid-cols-3 gap-2.5">
+        <div>
+          <label className="text-[11px] font-medium text-ink-muted block mb-1">Office Latitude</label>
+          <input
+            type="number"
+            step="any"
+            value={lat}
+            disabled={!canManage}
+            onChange={(e) => setLat(e.target.value)}
+            placeholder="Enter latitude"
+            className="lmx-input text-xs py-1.5 px-2.5"
+          />
+        </div>
+        <div>
+          <label className="text-[11px] font-medium text-ink-muted block mb-1">Office Longitude</label>
+          <input
+            type="number"
+            step="any"
+            value={lon}
+            disabled={!canManage}
+            onChange={(e) => setLon(e.target.value)}
+            placeholder="Enter longitude"
+            className="lmx-input text-xs py-1.5 px-2.5"
+          />
+        </div>
+        <div>
+          <label className="text-[11px] font-medium text-ink-muted block mb-1">Radius (meters)</label>
+          <input
+            type="number"
+            min="10"
+            value={radius}
+            disabled={!canManage}
+            onChange={(e) => setRadius(e.target.value)}
+            placeholder="200"
+            className="lmx-input text-xs py-1.5 px-2.5"
+          />
+        </div>
+      </div>
+      {canManage && (
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving || !policy?.id}
+          className="tracker-btn-primary text-xs py-1.5 px-3.5 cursor-pointer disabled:opacity-50"
+        >
+          {saving ? 'Saving...' : 'Save Geo-Fence Settings'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function BiometricGuideCard() {
+  return (
+    <div className="tracker-card p-5 space-y-3">
+      <div>
+        <h2 className="text-sm font-bold text-ink">Self-Service Biometric API</h2>
+        <p className="text-xs text-ink-muted mt-0.5">
+          Connect any biometric or RFID device using your tenant&apos;s <code className="text-[11px]">X-Integration-Key</code> token. No vendor SDKs required.
+        </p>
+      </div>
+      <div className="rounded-lg bg-surface-1 border border-hairline-soft p-3 text-[11px] font-mono text-ink overflow-x-auto space-y-1">
+        <div><strong>POST</strong> /api/attendance/biometric/punch/</div>
+        <div><strong>Header:</strong> X-Integration-Key: &lt;YOUR_TOKEN&gt;</div>
+        <div><strong>Body:</strong> {`{"employee_email":"user@co.com","action":"toggle"}`}</div>
+      </div>
+      <ul className="text-xs text-ink-muted space-y-1 list-disc pl-4">
+        <li>Actions: <code>check_in</code>, <code>check_out</code>, or <code>toggle</code> (auto-detects IN/OUT).</li>
+        <li>Gaps of 60s+ between OUT and next IN count automatically as Break time.</li>
+        <li>Duplicate scans within 60 seconds are safely ignored.</li>
+        <li>Overnight shifts look back up to 18 hours for open check-in sessions.</li>
+      </ul>
     </div>
   );
 }

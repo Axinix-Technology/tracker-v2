@@ -13,14 +13,12 @@ export const leaveFormFields = (userData, leaveTypeOptions = null) => [
     fieldName: "_id",
     placeholder: "Select leave type...",
     required: true,
+    fullWidth: true,
     orderKey: 0,
   },
 
   { label: "From Date", name: "startDate", type: "date", required: true, orderKey: 1 },
   { label: "To Date", name: "endDate", type: "date", required: true, orderKey: 2 },
-
-  // read-only UI field (calculated dynamically)
-  { label: "Available Balance", name: "availableDays", type: "label", external: true, orderKey: 3 },
 
   { name: "totalDays", hidden: true },
 
@@ -30,7 +28,8 @@ export const leaveFormFields = (userData, leaveTypeOptions = null) => [
     type: "textarea",
     placeholder: "Explain the reason for your leave request...",
     required: true,
-    orderKey: 4,
+    fullWidth: true,
+    orderKey: 3,
   },
 ];
 

@@ -179,6 +179,7 @@ REST_FRAMEWORK = {
         'auth_login': os.getenv('RATE_LIMIT_LOGIN', '20/min'),
         'auth_password': os.getenv('RATE_LIMIT_PASSWORD', '10/min'),
         'license_ops': os.getenv('RATE_LIMIT_LICENSE', '30/min'),
+        'biometric_punch': os.getenv('RATE_LIMIT_BIOMETRIC', '120/min'),
     },
 }
 

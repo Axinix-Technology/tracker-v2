@@ -102,6 +102,41 @@ const MONTH_NAMES = [
 ];
 
 /* ════════════════════════════════
+   SPEEDOMETER / ODOMETER ROLLING NUMBER
+   ════════════════════════════════ */
+const RollingText = ({ value }) => (
+  <span className="att-odo" aria-label={value}>
+    {String(value).split("").map((ch, idx) => {
+      if (/\d/.test(ch)) {
+        const d = Number(ch);
+        return (
+          <span key={`d-${idx}`} className="att-odo-digit" aria-hidden="true">
+            <span className="att-odo-reel" style={{ transform: `translateY(-${d * 10}%)` }}>
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                <span key={n}>{n}</span>
+              ))}
+            </span>
+          </span>
+        );
+      }
+      return (
+        <span key={`c-${idx}`} aria-hidden="true" className="whitespace-pre">
+          {ch}
+        </span>
+      );
+    })}
+  </span>
+);
+
+const fmtShortHMS = (hrs) => {
+  const totalSecs = Math.max(0, Math.floor(Number(hrs || 0) * 3600));
+  const h = Math.floor(totalSecs / 3600);
+  const m = Math.floor((totalSecs % 3600) / 60);
+  const s = totalSecs % 60;
+  return `${h}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
+};
+
+/* ════════════════════════════════
    CIRCULAR PROGRESS RING
    ════════════════════════════════ */
 const Ring = ({ pct, size = 52, sw = 5, color }) => {
@@ -127,6 +162,27 @@ const Ring = ({ pct, size = 52, sw = 5, color }) => {
 import { usePermissions } from "../../hooks/usePermissions";
 import { useCapability } from "../../hooks/useCapability";
 import { useModuleAccess } from "../../hooks/useModuleAccess";
+
+/* ════════════════════════════════
+   5-MINUTE IN-MEMORY CACHE (instant back/forth navigation)
+   ════════════════════════════════ */
+const _ATT_CACHE_TTL_MS = 5 * 60 * 1000;
+const _ATT_CACHE = new Map();
+
+const getCachedAttendance = (userId) => {
+  if (!userId) return null;
+  const entry = _ATT_CACHE.get(String(userId));
+  if (!entry) return null;
+  if (Date.now() - entry.updatedAt > _ATT_CACHE_TTL_MS) return null;
+  return entry;
+};
+
+const setCachedAttendance = (userId, patch) => {
+  if (!userId) return;
+  const key = String(userId);
+  const prev = _ATT_CACHE.get(key) || {};
+  _ATT_CACHE.set(key, { ...prev, ...patch, updatedAt: Date.now() });
+};
 
 const AttendancePage = () => {
   const { user, loading: authLoading } = useAuth();
@@ -169,18 +225,35 @@ const AttendancePage = () => {
     can('approve', 'comp_off_requests')
   );
 
-  // ── My Attendance States ──
-  const [todayRec, setTodayRec]         = useState(null);
-  const [records, setRecords]           = useState([]);
-  const [pageLoading, setPageLoading]   = useState(true);
-  const [actionBusy, setActionBusy]     = useState(false);
-  const [now, setNow]                   = useState(new Date());
+  // Dynamic capability gates for manager/admin items inside "More" (zero hardcoded role names)
+  const canViewShiftRoster = Boolean(
+    isSuperAdmin ||
+    hasAnyCapability(['shift_roster:view', 'attendance:shifts:manage']) ||
+    can('read', 'shift_assignments') ||
+    can('update', 'shifts')
+  );
+
+  const canManagePolicies = Boolean(
+    isSuperAdmin ||
+    can('create', 'attendance_policies') ||
+    can('update', 'attendance_policies')
+  );
+
+  const hasMoreMenuItems = canViewTeam || canViewApprovals || canViewShiftRoster || canManagePolicies;
+
+  // ── My Attendance States (hydrated immediately from 5-min TTL cache when available) ──
+  const initialCache = getCachedAttendance(user?.id);
+  const [todayRec, setTodayRec] = useState(() => initialCache?.todayRec ?? null);
+  const [records, setRecords] = useState(() => initialCache?.records ?? []);
+  const [pageLoading, setPageLoading] = useState(() => !initialCache);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [now, setNow] = useState(new Date());
 
   // View settings states: Daywise is the default primary UX
-  const [viewType, setViewType]         = useState("weekly"); // "daywise" | "weekly" | "monthly"
+  const [viewType, setViewType] = useState("weekly"); // "daywise" | "weekly" | "monthly"
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth()); // 0-11
-  const [selectedYear, setSelectedYear]   = useState(new Date().getFullYear());
-  const [weekOffset, setWeekOffset]     = useState(0);
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [weekOffset, setWeekOffset] = useState(0);
   const [selectedDayOffset, setSelectedDayOffset] = useState(0);
 
   const { isModuleEnabled, isFeatureEnabled, isHydrated } = useModuleAccess();
@@ -188,7 +261,7 @@ const AttendancePage = () => {
   const canRegularize = isFeatureEnabled("attendance", "regularization");
   const scrollContainerRef = useRef(null);
   const savedScrollTopRef = useRef(0);
-  const [detailDate, setDetailDate]     = useState(null);
+  const [detailDate, setDetailDate] = useState(null);
 
   const openDayDetails = (d) => {
     if (scrollContainerRef.current) {
@@ -208,10 +281,10 @@ const AttendancePage = () => {
 
   // ── Team Presence States ──
   const [teamPresence, setTeamPresence] = useState([]);
-  const [teamLoading, setTeamLoading]   = useState(false);
-  const [teamSearch, setTeamSearch]     = useState("");
-  const [deptFilter, setDeptFilter]     = useState("all");
-  const teamSearchRef                   = useRef(null);
+  const [teamLoading, setTeamLoading] = useState(false);
+  const [teamSearch, setTeamSearch] = useState("");
+  const [deptFilter, setDeptFilter] = useState("all");
+  const teamSearchRef = useRef(null);
 
   useEffect(() => {
     const updateSlider = () => {
@@ -258,7 +331,7 @@ const AttendancePage = () => {
         const pol = res.data?.data?.[0];
         if (pol?.full_day_threshold_hours) setTargetHours(Number(pol.full_day_threshold_hours));
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [authLoading, user?.id]);
 
   const {
@@ -269,28 +342,201 @@ const AttendancePage = () => {
     resolveApproval,
   } = usePendingApprovals(canViewApprovals);
 
-  /* Clock ticking */
+  /* Clock ticking + local geo-fence error message + optimistic confirmation pulse */
+  const [geoError, setGeoError] = useState("");
+  const [lastFailedAction, setLastFailedAction] = useState(null);
+  const [confirmPulse, setConfirmPulse] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreMenuRef = useRef(null);
+  const [holidayDates, setHolidayDates] = useState(() => new Set());
+  const [selectedStripDate, setSelectedStripDate] = useState(() => new Date());
+  const [monthRecords, setMonthRecords] = useState([]);
+  const [showMonthlyFlip, setShowMonthlyFlip] = useState(false);
+  const [reportMonth, setReportMonth] = useState(() => new Date().getMonth());
+  const [reportYear, setReportYear] = useState(() => new Date().getFullYear());
+  const [reportRecords, setReportRecords] = useState([]);
+  const [reportLoading, setReportLoading] = useState(false);
+  const reportCacheRef = useRef(new Map());
+  const [shiftInfo, setShiftInfo] = useState({ start: "09:00", end: "18:30", graceMins: 15, label: "09:00 AM - 06:30 PM" });
+
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
 
-  /* Active hours calculator */
-  const activeHours = useMemo(() => {
-    if (!todayRec?.checkIn) return 0;
-    if (todayRec.punches && todayRec.punches.length > 0) {
-      let totalMs = 0;
-      todayRec.punches.forEach(p => {
+  /* Guard tab close while an optimistic punch sync is still in flight */
+  useEffect(() => {
+    if (!actionBusy) return;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [actionBusy]);
+
+  /* Close More menu on outside click or Escape key */
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onPointerDown = (e) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
+        setMoreOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setMoreOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [moreOpen]);
+
+  /* Lazy-fetch personal monthly report when flipped (5-min per-month memory cache) */
+  useEffect(() => {
+    if (!showMonthlyFlip || !user?.id) return;
+    const key = `${user.id}-${reportYear}-${reportMonth}`;
+    const cached = reportCacheRef.current.get(key);
+    if (cached && Date.now() - cached.updatedAt < _ATT_CACHE_TTL_MS) {
+      setReportRecords(cached.data);
+      return;
+    }
+    const today = new Date();
+    if (reportMonth === today.getMonth() && reportYear === today.getFullYear() && monthRecords.length > 0) {
+      setReportRecords(monthRecords);
+    }
+    setReportLoading(true);
+    const first = new Date(reportYear, reportMonth, 1);
+    const last = new Date(reportYear, reportMonth + 1, 0);
+    axiosInstance.post('/populate/read/attendances', {
+      filter: {
+        employee: user.id,
+        date__gte: getLocalDateString(first),
+        date__lte: getLocalDateString(last),
+      },
+      limit: 50,
+    })
+      .then((res) => {
+        const list = (res?.data?.data || []).map(normalizeAttendance);
+        reportCacheRef.current.set(key, { data: list, updatedAt: Date.now() });
+        setReportRecords(list);
+      })
+      .catch(() => { })
+      .finally(() => setReportLoading(false));
+  }, [showMonthlyFlip, reportMonth, reportYear, user?.id, monthRecords]);
+
+  /* Fetch assigned shift / policy + configured holidays */
+  useEffect(() => {
+    if (authLoading || !user?.id) return;
+    axiosInstance.post('/populate/read/holidays', { limit: 100, filter: { status: 1 } })
+      .then((res) => {
+        const list = res.data?.data || [];
+        setHolidayDates(new Set(list.map((h) => String(h.date || "").slice(0, 10)).filter(Boolean)));
+      })
+      .catch(() => { });
+    axiosInstance.post('/populate/read/attendance_policies', { limit: 1, filter: { status: 1 } })
+      .then((res) => {
+        const pol = res.data?.data?.[0];
+        if (pol?.full_day_threshold_hours) setTargetHours(Number(pol.full_day_threshold_hours));
+        if (pol?.grace_period_mins != null) {
+          setShiftInfo((prev) => ({ ...prev, graceMins: Number(pol.grace_period_mins) }));
+        }
+      })
+      .catch(() => { });
+
+    axiosInstance.post('/populate/read/shifts', { limit: 1, filter: { is_active: true, status: 1 } })
+      .then((res) => {
+        const sh = res.data?.data?.[0];
+        if (sh?.start_time && sh?.end_time) {
+          const s = String(sh.start_time).slice(0, 5);
+          const e = String(sh.end_time).slice(0, 5);
+          setShiftInfo((prev) => ({
+            start: s,
+            end: e,
+            graceMins: sh.grace_period_mins != null ? Number(sh.grace_period_mins) : prev.graceMins,
+            label: `${fmt12(s)} - ${fmt12(e)}`,
+          }));
+        }
+      })
+      .catch(() => { });
+  }, [authLoading, user?.id]);
+
+  /* Fetch current month summary (+ trailing 7 days for cross-month rolling strip) */
+  const fetchMonthSummary = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      const today = new Date();
+      const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+      const sevenAgo = new Date(today);
+      sevenAgo.setDate(today.getDate() - 6);
+      const rangeStart = sevenAgo < firstOfMonth ? sevenAgo : firstOfMonth;
+      const last = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+      const res = await axiosInstance.post('/populate/read/attendances', {
+        filter: {
+          employee: user.id,
+          date__gte: getLocalDateString(rangeStart),
+          date__lte: getLocalDateString(last),
+        },
+        limit: 50,
+      });
+      setMonthRecords((res?.data?.data || []).map(normalizeAttendance));
+    } catch {
+      /* silent fallback */
+    }
+  }, [user?.id]);
+
+  /* Active work & break calculators (explicit breaks + biometric IN/OUT gaps >= 60s) */
+  const { activeHours, activeBreakMinutes, isOnBreak } = useMemo(() => {
+    if (!todayRec?.checkIn) return { activeHours: 0, activeBreakMinutes: 0, isOnBreak: false };
+    const punches = todayRec.punches || [];
+    if (punches.length > 0) {
+      let workMs = 0;
+      let breakMs = 0;
+      let onBreak = false;
+      const workSessions = [];
+      const explicitBreaks = [];
+
+      punches.forEach((p) => {
         const start = parseAttTime(p.checkIn, todayRec.date);
         const end = p.checkOut ? parseAttTime(p.checkOut, todayRec.date) : now;
-        if (start && end) totalMs += Math.max(0, end - start);
+        if (!start || !end) return;
+        const diff = Math.max(0, end - start);
+        if (p.punchType === "break") {
+          breakMs += diff;
+          explicitBreaks.push([start.getTime(), end.getTime()]);
+          if (!p.checkOut) onBreak = true;
+        } else {
+          workMs += diff;
+          workSessions.push({ start: start.getTime(), end: p.checkOut ? end.getTime() : null });
+        }
       });
-      return totalMs / 3_600_000;
+
+      workSessions.sort((a, b) => a.start - b.start);
+      for (let i = 0; i < workSessions.length - 1; i++) {
+        const prevEnd = workSessions[i].end;
+        const nextStart = workSessions[i + 1].start;
+        if (prevEnd && nextStart > prevEnd) {
+          const gapMs = nextStart - prevEnd;
+          const covered = explicitBreaks.some(([bs, be]) => bs <= prevEnd + 5000 && be >= nextStart - 5000);
+          if (!covered && gapMs >= 60_000) breakMs += gapMs;
+        }
+      }
+
+      return {
+        activeHours: workMs / 3_600_000,
+        activeBreakMinutes: breakMs / 60_000,
+        isOnBreak: onBreak || Boolean(todayRec.isOnBreak),
+      };
     }
     const start = parseAttTime(todayRec.checkIn, todayRec.date);
     const end = todayRec.checkOut ? parseAttTime(todayRec.checkOut, todayRec.date) : now;
-    if (!start || !end) return 0;
-    return Math.max(0, (end - start) / 3_600_000);
+    return {
+      activeHours: start && end ? Math.max(0, (end - start) / 3_600_000) : 0,
+      activeBreakMinutes: Number(todayRec.breakMinutes || 0),
+      isOnBreak: Boolean(todayRec.isOnBreak),
+    };
   }, [todayRec, now]);
 
   // Determine active view days list
@@ -306,22 +552,22 @@ const AttendancePage = () => {
     }
   }, [viewType, selectedMonth, selectedYear, weekOffset, selectedDayOffset]);
 
-const normalizeAttendance = (r) => {
-  if (!r) return null;
-  return {
-    ...r,
-    _id: r._id ?? r.id,
-    id: r.id ?? r._id,
-    checkIn: r.checkIn ?? r.check_in ?? null,
-    checkOut: r.checkOut ?? r.check_out ?? null,
-    workHours: r.workHours ?? r.work_hours ?? 0,
-    overtimeHours: r.overtimeHours ?? r.overtime_hours ?? 0,
-    employee: r.employee ?? r.employee_id ?? null,
-    employeeId: r.employee_id ?? r.employee?._id ?? r.employee?.id ?? r.employee ?? null,
+  const normalizeAttendance = (r) => {
+    if (!r) return null;
+    return {
+      ...r,
+      _id: r._id ?? r.id,
+      id: r.id ?? r._id,
+      checkIn: r.checkIn ?? r.check_in ?? null,
+      checkOut: r.checkOut ?? r.check_out ?? null,
+      workHours: r.workHours ?? r.work_hours ?? 0,
+      overtimeHours: r.overtimeHours ?? r.overtime_hours ?? 0,
+      employee: r.employee ?? r.employee_id ?? null,
+      employeeId: r.employee_id ?? r.employee?._id ?? r.employee?.id ?? r.employee ?? null,
+    };
   };
-};
 
-/* Fetch today's personal record (only needed when viewing a past/future range without today) */
+  /* Fetch today's personal record (only needed when viewing a past/future range without today) */
   const fetchTodayRecord = useCallback(async () => {
     if (!user?.id) return;
     try {
@@ -362,7 +608,9 @@ const normalizeAttendance = (r) => {
       if (todayStr >= startLocalDate && todayStr <= endLocalDate) {
         const match = list.find((r) => String(r.date || '').slice(0, 10) === todayStr) || null;
         setTodayRec(match);
+        setCachedAttendance(user.id, { records: list, todayRec: match });
       } else {
+        setCachedAttendance(user.id, { records: list });
         fetchTodayRecord();
       }
     } catch (e) {
@@ -374,30 +622,111 @@ const normalizeAttendance = (r) => {
 
   useEffect(() => {
     if (!user?.id || authLoading) return;
+    const cached = getCachedAttendance(user.id);
+    if (cached) {
+      if (cached.records) setRecords(cached.records);
+      if (cached.todayRec !== undefined) setTodayRec(cached.todayRec);
+      setPageLoading(false);
+      // Silent background refresh only if cache is older than 60s
+      if (Date.now() - cached.updatedAt < 60_000) return;
+    }
     fetchAll();
-  }, [user?.id, authLoading, fetchAll]);
+    fetchMonthSummary();
+  }, [user?.id, authLoading, fetchAll, fetchMonthSummary]);
 
   useEffect(() => {
     if (!user?.id || authLoading || !canViewApprovals) return;
     fetchPendingApprovals();
   }, [user?.id, authLoading, canViewApprovals, fetchPendingApprovals]);
 
-  /* Check in handler */
-  const handleCheckIn = async () => {
-    if (!user || actionBusy) return;
-    setActionBusy(true);
-    try {
-      const locRes = await getBrowserLocation().catch(() => ({ status: 'DENIED', location: null }));
-      const todayStr = getLocalDateString();
-      const checkInBody = buildCheckInPayload({
-        employee: user.id,
-        date: todayStr,
-        status: "Present",
-        locRes,
-      });
-      let existingId = todayRec?._id || todayRec?.id;
+  const extractErrMsg = (e) => {
+    const d = e?.response?.data;
+    const raw = d?.message || d?.detail || d?.error || d;
+    if (typeof raw === "string") return raw;
+    if (raw && typeof raw === "object") {
+      if (typeof raw.message === "string") return raw.message;
+      if (typeof raw.detail === "string") return raw.detail;
+      if (raw.details && typeof raw.details === "object") {
+        const firstVal = Object.values(raw.details)[0];
+        if (Array.isArray(firstVal) && firstVal[0]) return String(firstVal[0]);
+        if (typeof firstVal === "string") return firstVal;
+      }
+    }
+    return "";
+  };
 
-      if (!existingId) {
+  /* Optimistic Punch Action Handler — Doherty Threshold (< 16ms UI response, background sync + rollback on rare error) */
+  const buildOptimisticRec = (prev, action, nowIso, todayStr) => {
+    const base = prev ? { ...prev, punches: [...(prev.punches || [])] } : {
+      id: null,
+      _id: null,
+      employee: user?.id,
+      date: todayStr,
+      status: "Present",
+      checkIn: nowIso,
+      checkOut: null,
+      workHours: 0,
+      breakMinutes: 0,
+      isOnBreak: false,
+      punches: [],
+    };
+    const punches = [...(base.punches || [])];
+    const closeOpen = () => {
+      for (let i = punches.length - 1; i >= 0; i--) {
+        if (!punches[i].checkOut) {
+          punches[i] = { ...punches[i], checkOut: nowIso };
+          break;
+        }
+      }
+    };
+
+    if (action === "check_in") {
+      if (!base.checkIn) base.checkIn = nowIso;
+      base.checkOut = null;
+      base.isOnBreak = false;
+      punches.push({ id: `opt-${Date.now()}`, punchType: "work", checkIn: nowIso, checkOut: null });
+    } else if (action === "check_out") {
+      closeOpen();
+      base.checkOut = nowIso;
+      base.isOnBreak = false;
+    } else if (action === "start_break") {
+      closeOpen();
+      base.checkOut = null;
+      base.isOnBreak = true;
+      punches.push({ id: `opt-${Date.now()}`, punchType: "break", checkIn: nowIso, checkOut: null });
+    } else if (action === "end_break") {
+      closeOpen();
+      base.checkOut = null;
+      base.isOnBreak = false;
+      punches.push({ id: `opt-${Date.now()}`, punchType: "work", checkIn: nowIso, checkOut: null });
+    }
+    base.punches = punches;
+    return base;
+  };
+
+  const handlePunchAction = async (action, successLabel) => {
+    if (!user || actionBusy) return;
+    const prevTodayRec = todayRec;
+    const todayStr = getLocalDateString();
+    const nowIso = new Date().toISOString();
+
+    // 1. Respond IMMEDIATELY (<16ms): optimistic state + cache update + SVG check-draw pulse
+    setGeoError("");
+    setLastFailedAction(null);
+    const optimistic = buildOptimisticRec(prevTodayRec, action, nowIso, todayStr);
+    setTodayRec(optimistic);
+    setCachedAttendance(user.id, { todayRec: optimistic });
+    setConfirmPulse(true);
+    setTimeout(() => setConfirmPulse(false), 620);
+    setActionBusy(true);
+
+    // 2. Sync with GPS & backend in background; roll back cleanly only on rare rejection/failure
+    try {
+      const locRes = await getBrowserLocation().catch(() => ({ status: "DENIED", location: null }));
+      const loc = locRes?.location || undefined;
+      let existingId = prevTodayRec?._id || prevTodayRec?.id;
+
+      if (!existingId && action === "check_in") {
         const lookup = await axiosInstance.post('/populate/read/attendances', {
           filter: { employee: user.id, date: todayStr },
           limit: 1,
@@ -406,44 +735,41 @@ const normalizeAttendance = (r) => {
         existingId = found?._id || found?.id || null;
       }
 
-      if (existingId) {
+      if (action === "check_in" && !existingId) {
+        const checkInBody = buildCheckInPayload({
+          employee: user.id,
+          date: todayStr,
+          status: "Present",
+          locRes,
+        });
+        await create('attendances', checkInBody, successLabel);
+      } else if (existingId) {
         await update('attendances', existingId, {
-          punchAction: checkInBody.punchAction,
-          status: checkInBody.status,
-          ...(checkInBody.location ? { location: checkInBody.location } : {}),
-        }, "Checked in!");
-      } else {
-        await create('attendances', checkInBody, "Checked in!");
+          punchAction: action,
+          ...(loc ? { location: loc } : {}),
+        }, successLabel);
       }
       await fetchTodayRecord();
       await fetchAll();
+      await fetchMonthSummary();
     } catch (e) {
+      // Revert optimistic UI & cache immediately if server rejected
+      setTodayRec(prevTodayRec);
+      setCachedAttendance(user.id, { todayRec: prevTodayRec });
+      setConfirmPulse(false);
+      setLastFailedAction({ action, successLabel });
+      const msg = extractErrMsg(e);
+      setGeoError(msg || "Could not save punch. Check your connection and try again.");
       console.error(e);
     } finally {
       setActionBusy(false);
     }
   };
 
-  /* Check out handler */
-  const handleCheckOut = async () => {
-    if (!todayRec || actionBusy) return;
-    setActionBusy(true);
-    try {
-      const locRes = await getBrowserLocation().catch(() => ({ location: null }));
-      const loc = locRes?.location || {};
-
-      await update('attendances', todayRec._id || todayRec.id, {
-        punchAction: "check_out",
-        ...(loc?.latitude != null ? { location: loc } : {}),
-      }, "Checked out!");
-      await fetchTodayRecord();
-      await fetchAll();
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setActionBusy(false);
-    }
-  };
+  const handleCheckIn = () => handlePunchAction("check_in", "Punched in!");
+  const handleCheckOut = () => handlePunchAction("check_out", "Punched out!");
+  const handleStartBreak = () => handlePunchAction("start_break", "Break started");
+  const handleResumeWork = () => handlePunchAction("end_break", "Welcome back! Work resumed");
 
   /* Handle Quick Approval / Rejection */
   const handleQuickApproval = async (reqItem, status, comment = "") => {
@@ -514,37 +840,37 @@ const normalizeAttendance = (r) => {
   const dayStatus = (d) => {
     const r = getDayRec(d);
     if (r && (r.status === "On Leave" || r.status === "Leave")) return "leave";
-    if (isFuture(d))  return "future";
+    if (isFuture(d)) return "future";
     if (isWeekend(d)) return "weekend";
-    if (!r)            return "absent";
-    if (r.checkIn)    return "present";
+    if (!r) return "absent";
+    if (r.checkIn) return "present";
     return "absent";
   };
 
   const STATUS = {
     present: { bg: "bg-[var(--tracker-success-light)] text-[var(--tracker-success)]", label: "Present" },
-    absent:  { bg: "bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]", label: "Absent" },
-    leave:   { bg: "bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]", label: "Leave" },
+    absent: { bg: "bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]", label: "Absent" },
+    leave: { bg: "bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]", label: "Leave" },
     weekend: { bg: "bg-surface-2 text-ink-muted", label: "Weekend" },
-    future:  { bg: "bg-transparent text-ink-subtle border border-dashed border-hairline", label: "Upcoming" },
+    future: { bg: "bg-transparent text-ink-subtle border border-dashed border-hairline", label: "Upcoming" },
   };
 
   const isCurrentlyCheckedIn = Boolean(
     todayRec &&
     todayRec.checkIn &&
-    (todayRec.punches && todayRec.punches.length > 0
-      ? !todayRec.punches[todayRec.punches.length - 1].checkOut
+    ((todayRec.punches && todayRec.punches.length > 0)
+      ? todayRec.punches.some((p) => !p.checkOut)
       : !todayRec.checkOut)
   );
 
-  const hasIn  = Boolean(todayRec?.checkIn);
+  const hasIn = Boolean(todayRec?.checkIn);
   const hasOut = Boolean(todayRec?.checkOut);
-  const pct    = Math.min((activeHours / TARGET) * 100, 100);
+  const pct = Math.min((activeHours / TARGET) * 100, 100);
   const ringColor = pct >= 100 ? "var(--tracker-success)" : pct >= 60 ? "var(--module-hr)" : "var(--tracker-ink-subtle)";
 
   /* Date formatting labels */
   const monthNameLabel = `${MONTH_NAMES[selectedMonth]} ${selectedYear}`;
-  
+
   const weekLabel = () => {
     const days = getWeekDays(weekOffset);
     const mon = days[0];
@@ -566,7 +892,7 @@ const normalizeAttendance = (r) => {
 
   const filteredTeamPresence = useMemo(() => {
     return teamPresence.filter(p => {
-      const matchesSearch = !teamSearch || 
+      const matchesSearch = !teamSearch ||
         `${p.firstName || ""} ${p.lastName || ""}`.toLowerCase().includes(teamSearch.toLowerCase()) ||
         p.designation.toLowerCase().includes(teamSearch.toLowerCase());
       const matchesDept = deptFilter === "all" || p.department === deptFilter;
@@ -591,698 +917,1012 @@ const normalizeAttendance = (r) => {
   );
 
   if (pageLoading) return (
-    <div className="flex items-center justify-center h-full bg-canvas text-ink py-20">
-      <div className="h-8 w-8 border-4 border-hairline border-t-[var(--module-hr)] rounded-full animate-spin" />
-    </div>
-  );
+    <div
+      data-module="hr"
+      data-attendance-theme="teal"
+      className="min-h-full w-full bg-canvas text-ink px-4 py-5 sm:px-8 sm:py-6 flex flex-col"
+      aria-busy="true"
+      aria-label="Loading attendance"
+    >
+      <div className="max-w-6xl xl:max-w-[1260px] w-full mx-auto lg:my-auto space-y-5">
+        {/* Breadcrumb skeleton */}
+        <div className="h-3.5 w-44 att-skeleton rounded-full" />
 
-  const detailRecord = detailDate ? getDayRec(detailDate) : null;
-
-  return (
-    <div ref={scrollContainerRef} data-module="hr" data-attendance-theme="teal" className="h-full flex flex-col gap-4 overflow-y-auto bg-canvas text-ink p-1 sm:p-2 pb-20 sm:pb-2">
-      
-      {/* ─── CONTROL CENTER HEADER & ROUTE-LINKED ROLE SWITCHER ─── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-hairline-soft pb-3">
-        <div>
-          <p className="lmx-page-eyebrow mb-0">HUMAN RESOURCES</p>
-          <h1 className="text-[19px] font-semibold text-ink flex items-center gap-2 tracking-tight">
-            <Clock size={19} className="text-[var(--module-hr)]" />
-            My Attendance
-          </h1>
-        </div>
-
-        {(canViewTeam || canViewApprovals) && (
-          <div ref={tabBarRef} data-slider-ready={sliderStyle.ready ? "true" : "false"} className="lmx-tab-bar" role="navigation" aria-label="Attendance views">
-            {sliderStyle.ready && (
-              <span
-                aria-hidden="true"
-                className="lmx-tab-slider"
-                style={{ width: `${sliderStyle.width}px`, transform: `translateX(${sliderStyle.x}px)` }}
-              />
-            )}
-            <button
-              ref={(el) => { tabBtnRefs.current.my = el; }}
-              aria-current="page"
-              onClick={() => navigate("/attendance")}
-              aria-label="My Attendance"
-              title="My Attendance"
-              className="lmx-tab lmx-tab-active"
-            >
-              <Clock size={14} aria-hidden="true" />
-              <span>My Attendance</span>
-            </button>
-
-            {canViewTeam && (
-              <button
-                ref={(el) => { tabBtnRefs.current.team = el; }}
-                onClick={() => navigate("/attendance/team")}
-                aria-label="My Team Presence"
-                title="My Team Presence"
-                className="lmx-tab"
-              >
-                <Users size={14} aria-hidden="true" />
-                <span className="hidden sm:inline">My Team</span>
-              </button>
-            )}
-
-            {canViewApprovals && (
-              <button
-                ref={(el) => { tabBtnRefs.current.approvals = el; }}
-                onClick={() => navigate("/attendance/pending-approvals")}
-                aria-label={`Approvals Queue${pendingApprovals.length > 0 ? ` (${pendingApprovals.length})` : ""}`}
-                title="Approvals Queue"
-                className="lmx-tab"
-              >
-                <CheckSquare size={14} aria-hidden="true" />
-                <span className="hidden sm:inline">Approvals</span>
-                {pendingApprovals.length > 0 && (
-                  <span
-                    className="ml-0.5 sm:ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold att-tx"
-                    style={{ background: "var(--tracker-danger-light)", color: "var(--tracker-danger)" }}
-                  >
-                    {pendingApprovals.length}
-                  </span>
-                )}
-              </button>
-            )}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          {/* Left Punch Card Skeleton */}
+          <div
+            className="lg:col-span-5 rounded-3xl p-7 sm:p-9 flex flex-col justify-between min-h-[470px] border border-hairline bg-surface"
+            style={{ boxShadow: "var(--att-shadow-sm)" }}
+          >
+            <div className="space-y-3">
+              <div className="h-3.5 w-24 att-skeleton rounded-full" />
+              <div className="h-8 w-56 att-skeleton rounded-xl" />
+              <div className="h-4 w-72 max-w-full att-skeleton rounded-full" />
+            </div>
+            <div className="flex flex-col items-center justify-center py-6">
+              <div className="h-[176px] w-[176px] rounded-full att-skeleton" />
+            </div>
+            <div className="flex items-center justify-between pt-2">
+              <div className="h-3 w-20 att-skeleton rounded-full" />
+              <div className="h-3 w-16 att-skeleton rounded-full" />
+              <div className="h-3 w-28 att-skeleton rounded-full" />
+            </div>
           </div>
-        )}
-      </div>
 
-      {/* ══════════════════════════════════════════════════════════════════
-          EMPLOYEE SELF-SERVICE WORKSPACE (Asymmetric 12-Col Layout: 4 + 8)
-          ══════════════════════════════════════════════════════════════════ */}
-      {activeTab === "my" && (() => {
-        const absentExceptions = activeDaysList.filter((d) => dayStatus(d) === "absent" && !isToday(d));
-        const liveSeconds = Math.floor(activeHours * 3600);
-        const liveTimer = `${String(Math.floor(liveSeconds / 3600)).padStart(2, "0")}:${String(Math.floor((liveSeconds % 3600) / 60)).padStart(2, "0")}:${String(liveSeconds % 60).padStart(2, "0")}`;
-        const todayPunches = todayRec?.punches || [];
-
-        return (
-        <div key="tab-my" className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          {/* ─── LEFT 4-COL STICKY COMMAND RAIL ─── */}
-          <aside className="lg:col-span-4 space-y-3 lg:sticky lg:top-2">
-            {/* 1. Live Shift Card (or 1-line Biometric Sync Bar) */}
-            {!canPunchIn && !canPunchOut ? (
-              <div className="rounded-xl border border-hairline bg-surface p-3.5 space-y-2" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-ink-muted">Today&apos;s Sync</span>
-                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${hasIn ? 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]' : 'bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]'}`}>
-                    {hasIn ? <CheckCircle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
-                    {hasIn ? `In ${fmt12(todayRec.checkIn)}` : "No Synced Punch"}
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-xl font-bold font-mono tabular-nums text-ink">{fmtHM(activeHours)}</span>
-                  <span className="text-[11px] font-mono text-ink-muted">Biometric Policy</span>
-                </div>
+          {/* Right Cards Skeleton */}
+          <div className="lg:col-span-7 flex flex-col gap-5">
+            <div
+              className="rounded-3xl bg-surface border border-hairline p-6 sm:p-7 space-y-5"
+              style={{ boxShadow: "var(--att-shadow-sm)" }}
+            >
+              <div className="grid grid-cols-7 gap-2">
+                {Array.from({ length: 7 }).map((_, i) => (
+                  <div key={i} className="flex flex-col items-center gap-2 py-2">
+                    <div className="h-3 w-7 att-skeleton rounded-full" />
+                    <div className="h-10 w-10 rounded-full att-skeleton" />
+                    <div className="h-3 w-5 att-skeleton rounded-full" />
+                  </div>
+                ))}
               </div>
-            ) : (
-              <div className="rounded-xl border border-hairline bg-surface p-4 space-y-3.5" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider" style={{ color: "var(--module-hr)" }}>
-                    Today&apos;s Shift · {TARGET}h Target
-                  </span>
-                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${hasIn ? 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]' : 'bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]'}`}>
-                    {hasIn ? <CheckCircle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
-                    {hasIn ? (isCurrentlyCheckedIn ? "On Shift" : "Checked Out") : "Not Checked In"}
-                  </span>
-                </div>
+              <div className="h-3.5 w-60 max-w-full att-skeleton rounded-full" />
+            </div>
 
-                {/* Live Shift Timer & Target Progress */}
-                <div className="space-y-1.5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-2xl font-bold font-mono tabular-nums tracking-tight text-ink">
-                      {hasIn ? liveTimer : "00:00:00"}
-                    </span>
-                    <span className="text-xs font-mono font-semibold tabular-nums text-ink-muted">
-                      {Math.round(pct)}% of {TARGET}h
-                    </span>
-                  </div>
-                  <div className="h-2 w-full rounded-full bg-surface-1 overflow-hidden">
-                    <div
-                      className="h-full rounded-full att-tx"
-                      style={{ width: `${pct}%`, background: pct >= 100 ? "var(--att-success)" : "var(--att-primary-500)" }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-ink-muted pt-0.5">
-                    <span>In: <strong className="text-ink">{hasIn ? fmt12(todayRec.checkIn) : "--:--"}</strong></span>
-                    <span>Out: <strong className="text-ink">{hasOut ? fmt12(todayRec.checkOut) : "--:--"}</strong></span>
-                  </div>
-                </div>
-
-                {/* Primary Thumb-Memory CTA */}
-                <div className="pt-1">
-                  {!hasIn ? (
-                    <button
-                      onClick={handleCheckIn}
-                      disabled={actionBusy}
-                      className="att-tx att-press w-full justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold shadow-xs cursor-pointer disabled:opacity-50"
-                      style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
-                    >
-                      {actionBusy ? <Loader2 size={15} className="animate-spin" /> : <LogIn size={15} />}
-                      Clock In
-                    </button>
-                  ) : isCurrentlyCheckedIn ? (
-                    <button
-                      onClick={handleCheckOut}
-                      disabled={actionBusy}
-                      className="att-tx att-press w-full justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold shadow-xs cursor-pointer disabled:opacity-50"
-                      style={{ background: "var(--att-cta-bg)", color: "var(--att-cta-ink)" }}
-                    >
-                      {actionBusy ? <Loader2 size={15} className="animate-spin" /> : <LogOut size={15} />}
-                      Clock Out
-                    </button>
-                  ) : (
-                    <button
-                      onClick={handleCheckIn}
-                      disabled={actionBusy}
-                      className="att-tx att-press w-full justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold shadow-xs cursor-pointer disabled:opacity-50"
-                      style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
-                    >
-                      {actionBusy ? <Loader2 size={15} className="animate-spin" /> : <LogIn size={15} />}
-                      Clock In Again
-                    </button>
-                  )}
-                </div>
-
-                {/* Inline Today's Punch Sessions */}
-                {todayPunches.length > 0 && (
-                  <div className="pt-2.5 border-t border-hairline-soft space-y-1.5">
-                    <div className="text-[10.5px] font-mono font-bold uppercase tracking-wider text-ink-muted">
-                      Today&apos;s Punches ({todayPunches.length})
-                    </div>
-                    <div className="space-y-1">
-                      {todayPunches.map((p, idx) => (
-                        <div key={idx} className="flex items-center justify-between text-[11px] font-mono tabular-nums px-2 py-1 rounded-md bg-surface-1">
-                          <span className="text-ink-muted">#{idx + 1}</span>
-                          <span className="text-ink font-medium">
-                            {fmt12(p.checkIn)} → {p.checkOut ? fmt12(p.checkOut) : "Active"}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* 2. Actionable Exceptions Queue (Surfaces missed/absent days immediately) */}
-            <div className="rounded-xl border border-hairline bg-surface p-3.5 space-y-2.5" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-ink-muted">
-                  Needs Attention
-                </span>
-                <span
-                  className="px-2 py-0.5 rounded-full text-[10.5px] font-bold"
-                  style={
-                    absentExceptions.length > 0
-                      ? { background: "var(--att-warning-bg)", color: "var(--att-warning)" }
-                      : { background: "var(--att-success-bg)", color: "var(--att-success)" }
-                  }
-                >
-                  {absentExceptions.length > 0 ? `${absentExceptions.length} Exceptions` : "All Clear"}
-                </span>
-              </div>
-
-              {absentExceptions.length === 0 ? (
-                <p className="text-xs text-ink-muted max-w-[65ch]">
-                  ✓ All past workdays in this period have recorded punches or approved leave.
-                </p>
-              ) : (
-                <div className="divide-y divide-hairline-soft">
-                  {absentExceptions.slice(0, 4).map((d, idx) => (
-                    <div key={idx} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
-                      <div>
-                        <div className="text-xs font-semibold text-ink">
-                          {d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
-                        </div>
-                        <div className="text-[11px] text-ink-muted">No punch recorded</div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => openDayDetails(d)}
-                        className="att-tx att-press px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer"
-                        style={{ background: "var(--module-hr-light)", color: "var(--module-hr)" }}
-                      >
-                        Regularize
-                      </button>
+            <div
+              className="rounded-3xl bg-surface border border-hairline p-6 sm:p-7 flex-1 flex flex-col justify-between gap-5"
+              style={{ boxShadow: "var(--att-shadow-sm)" }}
+            >
+              <div className="space-y-4">
+                <div className="h-5 w-44 att-skeleton rounded-lg" />
+                <div className="grid grid-cols-4 gap-3 pt-1">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="space-y-1.5">
+                      <div className="h-3 w-10 att-skeleton rounded-full" />
+                      <div className="h-5 w-16 att-skeleton rounded-lg" />
                     </div>
                   ))}
                 </div>
+              </div>
+              <div className="h-12 w-full att-skeleton rounded-2xl" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const detailRecord = detailDate
+    ? records.find((r) => isSameDay(r.date, detailDate)) ||
+      reportRecords.find((r) => isSameDay(r.date, detailDate)) ||
+      monthRecords.find((r) => isSameDay(r.date, detailDate)) ||
+      null
+    : null;
+
+  /* ── 4-State Figma Model & Derived Real Data ── */
+  const firstName =
+    user?.first_name ||
+    user?.firstName ||
+    user?.basicInfo?.firstName ||
+    (user?.name ? String(user.name).split(" ")[0] : "") ||
+    "there";
+
+  const todayFormatted = now.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" });
+  const greetingPrefix = now.getHours() < 12 ? "Good morning" : now.getHours() < 17 ? "Good afternoon" : "Good evening";
+
+  const shiftStartLabel = fmt12(shiftInfo.start);
+  const graceCutoffDt = (() => {
+    const [hh, mm] = String(shiftInfo.start || "09:00").split(":").map(Number);
+    const dt = new Date();
+    dt.setHours(hh || 9, (mm || 0) + (shiftInfo.graceMins || 15), 0, 0);
+    return dt;
+  })();
+  const graceTimeLabel = graceCutoffDt.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+
+  const shiftEndDt = (() => {
+    const [hh, mm] = String(shiftInfo.end || "18:30").split(":").map(Number);
+    const dt = new Date();
+    dt.setHours(hh || 18, mm || 30, 0, 0);
+    return dt;
+  })();
+  const isMiddayOut = !isCurrentlyCheckedIn && hasIn && activeHours < TARGET * 0.85 && now < shiftEndDt;
+  const isStaleOpenSession = isCurrentlyCheckedIn && activeHours > 16;
+
+  const punchState = !hasIn
+    ? "before"
+    : isOnBreak
+      ? "break"
+      : isCurrentlyCheckedIn
+        ? "working"
+        : isMiddayOut
+          ? "paused"
+          : "done";
+
+  const fmtShortHM = (hrs) => {
+    const totalMins = Math.max(0, Math.round(Number(hrs || 0) * 60));
+    const h = Math.floor(totalMins / 60);
+    const m = totalMins % 60;
+    return `${h}h ${m}m`;
+  };
+
+  const fmtBreakTimer = (minsFloat) => {
+    const totalMins = Math.max(0, Math.floor(Number(minsFloat || 0)));
+    const h = Math.floor(totalMins / 60);
+    const m = totalMins % 60;
+    return `${h}h ${String(m).padStart(2, "0")}m`;
+  };
+
+  const remainingHrs = Math.max(0, TARGET - activeHours);
+  const estimatedEndTime = (() => {
+    if (remainingHrs <= 0) return null;
+    const end = new Date(now.getTime() + remainingHrs * 3_600_000);
+    return end.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  })();
+
+  const nextWorkDayLabel = (() => {
+    const d = new Date(now);
+    d.setDate(d.getDate() + 1);
+    while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+    return d.toLocaleDateString("en-US", { weekday: "long" });
+  })();
+
+  // Rolling last 7 days ending today (so Monday morning never hides Friday's missed punch)
+  const stripDays = (() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(today);
+      d.setDate(today.getDate() - (6 - i));
+      return d;
+    });
+  })();
+
+  const getStripRec = (d) =>
+    records.find((r) => isSameDay(r.date, d)) || monthRecords.find((r) => isSameDay(r.date, d)) || null;
+
+  const joiningDateStr = String(
+    user?.joining_date || user?.joiningDate || user?.professionalInfo?.date_of_joining || user?.date_joined || ""
+  ).slice(0, 10);
+
+  const getStripStatus = (d) => {
+    const dStr = getLocalDateString(d);
+    if (joiningDateStr && /^\d{4}-\d{2}-\d{2}$/.test(joiningDateStr) && dStr < joiningDateStr) return "prejoin";
+    const r = getStripRec(d);
+    if (r && (r.status === "On Leave" || r.status === "Leave")) return "leave";
+    if (holidayDates.has(dStr)) return "holiday";
+    if (r && r.status === "Half Day") return "half";
+    if (isFuture(d)) return "upcoming";
+    if (isWeekend(d)) return "weekoff";
+    if (!r || !r.checkIn) return isToday(d) ? "today" : "absent";
+    if (r.checkIn && !r.checkOut && !isToday(d)) return "missed_out";
+    if (r.workHours > 0 && r.workHours < TARGET / 2 && !isToday(d)) return "half";
+    return "present";
+  };
+
+  const monthSummary = (() => {
+    let present = 0;
+    let half = 0;
+    let absent = 0;
+    const today = new Date();
+    const lastDay = today.getDate();
+    for (let day = 1; day <= lastDay; day++) {
+      const d = new Date(today.getFullYear(), today.getMonth(), day);
+      const dStr = getLocalDateString(d);
+      if (joiningDateStr && /^\d{4}-\d{2}-\d{2}$/.test(joiningDateStr) && dStr < joiningDateStr) continue;
+      if (isWeekend(d) || holidayDates.has(dStr)) continue;
+      const r = monthRecords.find((rec) => isSameDay(rec.date, d));
+      if (!r || !r.checkIn) {
+        if (!isToday(d)) absent += 1;
+      } else if (r.status === "Half Day" || (r.workHours > 0 && r.workHours < TARGET / 2 && !isToday(d))) {
+        half += 1;
+      } else {
+        present += 1;
+      }
+    }
+    return { present, half, absent };
+  })();
+
+  const selRec = getStripRec(selectedStripDate);
+  const selStatus = getStripStatus(selectedStripDate);
+  const selStatusLabel = {
+    present: "Present",
+    half: "Half day",
+    absent: "Absent",
+    missed_out: "Missing check-out",
+    leave: "On leave",
+    holiday: "Holiday",
+    weekoff: "Week off",
+    prejoin: "Before joining",
+    today: "Not punched in",
+    upcoming: "Upcoming",
+  }[selStatus] || "—";
+
+  const selNeedsFix = (selStatus === "half" || selStatus === "absent" || selStatus === "missed_out") && (canRegularize || isSuperAdmin);
+
+  // Auto-surface the single highest-priority unresolved day without forcing the user to hunt & click
+  const suggestedFixDay = (() => {
+    if (selNeedsFix || !(canRegularize || isSuperAdmin)) return null;
+    const priority = { missed_out: 1, half: 2, absent: 3 };
+    let best = null;
+    for (const d of stripDays) {
+      if (isToday(d) || isSameDay(d, selectedStripDate)) continue;
+      const st = getStripStatus(d);
+      if (priority[st]) {
+        if (!best || priority[st] < priority[best.status]) {
+          best = { date: d, status: st };
+        }
+      }
+    }
+    return best;
+  })();
+  const selBreakMins = selRec ? Math.round(Number(selRec.breakMinutes || (isSameDay(selectedStripDate, now) ? activeBreakMinutes : 0))) : 0;
+  const selWorkedHrs = selRec ? (isSameDay(selectedStripDate, now) ? activeHours : Number(selRec.workHours || 0)) : 0;
+
+  return (
+    <div
+      ref={scrollContainerRef}
+      data-module="hr"
+      data-attendance-theme="teal"
+      className="min-h-full w-full overflow-y-auto att-scroll-spring bg-canvas text-ink px-4 py-5 sm:px-8 sm:py-6 flex flex-col"
+    >
+      <div className="max-w-6xl xl:max-w-[1260px] w-full mx-auto lg:my-auto space-y-5">
+        {/* Quiet Breadcrumb Navigation */}
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-ink-muted">
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            className="hover:text-ink transition-colors cursor-pointer"
+          >
+            Dashboard
+          </button>
+          <span className="opacity-50">/</span>
+          <span className="hover:text-ink transition-colors">Attendance</span>
+          <span className="opacity-50">/</span>
+          <span className="font-semibold text-ink">Punch In</span>
+        </nav>
+
+        {/* Main Two-Column Single-Purpose Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          {/* ─── LEFT: PRIMARY 4-STATE PUNCH FOCUS CARD ─── */}
+          <section
+            className="lg:col-span-5 rounded-3xl p-7 sm:p-9 flex flex-col justify-between min-h-[470px] border border-hairline"
+            style={{ background: "var(--att-punch-card-bg)", boxShadow: "var(--att-shadow-sm)" }}
+            aria-label="Daily punch action"
+          >
+            <div key={punchState} className="space-y-1.5 att-mask-reveal">
+              <p className="text-xs font-medium text-ink-muted">{todayFormatted}</p>
+              {punchState === "before" && (
+                <>
+                  <h1 className="text-[28px] sm:text-[31px] leading-[1.15] font-bold tracking-tight text-ink">
+                    {greetingPrefix},<br />{firstName}
+                  </h1>
+                  <p className="text-[13px] text-ink-muted pt-1">
+                    Shift starts at {shiftStartLabel}. Punch in by {graceTimeLabel} to stay on time.
+                  </p>
+                </>
+              )}
+              {punchState === "working" && (
+                <>
+                  <h1 className="text-[28px] sm:text-[31px] leading-[1.15] font-bold tracking-tight text-ink tabular-nums">
+                    Working · <RollingText value={fmtShortHMS(activeHours)} />
+                  </h1>
+                  <p className="text-[13px] text-ink-muted pt-1">
+                    {isStaleOpenSession
+                      ? "This session has been open over 16 hours. Punch out or request a correction."
+                      : remainingHrs > 0 && estimatedEndTime
+                        ? `Your day ends at ${estimatedEndTime} (${fmtShortHM(remainingHrs)} left).`
+                        : "Target hours complete. Punch out whenever you are ready."}
+                  </p>
+                </>
+              )}
+              {punchState === "paused" && (
+                <>
+                  <h1 className="text-[28px] sm:text-[31px] leading-[1.15] font-bold tracking-tight text-ink tabular-nums">
+                    Punched out · {fmtShortHM(activeHours)}
+                  </h1>
+                  <p className="text-[13px] text-ink-muted pt-1">
+                    Stepped out or on lunch? Punch in again when you return — the gap counts as break time.
+                  </p>
+                </>
+              )}
+              {punchState === "break" && (
+                <>
+                  <h1 className="text-[28px] sm:text-[31px] leading-[1.15] font-bold tracking-tight tabular-nums" style={{ color: "var(--att-break-bg)" }}>
+                    On a break · {fmtBreakTimer(activeBreakMinutes)}
+                  </h1>
+                  <p className="text-[13px] text-ink-muted pt-1">
+                    Take your time. Your work timer is paused.
+                  </p>
+                </>
+              )}
+              {punchState === "paused" && canPunchIn && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleCheckIn}
+                    disabled={actionBusy}
+                    className="att-punch-circle"
+                    style={{ background: "var(--att-punch-gradient)" }}
+                  >
+                    {actionBusy ? <Loader2 size={28} className="animate-spin" /> : <LogIn size={28} />}
+                    <span>Punch in</span>
+                  </button>
+                  <p className="text-xs text-ink-muted text-center">
+                    Last out at {fmt12(todayRec?.checkOut)} · Break {Math.round(activeBreakMinutes)}m
+                  </p>
+                </>
+              )}
+
+              {punchState === "done" && (
+                <>
+                  <h1 className="text-[28px] sm:text-[31px] leading-[1.15] font-bold tracking-tight text-ink tabular-nums">
+                    Done. You worked {fmtShortHM(activeHours)}
+                  </h1>
+                  <p className="text-[13px] text-ink-muted pt-1">
+                    Nice work today. See you {nextWorkDayLabel}.
+                  </p>
+                </>
               )}
             </div>
-          </aside>
 
-          {/* ─── RIGHT 8-COL SCHEDULE & LEDGER WORKSPACE ─── */}
-          <div className="lg:col-span-8 space-y-3">
-            {/* Compact Period Summary + View Controls */}
-            {viewType !== "daywise" && (
-              <div className="rounded-xl border border-hairline bg-surface px-4 py-3 grid grid-cols-3 divide-x divide-hairline-soft" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-                <div className="pr-3">
-                  <div className="text-[10.5px] font-mono uppercase text-ink-muted">Present</div>
-                  <div className="text-base sm:text-lg font-bold tabular-nums text-ink mt-0.5">
-                    {presentDays} <span className="text-xs font-normal text-ink-muted">/ {workDaysPassed}d</span>
+            {/* Center Primary Circle CTA */}
+            <div className="flex flex-col items-center justify-center gap-3.5 py-6">
+              {punchState === "before" && canPunchIn && (
+                <button
+                  type="button"
+                  onClick={handleCheckIn}
+                  disabled={actionBusy}
+                  className={`att-punch-circle ${confirmPulse ? "att-confirm-pulse" : ""}`}
+                  style={{ background: "var(--att-punch-gradient)" }}
+                >
+                  <span key={confirmPulse ? "ok" : "idle"} className="att-icon-swap">
+                    {confirmPulse ? (
+                      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path className="att-check-path" d="M5 13l4 4L19 7" />
+                      </svg>
+                    ) : <LogIn size={28} />}
+                  </span>
+                  <span>Punch in</span>
+                </button>
+              )}
+
+              {punchState === "working" && canPunchOut && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleCheckOut}
+                    disabled={actionBusy}
+                    className={`att-punch-circle ${confirmPulse ? "att-confirm-pulse" : ""}`}
+                    style={{ background: "var(--att-punch-out-bg)" }}
+                  >
+                    <span key={confirmPulse ? "ok" : "idle"} className="att-icon-swap">
+                      {confirmPulse ? (
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                          <path className="att-check-path" d="M5 13l4 4L19 7" />
+                        </svg>
+                      ) : <LogOut size={28} />}
+                    </span>
+                    <span>Punch out</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleStartBreak}
+                    disabled={actionBusy}
+                    className="att-tx att-press min-h-[44px] px-6 py-2 rounded-full text-xs font-semibold border border-hairline bg-surface text-ink hover:bg-surface-1 cursor-pointer disabled:opacity-50"
+                  >
+                    Start break
+                  </button>
+                </>
+              )}
+
+              {punchState === "break" && canPunchOut && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleResumeWork}
+                    disabled={actionBusy}
+                    className={`att-punch-circle ${confirmPulse ? "att-confirm-pulse" : ""}`}
+                    style={{ background: "var(--att-break-bg)" }}
+                  >
+                    <span key={confirmPulse ? "ok" : "idle"} className="att-icon-swap">
+                      {confirmPulse ? (
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                          <path className="att-check-path" d="M5 13l4 4L19 7" />
+                        </svg>
+                      ) : <RefreshCw size={26} />}
+                    </span>
+                    <span>Resume work</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCheckOut}
+                    disabled={actionBusy}
+                    className="min-h-[44px] px-4 text-xs font-medium text-ink-muted hover:text-ink underline underline-offset-4 cursor-pointer disabled:opacity-50"
+                  >
+                    Punch out for the day
+                  </button>
+                </>
+              )}
+
+              {punchState === "paused" && canPunchIn && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleCheckIn}
+                    disabled={actionBusy}
+                    className="att-punch-circle"
+                    style={{ background: "var(--att-punch-gradient)" }}
+                  >
+                    {actionBusy ? <Loader2 size={28} className="animate-spin" /> : <LogIn size={28} />}
+                    <span>Punch in</span>
+                  </button>
+                  <p className="text-xs text-ink-muted text-center">
+                    Last out at {fmt12(todayRec?.checkOut)} · Break {Math.round(activeBreakMinutes)}m
+                  </p>
+                </>
+              )}
+
+              {punchState === "done" && (
+                <div className="flex flex-col items-center gap-3 text-center">
+                  <div
+                    className="h-16 w-16 rounded-full flex items-center justify-center"
+                    style={{ background: "var(--att-success-bg)", color: "var(--att-success)" }}
+                  >
+                    <CheckCircle size={30} />
                   </div>
-                </div>
-                <div className="px-3">
-                  <div className="text-[10.5px] font-mono uppercase text-ink-muted">Logged</div>
-                  <div className="text-base sm:text-lg font-bold tabular-nums text-ink mt-0.5">{fmtHM(totalHrs)}</div>
-                </div>
-                <div className="pl-3">
-                  <div className="flex items-center justify-between text-[10.5px] font-mono uppercase text-ink-muted">
-                    <span>Compliance</span>
-                    <span style={{ color: attendRate >= 80 ? "var(--att-success)" : "var(--att-warning)" }}>{attendRate}%</span>
+                  <div className="text-xs text-ink-muted tabular-nums">
+                    In {fmt12(todayRec?.checkIn)} · Out {fmt12(todayRec?.checkOut)} · Break {Math.round(activeBreakMinutes)}m
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-surface-1 overflow-hidden mt-2">
-                    <div className="h-full rounded-full att-tx" style={{ width: `${Math.min(attendRate, 100)}%`, background: "var(--att-primary-500)" }} />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Ledger Header & View Switcher */}
-            <div className="rounded-xl border border-hairline bg-surface p-3 sm:p-4 space-y-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-hairline-soft">
-                <div className="flex items-center gap-2">
-                  <CalendarDays size={16} className="text-[var(--module-hr)]" />
-                  <h2 className="text-[15px] font-semibold text-ink">
-                    {viewType === "monthly" ? monthNameLabel : viewType === "weekly" ? weekLabel() : dayLabel()}
-                  </h2>
-                </div>
-
-                {/* View Selector & Navigators */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <div className="inline-flex rounded-lg border border-hairline p-0.5 bg-surface-1">
-                    {[
-                      { id: "daywise", label: "Daywise" },
-                      { id: "weekly", label: "Weekly" },
-                      { id: "monthly", label: "Monthly" }
-                    ].map(v => (
-                      <button
-                        key={v.id}
-                        onClick={() => setViewType(v.id)}
-                        className={`px-3 py-1 rounded-md text-[11.5px] font-medium transition-all cursor-pointer ${viewType === v.id ? "bg-surface text-ink shadow-xs font-semibold" : "text-ink-muted hover:text-ink"}`}
-                      >
-                        {v.label}
-                      </button>
-                    ))}
-                  </div>
-
-                {/* Date Navigator Controls */}
-                <div className="flex items-center gap-1">
-                  {viewType === "daywise" && (
-                    <>
-                      <button
-                        onClick={() => setSelectedDayOffset(d => d - 1)}
-                        className="p-1 rounded-md border border-hairline bg-surface hover:bg-surface-1 text-ink cursor-pointer"
-                        title="Previous Day"
-                      >
-                        <ChevronLeft size={14} />
-                      </button>
-                      {selectedDayOffset !== 0 && (
-                        <button
-                          onClick={() => setSelectedDayOffset(0)}
-                          className="px-2 py-0.5 text-[11px] font-semibold text-[var(--module-hr)] hover:bg-[var(--module-hr-light)] rounded-md transition-colors cursor-pointer"
-                        >
-                          Today
-                        </button>
-                      )}
-                      <button
-                        onClick={() => setSelectedDayOffset(d => d + 1)}
-                        disabled={selectedDayOffset >= 0}
-                        className="p-1 rounded-md border border-hairline bg-surface hover:bg-surface-1 text-ink cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                        title="Next Day"
-                      >
-                        <ChevronRight size={14} />
-                      </button>
-                    </>
-                  )}
-
-                  {viewType === "weekly" && (
-                    <>
-                      <button
-                        onClick={() => setWeekOffset(w => w - 1)}
-                        className="p-1 rounded-md border border-hairline bg-surface hover:bg-surface-1 text-ink cursor-pointer"
-                        title="Previous Week"
-                      >
-                        <ChevronLeft size={14} />
-                      </button>
-                      {weekOffset !== 0 && (
-                        <button
-                          onClick={() => setWeekOffset(0)}
-                          className="px-2 py-0.5 text-[11px] font-semibold text-[var(--module-hr)] hover:bg-[var(--module-hr-light)] rounded-md transition-colors cursor-pointer"
-                        >
-                          This Week
-                        </button>
-                      )}
-                      <button
-                        onClick={() => setWeekOffset(w => w + 1)}
-                        disabled={weekOffset >= 0}
-                        className="p-1 rounded-md border border-hairline bg-surface hover:bg-surface-1 text-ink cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                        title="Next Week"
-                      >
-                        <ChevronRight size={14} />
-                      </button>
-                    </>
-                  )}
-
-                  {viewType === "monthly" && (
-                    <>
-                      <button
-                        onClick={() => setSelectedMonth(m => m === 0 ? 11 : m - 1)}
-                        className="p-1 rounded-md border border-hairline bg-surface hover:bg-surface-1 text-ink cursor-pointer"
-                        title="Previous Month"
-                      >
-                        <ChevronLeft size={14} />
-                      </button>
-                      <button
-                        onClick={() => setSelectedMonth(m => m === 11 ? 0 : m + 1)}
-                        className="p-1 rounded-md border border-hairline bg-surface hover:bg-surface-1 text-ink cursor-pointer"
-                        title="Next Month"
-                      >
-                        <ChevronRight size={14} />
-                      </button>
-                    </>
+                  {canPunchIn && (
+                    <button
+                      type="button"
+                      onClick={handleCheckIn}
+                      disabled={actionBusy}
+                      className="text-xs font-semibold underline underline-offset-4 cursor-pointer"
+                      style={{ color: "var(--att-primary-500)" }}
+                    >
+                      Need to work more? Punch in again
+                    </button>
                   )}
                 </div>
-              </div>
+              )}
+
+              {!canPunchIn && !canPunchOut && (
+                <p className="text-xs text-ink-muted text-center max-w-[26ch]">
+                  Your punches are synced automatically by your organization&apos;s attendance system.
+                </p>
+              )}
             </div>
 
-            {/* ── Daywise Dedicated Breakdown Card ── */}
-            {viewType === "daywise" && (() => {
-              const d = activeDaysList[0] || new Date();
-              const rec = getDayRec(d);
-              const hrs = getDayHrs(d);
-              const st = dayStatus(d);
-              const sty = STATUS[st] || STATUS.absent;
-              const punches = rec?.punches || [];
-
-              return (
-                <div className="space-y-4 pt-1 animate-in fade-in duration-150">
-                  {/* Day Summary Header */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 bg-surface-1 p-4 rounded-xl border border-hairline-soft">
-                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-xl bg-surface flex items-center justify-center font-bold text-ink border border-hairline shadow-xs">
-                        {DAY_LABELS[d.getDay()]}
-                      </div>
-                      <div>
-                        <h3 className="text-sm font-bold text-ink">
-                          {d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
-                        </h3>
-                        <p className="text-xs text-ink-subtle">
-                          {isToday(d) ? "Today's Active Attendance Record" : "Historical Attendance Record"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className={`px-3 py-1 rounded-full text-xs font-bold ${sty.bg}`}>
-                        {sty.label}
-                      </span>
-                      <button
-                        onClick={() => openDayDetails(d)}
-                        className="att-tx att-press inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-[var(--module-hr-light)] text-[var(--module-hr)] hover:opacity-85 rounded-lg cursor-pointer"
-                      >
-                        <FileText size={12} />
-                        {st === "leave" || st === "weekend" || st === "holiday" ? "View Details" : "Details & Regularize"}
-                      </button>
-                    </div>
+            {/* Quiet Sync Status & Geo-Fence / Network Retry Feedback */}
+            <div className="space-y-2">
+              {actionBusy && (
+                <p className="text-[11px] font-medium text-ink-muted flex items-center justify-center gap-1.5" role="status">
+                  <Loader2 size={12} className="animate-spin" />
+                  <span>Syncing your punch...</span>
+                </p>
+              )}
+              {geoError && (
+                <div
+                  role="alert"
+                  className="rounded-xl px-3.5 py-2.5 text-xs flex items-start justify-between gap-2 border"
+                  style={{
+                    background: "var(--att-error-bg)",
+                    color: "var(--att-error)",
+                    borderColor: "var(--att-error)",
+                  }}
+                >
+                  <div className="flex items-start gap-2">
+                    <MapPin size={15} className="mt-0.5 flex-shrink-0" />
+                    <span>{geoError}</span>
                   </div>
-
-                  {/* Day Key Metrics Grid (hidden when viewing Today to avoid repeating the Today & KPI cards) */}
-                  {shouldRenderDayMetricsGrid(isToday(d)) && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="bg-surface-1 p-3 rounded-xl border border-hairline-soft">
-                      <span className="text-[11px] font-semibold text-ink-subtle uppercase block mb-0.5">Clock In</span>
-                      <span className="text-sm font-bold text-ink tabular-nums">
-                        {rec?.checkIn ? fmt12(rec.checkIn) : "--:--"}
-                      </span>
-                    </div>
-                    <div className="bg-surface-1 p-3 rounded-xl border border-hairline-soft">
-                      <span className="text-[11px] font-semibold text-ink-subtle uppercase block mb-0.5">Clock Out</span>
-                      <span className="text-sm font-bold text-ink tabular-nums">
-                        {rec?.checkOut ? fmt12(rec.checkOut) : "--:--"}
-                      </span>
-                    </div>
-                    <div className="bg-surface-1 p-3 rounded-xl border border-hairline-soft">
-                      <span className="text-[11px] font-semibold text-ink-subtle uppercase block mb-0.5">Work Hours</span>
-                      <span className="text-sm font-bold text-ink tabular-nums">
-                        {hrs != null ? fmtHM(hrs) : "—"}
-                      </span>
-                    </div>
-                    <div className="bg-surface-1 p-3 rounded-xl border border-hairline-soft flex items-center justify-between">
-                      <div>
-                        <span className="text-[11px] font-semibold text-ink-subtle uppercase block mb-0.5">Target ({TARGET}h)</span>
-                        <span className="text-xs font-bold" style={{ color: hrs >= TARGET ? "var(--att-success)" : "var(--att-ink-muted)" }}>
-                          {hrs >= TARGET ? "Goal Met ✓" : `${Math.round(((hrs || 0) / TARGET) * 100)}%`}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  )}
-
-                  {/* Punch Sessions Stream */}
-                  <div className="bg-surface-1 p-4 rounded-xl border border-hairline-soft space-y-3">
-                    <h4 className="text-xs font-bold text-ink uppercase tracking-wide flex items-center gap-1.5 pb-1 border-b border-hairline-soft">
-                      <Clock size={13} className="text-[var(--module-hr)]" />
-                      Punch Sessions ({punches.length > 0 ? punches.length : rec?.checkIn ? 1 : 0})
-                    </h4>
-
-                    {punches.length === 0 ? (
-                      <div className="text-center py-4 text-ink-subtle text-xs">
-                        {rec?.checkIn ? "Single punch session recorded for this day." : "No punches logged for this date."}
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {punches.map((p, idx) => (
-                          <div key={idx} className="bg-surface p-2.5 rounded-lg border border-hairline flex items-center justify-between text-xs shadow-2xs">
-                            <span className="font-bold text-ink-subtle">Session #{idx + 1}</span>
-                            <div className="flex items-center gap-2 tabular-nums">
-                              <span className="font-semibold" style={{ color: "var(--att-success)" }}>{fmt12(p.checkIn)}</span>
-                              <span className="text-ink-subtle">➔</span>
-                              <span className={p.checkOut ? "font-semibold" : "font-extrabold"} style={{ color: p.checkOut ? "var(--att-warning)" : "var(--att-success)" }}>
-                                {p.checkOut ? fmt12(p.checkOut) : "Active"}
-                              </span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Coordinate Telemetry Strip (If Available) */}
-                  {rec?.location?.latitude && rec?.location?.longitude && (
-                    <div className="py-2.5 border-t border-hairline-soft flex items-center justify-between gap-3 text-xs">
-                      <span className="flex items-center gap-1.5 font-medium text-ink">
-                        <MapPin size={13} className="text-[var(--module-hr)]" />
-                        Punch Coordinates
-                      </span>
-                      <div className="flex items-center gap-2.5">
-                        <span className="font-mono text-ink-muted tabular-nums">
-                          {rec.location.latitude.toFixed(4)}, {rec.location.longitude.toFixed(4)}
-                        </span>
-                        <a
-                          href={`https://maps.google.com/?q=${rec.location.latitude},${rec.location.longitude}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[11px] font-semibold hover:underline"
-                          style={{ color: "var(--module-hr)" }}
-                        >
-                          Open in Maps
-                        </a>
-                      </div>
-                    </div>
+                  {lastFailedAction && (
+                    <button
+                      type="button"
+                      onClick={() => handlePunchAction(lastFailedAction.action, lastFailedAction.successLabel)}
+                      className="text-[11px] font-bold underline underline-offset-2 flex-shrink-0 cursor-pointer"
+                    >
+                      Retry
+                    </button>
                   )}
                 </div>
-              );
-            })()}
-
-            {/* ── Weekly Ledger (Structured Surface Table) ── */}
-            {viewType === "weekly" && (
-              <div key={`wk-${weekOffset}`} className="att-view-enter rounded-xl border border-hairline bg-surface overflow-hidden divide-y divide-hairline-soft" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-                <div className="hidden sm:grid grid-cols-[150px_130px_1fr_1fr_100px_110px] px-4 py-2 bg-surface-1 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                  <span>Day</span>
-                  <span>Status</span>
-                  <span>Clock In</span>
-                  <span>Clock Out</span>
-                  <span>Duration</span>
-                  <span className="text-right">Action</span>
+              )}
+              {hasIn && (punchState === "working" || punchState === "break") && (
+                <div className="flex items-center justify-between text-xs text-ink-muted tabular-nums pt-2 border-t border-hairline/60">
+                  <span>In {fmt12(todayRec?.checkIn)}</span>
+                  <span>Break {Math.round(activeBreakMinutes)}m</span>
+                  <span>Shift {shiftInfo.label}</span>
                 </div>
-                {activeDaysList.map((d, i) => {
-                  const rec = getDayRec(d);
-                  const hrs = getDayHrs(d);
-                  const st = dayStatus(d);
-                  const sty = STATUS[st] || STATUS.absent;
+              )}
+            </div>
+          </section>
+
+          {/* ─── RIGHT: 3D FLIP STAGE (FRONT: 7-DAY + DETAIL / BACK: PERSONAL MONTHLY REPORT) ─── */}
+          <div className="lg:col-span-7 att-flip-stage">
+            <div className="att-flip-inner" data-flipped={showMonthlyFlip ? "true" : "false"}>
+              {/* FRONT FACE: 7-Day Strip + Selected Day Detail */}
+              <div className="att-flip-face att-flip-front flex flex-col gap-5">
+            {/* Top Card: 7-Day Strip + Monthly Summary */}
+            <section
+              className="rounded-3xl bg-surface border border-hairline p-6 sm:p-7 space-y-5"
+              style={{ boxShadow: "var(--att-shadow-sm)" }}
+              aria-label="This week attendance"
+            >
+              <div className="grid grid-cols-7 gap-2 text-center">
+                {stripDays.map((d, idx) => {
+                  const st = getStripStatus(d);
+                  const selected = isSameDay(d, selectedStripDate);
                   const tod = isToday(d);
+
+                  const circleStyle =
+                    st === "present"
+                      ? { background: "var(--att-primary-500)", color: "#FFFFFF" }
+                      : st === "half"
+                        ? { background: "var(--att-fix-bg)", color: "#FFFFFF" }
+                        : st === "missed_out"
+                          ? { background: "var(--att-break-bg)", color: "#FFFFFF" }
+                          : st === "absent"
+                            ? { background: "var(--att-absent-bg)", color: "#FFFFFF" }
+                            : st === "leave"
+                              ? { background: "var(--att-warning-bg)", color: "var(--att-warning)" }
+                              : st === "holiday"
+                                ? { background: "var(--att-primary-100)", color: "var(--att-primary-600)" }
+                                : tod
+                                  ? { background: "var(--att-surface)", color: "var(--att-primary-500)", border: "2px solid var(--att-primary-500)" }
+                                  : { background: "var(--att-elevated)", color: "var(--att-ink-muted)" };
+
+                  const labelText = {
+                    present: "Present",
+                    half: "Half day",
+                    missed_out: "No out",
+                    absent: "Absent",
+                    leave: "Leave",
+                    holiday: "Holiday",
+                    weekoff: "Week off",
+                    prejoin: "—",
+                    today: "Today",
+                    upcoming: "—",
+                  }[st];
 
                   return (
                     <button
-                      key={i}
+                      key={idx}
                       type="button"
-                      onClick={() => openDayDetails(d)}
-                      className={`att-tx w-full text-left grid grid-cols-1 sm:grid-cols-[150px_130px_1fr_1fr_100px_110px] items-center gap-2 px-4 py-2.5 cursor-pointer hover:bg-surface-1/70 active:scale-[0.995] ${tod ? "bg-[var(--module-hr-light)]/50 border-l-2 border-l-[var(--module-hr)]" : ""}`}
+                      onClick={() => setSelectedStripDate(d)}
+                      className={`att-tx flex flex-col items-center gap-1.5 rounded-2xl py-2 px-1 cursor-pointer ${selected ? "ring-2 ring-[var(--att-primary-200)] bg-[var(--att-primary-50)]" : "hover:bg-surface-1/70"
+                        }`}
                     >
-                      <div className="flex items-center justify-between sm:justify-start gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[13px] font-semibold text-ink w-8">{DAY_LABELS[d.getDay()]}</span>
-                          <span className="text-[12px] text-ink-muted">{d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
-                          {tod && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold" style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}>Today</span>
-                          )}
-                        </div>
-                        <span className={`sm:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${sty.bg}`}>
-                          {st === "present" ? <CheckCircle size={11} /> : st === "absent" ? <XCircle size={11} /> : st === "leave" ? <AlertCircle size={11} /> : <Clock size={11} />}
-                          {sty.label}
-                        </span>
-                      </div>
-
-                      <div className="hidden sm:block">
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${sty.bg}`}>
-                          {st === "present" ? <CheckCircle size={11} /> : st === "absent" ? <XCircle size={11} /> : st === "leave" ? <AlertCircle size={11} /> : <Clock size={11} />}
-                          {sty.label}
-                        </span>
-                      </div>
-
-                      <div className="flex sm:contents items-center justify-between gap-3 text-xs font-mono tabular-nums text-ink">
-                        <div>
-                          <span className="sm:hidden text-ink-muted mr-1">In:</span>
-                          {rec?.checkIn ? fmt12(rec.checkIn) : <span className="text-ink-muted">—</span>}
-                        </div>
-                        <div>
-                          <span className="sm:hidden text-ink-muted mr-1">Out:</span>
-                          {rec?.checkOut ? fmt12(rec.checkOut) : <span className="text-ink-muted">—</span>}
-                        </div>
-                        <div className="font-semibold">
-                          {hrs != null ? fmtHM(hrs) : <span className="text-ink-muted">—</span>}
-                        </div>
-                      </div>
-
-                      <div className="hidden sm:flex items-center justify-end gap-1 text-xs font-semibold" style={{ color: "var(--module-hr)" }}>
-                        <span>{st === "absent" ? "Regularize" : "Details"}</span>
-                        <ChevronRight size={13} />
-                      </div>
+                      <span className="text-[11px] font-medium text-ink-muted">{DAY_LABELS[d.getDay()]}</span>
+                      <span
+                        className="h-10 w-10 rounded-full flex items-center justify-center text-xs font-bold"
+                        style={circleStyle}
+                        aria-hidden="true"
+                      >
+                        {st === "present" ? (
+                          <Check size={16} strokeWidth={2.5} />
+                        ) : st === "half" ? (
+                          <span className="inline-block h-4 w-4 rounded-full border-2 border-current overflow-hidden relative">
+                            <span className="absolute inset-y-0 left-0 w-1/2 bg-current" />
+                          </span>
+                        ) : st === "missed_out" ? (
+                          <AlertCircle size={16} strokeWidth={2.3} />
+                        ) : st === "absent" ? (
+                          <X size={16} strokeWidth={2.5} />
+                        ) : st === "today" ? (
+                          <span className="h-2 w-2 rounded-full bg-current" />
+                        ) : (
+                          <span>—</span>
+                        )}
+                      </span>
+                      <span className="text-xs font-bold text-ink tabular-nums">{d.getDate()}</span>
+                      <span className="text-[10.5px] font-medium text-ink-muted hidden sm:block">{labelText}</span>
                     </button>
                   );
                 })}
               </div>
-            )}
 
-            {/* ── Monthly Calendar Grid (Mon-Sun) ── */}
-            {viewType === "monthly" && (() => {
-              const firstDay = activeDaysList[0];
-              const leadingBlanks = firstDay ? (firstDay.getDay() + 6) % 7 : 0;
-              return (
-                <div className="border border-hairline rounded-xl overflow-hidden">
-                  <div className="grid grid-cols-7 bg-surface-1 border-b border-hairline-soft text-[11px] font-semibold text-ink-subtle text-center py-2">
-                    {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((lbl, idx) => (
-                      <div key={lbl} style={idx >= 5 ? { color: "var(--att-error)" } : undefined}>{lbl}</div>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-7 divide-x divide-y divide-hairline-soft">
-                    {Array.from({ length: leadingBlanks }).map((_, idx) => (
-                      <div key={`blank-${idx}`} className="min-h-[84px] bg-surface-1/30" />
-                    ))}
-                    {activeDaysList.map((d, i) => {
-                      const rec = getDayRec(d);
-                      const hrs = getDayHrs(d);
-                      const st = dayStatus(d);
-                      const sty = STATUS[st] || STATUS.absent;
-                      const tod = isToday(d);
+              <p className="text-[12.5px] text-ink-muted pt-3 border-t border-hairline-soft">
+                This month:{" "}
+                <strong className="text-ink font-semibold">{monthSummary.present} present</strong>
+                {" · "}
+                <strong className="text-ink font-semibold">{monthSummary.half} half day</strong>
+                {monthSummary.absent > 0 && (
+                  <>
+                    {" · "}
+                    <strong className="font-semibold" style={{ color: "var(--att-error)" }}>
+                      {monthSummary.absent} absent
+                    </strong>
+                  </>
+                )}
+              </p>
+            </section>
 
-                      return (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => openDayDetails(d)}
-                          className={`min-h-[84px] p-2 text-left flex flex-col justify-between transition-colors cursor-pointer ${
-                            tod ? "bg-[var(--module-hr-light)]/50 ring-1 ring-inset ring-[var(--module-hr)]/40" : "hover:bg-surface-1/60"
-                          }`}
+            {/* Bottom Card: Selected Day Details + Quiet Mistake Callout */}
+            <section
+              className="rounded-3xl bg-surface border border-hairline p-6 sm:p-7 flex-1 flex flex-col justify-between gap-5"
+              style={{ boxShadow: "var(--att-shadow-sm)" }}
+              aria-label="Selected day details"
+            >
+              <div className="space-y-4">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2 className="text-[17px] font-bold text-ink">
+                    {selectedStripDate.toLocaleDateString("en-US", { weekday: "short", day: "numeric" })} · {selStatusLabel}
+                  </h2>
+                  <span className="text-xs text-ink-muted">Select any date for details</span>
+                </div>
+
+                <div className="grid grid-cols-4 gap-3 pt-1">
+                  <div>
+                    <span className="text-[11px] font-medium text-ink-muted block mb-0.5">In</span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[15px] font-bold text-ink tabular-nums">
+                        {selRec?.checkIn ? fmt12(selRec.checkIn) : "—"}
+                      </span>
+                      {selRec?.isLate && (
+                        <span
+                          className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                          style={{ background: "var(--att-warning-bg)", color: "var(--att-warning)" }}
                         >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className={`text-xs font-semibold tabular-nums ${
-                              tod ? "inline-flex items-center justify-center w-5 h-5 rounded-full text-white" : "text-ink"
-                            }`} style={tod ? { background: "var(--att-primary-600)" } : undefined}>
-                              {d.getDate()}
-                            </span>
-                            <span className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold leading-none ${sty.bg}`}>
-                              {sty.label}
-                            </span>
-                          </div>
-                          <div className="text-[10.5px] tabular-nums text-ink-subtle mt-1 space-y-0.5">
-                            {rec?.checkIn && (
-                              <div className="truncate text-ink font-medium">{fmt12(rec.checkIn)}</div>
-                            )}
-                            {hrs != null && (
-                              <div className="font-semibold text-ink-muted">{fmtHM(hrs)}</div>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
+                          Late
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-medium text-ink-muted block mb-0.5">Out</span>
+                    <span className="text-[15px] font-bold text-ink tabular-nums">
+                      {selRec?.checkOut ? fmt12(selRec.checkOut) : "—"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-medium text-ink-muted block mb-0.5">Break</span>
+                    <span className="text-[15px] font-bold text-ink tabular-nums">
+                      {selBreakMins > 0 ? `${selBreakMins}m` : "—"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-medium text-ink-muted block mb-0.5">Worked</span>
+                    <span className="text-[15px] font-bold text-ink tabular-nums">
+                      {selWorkedHrs > 0 ? fmtShortHM(selWorkedHrs) : "—"}
+                    </span>
                   </div>
                 </div>
-              );
-            })()}
+              </div>
+
+              {selNeedsFix ? (
+                <div
+                  className="rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3"
+                  style={{ background: "var(--att-fix-surface)" }}
+                >
+                  <p className="text-[13px] font-medium" style={{ color: "var(--att-fix-bg)" }}>
+                    {selStatus === "missed_out"
+                      ? "Missing check-out for this day. Send a correction to your Manager."
+                      : "Was this a mistake? Send a correction to your Manager."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => openDayDetails(selectedStripDate)}
+                    className="att-tx att-press px-4 py-2 rounded-xl text-xs font-semibold text-white flex-shrink-0 cursor-pointer"
+                    style={{ background: "var(--att-fix-bg)" }}
+                  >
+                    Fix it
+                  </button>
+                </div>
+              ) : suggestedFixDay ? (
+                <div
+                  className="rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3"
+                  style={{ background: "var(--att-fix-surface)" }}
+                >
+                  <p className="text-[13px] font-medium" style={{ color: "var(--att-fix-bg)" }}>
+                    {suggestedFixDay.date.toLocaleDateString("en-US", { weekday: "short", day: "numeric" })}{" "}
+                    {suggestedFixDay.status === "missed_out"
+                      ? "is missing a check-out. Send a quick correction?"
+                      : suggestedFixDay.status === "half"
+                      ? "shows a half day. Was that a mistake?"
+                      : "has no punch recorded. Need to fix it?"}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedStripDate(suggestedFixDay.date);
+                      openDayDetails(suggestedFixDay.date);
+                    }}
+                    className="att-tx att-press px-4 py-2 rounded-xl text-xs font-semibold text-white flex-shrink-0 cursor-pointer"
+                    style={{ background: "var(--att-fix-bg)" }}
+                  >
+                    Fix it
+                  </button>
+                </div>
+              ) : (
+                <div className="text-xs text-ink-muted pt-2 border-t border-hairline-soft">
+                  {selStatus === "present"
+                    ? "All good for this day. No action needed."
+                    : selStatus === "weekoff"
+                      ? "Scheduled week off."
+                      : selStatus === "leave"
+                        ? "Approved leave recorded for this date."
+                        : "Select a past workday to inspect punch details."}
+                </div>
+              )}
+            </section>
+              </div>
+
+              {/* BACK FACE: SINGLE BIG PERSONAL MONTHLY REPORT CARD */}
+              <section
+                className="att-flip-face att-flip-back rounded-3xl bg-surface border border-hairline p-6 sm:p-7 flex flex-col justify-between gap-4"
+                style={{ boxShadow: "var(--att-shadow-sm)" }}
+                aria-label="My monthly attendance report"
+              >
+                {(() => {
+                  const rDays = getDaysInMonth(reportMonth, reportYear);
+                  const leading = rDays[0] ? (rDays[0].getDay() + 6) % 7 : 0;
+                  const findRec = (d) =>
+                    reportRecords.find((r) => isSameDay(r.date, d)) ||
+                    (isToday(d) ? todayRec : null);
+
+                  let rPresent = 0, rHalf = 0, rAbsent = 0, rLeave = 0, rHrs = 0, rBreakMins = 0;
+                  rDays.forEach((d) => {
+                    const dStr = getLocalDateString(d);
+                    if (joiningDateStr && /^\d{4}-\d{2}-\d{2}$/.test(joiningDateStr) && dStr < joiningDateStr) return;
+                    const rec = findRec(d);
+                    if (rec && (rec.status === "On Leave" || rec.status === "Leave")) { rLeave += 1; return; }
+                    if (isFuture(d) || isWeekend(d) || holidayDates.has(dStr)) return;
+                    if (!rec || !rec.checkIn) { if (!isToday(d)) rAbsent += 1; return; }
+                    if (rec.status === "Half Day" || (rec.workHours > 0 && rec.workHours < TARGET / 2 && !isToday(d))) rHalf += 1;
+                    else rPresent += 1;
+                    rHrs += isToday(d) ? activeHours : Number(rec.workHours || 0);
+                    rBreakMins += isToday(d) ? Math.round(activeBreakMinutes) : Number(rec.breakMinutes || 0);
+                  });
+
+                  const canNextMonth = !(reportYear === new Date().getFullYear() && reportMonth === new Date().getMonth());
+                  const prevM = () => {
+                    if (reportMonth === 0) { setReportMonth(11); setReportYear((y) => y - 1); }
+                    else setReportMonth((m) => m - 1);
+                  };
+                  const nextM = () => {
+                    if (!canNextMonth) return;
+                    if (reportMonth === 11) { setReportMonth(0); setReportYear((y) => y + 1); }
+                    else setReportMonth((m) => m + 1);
+                  };
+
+                  return (
+                    <>
+                      {/* Header */}
+                      <div className="flex items-center justify-between gap-2 pb-3 border-b border-hairline-soft">
+                        <div>
+                          <h2 className="text-[17px] font-bold text-ink">
+                            {MONTH_NAMES[reportMonth]} {reportYear}
+                          </h2>
+                          <p className="text-[11.5px] text-ink-muted">Your personal monthly report</p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button type="button" onClick={prevM} aria-label="Previous month" className="h-8 w-8 rounded-full border border-hairline flex items-center justify-center hover:bg-surface-1 cursor-pointer">
+                            <ChevronLeft size={15} />
+                          </button>
+                          <button type="button" onClick={nextM} disabled={!canNextMonth} aria-label="Next month" className="h-8 w-8 rounded-full border border-hairline flex items-center justify-center hover:bg-surface-1 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed">
+                            <ChevronRight size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowMonthlyFlip(false)}
+                            className="att-tx att-press ml-1 px-3 py-1.5 rounded-xl text-xs font-semibold border border-hairline hover:bg-surface-1 cursor-pointer"
+                            style={{ color: "var(--att-primary-600)" }}
+                          >
+                            Back
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Quiet Summary Strip */}
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+                        {[
+                          { label: "Present", val: rPresent, color: "var(--att-primary-500)" },
+                          { label: "Half day", val: rHalf, color: "var(--att-fix-bg)" },
+                          { label: "Absent", val: rAbsent, color: "var(--att-error)" },
+                          { label: "Leave", val: rLeave, color: "var(--att-warning)" },
+                          { label: "Worked", val: fmtShortHM(rHrs), color: "var(--att-ink)" },
+                          { label: "Break", val: `${rBreakMins}m`, color: "var(--att-ink-muted)" },
+                        ].map((s) => (
+                          <div key={s.label} className="rounded-xl bg-surface-1/70 py-2 px-1">
+                            <div className="text-[10px] font-medium text-ink-muted">{s.label}</div>
+                            <div className="text-sm font-bold tabular-nums mt-0.5" style={{ color: s.color }}>{s.val}</div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Mon-Sun Monthly Calendar Grid */}
+                      {reportLoading ? (
+                        <div className="grid grid-cols-7 gap-1.5 py-2">
+                          {Array.from({ length: 28 }).map((_, i) => (
+                            <div key={i} className="h-9 att-skeleton rounded-lg" />
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <div className="grid grid-cols-7 gap-1.5 text-center text-[10.5px] font-semibold text-ink-muted">
+                            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((lbl) => (
+                              <div key={lbl}>{lbl}</div>
+                            ))}
+                          </div>
+                          <div className="grid grid-cols-7 gap-1.5">
+                            {Array.from({ length: leading }).map((_, i) => (
+                              <div key={`b-${i}`} className="h-9" />
+                            ))}
+                            {rDays.map((d) => {
+                              const dStr = getLocalDateString(d);
+                              const rec = findRec(d);
+                              const preJoin = joiningDateStr && /^\d{4}-\d{2}-\d{2}$/.test(joiningDateStr) && dStr < joiningDateStr;
+                              let st = "upcoming";
+                              if (preJoin) st = "prejoin";
+                              else if (rec && (rec.status === "On Leave" || rec.status === "Leave")) st = "leave";
+                              else if (holidayDates.has(dStr)) st = "holiday";
+                              else if (isFuture(d)) st = "upcoming";
+                              else if (isWeekend(d)) st = "weekoff";
+                              else if (!rec || !rec.checkIn) st = isToday(d) ? "today" : "absent";
+                              else if (rec.checkIn && !rec.checkOut && !isToday(d)) st = "missed_out";
+                              else if (rec.status === "Half Day" || (rec.workHours > 0 && rec.workHours < TARGET / 2 && !isToday(d))) st = "half";
+                              else st = "present";
+
+                              const cellStyle =
+                                st === "present" ? { background: "var(--att-primary-500)", color: "#FFFFFF" }
+                                  : st === "half" ? { background: "var(--att-fix-bg)", color: "#FFFFFF" }
+                                    : st === "missed_out" ? { background: "var(--att-break-bg)", color: "#FFFFFF" }
+                                      : st === "absent" ? { background: "var(--att-absent-bg)", color: "#FFFFFF" }
+                                        : st === "leave" ? { background: "var(--att-warning-bg)", color: "var(--att-warning)" }
+                                          : st === "holiday" ? { background: "var(--att-primary-100)", color: "var(--att-primary-600)" }
+                                            : st === "today" ? { border: "2px solid var(--att-primary-500)", color: "var(--att-primary-600)" }
+                                              : { background: "var(--att-elevated)", color: "var(--att-ink-muted)" };
+
+                              return (
+                                <button
+                                  key={dStr}
+                                  type="button"
+                                  onClick={() => openDayDetails(d)}
+                                  title={`${d.toDateString()} · ${st.replace("_", " ")}`}
+                                  className="att-tx att-press h-9 rounded-lg text-xs font-bold tabular-nums flex items-center justify-center cursor-pointer hover:brightness-95"
+                                  style={cellStyle}
+                                >
+                                  {d.getDate()}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Compact Legend */}
+                      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[10.5px] text-ink-muted pt-2 border-t border-hairline-soft">
+                        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: "var(--att-primary-500)" }} />Present</span>
+                        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: "var(--att-fix-bg)" }} />Half day</span>
+                        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: "var(--att-break-bg)" }} />No out</span>
+                        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: "var(--att-absent-bg)" }} />Absent</span>
+                        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: "var(--att-primary-100)" }} />Holiday</span>
+                      </div>
+                    </>
+                  );
+                })()}
+              </section>
             </div>
           </div>
         </div>
-        );
-      })()}
 
-      {/* ─── SLIDE-OVER DETAIL & REGULARIZATION DRAWER (Anti-Popup Law) ─── */}
+        {/* ─── QUIET CONTEXTUAL NAVIGATION BAR (Never competes with Punch In) ─── */}
+        <nav aria-label="Attendance quick links" className="flex flex-wrap items-center justify-end gap-2.5 pt-1 relative">
+          <button
+            type="button"
+            onClick={() => setShowMonthlyFlip((v) => !v)}
+            className="att-tx att-press inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold border border-hairline hover:brightness-95 cursor-pointer"
+            style={{
+              backgroundColor: showMonthlyFlip ? "var(--att-primary-500)" : "var(--att-surface)",
+              color: showMonthlyFlip ? "#FFFFFF" : "var(--att-primary-600)",
+              boxShadow: "var(--att-shadow-sm)",
+            }}
+          >
+            <CalendarDays size={14} />
+            {showMonthlyFlip ? "Back to Week" : "Monthly Report"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate("/attendance/leave-regularization?type=leave")}
+            className="att-tx att-press inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-surface border border-hairline hover:bg-surface-1 cursor-pointer"
+            style={{ color: "var(--att-primary-600)", boxShadow: "var(--att-shadow-sm)" }}
+          >
+            <CheckCircle size={14} />
+            Request Leave
+          </button>
+
+          {(canRegularize || isSuperAdmin) && (
+            <button
+              type="button"
+              onClick={() => navigate(`/attendance/leave-regularization?type=regularization&date=${getLocalDateString(selectedStripDate)}`)}
+              className="att-tx att-press inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-surface border border-hairline hover:bg-surface-1 cursor-pointer"
+              style={{ color: "var(--att-primary-600)", boxShadow: "var(--att-shadow-sm)" }}
+            >
+              <RefreshCw size={14} />
+              Request Regularize
+            </button>
+          )}
+
+          {hasMoreMenuItems && (
+          <div ref={moreMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setMoreOpen((v) => !v)}
+              className="att-tx att-press inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-surface border border-hairline hover:bg-surface-1 cursor-pointer"
+              style={{ color: "var(--att-primary-600)", boxShadow: "var(--att-shadow-sm)" }}
+              aria-expanded={moreOpen}
+            >
+              <span>More</span>
+              <ChevronRight size={13} className={`transition-transform ${moreOpen ? "rotate-90" : ""}`} />
+            </button>
+
+            <div
+              data-open={moreOpen ? "true" : "false"}
+              aria-hidden={!moreOpen}
+              className="att-popover-origin absolute right-0 bottom-full mb-2 w-56 rounded-2xl bg-surface border border-hairline py-1.5 z-40"
+              style={{ boxShadow: "var(--att-shadow-drawer)" }}
+            >
+              {canViewTeam && (
+                <button
+                  type="button"
+                  onClick={() => { setMoreOpen(false); navigate("/attendance/team"); }}
+                  className="w-full text-left px-4 py-2 text-xs font-medium text-ink hover:bg-surface-1 flex items-center gap-2 cursor-pointer"
+                >
+                  <Users size={14} /> My Team Presence
+                </button>
+              )}
+              {canViewApprovals && (
+                <button
+                  type="button"
+                  onClick={() => { setMoreOpen(false); navigate("/attendance/pending-approvals"); }}
+                  className="w-full text-left px-4 py-2 text-xs font-medium text-ink hover:bg-surface-1 flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <span className="flex items-center gap-2"><CheckSquare size={14} /> Approvals Queue</span>
+                  {pendingApprovals.length > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold" style={{ background: "var(--att-error-bg)", color: "var(--att-error)" }}>
+                      {pendingApprovals.length}
+                    </span>
+                  )}
+                </button>
+              )}
+              {canViewShiftRoster && (
+                <button
+                  type="button"
+                  onClick={() => { setMoreOpen(false); navigate("/attendance/shift-roster"); }}
+                  className="w-full text-left px-4 py-2 text-xs font-medium text-ink hover:bg-surface-1 flex items-center gap-2 cursor-pointer"
+                >
+                  <Clock size={14} /> Shift Roster
+                </button>
+              )}
+              {canManagePolicies && (
+                <button
+                  type="button"
+                  onClick={() => { setMoreOpen(false); navigate("/attendance/policies"); }}
+                  className="w-full text-left px-4 py-2 text-xs font-medium text-ink hover:bg-surface-1 flex items-center gap-2 cursor-pointer"
+                >
+                  <ShieldCheck size={14} /> Policies &amp; Biometric API
+                </button>
+              )}
+            </div>
+          </div>
+          )}
+        </nav>
+      </div>
+
+      {/* ─── DAY DETAILS & 2-STEP REGULARIZATION DRAWER ─── */}
       {detailDate && (
-        <DayDetailsDrawer 
+        <DayDetailsDrawer
           date={detailDate}
           record={detailRecord}
           targetHours={TARGET}
           currentUserId={user?.id}
-          canRegularize={canRegularize}
+          canRegularize={canRegularize || isSuperAdmin}
           onClose={closeDayDetails}
           onRegularizationSubmitted={() => {
             fetchAll();
+            fetchMonthSummary();
             if (canViewApprovals) fetchPendingApprovals();
           }}
         />
-      )}
-
-      {/* Mobile Sticky Thumb-Zone Primary Action Bar (Same spot for thumb memory) */}
-      {(canPunchIn || canPunchOut) && (
-        <div className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-hairline bg-surface/95 backdrop-blur-md px-4 py-2.5 flex items-center justify-between gap-3" style={{ boxShadow: "0 -4px 16px rgba(15,27,29,0.08)" }}>
-          <div className="min-w-0">
-            <div className="text-[10px] font-mono uppercase text-ink-muted">Today&apos;s Shift</div>
-            <div className="text-xs font-bold tabular-nums text-ink truncate">
-              {hasIn ? `${fmtHM(activeHours)} logged` : "Not checked in"}
-            </div>
-          </div>
-          {!hasIn || !isCurrentlyCheckedIn ? (
-            canPunchIn && (
-              <button
-                type="button"
-                onClick={handleCheckIn}
-                disabled={actionBusy}
-                className="att-tx att-press inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
-                style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
-              >
-                {actionBusy ? <Loader2 size={14} className="animate-spin" /> : <LogIn size={14} />}
-                {hasIn ? "Clock In Again" : "Clock In"}
-              </button>
-            )
-          ) : (
-            canPunchOut && (
-              <button
-                type="button"
-                onClick={handleCheckOut}
-                disabled={actionBusy}
-                className="att-tx att-press inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
-                style={{ background: "var(--att-cta-bg)", color: "var(--att-cta-ink)" }}
-              >
-                {actionBusy ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />}
-                Clock Out
-              </button>
-            )
-          )}
-        </div>
       )}
     </div>
   );
@@ -1298,26 +1938,82 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
   const status = record ? record.status : isWeekendDay ? "Weekend" : "Absent";
   const punches = record?.punches || [];
 
-  // Multi-step inline regularization state
+  const toTimeInputValue = (rawVal, dateVal) => {
+    const dt = parseAttTime(rawVal, dateVal);
+    if (!dt) return "";
+    return `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
+  };
+
+  // Multi-step inline regularization state (pre-filled with existing recorded values)
   const [showRegForm, setShowRegForm] = useState(false);
-  const [regStep, setRegStep]         = useState(1); // 1 = Adjust Times, 2 = Reason & Confirm
-  const [reqCheckIn, setReqCheckIn]   = useState("");
-  const [reqCheckOut, setReqCheckOut] = useState("");
-  const [reason, setReason]           = useState("");
+  const [regStep, setRegStep] = useState(1); // 1 = Adjust Times, 2 = Reason, 3 = Confirm
+  const [reqCheckIn, setReqCheckIn] = useState(() => toTimeInputValue(record?.checkIn, record?.date || date));
+  const [reqCheckOut, setReqCheckOut] = useState(() => toTimeInputValue(record?.checkOut, record?.date || date));
+  const [reason, setReason] = useState("");
   const [isSubmittingReg, setIsSubmittingReg] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const dragStartRef = useRef(null);
+
+  useEffect(() => {
+    setReqCheckIn(toTimeInputValue(record?.checkIn, record?.date || date));
+    setReqCheckOut(toTimeInputValue(record?.checkOut, record?.date || date));
+    setRegStep(1);
+    setShowRegForm(false);
+    setReason("");
+  }, [date, record?.id, record?.checkIn, record?.checkOut]);
+
+  const requestClose = () => {
+    if (isClosing) return;
+    setIsClosing(true);
+    setTimeout(() => onClose(), 250);
+  };
+
+  const handleDragStart = (e) => {
+    const pt = e.touches ? e.touches[0] : e;
+    dragStartRef.current = { x: pt.clientX, y: pt.clientY };
+  };
+
+  const handleDragMove = (e) => {
+    if (!dragStartRef.current) return;
+    const pt = e.touches ? e.touches[0] : e;
+    const dx = Math.max(0, pt.clientX - dragStartRef.current.x);
+    const dy = Math.max(0, pt.clientY - dragStartRef.current.y);
+    const isMobile = typeof window !== "undefined" && window.innerWidth < 640;
+    setDragOffset(isMobile ? { x: 0, y: dy } : { x: dx, y: 0 });
+  };
+
+  const handleDragEnd = () => {
+    if (!dragStartRef.current) return;
+    const isMobile = typeof window !== "undefined" && window.innerWidth < 640;
+    const shouldClose = isMobile ? dragOffset.y > 90 : dragOffset.x > 110;
+    dragStartRef.current = null;
+    if (shouldClose) {
+      requestClose();
+    } else {
+      setDragOffset({ x: 0, y: 0 });
+    }
+  };
 
   const attRecordId = record?._id || record?.id;
   const timeOrderInvalid = Boolean(reqCheckIn && reqCheckOut && reqCheckOut <= reqCheckIn);
   const step1Invalid = !reqCheckIn || !reqCheckOut || timeOrderInvalid;
   const reasonInvalid = reason.trim().length < 10;
 
+  const isMissingOut = Boolean(record?.checkIn && !record?.checkOut && !isToday(date));
   const startDt = parseAttTime(record?.checkIn, record?.date || date);
-  const endDt = record?.checkOut ? parseAttTime(record.checkOut, record?.date || date) : new Date();
-  const hrs = record?.workHours != null && Number(record.workHours) > 0
-    ? Number(record.workHours)
-    : startDt && endDt
-      ? Math.max(0, (endDt - startDt) / 3600000)
-      : 0;
+  const endDt = record?.checkOut
+    ? parseAttTime(record.checkOut, record?.date || date)
+    : isToday(date)
+      ? new Date()
+      : null;
+  const hrs = isMissingOut
+    ? 0
+    : record?.workHours != null && Number(record.workHours) > 0
+      ? Number(record.workHours)
+      : startDt && endDt
+        ? Math.max(0, (endDt - startDt) / 3600000)
+        : 0;
 
   const handleCreateRegularization = async (e) => {
     e.preventDefault();
@@ -1325,12 +2021,14 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
     setIsSubmittingReg(true);
     try {
       const targetDateStr = getLocalDateString(date);
+      const origInTime = toTimeInputValue(record?.checkIn, record?.date || date);
+      const origOutTime = toTimeInputValue(record?.checkOut, record?.date || date);
       await axiosInstance.post('/populate/create/regularizations', {
         ...(attRecordId ? { attendanceId: attRecordId } : {}),
         employeeId: currentUserId,
         requestDate: targetDateStr,
-        originalCheckIn: record?.checkIn || null,
-        originalCheckOut: record?.checkOut || null,
+        originalCheckIn: origInTime ? `${origInTime}:00` : null,
+        originalCheckOut: origOutTime ? `${origOutTime}:00` : null,
         requestedCheckIn: `${reqCheckIn}:00`,
         requestedCheckOut: `${reqCheckOut}:00`,
         reason: reason.trim(),
@@ -1341,26 +2039,59 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
       setRegStep(1);
       if (onRegularizationSubmitted) onRegularizationSubmitted();
     } catch (err) {
-      toast.error(err.response?.data?.message || err.response?.data?.error || "Unable to submit regularization. Verify times and try again.");
+      const d = err?.response?.data;
+      const errObj = d?.error;
+      const msg =
+        (typeof d?.message === "string" && d.message) ||
+        (typeof errObj === "string" && errObj) ||
+        (errObj && typeof errObj === "object" && typeof errObj.message === "string" && errObj.message) ||
+        "Unable to submit regularization. Verify times and try again.";
+      toast.error(msg);
     } finally {
       setIsSubmittingReg(false);
     }
   };
 
   return createPortal(
-    <div data-attendance-theme="teal" className="fixed inset-0 z-50 flex items-end sm:items-stretch justify-center sm:justify-end bg-black/40 backdrop-blur-xs att-backdrop-in h-dvh w-screen">
-      <div className="absolute inset-0" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label="Attendance day details" className="relative w-full sm:max-w-md bg-surface max-h-[88dvh] sm:h-dvh rounded-t-2xl sm:rounded-none flex flex-col p-4 att-drawer-in overflow-y-auto border-t sm:border-t-0 sm:border-l border-hairline" style={{ boxShadow: "var(--att-shadow-drawer)" }}>
-        
-        {/* Drawer Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-hairline">
+    <div
+      data-attendance-theme="teal"
+      className={`fixed inset-0 z-50 flex items-end sm:items-stretch justify-center sm:justify-end bg-black/40 backdrop-blur-xs h-dvh w-screen transition-opacity duration-200 ${isClosing ? "opacity-0" : "att-backdrop-in opacity-100"}`}
+    >
+      <div className="absolute inset-0" onClick={requestClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Attendance day details"
+        onTouchStart={handleDragStart}
+        onTouchMove={handleDragMove}
+        onTouchEnd={handleDragEnd}
+        className={`relative w-full sm:max-w-md bg-surface max-h-[88dvh] sm:max-h-none sm:h-dvh rounded-t-3xl sm:rounded-none flex flex-col p-5 overflow-y-auto border-t sm:border-t-0 sm:border-l border-hairline ${isClosing ? "att-drawer-out" : "att-drawer-in"}`}
+        style={{
+          boxShadow: "var(--att-shadow-drawer)",
+          ...(dragOffset.x > 0 || dragOffset.y > 0
+            ? { transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`, transition: "none" }
+            : {}),
+        }}
+      >
+        {/* Mobile bottom-sheet drag handle */}
+        <div className="sm:hidden flex justify-center pb-3 -mt-1">
+          <span className="h-1.5 w-10 rounded-full bg-hairline" aria-hidden="true" />
+        </div>
+
+        {/* Drawer Header (also supports desktop drag-right to close) */}
+        <div
+          onMouseDown={handleDragStart}
+          onMouseMove={(e) => { if (dragStartRef.current) handleDragMove(e); }}
+          onMouseUp={handleDragEnd}
+          className="flex items-center justify-between pb-4 border-b border-hairline select-none sm:cursor-grab active:sm:cursor-grabbing"
+        >
           <div>
             <h3 className="text-[17px] font-semibold text-ink">
               {new Date(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}
             </h3>
             <p className="text-xs text-ink-muted mt-0.5">Attendance Ledger &amp; Shift Details</p>
           </div>
-          <button onClick={onClose} aria-label="Close attendance detail drawer" className="att-tx p-1.5 hover:bg-surface-1 rounded-lg text-ink-muted hover:text-ink cursor-pointer">
+          <button onClick={requestClose} aria-label="Close attendance detail drawer" className="att-tx p-1.5 hover:bg-surface-1 rounded-lg text-ink-muted hover:text-ink cursor-pointer">
             <X size={18} aria-hidden="true" />
           </button>
         </div>
@@ -1369,12 +2100,11 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
         <div className="py-4 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-ink-subtle uppercase">Attendance Status</span>
-            <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-              status === "Present" ? "bg-[var(--tracker-success-light)] text-[var(--tracker-success)]" :
-              status === "Leave" ? "bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]" :
-              status === "Weekend" ? "bg-surface-2 text-ink-muted" :
-              "bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]"
-            }`}>
+            <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${status === "Present" ? "bg-[var(--tracker-success-light)] text-[var(--tracker-success)]" :
+                status === "Leave" ? "bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]" :
+                  status === "Weekend" ? "bg-surface-2 text-ink-muted" :
+                    "bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]"
+              }`}>
               {status}
             </span>
           </div>
@@ -1398,10 +2128,14 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
             <div>
               <span className="text-[10.5px] font-semibold text-ink-subtle uppercase block mb-0.5">Effective Work Hours</span>
               <span className="text-sm font-bold text-ink tabular-nums">
-                {record?.checkIn ? fmtHM(hrs) : "—"}
+                {record?.checkIn && !isMissingOut ? fmtHM(hrs) : "—"}
               </span>
             </div>
-            {hrs >= TARGET && (
+            {isMissingOut ? (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-md" style={{ color: "var(--att-warning)", background: "var(--att-warning-bg)" }}>
+                Missing check-out
+              </span>
+            ) : hrs >= TARGET && (
               <span className="text-[11px] font-bold px-2 py-0.5 rounded-md" style={{ color: "var(--att-success)", background: "var(--att-success-bg)" }}>
                 Goal Met ✓
               </span>
@@ -1440,7 +2174,12 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
                 </div>
                 <button
                   type="button"
-                  onClick={() => { setShowRegForm(true); setRegStep(1); }}
+                  onClick={() => {
+                    setReqCheckIn(toTimeInputValue(record?.checkIn, record?.date || date));
+                    setReqCheckOut(toTimeInputValue(record?.checkOut, record?.date || date));
+                    setShowRegForm(true);
+                    setRegStep(1);
+                  }}
                   className="att-tx att-press px-2.5 py-1 text-xs font-semibold rounded-lg hover:opacity-90 cursor-pointer shrink-0"
                   style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
                 >
@@ -1452,10 +2191,10 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
                 <div className="flex items-center justify-between pb-1.5 border-b border-hairline-soft">
                   <div>
                     <span className="text-[10px] font-mono font-bold uppercase" style={{ color: "var(--module-hr)" }}>
-                      Step {regStep} of 2
+                      Step {regStep} of 3
                     </span>
                     <span className="text-xs font-bold text-ink ml-2">
-                      {regStep === 1 ? "Adjust Punch Times" : "Reason & Confirm"}
+                      {regStep === 1 ? "Adjust Punch Times" : regStep === 2 ? "Reason" : "Confirm Request"}
                     </span>
                   </div>
                   <button type="button" onClick={() => { setShowRegForm(false); setRegStep(1); }} className="text-xs text-ink-subtle hover:text-ink cursor-pointer">Cancel</button>
@@ -1509,7 +2248,7 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
                       </p>
                     )}
                   </>
-                ) : (
+                ) : regStep === 2 ? (
                   <>
                     <div>
                       <label htmlFor="reg-reason" className="text-[11px] font-semibold text-ink block mb-1">
@@ -1539,20 +2278,56 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
                         Back
                       </button>
                       <button
-                        type="submit"
-                        disabled={isSubmittingReg || reasonInvalid}
+                        type="button"
+                        disabled={reasonInvalid}
+                        onClick={() => setRegStep(3)}
                         className="att-tx att-press flex-1 py-1.5 rounded-lg text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1 cursor-pointer"
                         style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
                       >
-                        {isSubmittingReg ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
-                        Submit Request
+                        Review &amp; Confirm
                       </button>
                     </div>
                     {reasonInvalid && (
                       <p className="text-[11px] text-ink-muted">
-                        Submit is disabled until you enter at least 10 characters above.
+                        Enter at least 10 characters above to continue.
                       </p>
                     )}
+                  </>
+                ) : (
+                  <>
+                    <div className="rounded-xl p-3 bg-surface border border-hairline-soft space-y-1.5 text-xs">
+                      <p className="font-semibold text-ink">
+                        Send this correction to your Manager?
+                      </p>
+                      <p className="text-ink-muted tabular-nums">
+                        Date: <strong className="text-ink">{new Date(date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</strong>
+                      </p>
+                      <p className="text-ink-muted tabular-nums">
+                        Time: <strong className="text-ink">{fmt12(`${reqCheckIn}:00`)} → {fmt12(`${reqCheckOut}:00`)}</strong>
+                      </p>
+                      <p className="text-ink-muted break-words">
+                        Reason: <span className="text-ink">{reason.trim()}</span>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setRegStep(2)}
+                        disabled={isSubmittingReg}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-hairline bg-surface text-ink cursor-pointer disabled:opacity-50"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSubmittingReg}
+                        className="att-tx att-press flex-1 py-1.5 rounded-lg text-xs font-bold disabled:opacity-50 flex items-center justify-center gap-1 cursor-pointer"
+                        style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+                      >
+                        {isSubmittingReg ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
+                        Confirm &amp; Send
+                      </button>
+                    </div>
                   </>
                 )}
               </form>

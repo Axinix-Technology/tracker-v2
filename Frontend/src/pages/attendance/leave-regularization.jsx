@@ -1,6 +1,8 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
+import "../../styles/attendanceTheme.css";
 import FormRenderer from "../../components/Common/FormRenderer";
+import SlidingTabs from "../../components/Common/SlidingTabs";
 import { leaveFormFields, leaveSubmitButton } from "../../constants/leaveForm";
 import {
   regularizationFormFields,
@@ -43,6 +45,7 @@ const getLocalDateString = (d = new Date()) => {
 const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = "" } = {}) => {
   const [searchParams] = useSearchParams();
   const typeParam = searchParams.get("type");
+  const dateParam = searchParams.get("date");
   const [formType, setFormType] = useState(defaultType || typeParam || "leave");
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -57,6 +60,40 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
   const [liveForm, setLiveForm] = useState({});
   const [availableDays, setAvailableDays] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const formPanelRef = useRef(null);
+  const [leaveTypeQuery, setLeaveTypeQuery] = useState("");
+  const [leaveTypeOpen, setLeaveTypeOpen] = useState(false);
+  const leaveTypeBoxRef = useRef(null);
+  const fromDateInputRef = useRef(null);
+  const toDateInputRef = useRef(null);
+
+  // Auto-focus first input inside the active form when switching tabs (no extra Tabs back to sidebar!)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const firstInput = formPanelRef.current?.querySelector(
+        'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])'
+      );
+      if (firstInput) firstInput.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [formType]);
+
+  // Close searchable Leave Type dropdown on outside click / Escape
+  useEffect(() => {
+    if (!leaveTypeOpen) return;
+    const onDown = (e) => {
+      if (leaveTypeBoxRef.current && !leaveTypeBoxRef.current.contains(e.target)) {
+        setLeaveTypeOpen(false);
+      }
+    };
+    const onKey = (e) => { if (e.key === "Escape") setLeaveTypeOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [leaveTypeOpen]);
 
   // Regularization issue states
   const [attendanceIssues, setAttendanceIssues] = useState([]);
@@ -299,16 +336,19 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
 
       setAttendanceIssues(issues);
 
-      // Auto-select first actionable/unsubmitted issue, or fallback to first
+      // Honor ?date=YYYY-MM-DD deep link first, then first unsubmitted issue, else first issue
       if (issues.length > 0) {
+        const paramMatch = dateParam
+          ? issues.find((i) => String(i.date || "").slice(0, 10) === dateParam.slice(0, 10))
+          : null;
         const unsubmitted = issues.find((i) => !i.existingRegularization);
-        const target = unsubmitted || issues[0];
+        const target = paramMatch || unsubmitted || issues[0];
         setSelectedDate(target);
         setLiveForm((prev) => ({
           ...prev,
           requestDate: target.date ? target.date.split("T")[0] : "",
-          requestedCheckIn: target.checkIn ? String(new Date(target.checkIn).getHours()).padStart(2, "0") + ":" + String(new Date(target.checkIn).getMinutes()).padStart(2, "0") : "09:00",
-          requestedCheckOut: target.checkOut ? String(new Date(target.checkOut).getHours()).padStart(2, "0") + ":" + String(new Date(target.checkOut).getMinutes()).padStart(2, "0") : "18:00",
+          requestedCheckIn: target.checkIn ? String(new Date(target.checkIn).getHours()).padStart(2, "0") + ":" + String(new Date(target.checkIn).getMinutes()).padStart(2, "0") : "",
+          requestedCheckOut: target.checkOut ? String(new Date(target.checkOut).getHours()).padStart(2, "0") + ":" + String(new Date(target.checkOut).getMinutes()).padStart(2, "0") : "",
           reason: "",
         }));
       }
@@ -510,12 +550,25 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
       : "—";
 
   const reportingManagerName = useMemo(() => {
-    const mgr = userData?.professionalInfo?.reportingManager;
+    const mgr = userData?.professionalInfo?.reportingManager || userData?.professionalInfo?.reporting_manager;
     if (mgr?.basicInfo) {
       return `${mgr.basicInfo.firstName || ""} ${mgr.basicInfo.lastName || ""}`.trim() || "Reporting Manager";
     }
-    return "Department Head / Manager";
+    if (mgr?.first_name || mgr?.last_name) {
+      return `${mgr.first_name || ""} ${mgr.last_name || ""}`.trim();
+    }
+    if (mgr?.name || mgr?.username) {
+      return mgr.name || mgr.username;
+    }
+    return "HR Admin (no manager assigned)";
   }, [userData]);
+
+  const pageTitleByType = {
+    leave: "Request Leave",
+    regularization: "Fix Attendance",
+    wfh: "Work From Home",
+    compoff: "Claim Comp-Off",
+  };
 
   // Tab definitions
   const tabs = [
@@ -535,7 +588,12 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
       MAIN RENDER
       ───────────────────────────────────────────────────────────── */
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-5 text-[var(--tracker-ink)]">
+    <div
+      data-module="hr"
+      data-attendance-theme="teal"
+      className="w-full min-h-full bg-canvas text-[var(--tracker-ink)]"
+    >
+      <div className="w-full max-w-6xl xl:max-w-[1260px] mx-auto px-4 sm:px-8 py-5 space-y-5">
 
       {/* 1. Header & Navigation Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--tracker-border)]">
@@ -550,52 +608,34 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
             </button>
             <span>/</span>
             <Link
-              to="/attendance/leaves"
+              to="/attendance"
               className="hover:text-[var(--tracker-ink)] transition-colors"
             >
               Attendance
             </Link>
             <span>/</span>
             <span className="font-semibold text-[var(--tracker-ink)]">
-              Application & Regularization Hub
+              {pageTitleByType[formType] || "Request Leave"}
             </span>
           </div>
 
           <div className="flex items-center gap-3">
-            <h1 className="text-[20px] sm:text-[22px] font-bold text-[var(--tracker-ink)] tracking-tight">
-              New Application & Attendance Adjustment
+            <h1 className="text-[22px] sm:text-[24px] font-bold text-[var(--tracker-ink)] tracking-tight">
+              {pageTitleByType[formType] || "Request Leave"}
             </h1>
           </div>
         </div>
 
-        {/* Dynamic Mode Switcher (Pill Bar) */}
+        {/* Dynamic Mode Switcher — Gliding Squeeze-and-Stretch SlidingTabs */}
         {!typeParam && (
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 p-1 rounded-[var(--tracker-radius-md)] bg-[var(--tracker-surface-1)] border border-[var(--tracker-border)] w-full sm:w-auto">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const active = formType === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setFormType(tab.id)}
-                  className={`flex-1 sm:flex-initial flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-[var(--tracker-radius-sm)] text-[12px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                    active
-                      ? "bg-[var(--tracker-surface)] text-[var(--tracker-ink)] shadow-xs border border-[var(--tracker-border)]"
-                      : "text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] hover:bg-[var(--tracker-surface-2)]/50"
-                  }`}
-                >
-                  <Icon className={`h-3.5 w-3.5 ${active ? "text-[var(--brand-solid)]" : ""}`} />
-                  <span>{tab.label}</span>
-                  {tab.badge && (
-                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-500 text-white">
-                      {tab.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <SlidingTabs
+            tabs={tabs}
+            value={formType}
+            onChange={setFormType}
+            ariaLabel="Request type"
+            size="md"
+            className="max-w-full"
+          />
         )}
       </div>
 
@@ -605,7 +645,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
         {/* ═════════════════════════════════════════════════════════════
             LEFT COLUMN: INTERACTIVE FORM & ISSUE RESOLVER (7-8 cols)
             ═════════════════════════════════════════════════════════════ */}
-        <div className="lg:col-span-7 xl:col-span-8 space-y-4">
+        <div ref={formPanelRef} className="lg:col-span-7 xl:col-span-8 space-y-4">
           
           {/* REGULARIZATION FLOW */}
           {formType === "regularization" && (
@@ -774,39 +814,371 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
             </div>
           )}
 
-          {/* LEAVE FORM */}
-          {formType === "leave" && (
-            <div className="space-y-4 pt-1">
-              <div className="flex items-center justify-between pb-2 border-b border-[var(--tracker-border)]">
-                <div className="flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-[var(--brand-solid)]" />
-                  <h3 className="text-[14px] font-bold text-[var(--tracker-ink)]">
-                    Submit Leave Application
-                  </h3>
-                </div>
-                <span className="text-[11px] text-[var(--tracker-ink-muted)]">
-                  Approver: <strong className="text-[var(--tracker-ink)]">{reportingManagerName}</strong>
-                </span>
-              </div>
+          {/* LEAVE FORM — Calm Single-Card Deep Forest Teal Experience */}
+          {formType === "leave" && (() => {
+            const selectedLtId = liveForm.leaveType?._id || liveForm.leaveType || "";
+            const selectedLt = entitledLeaveTypes.find((lt) => String(lt._id) === String(selectedLtId));
+            const statusObj = selectedLt
+              ? (userData?.leaveStatus || []).find(
+                  (s) => String(s.leaveType?._id || s.leaveType) === String(selectedLt._id)
+                )
+              : null;
+            const isMonthlyLt = selectedLt && selectedLt.maxDaysPerMonth > 0 && (selectedLt.maxDaysPerYear === null || selectedLt.maxDaysPerYear === undefined);
+            const ltQuota = selectedLt ? (isMonthlyLt ? selectedLt.maxDaysPerMonth : (selectedLt.maxDaysPerYear || 12)) : null;
+            const rawAvail = selectedLt ? (statusObj?.available ?? selectedLt.available ?? ltQuota) : availableDays;
+            const ltAvail = rawAvail !== null && rawAvail !== undefined && rawAvail !== "" && Number.isFinite(Number(rawAvail))
+              ? Number(rawAvail)
+              : null;
+            const filteredLeaveTypes = entitledLeaveTypes.filter((lt) =>
+              String(lt.name || "").toLowerCase().includes(leaveTypeQuery.trim().toLowerCase())
+            );
+            const isSingleDay = Boolean(liveForm.startDate && liveForm.endDate && liveForm.startDate === liveForm.endDate);
+            const calcDays = (() => {
+              if (!liveForm.startDate || !liveForm.endDate) return 0;
+              if (liveForm.endDate < liveForm.startDate) return 0;
+              if (isSingleDay && liveForm.isHalfDay) return 0.5;
+              const s = new Date(`${liveForm.startDate}T00:00:00`);
+              const e = new Date(`${liveForm.endDate}T00:00:00`);
+              let days = 0;
+              const cur = new Date(s);
+              while (cur <= e) {
+                if (cur.getDay() !== 0) days += 1;
+                cur.setDate(cur.getDate() + 1);
+              }
+              return days;
+            })();
+            const balAfter = ltAvail != null && calcDays > 0 ? Math.round((Number(ltAvail) - calcDays) * 10) / 10 : null;
+            const overBal = balAfter != null && balAfter < 0;
+            const badRange = Boolean(liveForm.startDate && liveForm.endDate && liveForm.endDate < liveForm.startDate);
+            const todayStr = getLocalDateString();
+            const isPastDate = Boolean(liveForm.startDate && liveForm.startDate < todayStr);
+            const isSameDayLeave = Boolean(liveForm.startDate && liveForm.startDate === todayStr && liveForm.endDate === todayStr);
+            const includesToday = Boolean(liveForm.startDate && liveForm.endDate && liveForm.startDate <= todayStr && liveForm.endDate >= todayStr);
+            const nowHour = new Date().getHours();
+            const firstHalfPassed = isSameDayLeave && nowHour >= 13;
+            const secondHalfPassed = isSameDayLeave && nowHour >= 18;
+            const effectiveIsHalf = Boolean(isSingleDay && liveForm.isHalfDay);
+            const effectiveHalfSession = firstHalfPassed ? "second_half" : (liveForm.halfDaySession || "first_half");
+            const sameDayFullBlocked = isSameDayLeave && !effectiveIsHalf;
+            const sameDayMultiBlocked = includesToday && !isSameDayLeave;
+            const noRemainingHalfToday = isSameDayLeave && secondHalfPassed;
+            const canSubmitLeave = Boolean(
+              selectedLtId &&
+              liveForm.startDate &&
+              liveForm.endDate &&
+              !isPastDate &&
+              !badRange &&
+              !sameDayFullBlocked &&
+              !sameDayMultiBlocked &&
+              !noRemainingHalfToday &&
+              calcDays > 0 &&
+              !overBal &&
+              (liveForm.reason || "").trim().length > 0 &&
+              !submitting
+            );
 
-              {!userData ? (
-                <div className="flex items-center justify-center py-10">
-                  <div className="h-6 w-6 border-2 border-[var(--brand-solid)] border-t-transparent rounded-full animate-spin" />
+            return (
+              <div
+                className="rounded-3xl bg-surface border border-hairline p-6 sm:p-7 space-y-5"
+                style={{ boxShadow: "var(--att-shadow-sm)" }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline-soft">
+                  <div>
+                    <h2 className="text-[17px] font-bold text-ink">Leave details</h2>
+                    <p className="text-xs text-ink-muted mt-0.5">Fields marked * are required</p>
+                  </div>
+                  <span
+                    className="px-3 py-1 rounded-full text-[11px] font-semibold"
+                    style={{ background: "var(--att-primary-50)", color: "var(--att-primary-600)" }}
+                  >
+                    Goes to: {reportingManagerName}
+                  </span>
                 </div>
-              ) : (
-                <FormRenderer
-                  fields={leaveFormFields(userData, entitledLeaveTypes).map((f) =>
-                    f.name === "availableDays"
-                      ? { ...f, externalValue: availableDays }
-                      : f
-                  )}
-                  submitButton={leaveSubmitButton}
-                  onSubmit={handleSubmit}
-                  onChange={handleFormChange}
-                />
-              )}
-            </div>
-          )}
+
+                {!userData ? (
+                  <div className="space-y-4 py-2">
+                    <div className="h-11 w-full att-skeleton rounded-xl" />
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="h-11 att-skeleton rounded-xl" />
+                      <div className="h-11 att-skeleton rounded-xl" />
+                    </div>
+                    <div className="h-24 w-full att-skeleton rounded-xl" />
+                  </div>
+                ) : (
+                  <form
+                    className="space-y-4"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!canSubmitLeave) return;
+                      const isHalf = effectiveIsHalf;
+                      const halfSession = effectiveHalfSession;
+                      const halfLabel = halfSession === "second_half" ? "Second Half" : "First Half";
+                      const rawReason = (liveForm.reason || "").trim();
+                      handleSubmit({
+                        employeeId: userData._id,
+                        departmentId: userData?.professionalInfo?.department?._id || userData?.professionalInfo?.department,
+                        leaveType: selectedLtId,
+                        startDate: liveForm.startDate,
+                        endDate: liveForm.endDate,
+                        isHalfDay: isHalf,
+                        halfDaySession: isHalf ? halfSession : null,
+                        totalDays: calcDays,
+                        reason: isHalf && !rawReason.includes(halfLabel) ? `[${halfLabel}] ${rawReason}` : rawReason,
+                      });
+                    }}
+                  >
+                    {/* Row 1: Searchable Leave Type Dropdown (Full Width) */}
+                    <div ref={leaveTypeBoxRef} className="relative">
+                      <label htmlFor="lv-type-search" className="text-xs font-semibold text-ink block mb-1.5">
+                        Leave Type <span style={{ color: "var(--att-error)" }}>*</span>
+                      </label>
+                      <input
+                        id="lv-type-search"
+                        type="text"
+                        autoComplete="off"
+                        value={leaveTypeOpen ? leaveTypeQuery : (selectedLt?.name || leaveTypeQuery)}
+                        onFocus={() => { setLeaveTypeOpen(true); setLeaveTypeQuery(""); }}
+                        onChange={(e) => { setLeaveTypeQuery(e.target.value); setLeaveTypeOpen(true); }}
+                        placeholder="Search and select leave type"
+                        className="w-full h-11 px-3.5 rounded-xl text-sm bg-surface text-ink border border-hairline focus:outline-none focus:border-[var(--att-primary-500)] transition-colors"
+                      />
+                      {leaveTypeOpen && (
+                        <div
+                          role="listbox"
+                          className="absolute left-0 right-0 top-full mt-1.5 rounded-2xl bg-surface border border-hairline py-1.5 z-30 max-h-56 overflow-y-auto"
+                          style={{ boxShadow: "var(--att-shadow-drawer)" }}
+                        >
+                          {filteredLeaveTypes.length === 0 ? (
+                            <div className="px-3.5 py-2.5 text-xs text-ink-muted">No matching leave type</div>
+                          ) : (
+                            filteredLeaveTypes.map((lt) => {
+                              const isSel = String(lt._id) === String(selectedLtId);
+                              return (
+                                <button
+                                  key={lt._id}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={isSel}
+                                  onClick={() => {
+                                    handleFormChange({ ...liveForm, leaveType: lt._id });
+                                    setLeaveTypeQuery(lt.name || "");
+                                    setLeaveTypeOpen(false);
+                                  }}
+                                  className="w-full text-left px-3.5 py-2.5 text-sm flex items-center justify-between hover:bg-surface-1 cursor-pointer transition-colors"
+                                  style={isSel ? { background: "var(--att-primary-50)", color: "var(--att-primary-600)", fontWeight: 600 } : undefined}
+                                >
+                                  <span>{lt.name}</span>
+                                  {lt.maxDaysPerYear != null && (
+                                    <span className="text-[11px] text-ink-muted tabular-nums">
+                                      {lt.available ?? lt.maxDaysPerYear} left
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Row 2: From Date & To Date Side-by-Side (Same date allowed for Full Day & Half Day) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="lv-from" className="text-xs font-semibold text-ink block mb-1.5">
+                          From Date <span style={{ color: "var(--att-error)" }}>*</span>
+                        </label>
+                        <div className="relative">
+                          <input
+                            ref={fromDateInputRef}
+                            id="lv-from"
+                            type="date"
+                            required
+                            min={todayStr}
+                            value={liveForm.startDate || ""}
+                            onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch {} }}
+                            onChange={(e) => {
+                              const nextStart = e.target.value;
+                              const nextEnd = !liveForm.endDate || liveForm.endDate < nextStart ? nextStart : liveForm.endDate;
+                              handleFormChange({ ...liveForm, startDate: nextStart, endDate: nextEnd });
+                            }}
+                            className="w-full h-11 pl-3.5 pr-10 rounded-xl text-sm bg-surface text-ink border border-hairline focus:outline-none focus:border-[var(--att-primary-500)] transition-colors cursor-pointer"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Open From Date calendar"
+                            onClick={() => {
+                              fromDateInputRef.current?.focus();
+                              try { fromDateInputRef.current?.showPicker?.(); } catch {}
+                            }}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink pointer-events-none"
+                          >
+                            <Calendar className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                      <div>
+                        <label htmlFor="lv-to" className="text-xs font-semibold text-ink block mb-1.5">
+                          To Date <span style={{ color: "var(--att-error)" }}>*</span>
+                        </label>
+                        <div className="relative">
+                          <input
+                            ref={toDateInputRef}
+                            id="lv-to"
+                            type="date"
+                            required
+                            min={liveForm.startDate && liveForm.startDate > todayStr ? liveForm.startDate : todayStr}
+                            value={liveForm.endDate || ""}
+                            onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch {} }}
+                            onChange={(e) => handleFormChange({ ...liveForm, endDate: e.target.value })}
+                            className="w-full h-11 pl-3.5 pr-10 rounded-xl text-sm bg-surface text-ink border border-hairline focus:outline-none focus:border-[var(--att-primary-500)] transition-colors cursor-pointer"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Open To Date calendar"
+                            onClick={() => {
+                              toDateInputRef.current?.focus();
+                              try { toDateInputRef.current?.showPicker?.(); } catch {}
+                            }}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink pointer-events-none"
+                          >
+                            <Calendar className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {isPastDate && (
+                      <p className="text-xs font-medium" style={{ color: "var(--att-error)" }}>
+                        Leave cannot be applied for past dates. Use Regularize to fix a past day.
+                      </p>
+                    )}
+
+                    {badRange && (
+                      <p className="text-xs font-medium" style={{ color: "var(--att-error)" }}>
+                        To Date must be on or after From Date.
+                      </p>
+                    )}
+
+                    {sameDayMultiBlocked && (
+                      <p className="text-xs font-medium" style={{ color: "var(--att-error)" }}>
+                        Full-day leave cannot start today. Select tomorrow or apply for a single half day today.
+                      </p>
+                    )}
+
+                    {noRemainingHalfToday && (
+                      <p className="text-xs font-medium" style={{ color: "var(--att-error)" }}>
+                        Both halves for today have already passed. Select a future date.
+                      </p>
+                    )}
+
+                    {sameDayFullBlocked && !noRemainingHalfToday && (
+                      <p className="text-xs font-medium" style={{ color: "var(--att-warning)" }}>
+                        Same-day full-day leave is not allowed. Check &ldquo;Apply as half day&rdquo; below or choose a future date.
+                      </p>
+                    )}
+
+                    {/* Optional Half-Day Toggle + First/Second Half selector for single-day leave */}
+                    {isSingleDay && !isPastDate && !noRemainingHalfToday && (
+                      <div className="space-y-2.5">
+                        <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(liveForm.isHalfDay)}
+                            onChange={(e) =>
+                              handleFormChange({
+                                ...liveForm,
+                                isHalfDay: e.target.checked,
+                                halfDaySession: firstHalfPassed ? "second_half" : (liveForm.halfDaySession || "first_half"),
+                              })
+                            }
+                            className="h-4 w-4 accent-[var(--att-primary-500)] rounded"
+                          />
+                          <span>Apply as half day (0.5 day)</span>
+                        </label>
+
+                        {liveForm.isHalfDay && (
+                          <div className="flex items-center gap-2 flex-wrap" role="radiogroup" aria-label="Select half day session">
+                            {[
+                              { id: "first_half", label: "First Half (Morning)", disabled: firstHalfPassed },
+                              { id: "second_half", label: "Second Half (Afternoon)", disabled: secondHalfPassed },
+                            ].map((opt) => {
+                              const active = effectiveHalfSession === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={active}
+                                  disabled={opt.disabled}
+                                  onClick={() => handleFormChange({ ...liveForm, halfDaySession: opt.id })}
+                                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
+                                    active
+                                      ? "text-white border-transparent"
+                                      : "bg-surface text-ink-muted border-hairline hover:bg-surface-1 hover:text-ink"
+                                  }`}
+                                  style={active ? { backgroundColor: "var(--att-primary-500)" } : undefined}
+                                >
+                                  {opt.label}{opt.disabled ? " (passed)" : ""}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Row 3: Reason */}
+                    <div>
+                      <label htmlFor="lv-reason" className="text-xs font-semibold text-ink block mb-1.5">
+                        Reason <span style={{ color: "var(--att-error)" }}>*</span>
+                      </label>
+                      <textarea
+                        id="lv-reason"
+                        rows={3}
+                        required
+                        value={liveForm.reason || ""}
+                        onChange={(e) => handleFormChange({ ...liveForm, reason: e.target.value })}
+                        placeholder="Explain the reason for your leave request"
+                        className="w-full p-3.5 rounded-xl text-sm bg-surface text-ink border border-hairline focus:outline-none focus:border-[var(--att-primary-500)] transition-colors resize-none"
+                      />
+                    </div>
+
+                    {/* Single Unified Live Summary + Primary Teal CTA */}
+                    <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="text-xs text-ink-muted">
+                        {calcDays > 0 ? (
+                          <span style={{ color: overBal ? "var(--att-error)" : "var(--att-primary-600)" }} className="font-semibold">
+                            {calcDays} working {calcDays === 1 ? "day" : "days"}
+                            {isSingleDay && (
+                              liveForm.isHalfDay
+                                ? ` (${(liveForm.halfDaySession || "first_half") === "second_half" ? "Second Half" : "First Half"})`
+                                : " (Full day)"
+                            )}
+                            {balAfter != null && ` · Balance after: ${ltAvail} → ${balAfter}`}
+                            {overBal && " (not enough balance)"}
+                          </span>
+                        ) : liveForm.startDate && liveForm.endDate && !badRange ? (
+                          <span style={{ color: "var(--att-warning)" }} className="font-medium">
+                            Selected range contains only week offs.
+                          </span>
+                        ) : (
+                          <span>Select dates to preview deducted days.</span>
+                        )}
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={!canSubmitLeave}
+                        className="att-tx att-press h-11 px-6 rounded-xl text-sm font-semibold text-white cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+                        style={{ backgroundColor: "var(--att-primary-500)" }}
+                      >
+                        {submitting ? "Submitting..." : "Submit Leave Request"}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            );
+          })()}
 
           {/* WORK FROM HOME (WFH) FORM */}
           {formType === "wfh" && (
@@ -866,18 +1238,13 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
         {/* ═════════════════════════════════════════════════════════════
             RIGHT COLUMN: LIVE QUOTAS & HISTORY (4-5 cols)
             ═════════════════════════════════════════════════════════════ */}
-        <div className="lg:col-span-5 xl:col-span-4 lg:border-l lg:border-[var(--tracker-border)] lg:pl-6 space-y-5">
-          {liveForm.totalDays && (
-            <div className="flex items-center justify-between py-2 px-3 rounded-[var(--tracker-radius-sm)] bg-emerald-500/10 border border-emerald-500/20 text-[12px]">
-              <span className="text-[var(--tracker-ink-muted)]">Calculated Duration:</span>
-              <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                {liveForm.totalDays} Day(s)
-              </span>
-            </div>
-          )}
+        <div className="lg:col-span-5 xl:col-span-4 space-y-5">
 
           {/* Section: Active Policy Quotas */}
-          <div className="space-y-3">
+          <div
+            className="rounded-3xl bg-surface border border-hairline p-6 space-y-3.5"
+            style={{ boxShadow: "var(--att-shadow-sm)" }}
+          >
             <div className="flex items-center justify-between pb-2 border-b border-[var(--tracker-border)]">
               <div className="flex items-center gap-1.5">
                 <PieChart className="h-4 w-4 text-[var(--brand-solid)]" />
@@ -949,8 +1316,9 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
             </div>
 
             {recentRequests.length === 0 ? (
-              <div className="text-[12px] text-[var(--tracker-ink-muted)] text-center py-2">
-                No past applications submitted.
+              <div className="text-[12px] text-[var(--tracker-ink-muted)] text-center py-3 space-y-1">
+                <p className="font-medium text-[var(--tracker-ink)]">No past applications yet.</p>
+                <p className="text-[11px]">You&apos;ll be notified once your request is reviewed. Pending requests can be cancelled anytime.</p>
               </div>
             ) : (
               <div className="space-y-2">
@@ -984,6 +1352,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
             )}
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

@@ -30,16 +30,41 @@ const TopNavBar = ({ onToggleSidebar, sidebarOpen }) => {
   };
 
   return (
-    <header className="lmx-topbar">
-      <div className="flex items-center gap-2 flex-1 min-w-0">
+    <header
+      className="sticky top-0 z-20 flex items-center justify-between gap-3 flex-shrink-0 px-4 sm:px-6 h-[60px] border-b"
+      style={{
+        backgroundColor: theme === "dark" ? "#07191B" : "#EFF5F5",
+        borderColor: theme === "dark" ? "#1C3D41" : "#DCE7E8",
+      }}
+    >
+      <div className="flex items-center gap-3 flex-1 min-w-0">
         <button
           type="button"
           onClick={onToggleSidebar}
-          className="tracker-btn-ghost p-1.5 flex-shrink-0"
+          className="h-9 w-9 rounded-full flex items-center justify-center flex-shrink-0 border transition-colors cursor-pointer"
+          style={{
+            borderColor: theme === "dark" ? "#29A2AB" : "#12747C",
+            color: theme === "dark" ? "#ECF6F6" : "#0E2224",
+            backgroundColor: theme === "dark" ? "#0D2528" : "#FFFFFF",
+          }}
           aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
         >
           <Menu className="h-4 w-4" />
         </button>
+
+        <form onSubmit={handleSearchSubmit} className="hidden sm:flex items-center flex-1 max-w-md relative">
+          <Search className="h-4 w-4 absolute left-3.5 text-ink-subtle pointer-events-none" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search Anything..."
+            className="w-full h-10 pl-10 pr-4 rounded-full text-sm bg-surface text-ink placeholder:text-ink-subtle border focus:outline-none transition-colors"
+            style={{
+              borderColor: theme === "dark" ? "#1C3D41" : "#DCE7E8",
+            }}
+          />
+        </form>
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2">

@@ -1,57 +1,78 @@
 /**
- * Attendance & Role Control — #012C63 Corporate Navy SaaS Colour System (Light & Dark)
- * Derived from HSL (214°, 98%, 19.6%) / OKLCH (30.4% 0.107 257.3) — WCAG 2.2 AA/AAA verified
+ * Attendance — Finalized Deep Forest Teal Colour System (Light & Dark)
+ * Matches the finalized WorkHub Attendance Figma direction:
+ * - Deep Forest Teal sidebar/dark CTA: #042F32 / #062B2E
+ * - Primary Teal (Punch In, Present): #12747C (gradient #22A2AC -> #0E656C)
+ * - Soft Mint-Grey Canvas: #EFF5F5
+ * - Break Amber/Brown: #8C4B00 (light #FEF3E6)
+ * - Correction / Mistake Espresso: #3B2816 (light #F5EFE8)
+ * - Absent Burgundy: #4C0B1B (light #FBECEF)
  */
 
 [data-attendance-theme] {
-  --att-primary-50: #F1F6FE;
-  --att-primary-100: #DEEBFD;
-  --att-primary-200: #BDD6F9;
-  --att-primary-300: #90B8F1;
-  --att-primary-400: #5C92DE;
-  --att-primary-500: #316DC1;
-  --att-primary-600: #012C63;
-  --att-primary-700: #00163C;
+  --att-primary-50: #EAF4F4;
+  --att-primary-100: #D2E8E9;
+  --att-primary-200: #A5D2D4;
+  --att-primary-300: #6EB5BA;
+  --att-primary-400: #29939B;
+  --att-primary-500: #12747C;
+  --att-primary-600: #0C5A61;
+  --att-primary-700: #042F32;
 
-  --att-secondary-500: #0F8994;
-  --att-secondary-600: #106C74;
+  --att-punch-gradient: radial-gradient(circle at 32% 28%, #28A6AF 0%, #12747C 58%, #0B555B 100%);
+  --att-punch-out-bg: #062B2E;
+  --att-punch-out-hover: #042022;
+  --att-break-bg: #8C4B00;
+  --att-break-hover: #703C00;
+  --att-break-light: #FEF3E6;
 
-  --att-accent-amber: #1854A3;
-  --att-cta-bg: #012C63;
-  --att-cta-hover: #00163C;
+  --att-fix-bg: #3B2816;
+  --att-fix-hover: #2A1C0F;
+  --att-fix-surface: #F5EFE8;
+
+  --att-absent-bg: #4C0B1B;
+  --att-absent-light: #FBECEF;
+
+  --att-secondary-500: #12747C;
+  --att-secondary-600: #0C5A61;
+
+  --att-cta-bg: #062B2E;
+  --att-cta-hover: #042022;
   --att-cta-ink: #FFFFFF;
 
-  --att-canvas: #F6F8FC;
+  --att-canvas: #EFF5F5;
   --att-surface: #FFFFFF;
-  --att-elevated: #EDF2FA;
-  --att-glass: rgba(246, 248, 252, 0.88);
+  --att-elevated: #F4F9F9;
+  --att-glass: rgba(239, 245, 245, 0.9);
+  --att-punch-card-bg: linear-gradient(180deg, #F6FAFA 0%, #CFE4E5 100%);
 
-  --att-ink: #0B1324;
-  --att-ink-muted: #475569;
-  --att-border: #D8E0EE;
-  --att-border-interactive: #64748B;
+  --att-ink: #0E2224;
+  --att-ink-muted: #4C6264;
+  --att-border: #D7E4E5;
+  --att-border-interactive: #6F8F92;
 
-  --att-success: #047857;
-  --att-success-bg: #D1FAE5;
-  --att-warning: #B45309;
-  --att-warning-bg: #FEF3C7;
-  --att-error: #DC2626;
-  --att-error-bg: #FEE2E2;
-  --att-info: #0369A1;
-  --att-info-bg: #DBEAFE;
+  --att-success: #12747C;
+  --att-success-bg: #E0F2F2;
+  --att-warning: #8C4B00;
+  --att-warning-bg: #FEF3E6;
+  --att-error: #7A142D;
+  --att-error-bg: #FBECEF;
+  --att-info: #12747C;
+  --att-info-bg: #E0F2F2;
 
-  --att-shadow-sm: 0 1px 3px rgba(1, 44, 99, 0.08), 0 1px 2px rgba(11, 19, 36, 0.04);
-  --att-shadow-drawer: -12px 0 32px rgba(11, 19, 36, 0.14);
+  --att-shadow-sm: 0 2px 10px rgba(4, 47, 50, 0.05), 0 1px 2px rgba(4, 47, 50, 0.04);
+  --att-shadow-punch: 0 14px 30px rgba(12, 90, 97, 0.24);
+  --att-shadow-drawer: -12px 0 32px rgba(4, 47, 50, 0.14);
 
-  /* Override module accent & brand tab tokens cleanly inside Attendance Control Center */
-  --brand-solid: var(--att-primary-600);
-  --brand-from: var(--att-primary-600);
-  --brand-mid: var(--att-primary-500);
-  --brand-to: var(--att-secondary-600);
-  --tracker-accent: var(--att-primary-600);
-  --module-hr: var(--att-primary-600);
+  /* Override module accent tokens cleanly inside Attendance */
+  --brand-solid: var(--att-primary-500);
+  --brand-from: var(--att-primary-500);
+  --brand-mid: var(--att-primary-400);
+  --brand-to: var(--att-primary-600);
+  --tracker-accent: var(--att-primary-500);
+  --module-hr: var(--att-primary-500);
   --module-hr-light: var(--att-primary-50);
-  --module-accent: var(--att-primary-600);
+  --module-accent: var(--att-primary-500);
   --module-accent-light: var(--att-primary-50);
   --tracker-canvas: var(--att-canvas);
   --tracker-surface: var(--att-surface);
@@ -59,7 +80,7 @@
   --tracker-ink: var(--att-ink);
   --tracker-ink-muted: var(--att-ink-muted);
   --tracker-ink-subtle: var(--att-ink-muted);
-  --tracker-border: var(--att-border-interactive);
+  --tracker-border: var(--att-border);
   --tracker-border-soft: var(--att-border);
   --tracker-success: var(--att-success);
   --tracker-success-light: var(--att-success-bg);
@@ -72,39 +93,47 @@
 }
 
 .dark [data-attendance-theme] {
-  --att-primary-600: #316DC1;
-  --att-cta-bg: #316DC1;
-  --att-cta-hover: #1854A3;
+  --att-primary-500: #29A2AB;
+  --att-primary-600: #1D828A;
+  --att-cta-bg: #1D828A;
+  --att-cta-hover: #126A71;
   --att-cta-ink: #FFFFFF;
 
-  --att-canvas: #090E1A;
-  --att-surface: #11192B;
-  --att-elevated: #18233C;
-  --att-glass: rgba(9, 14, 26, 0.88);
+  --att-canvas: #07191B;
+  --att-surface: #0D2528;
+  --att-elevated: #123135;
+  --att-glass: rgba(7, 25, 27, 0.9);
+  --att-punch-card-bg: linear-gradient(180deg, #0E2B2F 0%, #091E21 100%);
 
-  --att-ink: #EFF4FB;
-  --att-ink-muted: #94A3B8;
-  --att-border: #1E2B45;
-  --att-border-interactive: #475569;
+  --att-ink: #ECF6F6;
+  --att-ink-muted: #99B5B7;
+  --att-border: #1C3D41;
+  --att-border-interactive: #3E6C70;
 
-  --att-success: #34D399;
-  --att-success-bg: rgba(4, 120, 87, 0.22);
-  --att-warning: #FBBF24;
-  --att-warning-bg: rgba(180, 83, 9, 0.24);
-  --att-error: #F87171;
-  --att-error-bg: rgba(220, 38, 38, 0.22);
-  --att-info: #38BDF8;
-  --att-info-bg: rgba(3, 105, 161, 0.24);
+  --att-fix-bg: #B07A41;
+  --att-fix-hover: #966430;
+  --att-fix-surface: rgba(140, 75, 0, 0.16);
+  --att-break-light: rgba(140, 75, 0, 0.22);
 
-  --att-shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.45);
+  --att-success: #45C2CB;
+  --att-success-bg: rgba(18, 116, 124, 0.25);
+  --att-warning: #F5B060;
+  --att-warning-bg: rgba(140, 75, 0, 0.28);
+  --att-error: #F28BA3;
+  --att-error-bg: rgba(76, 11, 27, 0.45);
+  --att-info: #45C2CB;
+  --att-info-bg: rgba(18, 116, 124, 0.25);
+
+  --att-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --att-shadow-punch: 0 14px 34px rgba(0, 0, 0, 0.5);
   --att-shadow-drawer: -12px 0 36px rgba(0, 0, 0, 0.65);
 
-  --brand-solid: var(--att-primary-400);
-  --tracker-accent: var(--att-primary-400);
-  --module-hr: var(--att-primary-300);
-  --module-hr-light: rgba(49, 109, 193, 0.20);
-  --module-accent: var(--att-primary-300);
-  --module-accent-light: rgba(49, 109, 193, 0.20);
+  --brand-solid: var(--att-primary-500);
+  --tracker-accent: var(--att-primary-500);
+  --module-hr: var(--att-primary-500);
+  --module-hr-light: rgba(41, 162, 171, 0.18);
+  --module-accent: var(--att-primary-500);
+  --module-accent-light: rgba(41, 162, 171, 0.18);
 }
 
 [data-attendance-theme] .lmx-tab-bar {
@@ -123,8 +152,8 @@
   left: 0;
   height: calc(100% - 8px);
   border-radius: 7px;
-  background: var(--att-primary-600);
-  box-shadow: 0 1px 3px rgba(1, 44, 99, 0.28);
+  background: var(--att-primary-500);
+  box-shadow: 0 1px 3px rgba(4, 47, 50, 0.28);
   transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), width 240ms cubic-bezier(0.16, 1, 0.3, 1);
   pointer-events: none;
   z-index: 0;
@@ -142,9 +171,9 @@
 }
 
 [data-attendance-theme] .lmx-tab-active {
-  background: var(--att-primary-600) !important;
+  background: var(--att-primary-500) !important;
   color: #FFFFFF !important;
-  box-shadow: 0 1px 3px rgba(1, 44, 99, 0.28);
+  box-shadow: 0 1px 3px rgba(4, 47, 50, 0.28);
 }
 
 [data-attendance-theme] .lmx-tab-bar[data-slider-ready="true"] .lmx-tab-active {
@@ -155,6 +184,54 @@
 [data-attendance-theme] :focus-visible {
   outline: 2px solid var(--att-primary-400);
   outline-offset: 2px;
+}
+
+/* Ensure native date picker indicator stays visible & matches theme */
+[data-attendance-theme] input[type="date"] {
+  color-scheme: light;
+}
+.dark [data-attendance-theme] input[type="date"] {
+  color-scheme: dark;
+}
+[data-attendance-theme] input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.att-punch-circle {
+  width: 176px;
+  height: 176px;
+  border-radius: 9999px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #FFFFFF;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: var(--att-shadow-punch);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), filter 160ms ease-out, box-shadow 160ms ease-out;
+  cursor: pointer;
+}
+
+.att-punch-circle:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.02);
+  filter: brightness(1.04);
+}
+
+.att-punch-circle:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.att-punch-circle:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .att-tx {
@@ -181,8 +258,33 @@
 }
 
 @keyframes attDrawerIn {
-  from { opacity: 0; transform: translateX(28px); }
-  to { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0.35;
+    clip-path: inset(0 0 0 100% round 28px 0 0 28px);
+    transform: scale(0.97);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 0px);
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes attDrawerOut {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(100%); }
+}
+
+@keyframes attSheetIn {
+  from { opacity: 0.5; transform: translateY(100%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes attSheetOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(100%); }
 }
 
 @keyframes attBackdropIn {
@@ -190,32 +292,197 @@
   to { opacity: 1; }
 }
 
-.att-panel-forward {
-  animation: attPanelForward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.att-panel-forward { animation: attPanelForward 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.att-panel-backward { animation: attPanelBackward 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.att-view-enter { animation: attViewEnter 190ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.att-row-stagger { animation: attViewEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.att-drawer-in { animation: attDrawerIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.att-drawer-out { animation: attDrawerOut 260ms ease-in-out both; }
+
+@media (max-width: 639px) {
+  .att-drawer-in { animation: attSheetIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .att-drawer-out { animation: attSheetOut 260ms ease-in-out both; }
 }
 
-.att-panel-backward {
-  animation: attPanelBackward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+/* ── Speedometer / Odometer Vertical Rolling Digit Wheel ── */
+.att-odo {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
 }
 
-.att-view-enter {
-  animation: attViewEnter 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.att-odo-digit {
+  display: inline-block;
+  height: 1.15em;
+  line-height: 1.15em;
+  overflow: hidden;
+  vertical-align: bottom;
 }
 
-.att-row-stagger {
-  animation: attViewEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.att-odo-reel {
+  display: flex;
+  flex-direction: column;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
-.att-drawer-in {
-  animation: attDrawerIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.att-odo-reel > span {
+  display: block;
+  height: 1.15em;
+  line-height: 1.15em;
+}
+.att-backdrop-in { animation: attBackdropIn 180ms ease-out both; }
+
+/* ── Principle 2: Pulse to confirm (SVG check draw + subtle ring pulse) ── */
+@keyframes attCheckDraw {
+  from { stroke-dashoffset: 36; }
+  to { stroke-dashoffset: 0; }
 }
 
-.att-backdrop-in {
-  animation: attBackdropIn 180ms ease-out both;
+@keyframes attConfirmPulse {
+  0% { box-shadow: 0 0 0 0 rgba(18, 116, 124, 0.45), var(--att-shadow-punch); }
+  100% { box-shadow: 0 0 0 22px rgba(18, 116, 124, 0), var(--att-shadow-punch); }
+}
+
+.att-check-path {
+  stroke-dasharray: 36;
+  stroke-dashoffset: 36;
+  animation: attCheckDraw 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.att-confirm-pulse {
+  animation: attConfirmPulse 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ── Principle 4: Crossfade icons (fade + scale + blur, no hard swaps) ── */
+@keyframes attIconSwap {
+  from { opacity: 0; transform: scale(0.82); filter: blur(3px); }
+  to { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+
+.att-icon-swap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: attIconSwap 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ── Principle 5: Rubber band scroll feel (mobile boundaries) ── */
+.att-scroll-spring {
+  overscroll-behavior-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ── Principle 6: Mask reveal (directional clip-path reveal) ── */
+@keyframes attMaskReveal {
+  from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(8px); }
+  to { opacity: 1; clip-path: inset(0 0 0% 0); transform: translateY(0); }
+}
+
+.att-mask-reveal {
+  animation: attMaskReveal 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ── Origin-aware popover expand & collapse from bottom-right trigger ── */
+.att-popover-origin {
+  transform-origin: bottom right;
+  transition: opacity 280ms ease-in-out, transform 280ms ease-in-out;
+}
+
+.att-popover-origin[data-open="false"] {
+  opacity: 0;
+  transform: scale(0.86) translateY(8px);
+  pointer-events: none;
+}
+
+.att-popover-origin[data-open="true"] {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  pointer-events: auto;
+}
+
+/* ── Shimmer Skeleton Loader ── */
+@keyframes attShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.att-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--att-elevated) 25%,
+    #e2ecec 50%,
+    var(--att-elevated) 75%
+  );
+  background-size: 200% 100%;
+  animation: attShimmer 1.35s ease-in-out infinite;
+  border-radius: 12px;
+}
+
+.dark .att-skeleton {
+  background: linear-gradient(
+    90deg,
+    #123135 25%,
+    #183f44 50%,
+    #123135 75%
+  );
+  background-size: 200% 100%;
+}
+
+/* ── 3D Flip-to-Reveal Monthly Report Card ── */
+.att-flip-stage {
+  perspective: 1400px;
+}
+
+.att-flip-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.att-flip-inner[data-flipped="true"] {
+  transform: rotateY(180deg);
+}
+
+.att-flip-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  min-width: 0;
+}
+
+.att-flip-front {
+  transform: rotateY(0deg);
+}
+
+.att-flip-back {
+  transform: rotateY(180deg);
+}
+
+.att-flip-inner[data-flipped="true"] .att-flip-front {
+  pointer-events: none;
+}
+
+.att-flip-inner[data-flipped="false"] .att-flip-back {
+  pointer-events: none;
+}
+
+/* Mobile-first Fitts's Law target sizing */
+@media (max-width: 639px) {
+  .att-punch-circle {
+    width: 188px;
+    height: 188px;
+    font-size: 21px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   [data-attendance-theme] *,
+  .att-punch-circle,
+  .att-check-path,
+  .att-confirm-pulse,
+  .att-icon-swap,
+  .att-mask-reveal,
   .att-tx,
   .att-press:active,
   .att-panel-forward,
@@ -228,5 +495,7 @@
     animation: none !important;
     transition: none !important;
     transform: none !important;
+    filter: none !important;
+    clip-path: none !important;
   }
 }

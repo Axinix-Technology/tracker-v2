@@ -18,6 +18,7 @@ urlpatterns = [
     path('export/excel/', ServerExcelExportView.as_view(), name='export-excel'),
     path('api/contributions/', include('contributions.urls')),
     path('contributions/', include('contributions.urls')),
+    path('api/attendance/', include('attendance.urls')),
     path('api/payroll/', include('payroll.urls')),
     path('api/populate/', include(('populate_core.urls', 'populate'), namespace='populate')),
     path('populate/', include(('populate_core.urls', 'populate-direct'), namespace='populate-direct')),

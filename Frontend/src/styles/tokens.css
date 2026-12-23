@@ -13,9 +13,9 @@
   --brand-teal: #0ea5e9;
   --brand-teal-light: #e0f2fe;
 
-  /* Canvas & surfaces */
-  --tracker-canvas: #f7f8fc;
-  --tracker-canvas-muted: #f7f8fc;
+  /* Canvas & surfaces (aligned with finalized Deep Forest Teal Figma theme) */
+  --tracker-canvas: #eff5f5;
+  --tracker-canvas-muted: #eff5f5;
   --tracker-surface: #ffffff;
   --tracker-surface-1: #f0f2fa;
   --tracker-surface-2: #e8eaf6;
@@ -168,8 +168,8 @@
   --pay-summary-bg: rgb(5 150 105 / 0.12);
   --pay-summary-border: rgb(5 150 105 / 0.25);
 
-  --tracker-canvas: #0f111a;
-  --tracker-canvas-muted: #0f111a;
+  --tracker-canvas: #07191b;
+  --tracker-canvas-muted: #07191b;
   --tracker-surface: #1a1d2e;
   --tracker-surface-1: #22263a;
   --tracker-surface-2: #2a2f45;
