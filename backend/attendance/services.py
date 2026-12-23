@@ -834,11 +834,15 @@ class RegularizationService(_AttendanceTierGateMixin, BaseService):
             target_emp_id = data.get("employeeId") or data.get("employeeId_id") or caller_id
             if not req_date_raw or not target_emp_id:
                 raise ValidationError("Either attendanceId or requestDate is required for punch regularization.")
+            if caller_id is not None and not getattr(context, "is_superadmin", False):
+                from populate_core.policy.engine import PolicyEngine
+                if not PolicyEngine.has_capability(context, "attendance.all") and str(target_emp_id) != str(caller_id):
+                    raise AuthorizationError("You can only submit regularization requests for your own attendance record.")
             req_date = datetime.date.fromisoformat(str(req_date_raw)[:10]) if isinstance(req_date_raw, str) else req_date_raw
             att, _ = Attendance.objects.get_or_create(
                 employee_id=target_emp_id,
                 date=req_date,
-                defaults={"tenant_id": getattr(context, "tenant_id", None), "status": "Absent"},
+                defaults={"status": "Absent"},
             )
             att_id = att.pk
             data["attendanceId_id"] = att_id

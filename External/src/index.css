@@ -29,6 +29,27 @@
 }
 
 :root {
+  /* Theme-aware semantic editorial tokens (Light default) */
+  --surface-canvas: #F6F8FA;
+  --surface-subtle: #EDF1F5;
+  --surface-elevated: #FFFFFF;
+  --ink-primary: #0F172A;
+  --ink-secondary: #475569;
+  --ink-tertiary: #64748B;
+  --rule-hairline: rgba(15, 23, 42, 0.14);
+  --accent-primary: #0E77C6;       /* Crisp high-contrast cerulean blue */
+  --accent-primary-hover: #0B5FA0;
+  --accent-contrast-ink: #FFFFFF;
+  --accent-script: #FF5A1F;        /* Minimal energetic neon-orange ONLY for sans script */
+
+  /* Hero photo scrim tokens */
+  --photo-bg: #080B10;
+  --photo-ink: #F5F2EE;
+  --photo-ink-muted: rgba(245, 242, 238, 0.78);
+  --photo-scrim-top: rgba(8, 11, 16, 0.56);
+  --photo-scrim-mid: rgba(8, 11, 16, 0.10);
+  --photo-scrim-bottom: rgba(8, 11, 16, 0.94);
+
   /* Default Clean, Bright, High-Contrast Modern Enterprise Palette */
   --bg: #F8FAFC;          /* Clean luminous slate-50 background */
   --fg: #0F172A;          /* High-contrast deep slate heading/body text */
@@ -48,6 +69,19 @@
 }
 
 [data-theme="dark"] {
+  /* Theme-aware semantic editorial tokens (Dark mode) */
+  --surface-canvas: #080B10;
+  --surface-subtle: #0D1219;
+  --surface-elevated: #121923;
+  --ink-primary: #F5F2EE;
+  --ink-secondary: #B2BBC8;
+  --ink-tertiary: #7C8798;
+  --rule-hairline: rgba(245, 242, 238, 0.14);
+  --accent-primary: #22D3EE;       /* High-contrast electric cyan vs. minimal orange script */
+  --accent-primary-hover: #67E8F9;
+  --accent-contrast-ink: #061018;
+  --accent-script: #FF5A1F;        /* Minimal energetic neon-orange ONLY for sans script */
+
   /* Modern Dark Palette with Brand Logo Color Mesh */
   --bg: #061126;          /* Deep Cobalt Navy anchor from logo */
   --fg: #F8FAFC;          /* Clean bright white-slate text */
@@ -225,15 +259,29 @@ h1, h2, h3, h4 {
   display: block;
 }
 
-/* Hide visible scrollbar while preserving smooth scroll */
-html,
-body {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+/* Visible, minimal theme-aware scrollbar */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-primary) var(--surface-canvas);
 }
 
 ::-webkit-scrollbar {
-  display: none;
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--surface-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--accent-primary);
+  border-radius: 9999px;
+  opacity: 0.6;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-primary-hover);
 }
 
 @media (prefers-reduced-motion: reduce) {

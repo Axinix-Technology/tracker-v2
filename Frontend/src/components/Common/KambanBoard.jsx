@@ -82,13 +82,13 @@ const TaskCard = ({ task, groupBy, draggingId, onDragStart, onCardClick, onCardU
   const category = task.projectTypeId?.name || "";
   const isNew = task.createdAt && (Date.now() - new Date(task.createdAt).getTime()) < 48 * 3600 * 1000;
 
-  // Exact matching for priority colors
+  // Theme-aware semantic priority colors
   const pCell = {
-    Critical: { bg: "#fef2f2", text: "#dc2626", dot: "🔴" },
-    High: { bg: "#fff7ed", text: "#ea580c", dot: "🟠" },
-    Medium: { bg: "#fefce8", text: "#ca8a04", dot: "🟡" },
-    Low: { bg: "#f0fdf4", text: "#16a34a", dot: "🟢" },
-  }[priority] || { bg: "#f8fafc", text: "#64748b", dot: "⚪" };
+    Critical: { bg: "var(--tracker-danger-light)", text: "var(--tracker-danger)", dot: "🔴" },
+    High: { bg: "var(--tracker-warning-light)", text: "var(--tracker-warning)", dot: "🟠" },
+    Medium: { bg: "var(--tracker-warning-light)", text: "var(--tracker-warning)", dot: "🟡" },
+    Low: { bg: "var(--tracker-success-light)", text: "var(--tracker-success)", dot: "🟢" },
+  }[priority] || { bg: "var(--tracker-surface-2)", text: "var(--tracker-ink-muted)", dot: "⚪" };
 
   return (
     <div
@@ -96,15 +96,15 @@ const TaskCard = ({ task, groupBy, draggingId, onDragStart, onCardClick, onCardU
       onDragStart={(e) => onDragStart(e, task)}
       onClick={() => onCardClick?.(task)}
       onContextMenu={(e) => onContextMenu?.(e, task)}
-      className="bg-white rounded-md border border-[#e2e8f0] shadow-sm cursor-grab active:cursor-grabbing hover:shadow-md transition-all duration-200 select-none flex flex-col overflow-hidden mx-1.5 mt-2 mb-1"
+      className="bg-surface dark:bg-surface-1 rounded-md border border-hairline shadow-sm cursor-grab active:cursor-grabbing hover:shadow-md hover:border-[var(--tracker-border-focus)] transition-all duration-200 select-none flex flex-col overflow-hidden mx-1.5 mt-2 mb-1"
       style={{ opacity: draggingId === task._id ? 0.4 : 1 }}
     >
       <div className="p-3.5 pb-3 flex-1 space-y-2.5">
         {/* Header: Title + Avatar */}
         <div className="flex items-start justify-between gap-3">
-          <div className="text-[13.5px] font-semibold leading-snug text-[#1e293b] flex-1 min-w-0">
+          <div className="text-[13.5px] font-semibold leading-snug text-ink flex-1 min-w-0">
             {isNew && (
-              <span className="inline-block px-1.5 py-0.5 mr-1.5 rounded bg-[#fefce8] text-[#ca8a04] border border-[#fef08a] text-[9px] font-bold uppercase tracking-wider">
+              <span className="inline-block px-1.5 py-0.5 mr-1.5 rounded bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)] border border-[var(--tracker-warning)]/30 text-[9px] font-bold uppercase tracking-wider">
                 New
               </span>
             )}
@@ -115,19 +115,19 @@ const TaskCard = ({ task, groupBy, draggingId, onDragStart, onCardClick, onCardU
             />
           </div>
           <div className="flex-shrink-0 mt-0.5">
-            {assignees[0] ? <Avatar person={assignees[0]} size={26} /> : <div className="w-6 h-6 rounded-full bg-[#f1f5f9] border border-[#cbd5e1] border-dashed"></div>}
+            {assignees[0] ? <Avatar person={assignees[0]} size={26} /> : <div className="w-6 h-6 rounded-full bg-surface-2 border border-hairline border-dashed"></div>}
           </div>
         </div>
 
         {/* User Story / Description */}
         {(task.userStory || task.description) && (
-          <p className="text-[11.5px] leading-relaxed line-clamp-2 text-[#64748b]">
+          <p className="text-[11.5px] leading-relaxed line-clamp-2 text-ink-muted">
             {task.userStory || task.description}
           </p>
         )}
 
         {/* Subtle Divider */}
-        <div className="w-8 border-t border-[#e2e8f0] pt-2"></div>
+        <div className="w-8 border-t border-hairline-soft pt-2"></div>
 
         {/* Pills Row (Priority, Type, Category) */}
         <div className="flex items-center gap-2.5 flex-wrap justify-between w-full">
@@ -140,14 +140,14 @@ const TaskCard = ({ task, groupBy, draggingId, onDragStart, onCardClick, onCardU
 
           {/* Type Pill */}
           {typeName && (
-            <div className="flex items-center px-2.5 py-1 rounded text-[11px] font-semibold tracking-wide bg-[#f5f3ff] text-[#7c3aed] truncate max-w-[110px]" title={typeName}>
+            <div className="flex items-center px-2.5 py-1 rounded text-[11px] font-semibold tracking-wide bg-[var(--module-hr-light)] text-[var(--module-hr)] truncate max-w-[110px]" title={typeName}>
               <span className="truncate">{typeName}</span>
             </div>
           )}
 
           {/* Category / Client Pill */}
           {(category || task.clientId?.name) && (
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded text-[11px] font-bold tracking-wide bg-[#ecfdf5] text-[#059669] truncate max-w-[120px]">
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded text-[11px] font-bold tracking-wide bg-[var(--tracker-success-light)] text-[var(--tracker-success)] truncate max-w-[120px]">
               <span className="text-[10px]">☑</span>
               <span className="truncate">{category || task.clientId?.name}</span>
             </div>
@@ -158,12 +158,12 @@ const TaskCard = ({ task, groupBy, draggingId, onDragStart, onCardClick, onCardU
         {(date || isOverdue) && (
           <div className="flex items-center justify-between pt-1">
             {isOverdue ? (
-              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-[#fef2f2] text-[#ef4444] border border-[#fecaca] uppercase tracking-wider">
+              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)] border border-[var(--tracker-danger)]/30 uppercase tracking-wider">
                 Overdue
               </span>
             ) : <div />}
             {date && (
-              <span className={`text-[10px] font-medium ${isOverdue ? "text-[#ef4444]" : "text-ink-subtle"}`}>
+              <span className={`text-[10px] font-medium ${isOverdue ? "text-[var(--tracker-danger)]" : "text-ink-subtle"}`}>
                 {new Date(date).toLocaleDateString("en-GB")}
               </span>
             )}
@@ -361,7 +361,7 @@ const KanbanBoard = ({
                 </div>
 
                 {/* Cards Container */}
-                <div className="flex-1 overflow-y-auto pb-4 scrollbar-hide bg-[#f8fafc] rounded-b-lg border border-t-0 border-[#e2e8f0]" style={{ minHeight: 200, maxHeight: "calc(100vh - 220px)" }}>
+                <div className="flex-1 overflow-y-auto pb-4 scrollbar-hide bg-surface-1 dark:bg-surface rounded-b-lg border border-t-0 border-hairline" style={{ minHeight: 200, maxHeight: "calc(100vh - 220px)" }}>
                   {colTasks.map((task) => (
                     <TaskCard
                       key={task._id}

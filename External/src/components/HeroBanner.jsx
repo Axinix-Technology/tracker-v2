@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Button } from './ui/Button';
 import { HeroVisualHub } from './HeroVisualHub';
@@ -37,17 +37,10 @@ export function HeroBanner({
       <div className="max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center relative z-10">
         {/* Left Column: Hero Content */}
         <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-          {/* Pop-in Badge */}
-          <motion.div
-            initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.8, y: -8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={springTransition(0.08, 320, 20)}
-            className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold/15 border border-gold/40 text-gold-hover dark:text-gold text-xs font-semibold tracking-wider uppercase backdrop-blur-md"
-          >
-            <Sparkles size={13} />
-            <span>{badge}</span>
-            <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse" />
-          </motion.div>
+          {/* Clean Eyebrow Text (No AI Sparkle Badge) */}
+          <p className="text-xs font-mono font-semibold tracking-[0.22em] uppercase text-gold-hover dark:text-gold">
+            {badge}
+          </p>
 
           {/* Pop-in H1 Headline */}
           <motion.h1

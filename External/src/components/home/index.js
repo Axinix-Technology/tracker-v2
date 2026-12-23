@@ -1,5 +1,13 @@
 export { StoryProgressBar } from './StoryProgressBar';
 export { HeroOperationsSection } from './HeroOperationsSection';
+export { HeroDecisionsSection } from './HeroDecisionsSection';
+export { SocialProofResultsSection } from './SocialProofResultsSection';
+export { ProblemCostSection } from './ProblemCostSection';
+export { ProductsStackSection } from './ProductsStackSection';
+export { SolutionFeaturesSection } from './SolutionFeaturesSection';
+export { HowItWorksSection } from './HowItWorksSection';
+export { LandingFaqSection } from './LandingFaqSection';
+export { FinalCtaSection } from './FinalCtaSection';
 export { HeroBrandStageSvg } from './HeroBrandStageSvg';
 export { FullScreenFlowSection } from './FullScreenFlowSection';
 export { CapabilitiesShowcaseSection } from './CapabilitiesShowcaseSection';

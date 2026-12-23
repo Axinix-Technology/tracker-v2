@@ -417,7 +417,6 @@ const normalizeAttendance = (r) => {
       }
       await fetchTodayRecord();
       await fetchAll();
-      if (canViewTeam) fetchTeamPresence();
     } catch (e) {
       console.error(e);
     } finally {
@@ -439,7 +438,6 @@ const normalizeAttendance = (r) => {
       }, "Checked out!");
       await fetchTodayRecord();
       await fetchAll();
-      if (canViewTeam) fetchTeamPresence();
     } catch (e) {
       console.error(e);
     } finally {
@@ -515,7 +513,7 @@ const normalizeAttendance = (r) => {
 
   const dayStatus = (d) => {
     const r = getDayRec(d);
-    if (r && r.status === "Leave") return "leave";
+    if (r && (r.status === "On Leave" || r.status === "Leave")) return "leave";
     if (isFuture(d))  return "future";
     if (isWeekend(d)) return "weekend";
     if (!r)            return "absent";
@@ -672,202 +670,224 @@ const normalizeAttendance = (r) => {
       </div>
 
       {/* ══════════════════════════════════════════════════════════════════
-          TAB 1: MY ATTENDANCE (Individual Employee Self-Service)
+          EMPLOYEE SELF-SERVICE WORKSPACE (Asymmetric 12-Col Layout: 4 + 8)
           ══════════════════════════════════════════════════════════════════ */}
-      {activeTab === "my" && (
-        <div key="tab-my" className={`space-y-5 ${tabDir === "forward" ? "att-panel-forward" : "att-panel-backward"}`}>
-          {/* ─── TODAY LIVE PUNCH BAR (Biometric 1-Line Compact Bar OR Web-Punch Card) ─── */}
-          {!canPunchIn && !canPunchOut ? (
-            <div className="rounded-xl border border-hairline bg-surface px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-[var(--module-hr)]" />
-                <span className="font-semibold text-ink">Today:</span>
-                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${hasIn ? 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]' : 'bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]'}`}>
-                  {hasIn ? <CheckCircle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
-                  {hasIn ? `Checked In ${fmt12(todayRec.checkIn)}` : "No Synced Punch Yet"}
-                </span>
-                <span className="font-mono text-ink-muted tabular-nums">· {fmtHM(activeHours)} logged</span>
-              </div>
-              <span className="text-[11px] font-mono text-ink-muted">Biometric / Admin-Synced Policy</span>
-            </div>
-          ) : (
-          <div className="rounded-xl border border-hairline bg-surface p-4" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-            <div className="flex items-center justify-between mb-3 flex-wrap gap-2 pb-2.5 border-b border-hairline-soft">
-              <div className="flex items-center gap-2.5">
-                <Clock className="h-4 w-4 text-[var(--module-hr)]" />
-                <span className="text-[14px] font-semibold text-ink leading-tight">Today&apos;s Shift</span>
-                <span className="text-[11px] font-mono text-ink-muted hidden sm:inline">· Target {TARGET}h</span>
-                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${hasIn ? 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]' : 'bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]'}`}>
-                  {hasIn ? <CheckCircle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
-                  {hasIn ? "Present" : "Not Checked In"}
-                </span>
-              </div>
-              {todayRec?.punches?.length > 0 && (
-                <span className="text-[11px] text-ink-subtle font-medium">
-                  {todayRec.punches.length} punch {todayRec.punches.length === 1 ? "session" : "sessions"} logged
-                </span>
-              )}
-            </div>
+      {activeTab === "my" && (() => {
+        const absentExceptions = activeDaysList.filter((d) => dayStatus(d) === "absent" && !isToday(d));
+        const liveSeconds = Math.floor(activeHours * 3600);
+        const liveTimer = `${String(Math.floor(liveSeconds / 3600)).padStart(2, "0")}:${String(Math.floor((liveSeconds % 3600) / 60)).padStart(2, "0")}:${String(liveSeconds % 60).padStart(2, "0")}`;
+        const todayPunches = todayRec?.punches || [];
 
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-6 sm:gap-8">
-                {/* Check In */}
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-surface-1 flex items-center justify-center border border-hairline-soft" style={{ color: "var(--att-success)" }}>
-                    <LogIn className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-[11.5px] text-ink-subtle mb-0.5 font-medium">Check In</p>
-                    <p className={`text-[15px] font-semibold tabular-nums leading-none ${hasIn ? 'text-ink' : 'text-ink-subtle'}`}>
-                      {hasIn ? fmt12(todayRec.checkIn) : "--:--"}
-                    </p>
-                  </div>
+        return (
+        <div key="tab-my" className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* ─── LEFT 4-COL STICKY COMMAND RAIL ─── */}
+          <aside className="lg:col-span-4 space-y-3 lg:sticky lg:top-2">
+            {/* 1. Live Shift Card (or 1-line Biometric Sync Bar) */}
+            {!canPunchIn && !canPunchOut ? (
+              <div className="rounded-xl border border-hairline bg-surface p-3.5 space-y-2" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-ink-muted">Today&apos;s Sync</span>
+                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${hasIn ? 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]' : 'bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]'}`}>
+                    {hasIn ? <CheckCircle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
+                    {hasIn ? `In ${fmt12(todayRec.checkIn)}` : "No Synced Punch"}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between">
+                  <span className="text-xl font-bold font-mono tabular-nums text-ink">{fmtHM(activeHours)}</span>
+                  <span className="text-[11px] font-mono text-ink-muted">Biometric Policy</span>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-hairline bg-surface p-4 space-y-3.5" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider" style={{ color: "var(--module-hr)" }}>
+                    Today&apos;s Shift · {TARGET}h Target
+                  </span>
+                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${hasIn ? 'bg-[var(--tracker-success-light)] text-[var(--tracker-success)]' : 'bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]'}`}>
+                    {hasIn ? <CheckCircle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
+                    {hasIn ? (isCurrentlyCheckedIn ? "On Shift" : "Checked Out") : "Not Checked In"}
+                  </span>
                 </div>
 
-                {/* Check Out */}
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-surface-1 flex items-center justify-center border border-hairline-soft" style={{ color: "var(--att-warning)" }}>
-                    <LogOut className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-[11.5px] text-ink-subtle mb-0.5 font-medium">Check Out</p>
-                    <p className={`text-[15px] font-semibold tabular-nums leading-none ${hasOut ? 'text-ink' : 'text-ink-subtle'}`}>
-                      {hasOut ? fmt12(todayRec.checkOut) : "--:--"}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Hours Ring */}
-                <div className="flex items-center gap-3">
-                  <div className="relative inline-flex items-center justify-center">
-                    <Ring pct={pct} size={44} sw={4} color={ringColor} />
-                    <span className="absolute text-[11px] font-bold text-ink">
-                      {Math.floor(activeHours)}H
+                {/* Live Shift Timer & Target Progress */}
+                <div className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-2xl font-bold font-mono tabular-nums tracking-tight text-ink">
+                      {hasIn ? liveTimer : "00:00:00"}
+                    </span>
+                    <span className="text-xs font-mono font-semibold tabular-nums text-ink-muted">
+                      {Math.round(pct)}% of {TARGET}h
                     </span>
                   </div>
-                  <div>
-                    <p className="text-[11.5px] text-ink-subtle mb-0.5 font-medium">Active Logged</p>
-                    <p className="text-[15px] font-semibold text-ink leading-none">{fmtHM(activeHours)}</p>
+                  <div className="h-2 w-full rounded-full bg-surface-1 overflow-hidden">
+                    <div
+                      className="h-full rounded-full att-tx"
+                      style={{ width: `${pct}%`, background: pct >= 100 ? "var(--att-success)" : "var(--att-primary-500)" }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-ink-muted pt-0.5">
+                    <span>In: <strong className="text-ink">{hasIn ? fmt12(todayRec.checkIn) : "--:--"}</strong></span>
+                    <span>Out: <strong className="text-ink">{hasOut ? fmt12(todayRec.checkOut) : "--:--"}</strong></span>
                   </div>
                 </div>
-              </div>
 
-              {/* Check-In / Check-Out Action Button (ABAC Gated) */}
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                {!hasIn ? (
-                  canPunchIn ? (
+                {/* Primary Thumb-Memory CTA */}
+                <div className="pt-1">
+                  {!hasIn ? (
                     <button
                       onClick={handleCheckIn}
                       disabled={actionBusy}
-                      className="att-tx att-press w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold shadow-xs cursor-pointer disabled:opacity-50"
+                      className="att-tx att-press w-full justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold shadow-xs cursor-pointer disabled:opacity-50"
                       style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
                     >
                       {actionBusy ? <Loader2 size={15} className="animate-spin" /> : <LogIn size={15} />}
                       Clock In
                     </button>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-2 text-ink-muted">
-                      Clock-in managed by Admin
-                    </span>
-                  )
-                ) : isCurrentlyCheckedIn ? (
-                  canPunchOut ? (
+                  ) : isCurrentlyCheckedIn ? (
                     <button
                       onClick={handleCheckOut}
                       disabled={actionBusy}
-                      className="att-tx att-press w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold shadow-xs cursor-pointer disabled:opacity-50"
+                      className="att-tx att-press w-full justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold shadow-xs cursor-pointer disabled:opacity-50"
                       style={{ background: "var(--att-cta-bg)", color: "var(--att-cta-ink)" }}
                     >
                       {actionBusy ? <Loader2 size={15} className="animate-spin" /> : <LogOut size={15} />}
                       Clock Out
                     </button>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-2 text-ink-muted">
-                      Shift in progress
-                    </span>
-                  )
-                ) : canPunchIn ? (
-                  <button
-                    onClick={handleCheckIn}
-                    disabled={actionBusy}
-                    className="att-tx att-press w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold shadow-xs cursor-pointer disabled:opacity-50"
-                    style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
-                  >
-                    {actionBusy ? <Loader2 size={15} className="animate-spin" /> : <LogIn size={15} />}
-                    Clock In Again
-                  </button>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-2 text-ink-muted">
-                    <CheckCircle size={13} style={{ color: "var(--att-success)" }} /> Shift Completed
-                  </span>
+                    <button
+                      onClick={handleCheckIn}
+                      disabled={actionBusy}
+                      className="att-tx att-press w-full justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold shadow-xs cursor-pointer disabled:opacity-50"
+                      style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+                    >
+                      {actionBusy ? <Loader2 size={15} className="animate-spin" /> : <LogIn size={15} />}
+                      Clock In Again
+                    </button>
+                  )}
+                </div>
+
+                {/* Inline Today's Punch Sessions */}
+                {todayPunches.length > 0 && (
+                  <div className="pt-2.5 border-t border-hairline-soft space-y-1.5">
+                    <div className="text-[10.5px] font-mono font-bold uppercase tracking-wider text-ink-muted">
+                      Today&apos;s Punches ({todayPunches.length})
+                    </div>
+                    <div className="space-y-1">
+                      {todayPunches.map((p, idx) => (
+                        <div key={idx} className="flex items-center justify-between text-[11px] font-mono tabular-nums px-2 py-1 rounded-md bg-surface-1">
+                          <span className="text-ink-muted">#{idx + 1}</span>
+                          <span className="text-ink font-medium">
+                            {fmt12(p.checkIn)} → {p.checkOut ? fmt12(p.checkOut) : "Active"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
-            </div>
-          </div>
-          )}
+            )}
 
-          {/* ─── PERIOD SUMMARY STRIP (3 Context-Rich Metric Cards) ─── */}
-          {viewType !== "daywise" && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <div className="rounded-xl border border-hairline bg-surface p-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-medium text-ink-muted">{viewType === "monthly" ? "Days Present (Month)" : "Days Present (Week)"}</span>
-                  <span className="font-mono text-[10.5px] font-semibold" style={{ color: "var(--module-hr)" }}>{workDaysPassed} workdays</span>
-                </div>
-                <p className="text-[18px] font-bold text-ink tabular-nums mt-1">{presentDays} <span className="text-xs font-medium text-ink-muted">/ {workDaysPassed} d</span></p>
+            {/* 2. Actionable Exceptions Queue (Surfaces missed/absent days immediately) */}
+            <div className="rounded-xl border border-hairline bg-surface p-3.5 space-y-2.5" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-ink-muted">
+                  Needs Attention
+                </span>
+                <span
+                  className="px-2 py-0.5 rounded-full text-[10.5px] font-bold"
+                  style={
+                    absentExceptions.length > 0
+                      ? { background: "var(--att-warning-bg)", color: "var(--att-warning)" }
+                      : { background: "var(--att-success-bg)", color: "var(--att-success)" }
+                  }
+                >
+                  {absentExceptions.length > 0 ? `${absentExceptions.length} Exceptions` : "All Clear"}
+                </span>
               </div>
-              <div className="rounded-xl border border-hairline bg-surface p-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-medium text-ink-muted">{viewType === "monthly" ? "Monthly Logged Hours" : "Weekly Logged Hours"}</span>
-                  <span className="font-mono text-[10.5px] font-semibold text-ink-muted">Target {workDaysPassed * TARGET}h</span>
+
+              {absentExceptions.length === 0 ? (
+                <p className="text-xs text-ink-muted max-w-[65ch]">
+                  ✓ All past workdays in this period have recorded punches or approved leave.
+                </p>
+              ) : (
+                <div className="divide-y divide-hairline-soft">
+                  {absentExceptions.slice(0, 4).map((d, idx) => (
+                    <div key={idx} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-ink">
+                          {d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
+                        </div>
+                        <div className="text-[11px] text-ink-muted">No punch recorded</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openDayDetails(d)}
+                        className="att-tx att-press px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer"
+                        style={{ background: "var(--module-hr-light)", color: "var(--module-hr)" }}
+                      >
+                        Regularize
+                      </button>
+                    </div>
+                  ))}
                 </div>
-                <p className="text-[18px] font-bold text-ink tabular-nums mt-1">{fmtHM(totalHrs)}</p>
-              </div>
-              <div className="col-span-2 sm:col-span-1 rounded-xl border border-hairline bg-surface p-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-medium text-ink-muted">{viewType === "monthly" ? "Monthly Attendance Rate" : "Weekly Attendance Rate"}</span>
-                  <span className="font-mono text-[10.5px] font-semibold" style={{ color: attendRate >= 80 ? "var(--att-success)" : "var(--att-warning)" }}>
-                    {attendRate >= 80 ? "On Track" : "Needs Attention"}
-                  </span>
+              )}
+            </div>
+          </aside>
+
+          {/* ─── RIGHT 8-COL SCHEDULE & LEDGER WORKSPACE ─── */}
+          <div className="lg:col-span-8 space-y-3">
+            {/* Compact Period Summary + View Controls */}
+            {viewType !== "daywise" && (
+              <div className="rounded-xl border border-hairline bg-surface px-4 py-3 grid grid-cols-3 divide-x divide-hairline-soft" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+                <div className="pr-3">
+                  <div className="text-[10.5px] font-mono uppercase text-ink-muted">Present</div>
+                  <div className="text-base sm:text-lg font-bold tabular-nums text-ink mt-0.5">
+                    {presentDays} <span className="text-xs font-normal text-ink-muted">/ {workDaysPassed}d</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2.5 mt-1">
-                  <p className="text-[18px] font-bold text-ink tabular-nums">{attendRate}%</p>
-                  <div className="flex-1 h-1.5 rounded-full bg-surface-1 overflow-hidden">
+                <div className="px-3">
+                  <div className="text-[10.5px] font-mono uppercase text-ink-muted">Logged</div>
+                  <div className="text-base sm:text-lg font-bold tabular-nums text-ink mt-0.5">{fmtHM(totalHrs)}</div>
+                </div>
+                <div className="pl-3">
+                  <div className="flex items-center justify-between text-[10.5px] font-mono uppercase text-ink-muted">
+                    <span>Compliance</span>
+                    <span style={{ color: attendRate >= 80 ? "var(--att-success)" : "var(--att-warning)" }}>{attendRate}%</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-surface-1 overflow-hidden mt-2">
                     <div className="h-full rounded-full att-tx" style={{ width: `${Math.min(attendRate, 100)}%`, background: "var(--att-primary-500)" }} />
                   </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* ─── ATTENDANCE LEDGER & CALENDAR (Unified Canvas) ─── */}
-          <div className="pt-1">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-hairline-soft">
-              <div className="flex items-center gap-2">
-                <CalendarDays size={16} className="text-[var(--module-hr)]" />
-                <h2 className="text-[15px] font-semibold text-ink">
-                  {viewType === "monthly" ? monthNameLabel : viewType === "weekly" ? weekLabel() : dayLabel()}
-                </h2>
-              </div>
-
-              {/* View Selector & Navigators */}
-              <div className="flex items-center gap-2 flex-wrap">
-                {/* View Selector & Navigators: Daywise first & default, Weekly second, Monthly third */}
-                <div className="inline-flex rounded-lg border border-hairline p-0.5 bg-surface-1">
-                  {[
-                    { id: "daywise", label: "Daywise" },
-                    { id: "weekly", label: "Weekly" },
-                    { id: "monthly", label: "Monthly" }
-                  ].map(v => (
-                    <button
-                      key={v.id}
-                      onClick={() => setViewType(v.id)}
-                      className={`px-3 py-1 rounded-md text-[11.5px] font-medium transition-all cursor-pointer ${viewType === v.id ? "bg-surface text-ink shadow-xs font-semibold" : "text-ink-muted hover:text-ink"}`}
-                    >
-                      {v.label}
-                    </button>
-                  ))}
+            {/* Ledger Header & View Switcher */}
+            <div className="rounded-xl border border-hairline bg-surface p-3 sm:p-4 space-y-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-hairline-soft">
+                <div className="flex items-center gap-2">
+                  <CalendarDays size={16} className="text-[var(--module-hr)]" />
+                  <h2 className="text-[15px] font-semibold text-ink">
+                    {viewType === "monthly" ? monthNameLabel : viewType === "weekly" ? weekLabel() : dayLabel()}
+                  </h2>
                 </div>
+
+                {/* View Selector & Navigators */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="inline-flex rounded-lg border border-hairline p-0.5 bg-surface-1">
+                    {[
+                      { id: "daywise", label: "Daywise" },
+                      { id: "weekly", label: "Weekly" },
+                      { id: "monthly", label: "Monthly" }
+                    ].map(v => (
+                      <button
+                        key={v.id}
+                        onClick={() => setViewType(v.id)}
+                        className={`px-3 py-1 rounded-md text-[11.5px] font-medium transition-all cursor-pointer ${viewType === v.id ? "bg-surface text-ink shadow-xs font-semibold" : "text-ink-muted hover:text-ink"}`}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
 
                 {/* Date Navigator Controls */}
                 <div className="flex items-center gap-1">
@@ -1204,9 +1224,11 @@ const normalizeAttendance = (r) => {
                 </div>
               );
             })()}
+            </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ─── SLIDE-OVER DETAIL & REGULARIZATION DRAWER (Anti-Popup Law) ─── */}
       {detailDate && (

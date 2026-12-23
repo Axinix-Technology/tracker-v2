@@ -7,7 +7,7 @@ export function Footer() {
   const { settings } = useSettings();
 
   return (
-    <footer className="bg-[#050D1E] border-t border-border/80 text-slate-300 text-xs pt-14 pb-8 transition-colors relative overflow-hidden">
+    <footer className="bg-[#091017] border-t border-[#D29771]/18 text-slate-300 text-xs pt-14 pb-24 transition-colors relative overflow-hidden">
       {/* Subtle brand color ambient glows */}
       <div className="absolute bottom-0 right-0 w-[450px] h-[260px] rounded-full bg-gradient-to-tl from-[#05B292]/12 via-[#1CC7F4]/10 to-transparent blur-3xl pointer-events-none"></div>
       <div className="absolute top-0 left-0 w-[450px] h-[260px] rounded-full bg-gradient-to-br from-[#123E87]/20 via-[#0E77C6]/15 to-transparent blur-3xl pointer-events-none"></div>
@@ -17,12 +17,12 @@ export function Footer() {
           {/* Brand Info */}
           <div className="lg:col-span-2 space-y-4">
             <Link to="/" className="inline-block">
-              <span className="font-sans font-bold text-lg tracking-widest text-white">
-                AXINIX <b className="text-gold font-bold">TECHNOLOGIES</b>
+              <span className="font-sans font-semibold text-base tracking-[0.28em] text-[#F3EFEA] uppercase">
+                AXINIX
               </span>
             </Link>
-            <p className="text-sm text-slate-300 max-w-sm leading-relaxed">
-              One Partner. Every Business Solution. Intelligent ERP, POS, modern web applications, and digital systems engineered for every industry.
+            <p className="text-pretty text-sm text-slate-300 max-w-sm leading-relaxed">
+              ERP software, modular Workhub operations platform, POS billing, and custom web &amp; mobile applications built for growing&nbsp;businesses.
             </p>
             <div className="pt-2 flex items-center gap-3">
               {settings.fb && (

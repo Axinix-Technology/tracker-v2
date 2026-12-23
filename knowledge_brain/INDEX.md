@@ -16,6 +16,7 @@
 - [Core](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/Core/) — Django Populate Core pipeline (10-stage execution engine, ABAC, and audit logger).
 - [CRM](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/CRM/MODULE_BRAIN.md) — Customer Relationship Management: leads, contacts, opportunities, deal pipelines, and client meetings.
 - [Dashboard](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/Dashboard/) — Dynamic role-based dashboard layouts, widget schemas, and KPI aggregation.
+- [External](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/External/MODULE_BRAIN.md) — Public marketing website (`External/`): photo-derived editorial hero depth stage, scroll-driven 4-system showcase, verified operational metrics, and static SEO prerendering.
 - [Feed](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/Feed/MODULE_BRAIN.md) — Feed & Team Collaboration suite: groups, channels, posts, comments, and direct messaging.
 - [HR](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/HR/MODULE_BRAIN.md) — Human Resources suite: employee documents, career progression lifecycles, corporate policies, and user overrides.
 - [Notifications](file:///d:/Axinix%20Projects/tracker-v2/knowledge_brain/Notifications/MODULE_BRAIN.md) — Real-time event notifications, strict recipient isolation, and anti-spoofing sender guards.

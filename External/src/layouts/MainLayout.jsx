@@ -39,7 +39,7 @@ export function MainLayout() {
 
   if (isStoryHome) {
     return (
-      <div className="min-h-screen flex flex-col bg-[#061126] text-slate-900 relative selection:bg-royal/20 overflow-x-clip">
+      <div className="min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)] relative selection:bg-[var(--accent-primary)]/25 overflow-x-clip">
         <SeoHead />
         <Navbar />
         <main className="flex-1 w-full">

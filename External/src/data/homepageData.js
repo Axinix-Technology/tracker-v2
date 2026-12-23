@@ -268,3 +268,300 @@ export const CLOSING_CTA_CONTENT = {
   primaryCta: { label: 'Talk to Our Team', to: '/contact' },
   secondaryCta: { label: 'Explore Workhub', to: '/workhub' },
 };
+
+export const HERO_EDITORIAL = {
+  behindWord: 'UNIFIED',
+  headline: 'ERP, POS & Team\u00A0Software.',
+  scriptAccent: 'Built to run daily',
+  subcopy:
+    'One system for retail stock, cafe billing, school apps, and team\u00A0ops.',
+  spotsLeft: '2 spots left this\u00A0month',
+  spotsDetail: 'Direct setup by core\u00A0engineers',
+  cta: {
+    label: 'Book a 20-minute demo',
+    to: '/contact',
+  },
+  corners: {
+    topLeft: 'AXINIX // DIRECT ENGINEERING',
+    topRight: 'CAPACITY · 02 SPOTS LEFT',
+    bottomLeft: 'TAMIL NADU, IN · 01 LIVE CLIENT',
+    bottomRight: 'SCROLL',
+  },
+};
+
+export const SOCIAL_PROOF_RESULTS = {
+  heading: 'What happened when a live retail business replaced disconnected billing and manual web\u00A0stock.',
+  summary:
+    'Our first production textile and garment deployment runs counter billing, lot inventory, and its e-commerce storefront on one isolated Axinix\u00A0database.',
+  image: '/images/industries/textile-retail.jpg',
+  imageCaption: 'Production architecture: Counter POS, barcode stock ledger, and live online storefront running on one dedicated database.',
+  outcomes: [
+    {
+      metric: '1 Ledger',
+      before: 'Separate counter billing and manual website stock edits',
+      after: 'Every counter sale deducts online inventory automatically—no oversold web\u00A0orders.',
+    },
+    {
+      metric: '0 Re-entry',
+      before: 'Re-typing daily sales into spreadsheets for tax and stock checks',
+      after: 'Walk-in GST invoices, returns, and online dispatches post straight to one\u00A0ledger.',
+    },
+    {
+      metric: '100% Isolated',
+      before: 'Customer and pricing data mixed inside shared third-party SaaS tables',
+      after: 'Runs inside a dedicated company database schema with full export\u00A0ownership.',
+    },
+  ],
+};
+
+export const PROBLEM_COST_LEDGER = {
+  heading: 'Disconnected tools quietly tax every single working\u00A0day.',
+  lead:
+    'Most growing businesses are not short on effort—they are stuck stitching together spreadsheets, chat threads, and rigid tools that never share the same\u00A0numbers.',
+  items: [
+    {
+      symptom: 'Typing the same order, stock item, or attendance record three times',
+      realCost: 'Staff lose hours every week reconciling mismatched totals between counter bills, Excel sheets, and accounting\u00A0files.',
+      costTag: 'Lost staff hours & billing errors',
+    },
+    {
+      symptom: 'Approvals, task handoffs, and leave requests buried in WhatsApp threads',
+      realCost: 'Deadlines slip silently and managers spend evenings chasing phone updates to find out what actually\u00A0shipped.',
+      costTag: 'Missed follow-ups & zero audit trail',
+    },
+    {
+      symptom: 'Physical shelf stock out of sync with your online storefront',
+      realCost: 'Customers order out-of-stock items online while slow-moving inventory sits unnoticed in the\u00A0backroom.',
+      costTag: 'Cancelled orders & trapped cash',
+    },
+    {
+      symptom: 'Paying per-seat across four separate subscriptions that never connect',
+      realCost: 'Software bills climb every hire while your operational history stays locked inside shared vendor\u00A0databases.',
+      costTag: 'Compounding SaaS sprawl',
+    },
+  ],
+};
+
+export const SOLUTION_FEATURES = {
+  heading: 'One engineering partner. Six capabilities built around real daily\u00A0work.',
+  lead:
+    'Start with a single Workhub module or deploy a complete industry ERP—every capability pairs clean daily controls with your own isolated\u00A0database.',
+  items: [
+    {
+      id: 'attendance-payroll',
+      feature: 'Shift Attendance, Leave Quotas & Payroll Bridge',
+      benefit: 'Close monthly payroll in minutes without manual timesheet disputes or overtime\u00A0recalculation.',
+      visualType: 'attendance',
+    },
+    {
+      id: 'stock-storefront',
+      feature: 'Barcode Inventory, Counter POS & Live Storefront Sync',
+      benefit: 'Sell at the physical counter and online from one inventory count that updates on every\u00A0bill.',
+      visualType: 'inventory',
+    },
+    {
+      id: 'tasks-helpdesk',
+      feature: 'Sprint Task Boards Linked Directly to Customer Tickets',
+      benefit: 'Every support issue and internal deliverable has one clear owner, stage, and SLA due\u00A0time.',
+      visualType: 'tasks',
+    },
+    {
+      id: 'gst-ledger',
+      feature: 'Quotations, GST Invoicing & Double-Entry Client Ledger',
+      benefit: 'See exact unpaid balances, revisions, and tax-ready totals without waiting for month-end\u00A0spreadsheets.',
+      visualType: 'billing',
+    },
+    {
+      id: 'modular-pricing',
+      feature: 'Modular Activation—Turn On One Suite or All Ten',
+      benefit: 'Pay only for the departments you run today (from ₹2,199/mo) and unlock more modules without migrating\u00A0data.',
+      visualType: 'modular',
+    },
+    {
+      id: 'tenant-isolation',
+      feature: 'Physical Database-Per-Company Isolation (1:1 Schema)',
+      benefit: 'Your business data lives in its own dedicated MySQL database—never mixed with other companies\u00A0rows.',
+      visualType: 'isolation',
+    },
+  ],
+};
+
+export const HOW_IT_WORKS_STEPS = {
+  heading: 'Live in under two weeks, without disrupting daily\u00A0work.',
+  lead:
+    'No six-month consulting contracts or blank setup screens. Our core engineers handle provisioning and migration with\u00A0you.',
+  steps: [
+    {
+      step: 'Step 1 · Day 1',
+      title: '20-minute live workflow walkthrough',
+      body: 'Show us how you currently track stock, billing, or team attendance. We walk through a working Axinix system—no slide decks, no sales\u00A0pressure.',
+    },
+    {
+      step: 'Step 2 · Days 2–7',
+      title: 'Dedicated database setup & clean data import',
+      body: 'We provision your isolated company database, apply role-permission presets, and import your item catalog, shifts, or employee\u00A0list.',
+    },
+    {
+      step: 'Step 3 · Week 2',
+      title: 'Guided team go-live with direct engineer support',
+      body: 'Your staff runs real bills, punches, or tasks inside a guided rollout with direct access to the engineers who built the\u00A0platform.',
+    },
+  ],
+};
+
+export const LANDING_FAQS = [
+  {
+    question: 'How long does setup and data migration actually take?',
+    answer:
+      'A Workhub workspace or single-location POS/ERP deployment goes live in 7 to 14 days. Multi-branch or custom workflow builds typically complete in 3 to 5 weeks, with our engineers importing your existing spreadsheet or item masters.',
+  },
+  {
+    question: 'Do we have to buy the full ERP if we only need attendance or tasks right now?',
+    answer:
+      'No. Workhub is modular—you can start with Attendance Hub alone (from ₹2,199/month for up to 25 staff, ₹0 setup on 6-month and annual plans) and turn on Payroll, Tasks, Tickets, CRM, Billing, or Assets later on the same database.',
+  },
+  {
+    question: 'Where is our company data stored, and can we export everything if we leave?',
+    answer:
+      'Every client organization receives its own physically isolated database schema (tracker_yourcompany) rather than sharing tables with other tenants. You retain full Excel and archive export access to your records at all times.',
+  },
+  {
+    question: 'What happens at the billing counter if our shop internet drops?',
+    answer:
+      'Our retail and cafe POS terminals support local offline billing and barcode scanning so counter queues keep moving during internet outages, then sync automatically once connectivity returns.',
+  },
+  {
+    question: 'Can you customize approval rules or build workflows unique to our industry?',
+    answer:
+      'Yes. Because Axinix builds both the core platform and custom web/mobile applications in-house, we tailor approval chains, branch rules, and reports without brittle third-party workarounds.',
+  },
+  {
+    question: 'Why do you limit new onboarding to 2 businesses per month?',
+    answer:
+      'Our core engineering team personally configures every database, verifies data imports, and trains your staff during go-live. Limiting new rollouts to two organizations per month guarantees hands-on attention.',
+  },
+];
+
+export const FINAL_FENCE_CTA = {
+  heading: 'Replace scattered spreadsheets with one system built around your team—in under two\u00A0weeks.',
+  subcopy:
+    'See a working ERP or Workhub environment tailored to your workflow in a calm 20-minute session directly with our\u00A0engineers.',
+  spotsNote: '2 onboarding spots left this month · Zero obligation walkthrough',
+  cta: {
+    label: 'Book a 20-minute demo',
+    to: '/contact',
+  },
+};
+
+export const REAL_NUMBERS = [
+  {
+    value: '01',
+    unit: 'Live client',
+    detail: 'Daily ERP, stock & web\u00A0orders.',
+  },
+  {
+    value: '04',
+    unit: 'Systems',
+    detail: 'Workhub, Textile, Cafe &\u00A0School.',
+  },
+  {
+    value: '10',
+    unit: 'Modules',
+    detail: 'Pick only what you\u00A0use.',
+  },
+  {
+    value: '1:1',
+    unit: 'Own database',
+    detail: 'Isolated schema per\u00A0company.',
+  },
+];
+
+export const HERO_SLIDES = [
+  {
+    id: 'workhub',
+    index: '01 / 03',
+    label: 'Modular Workhub\noperations\u00A0platform',
+    ctaLabel: 'Book a 20-minute demo',
+    to: '/contact',
+    callout: 'Workhub',
+  },
+  {
+    id: 'erp',
+    index: '02 / 03',
+    label: 'Textile, retail &\ncafe POS\u00A0ERP',
+    ctaLabel: 'Book a 20-minute demo',
+    to: '/contact',
+    callout: 'ERP & POS',
+  },
+  {
+    id: 'apps',
+    index: '03 / 03',
+    label: 'Custom web &\nmobile business\u00A0apps',
+    ctaLabel: 'Book a 20-minute demo',
+    to: '/contact',
+    callout: 'Custom Apps',
+  },
+];
+
+export const PRODUCTS_SHOWCASE = [
+  {
+    id: 'workhub',
+    code: '01',
+    name: 'Workhub Platform',
+    category: 'Team & Operations Suite',
+    metric: '10 modular suites · ₹2,199/mo Attendance Hub entry',
+    description:
+      'One connected workspace to run employee attendance, payroll, tasks, support tickets, assets, and client billing on a dedicated company\u00A0database.',
+    exploreTo: '/workhub',
+    demoTo: '/contact?product=workhub',
+    image: '/images/industries/workhub-org.jpg',
+    layerTints: ['#D29771', '#B68060', '#734629'],
+    previewHeader: 'Workhub · Task & Attendance Workspace',
+    modules: ['Attendance & Payroll', 'Tasks & Helpdesk', 'CRM, Billing & Assets'],
+  },
+  {
+    id: 'textiles-erp',
+    code: '02',
+    name: 'Textiles & Retail ERP',
+    category: 'Storefront + Inventory + GST Billing',
+    metric: '01 live production client running daily store & web orders',
+    description:
+      'End-to-end textile and garment ERP wired directly to your e-commerce storefront, barcode stock ledger, and counter GST\u00A0billing.',
+    exploreTo: '/industries/textile',
+    demoTo: '/contact?product=textiles-erp',
+    image: '/images/industries/textile-retail.jpg',
+    layerTints: ['#D29771', '#B68060', '#734629'],
+    previewHeader: 'Textiles ERP · Inventory & Storefront',
+    modules: ['Lot & Barcode Stock', 'Live E-Commerce Sync', 'Wholesale & Retail POS'],
+  },
+  {
+    id: 'cafe-billing',
+    code: '03',
+    name: 'Cafe Billing POS',
+    category: 'Counter POS & Kitchen Routing',
+    metric: 'Touch counter billing · KOT routing · Shift cash close',
+    description:
+      'Fast counter billing, kitchen order tickets, table status, and daily ingredient tracking engineered for busy cafes and\u00A0restaurants.',
+    exploreTo: '/industries/restaurant',
+    demoTo: '/contact?product=cafe-billing',
+    image: '/images/industries/cafe-pos.jpg',
+    layerTints: ['#D29771', '#B68060', '#734629'],
+    previewHeader: 'Cafe POS · Counter & Kitchen Queue',
+    modules: ['Touch Counter POS', 'Kitchen Order Tickets', 'Shift Cash Reconciliation'],
+  },
+  {
+    id: 'school-parent-app',
+    code: '04',
+    name: 'School Parent App',
+    category: 'Parent Mobile App + Admin Panel',
+    metric: 'iOS & Android parent app paired with 1 school console',
+    description:
+      'A dedicated parent mobile app paired with one school administration panel for live bus location, daily attendance alerts, and\u00A0circulars.',
+    exploreTo: '/solutions/school',
+    demoTo: '/contact?product=school-parent-app',
+    image: '/images/industries/school-campus.jpg',
+    layerTints: ['#D29771', '#B68060', '#734629'],
+    previewHeader: 'School Suite · Bus & Campus Console',
+    modules: ['Live Bus Tracking', 'Attendance Alerts', 'Events & Circulars'],
+  },
+];
