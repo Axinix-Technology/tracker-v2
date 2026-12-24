@@ -453,6 +453,9 @@ class ExternalIntegration(models.Model):
     website_base_url = models.URLField(max_length=512, help_text="e.g. https://client-website.com")
     allowed_origins = models.JSONField(default=list, help_text="List of CORS origins allowed for this website")
     api_key = models.CharField(max_length=128, unique=True, db_index=True)
+    api_key_hash = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    api_key_prefix = models.CharField(max_length=32, blank=True, default="")
+    api_key_last_used_at = models.DateTimeField(null=True, blank=True)
     careers_enabled = models.BooleanField(default=True)
     crm_inquiries_enabled = models.BooleanField(default=True)
     default_lead_source = models.CharField(max_length=64, default="External Website")
@@ -468,9 +471,41 @@ class ExternalIntegration(models.Model):
         db_table = "control_plane_external_integrations"
         indexes = [
             models.Index(fields=["api_key", "is_active"]),
+            models.Index(fields=["api_key_hash", "is_active"]),
             models.Index(fields=["tenant", "is_active"]),
         ]
         ordering = ["-created_at"]
+
+    @staticmethod
+    def hash_api_key(raw_key: str) -> str:
+        import hashlib
+        return hashlib.sha256(str(raw_key or "").strip().encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def build_key_prefix(raw_key: str) -> str:
+        cleaned = str(raw_key or "").strip()
+        if len(cleaned) <= 10:
+            return f"{cleaned[:3]}••••" if cleaned else ""
+        return f"{cleaned[:10]}••••{cleaned[-4:]}"
+
+    def set_api_key(self, raw_key: str) -> None:
+        digest = self.hash_api_key(raw_key)
+        self.api_key_hash = digest
+        self.api_key_prefix = self.build_key_prefix(raw_key)
+        self.api_key = f"sha256:{digest[:32]}"
+
+    def save(self, *args, **kwargs):
+        # Never persist raw plaintext keys or hash empty/whitespace-only values.
+        raw_key = str(self.api_key or "").strip()
+        if raw_key and not raw_key.startswith("sha256:"):
+            self.api_key_hash = self.hash_api_key(raw_key)
+            self.api_key_prefix = self.build_key_prefix(raw_key)
+            self.api_key = f"sha256:{self.api_key_hash[:32]}"
+        elif not raw_key and self.api_key_hash:
+            self.api_key = f"sha256:{self.api_key_hash[:32]}"
+        elif not raw_key:
+            self.api_key = ""
+        super().save(*args, **kwargs)
 
     def __str__(self):
         tenant_label = self.tenant.subdomain if self.tenant else "default"

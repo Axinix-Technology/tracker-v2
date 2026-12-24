@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import ModuleGuard from "../../../components/ModuleGuard.jsx";
 import { useAuth } from "../../../context/authProvider.jsx";
 import useGenericAPI from "../../../components/useGenericAPI";
-import { generateDailyWorkSummary } from "../../../services/aiSummarizer.js";
 import toast, { Toaster } from "react-hot-toast";
 import {
   Calendar,
@@ -82,10 +81,6 @@ const DailyTracker = () => {
   const [gitCommitsList, setGitCommitsList] = useState([]);
   const [showGitDrawer, setShowGitDrawer] = useState(false);
 
-  // State: AI Standup Summary
-  const [aiSummary, setAiSummary] = useState("");
-  const [aiEngine, setAiEngine] = useState("");
-  const [generatingAi, setGeneratingAi] = useState(false);
   const [copied, setCopied] = useState(false);
 
   // Calculate week days for navigator
@@ -284,55 +279,21 @@ const DailyTracker = () => {
     toast.success(`Loaded ${parsed.length} commit(s) for quick import`);
   };
 
-  // 8. AI Standup Summarization Trigger
-  const handleGenerateSummary = async () => {
-    if (activities.length === 0 && gitCommitsList.length === 0) {
-      toast.error("Please log at least one activity or commit to generate a summary.");
-      return;
-    }
+  // 8. Copy Plain-Text Standup Summary to Clipboard
+  const handleCopySummary = async () => {
+    const plainText =
+      `*Daily Standup Summary (${new Date(selectedDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })})*\n\n` +
+      activities.map((a) => `• [${a.client?.name || "General"}] ${a.activity || a.description} (${a.hours || 1}h)`).join("\n") +
+      `\n\n*Total Hours:* ${todayTotalHours}h`;
 
-    setGeneratingAi(true);
     try {
-      const employeeName = `${user?.basicInfo?.firstName || ""} ${user?.basicInfo?.lastName || ""}`.trim() || user?.email || "Team Member";
-
-      const res = await generateDailyWorkSummary({
-        employeeName,
-        date: selectedDate,
-        activities,
-        gitCommits: gitCommitsList
-      });
-
-      if (res.success && res.summary) {
-        setAiSummary(res.summary);
-        setAiEngine(res.engine);
-        toast.success(`Summary generated via ${res.engine}!`);
-      }
-    } catch (err) {
-      toast.error(err.message || "Failed to generate AI summary");
-    } finally {
-      setGeneratingAi(false);
-    }
-  };
-
-  // 9. Copy Standup Summary to Clipboard
-  const handleCopySummary = () => {
-    if (!aiSummary) {
-      // Fallback: Generate quick plain-text summary from activities
-      const plainText = `*Daily Standup Summary (${new Date(selectedDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })})*\n\n` +
-        activities.map((a) => `• [${a.client?.name || "General"}] ${a.activity || a.description} (${a.hours || 1}h)`).join("\n") +
-        `\n\n*Total Hours:* ${todayTotalHours}h`;
-
-      navigator.clipboard.writeText(plainText);
+      await navigator.clipboard.writeText(plainText);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
       toast.success("Standup summary copied to clipboard!");
-      return;
+    } catch {
+      toast.error("Unable to copy standup summary to clipboard.");
     }
-
-    navigator.clipboard.writeText(aiSummary);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-    toast.success("AI Standup Summary copied to clipboard!");
   };
 
   return (
@@ -352,7 +313,7 @@ const DailyTracker = () => {
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--tracker-ink)] mt-0.5">
-              Daily Work & AI Summary Hub
+              Daily Work Log
             </h1>
           </div>
 
@@ -364,15 +325,6 @@ const DailyTracker = () => {
             >
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5 text-[var(--tracker-ink-muted)]" />}
               <span>{copied ? "Copied!" : "Copy Standup"}</span>
-            </button>
-
-            <button
-              onClick={handleGenerateSummary}
-              disabled={generatingAi}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--tracker-radius-md)] bg-[var(--brand-solid)] hover:opacity-90 text-white text-[12px] font-semibold transition-all shadow-xs cursor-pointer disabled:opacity-50"
-            >
-              <Sparkles className={`h-3.5 w-3.5 ${generatingAi ? "animate-spin" : ""}`} />
-              <span>{generatingAi ? "Generating..." : "AI Standup"}</span>
             </button>
 
             <button
@@ -762,53 +714,8 @@ const DailyTracker = () => {
             </div>
           </div>
 
-          {/* Right Column (35%): Effort & AI Standup Output (only shown when generated, avoiding duplicate CTA card) */}
+          {/* Right Column (35%): Effort Distribution */}
           <div className="lg:col-span-5 lg:border-l lg:border-[var(--tracker-border)] lg:pl-6 space-y-5">
-            {(aiSummary || generatingAi) && (
-              <div className="pb-4 border-b border-[var(--tracker-border)] space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-[var(--brand-solid)]" />
-                    <h3 className="text-[14px] font-bold text-[var(--tracker-ink)]">
-                      AI Standup Summary
-                    </h3>
-                  </div>
-                  {aiEngine && (
-                    <span className="text-[10px] font-mono text-[var(--brand-solid)]">
-                      via {aiEngine}
-                    </span>
-                  )}
-                </div>
-
-                {generatingAi ? (
-                  <p className="text-xs text-[var(--tracker-ink-muted)]">Generating standup summary...</p>
-                ) : (
-                  <div className="space-y-3">
-                    <div className="p-3 rounded-[var(--tracker-radius-md)] bg-[var(--tracker-surface-1)]/60 border border-[var(--tracker-border)] text-[12px] text-[var(--tracker-ink)] leading-relaxed max-h-72 overflow-y-auto whitespace-pre-wrap font-sans">
-                      {aiSummary}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={handleCopySummary}
-                        className="flex-1 py-1.5 rounded-[var(--tracker-radius-md)] bg-[var(--brand-solid)] text-white text-[12px] font-bold flex items-center justify-center gap-1.5 hover:opacity-90 cursor-pointer shadow-xs"
-                      >
-                        {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                        <span>{copied ? "Copied to Clipboard!" : "Copy for Slack / Email"}</span>
-                      </button>
-                      <button
-                        onClick={handleGenerateSummary}
-                        disabled={generatingAi}
-                        className="p-2 rounded-[var(--tracker-radius-md)] border border-[var(--tracker-border)] hover:bg-[var(--tracker-surface-1)] text-[var(--tracker-ink-muted)] cursor-pointer"
-                        title="Regenerate Summary"
-                      >
-                        <RefreshCw className={`h-3.5 w-3.5 ${generatingAi ? "animate-spin" : ""}`} />
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Effort by Client / Project Breakdown */}
             <div className="space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-[var(--tracker-border)]">

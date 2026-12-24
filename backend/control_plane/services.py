@@ -304,39 +304,125 @@ class ExternalIntegrationService(BaseService):
             return False
         return None
 
+    def get_forbidden_fields(self, context):
+        return ["api_key", "api_key_hash"]
+
     def get_policy_scope(self, context):
         tid = getattr(context, "tenant_id", None)
         if tid and tid not in ("default", "admin"):
             return Q(lifecycle_status=1) & (Q(tenant__tenant_id=tid) | Q(tenant__subdomain=tid))
-        return Q(lifecycle_status=1)
+        is_root = getattr(context, "is_root_admin", False) or getattr(
+            getattr(context, "user", None), "is_root_admin", False
+        )
+        if is_root:
+            return Q(lifecycle_status=1)
+        # Fail closed when tenant context is missing or ambiguous.
+        return Q(pk__in=[])
 
     @staticmethod
-    def _normalize_origin(base_url):
+    def _normalize_origin(base_url, field_name="website_base_url"):
         from urllib.parse import urlparse
         raw = str(base_url or "").strip().rstrip("/")
         if not raw:
             return "", ""
+        if "*" in raw:
+            raise ValidationError(
+                f"Wildcard origins are not allowed in {field_name}.",
+                code="INVALID_ORIGIN",
+                status_code=400,
+            )
         parsed = urlparse(raw)
-        if parsed.scheme and parsed.netloc:
-            return raw, f"{parsed.scheme}://{parsed.netloc}"
-        return raw, raw
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+            raise ValidationError(
+                f"{field_name} must be a valid http:// or https:// URL.",
+                code="INVALID_ORIGIN",
+                status_code=400,
+            )
+        return raw, f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
+
+    @classmethod
+    def _normalize_allowed_origins(cls, raw_origins, base_origin=""):
+        if raw_origins is None:
+            raw_list = []
+        elif isinstance(raw_origins, list):
+            raw_list = raw_origins
+        else:
+            raise ValidationError(
+                "allowed_origins must be a list of http:// or https:// URLs.",
+                code="INVALID_ORIGIN",
+                status_code=400,
+            )
+        origins = []
+        for entry in raw_list:
+            cleaned = str(entry or "").strip()
+            if not cleaned:
+                continue
+            _, norm_origin = cls._normalize_origin(cleaned, field_name="allowed_origins")
+            if norm_origin and norm_origin not in origins:
+                origins.append(norm_origin)
+        if base_origin and base_origin not in origins:
+            origins.append(base_origin)
+        return origins
+
+    @staticmethod
+    def _generate_key_fields():
+        import secrets
+        from .models import ExternalIntegration
+        raw_key = f"axn_ext_{secrets.token_hex(24)}"
+        digest = ExternalIntegration.hash_api_key(raw_key)
+        return raw_key, {
+            "api_key": f"sha256:{digest[:32]}",
+            "api_key_hash": digest,
+            "api_key_prefix": ExternalIntegration.build_key_prefix(raw_key),
+        }
+
+    @staticmethod
+    def _serialize_with_one_time_key(instance, raw_key):
+        return {
+            "id": instance.id,
+            "tenant_id": instance.tenant_id,
+            "website_name": instance.website_name,
+            "website_base_url": instance.website_base_url,
+            "allowed_origins": instance.allowed_origins,
+            "api_key_prefix": instance.api_key_prefix,
+            "api_key_last_used_at": instance.api_key_last_used_at.isoformat() if instance.api_key_last_used_at else None,
+            "careers_enabled": instance.careers_enabled,
+            "crm_inquiries_enabled": instance.crm_inquiries_enabled,
+            "default_lead_source": instance.default_lead_source,
+            "is_active": instance.is_active,
+            "last_sync_at": instance.last_sync_at.isoformat() if instance.last_sync_at else None,
+            "total_inquiries_received": instance.total_inquiries_received,
+            "total_applications_received": instance.total_applications_received,
+            "lifecycle_status": instance.lifecycle_status,
+            "created_at": instance.created_at.isoformat() if instance.created_at else None,
+            "updated_at": instance.updated_at.isoformat() if instance.updated_at else None,
+            "one_time_api_key": raw_key,
+        }
 
     def before_create(self, context, data):
-        import secrets
         from .models import Tenant
+
+        # Never accept caller-supplied credentials or hash fields.
+        for blocked in ("api_key", "api_key_hash", "api_key_prefix", "api_key_last_used_at", "regenerate_key"):
+            data.pop(blocked, None)
 
         raw_url, origin = self._normalize_origin(data.get("website_base_url"))
         if not raw_url:
             raise ValidationError("website_base_url is required.", code="MISSING_BASE_URL")
         data["website_base_url"] = raw_url
 
-        origins = list(data.get("allowed_origins") or [])
-        if origin and origin not in origins:
-            origins.append(origin)
-        data["allowed_origins"] = origins
+        data["allowed_origins"] = self._normalize_allowed_origins(data.get("allowed_origins"), base_origin=origin)
 
-        if not data.get("api_key"):
-            data["api_key"] = f"axn_ext_{secrets.token_hex(24)}"
+        raw_key, key_fields = self._generate_key_fields()
+        data.update(key_fields)
+        context.metadata["_one_time_api_key"] = raw_key
+
+        is_root = getattr(context, "is_root_admin", False) or getattr(
+            getattr(context, "user", None), "is_root_admin", False
+        )
+        if not is_root:
+            data.pop("tenant", None)
+            data.pop("tenant_id", None)
 
         if not data.get("tenant") and not data.get("tenant_id"):
             tid = getattr(context, "tenant_id", None)
@@ -346,28 +432,50 @@ class ExternalIntegrationService(BaseService):
                     Q(tenant_id=tid) | Q(subdomain=tid)
                 ).first()
             if not tenant_obj:
-                tenant_obj = Tenant.objects.using("default").filter(status="Active").first()
-            if tenant_obj:
-                data["tenant_id"] = tenant_obj.id
+                raise ValidationError(
+                    "A valid tenant context is required to create an integration.",
+                    code="TENANT_REQUIRED",
+                    status_code=400,
+                )
+            data["tenant_id"] = tenant_obj.id
 
         data["lifecycle_status"] = 1
         return data
 
+    def after_create(self, context, instance):
+        raw_key = context.metadata.pop("_one_time_api_key", None)
+        if raw_key:
+            return self._serialize_with_one_time_key(instance, raw_key)
+        return instance
+
     def before_update(self, context, instance, data):
-        import secrets
+        # Never allow tenant reassignment or direct key/hash overwrite.
+        for blocked in ("tenant", "tenant_id", "api_key", "api_key_hash", "api_key_prefix", "api_key_last_used_at"):
+            data.pop(blocked, None)
 
-        data.pop("tenant", None)
-        data.pop("tenant_id", None)
-
-        if data.pop("regenerate_key", False):
-            data["api_key"] = f"axn_ext_{secrets.token_hex(24)}"
+        if data.pop("regenerate_key", False) is True:
+            raw_key, key_fields = self._generate_key_fields()
+            data.update(key_fields)
+            context.metadata["_one_time_api_key"] = raw_key
 
         if "website_base_url" in data and data["website_base_url"]:
             raw_url, origin = self._normalize_origin(data["website_base_url"])
             data["website_base_url"] = raw_url
-            origins = list(data.get("allowed_origins") or instance.allowed_origins or [])
-            if origin and origin not in origins:
-                origins.append(origin)
-            data["allowed_origins"] = origins
+            raw_origins = data.get("allowed_origins") if "allowed_origins" in data else (instance.allowed_origins or [])
+            data["allowed_origins"] = self._normalize_allowed_origins(raw_origins, base_origin=origin)
+        elif "allowed_origins" in data:
+            data["allowed_origins"] = self._normalize_allowed_origins(data["allowed_origins"])
 
         return data
+
+    def after_read(self, context, record):
+        if isinstance(record, dict):
+            record.pop("api_key", None)
+            record.pop("api_key_hash", None)
+        return record
+
+    def after_update(self, context, instance):
+        raw_key = context.metadata.pop("_one_time_api_key", None)
+        if raw_key:
+            return self._serialize_with_one_time_key(instance, raw_key)
+        return instance

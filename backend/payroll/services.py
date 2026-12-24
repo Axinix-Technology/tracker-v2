@@ -186,12 +186,24 @@ class PayrollRunService(BaseService):
                 raise ValueError(f"Invalid state transition from {instance.run_status} to {new_status}.")
 
             if new_status == "Computed":
+                import calendar
+                import datetime
+                import logging
                 from decimal import Decimal
-                from .engine import compute_payroll_for_employee
+                from .engine import compute_payroll_for_employee, models_q_effective_to
                 from .models import Payroll, SalaryStructure
 
+                run_logger = logging.getLogger("payroll.run")
+                last_day = calendar.monthrange(int(instance.year), int(instance.month))[1]
+                month_start = datetime.date(int(instance.year), int(instance.month), 1)
+                month_end = datetime.date(int(instance.year), int(instance.month), last_day)
+
                 emp_ids = list(
-                    SalaryStructure.objects.filter(status=1, effective_to__isnull=True)
+                    SalaryStructure.objects.filter(
+                        status=1,
+                        effective_from__lte=month_end,
+                    )
+                    .filter(models_q_effective_to(month_start))
                     .values_list("employee_id", flat=True)
                     .distinct()
                 )
@@ -231,6 +243,9 @@ class PayrollRunService(BaseService):
                         total_net += calc["net_salary"]
                         processed += 1
                     except Exception:
+                        run_logger.exception(
+                            f"Payroll computation failed for employee #{eid} ({instance.month}/{instance.year})."
+                        )
                         failed += 1
                 data["total_employees"] = len(emp_ids)
                 data["processed_count"] = processed

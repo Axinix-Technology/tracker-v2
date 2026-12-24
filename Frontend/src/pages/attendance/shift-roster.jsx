@@ -1,18 +1,27 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { useAuth } from "../../context/authProvider.jsx";
 import { usePermissions } from "../../hooks/usePermissions.js";
+import { useCapability } from "../../hooks/useCapability.js";
+import { useModuleAccess } from "../../hooks/useModuleAccess.js";
 import axiosInstance from "../../api/axiosInstance.js";
 import useGenericAPI from "../../components/useGenericAPI.js";
 import { getUserFriendlyError } from "../../utils/formatters.js";
+import ShiftEditorModal from "@components/Attendance/ShiftEditorModal.jsx";
+import BulkShiftAssignModal from "@components/Attendance/BulkShiftAssignModal.jsx";
+import "../../styles/attendanceTheme.css";
 import {
-  Clock, ChevronLeft, ChevronRight, Users, Calendar, ArrowRightLeft
+  Clock, ChevronLeft, ChevronRight, Users, CheckSquare, Calendar, ShieldAlert, RefreshCw
 } from "lucide-react";
 
-/* ════════════════════════════════
-   HELPERS
-   ════════════════════════════════ */
 const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+const toLocalYMD = (d) => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+};
 
 const getWeekDates = (offset = 0) => {
   const today = new Date();
@@ -27,29 +36,62 @@ const getWeekDates = (offset = 0) => {
   });
 };
 
-const fmtDate = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-const isSameDay = (a, b) => a.toDateString() === b.toDateString();
+const fmtShortDate = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const isSameDay = (a, b) => toLocalYMD(a) === toLocalYMD(b);
+const normalizeDateKey = (raw) => {
+  if (!raw) return "";
+  const s = String(raw).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const dt = new Date(s);
+  return isNaN(dt.getTime()) ? "" : toLocalYMD(dt);
+};
 
 const SHIFT_COLORS = [
-  { bg: "bg-blue-50 dark:bg-blue-950/20", border: "border-blue-200 dark:border-blue-800", text: "text-blue-700 dark:text-blue-300", dot: "bg-blue-500" },
-  { bg: "bg-emerald-50 dark:bg-emerald-950/20", border: "border-emerald-200 dark:border-emerald-800", text: "text-emerald-700 dark:text-emerald-300", dot: "bg-emerald-500" },
-  { bg: "bg-amber-50 dark:bg-amber-950/20", border: "border-amber-200 dark:border-amber-800", text: "text-amber-700 dark:text-amber-300", dot: "bg-amber-500" },
-  { bg: "bg-purple-50 dark:bg-purple-950/20", border: "border-purple-200 dark:border-purple-800", text: "text-purple-700 dark:text-purple-300", dot: "bg-purple-500" },
-  { bg: "bg-rose-50 dark:bg-rose-950/20", border: "border-rose-200 dark:border-rose-800", text: "text-rose-700 dark:text-rose-300", dot: "bg-rose-500" },
-  { bg: "bg-teal-50 dark:bg-teal-950/20", border: "border-teal-200 dark:border-teal-800", text: "text-teal-700 dark:text-teal-300", dot: "bg-teal-500" },
+  { border: "#12747C", dot: "#12747C" },
+  { border: "#0F4C5C", dot: "#0F4C5C" },
+  { border: "#3B7A7E", dot: "#3B7A7E" },
+  { border: "#475569", dot: "#475569" },
+  { border: "#0D5C63", dot: "#0D5C63" },
+  { border: "#64748B", dot: "#64748B" },
 ];
 
-/* ════════════════════════════════
-   MAIN COMPONENT
-   ════════════════════════════════ */
-import ShiftEditorModal from "@components/Attendance/ShiftEditorModal.jsx";
-
 const ShiftRoster = () => {
-  const { user } = useAuth();
-  const { can } = usePermissions();
+  const navigate = useNavigate();
+  const { can, isSuperAdmin } = usePermissions();
+  const { hasAnyCapability } = useCapability();
+  const { isModuleEnabled, isHydrated } = useModuleAccess();
   const { read, create, update } = useGenericAPI();
 
-  const canManageShifts = can('create', 'shifts') || can('update', 'shifts');
+  const isAttendanceLicensed = !isHydrated || isModuleEnabled("attendance");
+
+  const canViewShiftRoster = Boolean(
+    isSuperAdmin ||
+    hasAnyCapability(["shift_roster:view", "shifts:view"]) ||
+    can("read", "shifts") ||
+    can("read", "shift_assignments")
+  );
+  const canManageShifts = Boolean(
+    isSuperAdmin || can("create", "shifts") || can("update", "shifts")
+  );
+  const canAssignShifts = Boolean(
+    isSuperAdmin || can("create", "shift_assignments")
+  );
+  const canViewTeam = Boolean(
+    isSuperAdmin ||
+    hasAnyCapability(["team_attendance:view", "attendance:team:view"]) ||
+    can("read", "team_attendance")
+  );
+  const canViewApprovals = Boolean(
+    isSuperAdmin ||
+    hasAnyCapability(["pending_approvals:view", "attendance_approvals:view", "pending_approvals:approve"]) ||
+    can("read", "pending_approvals") ||
+    can("approve", "leaves") ||
+    can("approve", "regularization") ||
+    can("approve", "wfh_requests") ||
+    can("approve", "comp_off_requests") ||
+    can("update", "leaves") ||
+    can("update", "regularization")
+  );
 
   const [weekOffset, setWeekOffset] = useState(0);
   const [employees, setEmployees] = useState([]);
@@ -57,318 +99,699 @@ const ShiftRoster = () => {
   const [assignments, setAssignments] = useState([]);
   const [attendances, setAttendances] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState("");
   const [deptFilter, setDeptFilter] = useState("all");
   const [departments, setDepartments] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [showShiftModal, setShowShiftModal] = useState(false);
   const [editingShift, setEditingShift] = useState(null);
-
-  const handleSaveShift = async (formData) => {
-    try {
-      if (formData._id) {
-        await update('shifts', formData._id, formData);
-      } else {
-        await create('shifts', formData);
-      }
-      setShowShiftModal(false);
-      setEditingShift(null);
-      // Refresh shifts
-      const shiftRes = await read("shifts", { limit: 50, filter: { isActive: true } });
-      setShifts(shiftRes?.data || []);
-      toast.success('Shift profile saved');
-    } catch (err) {
-      toast.error(getUserFriendlyError(err, 'Failed to persist shift profile'));
-    }
-  };
+  const [isSavingShift, setIsSavingShift] = useState(false);
+  const [assignmentsTruncated, setAssignmentsTruncated] = useState(false);
+  const [employeesTruncated, setEmployeesTruncated] = useState(false);
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState([]);
+  const [showBulkAssignModal, setShowBulkAssignModal] = useState(false);
+  const [isAssigningShifts, setIsAssigningShifts] = useState(false);
+  const [bulkAssignError, setBulkAssignError] = useState("");
 
   const weekDates = useMemo(() => getWeekDates(weekOffset), [weekOffset]);
-  const weekLabel = `${fmtDate(weekDates[0])} – ${fmtDate(weekDates[6])}`;
+  const weekLabel = `${fmtShortDate(weekDates[0])} – ${fmtShortDate(weekDates[6])}`;
 
-  // Fetch all data
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        const fmtDate = (d) => {
-          const y = d.getFullYear();
-          const m = String(d.getMonth() + 1).padStart(2, "0");
-          const day = String(d.getDate()).padStart(2, "0");
-          return `${y}-${m}-${day}`;
-        };
-        const startStr = fmtDate(weekDates[0]);
-        const endStr = fmtDate(weekDates[6]);
+  const fetchData = useCallback(async () => {
+    if (!isAttendanceLicensed || !canViewShiftRoster) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setFetchError("");
+    try {
+      const startStr = toLocalYMD(weekDates[0]);
+      const endStr = toLocalYMD(weekDates[6]);
 
-        const [empRes, shiftRes, assignRes, attRes] = await Promise.all([
-          axiosInstance.post("/populate/read/employees", {
+      const [empRes, shiftRes, assignRes, attRes] = await Promise.all([
+        axiosInstance
+          .post("/populate/read/employees", {
             populate: ["basicInfo", "professionalInfo", "department", "designation"],
             limit: 500,
-            filter: { is_active: true }
-          }).then(r => r.data),
-          axiosInstance.post("/populate/read/shifts", {
-            limit: 50,
-            filter: { is_active: true }
-          }).then(r => r.data),
-          axiosInstance.post("/populate/read/shiftassignments", {
-            limit: 5000,
             filter: { is_active: true },
-            populateFields: { shiftId: "name,start_time,end_time" }
-          }).then(r => r.data),
-          axiosInstance.post("/populate/read/attendances", {
+          })
+          .then((r) => r.data),
+        axiosInstance
+          .post("/populate/read/shifts", {
+            limit: 50,
+            filter: { is_active: true, status: 1 },
+          })
+          .then((r) => r.data),
+        axiosInstance
+          .post("/populate/read/shift_assignments", {
+            limit: 2000,
+            filter: { is_active: true, status: 1 },
+            populateFields: { shiftId: "name,start_time,end_time" },
+          })
+          .then((r) => r.data),
+        axiosInstance
+          .post("/populate/read/attendances", {
             filter: { date__gte: startStr, date__lte: endStr },
-            limit: 50000,
-            fields: "id,employee,date,status,check_in,check_out,work_hours"
-          }).then(r => r.data)
-        ]);
+            limit: 2000,
+            fields: "id,employee,date,status,check_in,check_out,work_hours",
+          })
+          .then((r) => r.data),
+      ]);
 
-        const emps = (empRes?.data || []).map((emp) => ({
-          ...emp,
-          _id: emp._id ?? emp.id,
-          basicInfo: {
-            ...(emp.basicInfo || {}),
-            firstName: emp.basicInfo?.firstName || emp.firstName || emp.first_name || emp.username || emp.email?.split("@")[0] || "Employee",
-            lastName: emp.basicInfo?.lastName || emp.lastName || emp.last_name || "",
-          },
-          professionalInfo: {
-            ...(emp.professionalInfo || {}),
-            department: emp.department || emp.professionalInfo?.department || null,
-            designation: emp.designation || emp.professionalInfo?.designation || null,
-          },
-        }));
-        setEmployees(emps);
-        setShifts((shiftRes?.data || []).map((s) => ({
+      const rawEmps = empRes?.data || [];
+      setEmployeesTruncated(rawEmps.length >= 500);
+      const emps = rawEmps.map((emp) => ({
+        ...emp,
+        _id: emp._id ?? emp.id,
+        basicInfo: {
+          ...(emp.basicInfo || {}),
+          firstName:
+            emp.basicInfo?.firstName ||
+            emp.firstName ||
+            emp.first_name ||
+            emp.username ||
+            emp.email?.split("@")[0] ||
+            "Employee",
+          lastName: emp.basicInfo?.lastName || emp.lastName || emp.last_name || "",
+        },
+        professionalInfo: {
+          ...(emp.professionalInfo || {}),
+          department: emp.department || emp.professionalInfo?.department || null,
+          designation: emp.designation || emp.professionalInfo?.designation || null,
+        },
+      }));
+      setEmployees(emps);
+
+      setShifts(
+        (shiftRes?.data || []).map((s) => ({
           ...s,
           _id: s._id ?? s.id,
           startTime: s.startTime ?? s.start_time,
           endTime: s.endTime ?? s.end_time,
-        })));
-        setAssignments((assignRes?.data || []).map((a) => ({
+          grace_period_mins: s.grace_period_mins ?? s.allowedLateness ?? 15,
+        }))
+      );
+
+      const rawAssignments = assignRes?.data || [];
+      setAssignmentsTruncated(rawAssignments.length >= 2000);
+      setAssignments(
+        rawAssignments.map((a) => ({
           ...a,
           _id: a._id ?? a.id,
           employeeId: a.employeeId_id ?? a.employeeId?._id ?? a.employeeId?.id ?? a.employeeId,
-          shiftId: a.shiftId ? {
-            ...a.shiftId,
-            _id: a.shiftId._id ?? a.shiftId.id,
-            startTime: a.shiftId.startTime ?? a.shiftId.start_time,
-            endTime: a.shiftId.endTime ?? a.shiftId.end_time,
-          } : (a.shiftId_id || null),
-        })));
-        setAttendances((attRes?.data || []).map((r) => ({
+          startDateKey: normalizeDateKey(a.start_date ?? a.startDate),
+          endDateKey: normalizeDateKey(a.end_date ?? a.endDate),
+          shiftId: a.shiftId
+            ? {
+              ...a.shiftId,
+              _id: a.shiftId._id ?? a.shiftId.id,
+              startTime: a.shiftId.startTime ?? a.shiftId.start_time,
+              endTime: a.shiftId.endTime ?? a.shiftId.end_time,
+            }
+            : a.shiftId_id || null,
+        }))
+      );
+
+      setAttendances(
+        (attRes?.data || []).map((r) => ({
           ...r,
           _id: r._id ?? r.id,
+          dateKey: normalizeDateKey(r.date),
           checkIn: r.checkIn ?? r.check_in ?? null,
           checkOut: r.checkOut ?? r.check_out ?? null,
           workHours: r.workHours ?? r.work_hours ?? 0,
           employee: r.employee_id ?? r.employee?._id ?? r.employee?.id ?? r.employee,
-        })));
+        }))
+      );
 
-        const depts = [...new Set(emps.map(e => e.professionalInfo?.department?.name).filter(Boolean))].sort();
-        setDepartments(depts);
-      } catch (e) { console.error(e); }
-      finally { setLoading(false); }
-    };
+      const depts = [
+        ...new Set(
+          emps
+            .map((e) => {
+              const d = e.professionalInfo?.department;
+              return typeof d === "object" ? d?.name : d;
+            })
+            .filter(Boolean)
+        ),
+      ].sort();
+      setDepartments(depts);
+    } catch (e) {
+      setFetchError(getUserFriendlyError(e, "Unable to load shift roster right now."));
+      setEmployees([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [isAttendanceLicensed, canViewShiftRoster, weekDates]);
+
+  useEffect(() => {
     fetchData();
-  }, [weekDates]);
+  }, [fetchData]);
 
-  // Build shift color map
+  const handleSaveShift = async (formData) => {
+    if (isSavingShift) return;
+    setIsSavingShift(true);
+    try {
+      if (formData._id) {
+        await update("shifts", formData._id, formData);
+      } else {
+        await create("shifts", formData);
+      }
+      setShowShiftModal(false);
+      setEditingShift(null);
+      const shiftRes = await read("shifts", { limit: 50, filter: { is_active: true } });
+      setShifts(
+        (shiftRes?.data || []).map((s) => ({
+          ...s,
+          _id: s._id ?? s.id,
+          startTime: s.startTime ?? s.start_time,
+          endTime: s.endTime ?? s.end_time,
+          grace_period_mins: s.grace_period_mins ?? s.allowedLateness ?? 15,
+        }))
+      );
+      toast.success(formData._id ? "Shift profile updated" : "Shift profile created");
+    } catch (err) {
+      toast.error(getUserFriendlyError(err, "Failed to save shift profile"));
+    } finally {
+      setIsSavingShift(false);
+    }
+  };
+
   const shiftColorMap = useMemo(() => {
     const map = {};
-    shifts.forEach((s, i) => { map[s._id] = SHIFT_COLORS[i % SHIFT_COLORS.length]; });
+    shifts.forEach((s, i) => {
+      map[s._id] = SHIFT_COLORS[i % SHIFT_COLORS.length];
+    });
     return map;
   }, [shifts]);
 
-  // Build employee → shift assignment map
-  const empShiftMap = useMemo(() => {
+  const empAssignmentsMap = useMemo(() => {
     const map = {};
-    assignments.forEach(a => {
-      const empId = a.employeeId?._id || a.employeeId;
-      if (!map[empId]) map[empId] = a;
+    assignments.forEach((a) => {
+      const empId = String(a.employeeId || "");
+      if (!empId) return;
+      if (!map[empId]) map[empId] = [];
+      map[empId].push(a);
     });
     return map;
   }, [assignments]);
 
-  // Build employee+date → attendance map
+  const resolveAssignmentForDate = (empId, dateKey) => {
+    const list = empAssignmentsMap[String(empId)] || [];
+    const matching = list.filter((a) => {
+      if (a.startDateKey && a.startDateKey > dateKey) return false;
+      if (a.endDateKey && a.endDateKey < dateKey) return false;
+      return true;
+    });
+    if (matching.length === 0) return null;
+    // Pick the most recent effective start date deterministically (tie-break by -id).
+    matching.sort((a, b) => {
+      const cmp = (b.startDateKey || "").localeCompare(a.startDateKey || "");
+      if (cmp !== 0) return cmp;
+      return Number(b._id || 0) - Number(a._id || 0);
+    });
+    return matching[0];
+  };
+
   const attMap = useMemo(() => {
     const map = {};
-    attendances.forEach(r => {
-      const empId = r.employee?._id || r.employee;
-      const dateStr = new Date(r.date).toDateString();
-      map[`${empId}_${dateStr}`] = r;
+    attendances.forEach((r) => {
+      const empId = String(r.employee || "");
+      if (empId && r.dateKey) map[`${empId}_${r.dateKey}`] = r;
     });
     return map;
   }, [attendances]);
 
-  // Filter employees
   const filteredEmployees = useMemo(() => {
-    return employees.filter(emp => {
+    return employees.filter((emp) => {
       const name = `${emp.basicInfo?.firstName || ""} ${emp.basicInfo?.lastName || ""}`.toLowerCase();
-      const dept = emp.professionalInfo?.department?.name || "";
+      const rawDept = emp.professionalInfo?.department;
+      const dept = typeof rawDept === "object" ? rawDept?.name || "" : rawDept || "";
       if (deptFilter !== "all" && dept !== deptFilter) return false;
       if (searchQuery && !name.includes(searchQuery.toLowerCase())) return false;
       return true;
     });
   }, [employees, deptFilter, searchQuery]);
 
-  if (loading) return (
-    <div className="flex items-center justify-center h-full bg-canvas text-ink">
-      <div className="h-8 w-8 border-4 border-hairline border-t-accent rounded-full animate-spin" />
-    </div>
+  const selectedIdSet = useMemo(
+    () => new Set(selectedEmployeeIds.map((id) => String(id))),
+    [selectedEmployeeIds]
   );
 
-  return (
-    <div data-module="hr" className="h-full flex flex-col gap-3 overflow-hidden bg-canvas text-ink">
+  const selectedEmployees = useMemo(
+    () => employees.filter((emp) => selectedIdSet.has(String(emp._id))),
+    [employees, selectedIdSet]
+  );
 
-      {/* ─── HEADER ─── */}
-      <div className="flex flex-wrap items-center justify-between gap-4 flex-shrink-0">
-        <div className="flex items-center gap-3">
-          <Clock className="h-6 w-6 text-ink" />
-          <h1 className="text-[20px] font-semibold text-ink">Shift Roster</h1>
+  const visibleSelectedCount = useMemo(
+    () => filteredEmployees.filter((emp) => selectedIdSet.has(String(emp._id))).length,
+    [filteredEmployees, selectedIdSet]
+  );
+
+  const hiddenSelectedCount = Math.max(0, selectedEmployees.length - visibleSelectedCount);
+
+  const allVisibleSelected =
+    filteredEmployees.length > 0 && visibleSelectedCount === filteredEmployees.length;
+
+  const toggleEmployeeSelection = (empId) => {
+    const key = String(empId);
+    setSelectedEmployeeIds((prev) => {
+      const exists = prev.some((id) => String(id) === key);
+      if (exists) return prev.filter((id) => String(id) !== key);
+      return [...prev, empId];
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    const visibleKeys = filteredEmployees.map((emp) => String(emp._id));
+    if (visibleKeys.length === 0) return;
+    setSelectedEmployeeIds((prev) => {
+      const prevSet = new Set(prev.map((id) => String(id)));
+      const everySelected = visibleKeys.every((k) => prevSet.has(k));
+      if (everySelected) {
+        const dropSet = new Set(visibleKeys);
+        return prev.filter((id) => !dropSet.has(String(id)));
+      }
+      const next = [...prev];
+      for (const emp of filteredEmployees) {
+        if (!prevSet.has(String(emp._id))) {
+          next.push(emp._id);
+          prevSet.add(String(emp._id));
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleBulkAssignSubmit = async ({ shiftId, start_date, end_date, employeeIds }) => {
+    if (isAssigningShifts) return;
+    setIsAssigningShifts(true);
+    setBulkAssignError("");
+    try {
+      const payload = employeeIds.map((employeeId) => ({
+        employeeId,
+        shiftId,
+        start_date,
+        end_date: end_date || null,
+        is_active: true,
+        status: 1,
+      }));
+      await axiosInstance.post("/populate/bulk-create/shift_assignments", payload);
+      setShowBulkAssignModal(false);
+      setSelectedEmployeeIds([]);
+      toast.success(
+        `Shift assigned to ${employeeIds.length} ${employeeIds.length === 1 ? "employee" : "employees"}`
+      );
+      await fetchData();
+    } catch (err) {
+      setBulkAssignError(
+        getUserFriendlyError(err, "Unable to assign shift. No changes were applied.")
+      );
+    } finally {
+      setIsAssigningShifts(false);
+    }
+  };
+
+  if (!isAttendanceLicensed || !canViewShiftRoster) {
+    return (
+      <div data-module="hr" data-attendance-theme="teal" className="h-full flex items-center justify-center bg-canvas text-ink p-4">
+        <div className="max-w-md rounded-xl border border-hairline bg-surface p-5 text-center space-y-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+          <ShieldAlert size={28} className="mx-auto" style={{ color: "var(--att-warning)" }} />
+          <h1 className="text-base font-semibold">
+            {!isAttendanceLicensed ? "Attendance Module Not Enabled" : "Shift Roster Access Restricted"}
+          </h1>
+          <p className="text-xs text-ink-muted max-w-[65ch] mx-auto">
+            {!isAttendanceLicensed
+              ? "Your current workspace subscription does not include the Attendance module. Contact your administrator to enable it."
+              : "Your role does not include shift roster permissions. Use My Attendance to view your own shift schedule."}
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate("/attendance")}
+            className="att-tx att-press px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+            style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+          >
+            Go to My Attendance
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div data-module="hr" data-attendance-theme="teal" className="h-full flex flex-col gap-3 overflow-hidden bg-canvas text-ink p-2 sm:p-4">
+      {/* Header + Unified Nav */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-hairline-soft pb-3 flex-shrink-0">
+        <div>
+          <p className="lmx-page-eyebrow mb-0">MANAGER OPERATIONS</p>
+          <h1 className="text-[19px] font-semibold text-ink flex items-center gap-2 tracking-tight">
+            <Calendar size={19} style={{ color: "var(--module-hr)" }} />
+            Shift Roster
+          </h1>
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* Shift Configure Button (Admin / Manager Capability Gated) */}
-          {canManageShifts && (
-            <button
-              onClick={() => { setEditingShift(null); setShowShiftModal(true); }}
-              className="px-3.5 py-1.5 text-[13px] font-semibold bg-brand text-brand-contrast rounded-[8px] hover:opacity-90 transition cursor-pointer shadow-sm flex items-center gap-1.5"
-            >
-              <span>+</span> Configure Shift Profiles
+        <nav aria-label="Attendance navigation" className="lmx-tab-bar flex flex-wrap items-center gap-1 p-1 rounded-xl">
+          <button type="button" onClick={() => navigate("/attendance")} className="lmx-tab cursor-pointer">
+            <Clock size={14} aria-hidden="true" />
+            <span>My Attendance</span>
+          </button>
+          {canViewTeam && (
+            <button type="button" onClick={() => navigate("/attendance/team")} className="lmx-tab cursor-pointer">
+              <Users size={14} aria-hidden="true" />
+              <span>My Team</span>
             </button>
           )}
-
-          {/* Week Nav */}
-          <div className="flex items-center gap-1 bg-surface border border-hairline rounded-[8px] px-1 py-0.5">
-            <button onClick={() => setWeekOffset(w => w - 1)} className="p-1.5 hover:bg-surface-1 rounded-[6px] transition cursor-pointer">
-              <ChevronLeft className="h-4 w-4 text-ink-subtle" />
+          {canViewApprovals && (
+            <button type="button" onClick={() => navigate("/attendance/pending-approvals")} className="lmx-tab cursor-pointer">
+              <CheckSquare size={14} aria-hidden="true" />
+              <span>Approvals</span>
             </button>
-            <button onClick={() => setWeekOffset(0)} className={`px-3 py-1 text-[13px] font-medium rounded-[6px] transition cursor-pointer ${weekOffset === 0 ? 'bg-surface-1 text-ink' : 'text-ink-subtle hover:bg-surface-1'}`}>
-              {weekOffset === 0 ? "This Week" : weekLabel}
-            </button>
-            <button onClick={() => setWeekOffset(w => w + 1)} className="p-1.5 hover:bg-surface-1 rounded-[6px] transition cursor-pointer">
-              <ChevronRight className="h-4 w-4 text-ink-subtle" />
-            </button>
-          </div>
-        </div>
+          )}
+          <button type="button" aria-current="page" className="lmx-tab lmx-tab-active cursor-pointer">
+            <Calendar size={14} aria-hidden="true" />
+            <span>Shift Roster</span>
+          </button>
+        </nav>
       </div>
 
-      {/* ─── FILTERS + LEGEND ─── */}
+      {/* Controls + Shift Legend */}
       <div className="flex flex-wrap items-center gap-3 flex-shrink-0">
         <input
-          type="text" placeholder="Search employee..."
-          value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-          className="px-3 py-2 text-[13px] bg-surface border border-hairline rounded-[8px] text-ink placeholder:text-ink-tertiary w-[200px] outline-none focus:border-accent transition"
+          type="search"
+          placeholder="Search employee..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="px-3 py-1.5 text-xs bg-surface border border-hairline rounded-lg text-ink placeholder:text-ink-muted w-48 outline-none"
         />
-        <select value={deptFilter} onChange={e => setDeptFilter(e.target.value)}
-          className="px-3 py-2 text-[13px] bg-surface border border-hairline rounded-[8px] text-ink outline-none focus:border-accent transition cursor-pointer"
+        <select
+          value={deptFilter}
+          onChange={(e) => setDeptFilter(e.target.value)}
+          className="px-2.5 py-1.5 text-xs bg-surface border border-hairline rounded-lg text-ink outline-none cursor-pointer"
         >
           <option value="all">All Departments</option>
-          {departments.map(d => <option key={d} value={d}>{d}</option>)}
+          {departments.map((d) => (
+            <option key={d} value={d}>{d}</option>
+          ))}
         </select>
 
-        {/* Shift legend */}
-        <div className="ml-auto flex items-center gap-3 text-[11px]">
-          {shifts.map((s, i) => (
-            <span key={s._id} className="flex items-center gap-1.5">
-              <span className={`w-2.5 h-2.5 rounded-full ${SHIFT_COLORS[i % SHIFT_COLORS.length].dot}`} />
-              <span className="text-ink-subtle">{s.name} ({s.startTime}–{s.endTime})</span>
-            </span>
-          ))}
+        {/* Week Nav */}
+        <div className="flex items-center gap-1 bg-surface border border-hairline rounded-lg px-1 py-0.5">
+          <button
+            type="button"
+            aria-label="Previous week"
+            onClick={() => setWeekOffset((w) => w - 1)}
+            className="p-1.5 hover:bg-surface-1 rounded-md transition cursor-pointer"
+          >
+            <ChevronLeft className="h-3.5 w-3.5 text-ink-muted" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setWeekOffset(0)}
+            className="px-2.5 py-1 text-xs font-semibold rounded-md transition cursor-pointer text-ink hover:bg-surface-1"
+          >
+            {weekOffset === 0 ? "This Week" : weekLabel}
+          </button>
+          <button
+            type="button"
+            aria-label="Next week"
+            onClick={() => setWeekOffset((w) => w + 1)}
+            className="p-1.5 hover:bg-surface-1 rounded-md transition cursor-pointer"
+          >
+            <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={fetchData}
+          disabled={loading}
+          aria-label="Refresh shift roster"
+          className="att-tx att-press p-2 rounded-lg border border-hairline bg-surface hover:bg-surface-1 text-ink-muted hover:text-ink cursor-pointer"
+        >
+          <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+        </button>
+
+        <div className="ml-auto flex items-center gap-2">
+          {canAssignShifts && (
+            <button
+              type="button"
+              disabled={selectedEmployees.length === 0 || shifts.length === 0}
+              onClick={() => {
+                setBulkAssignError("");
+                setShowBulkAssignModal(true);
+              }}
+              className="att-tx att-press px-3 py-1.5 text-xs font-semibold rounded-lg border border-hairline bg-surface hover:bg-surface-1 text-ink cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {selectedEmployees.length > 0
+                ? `Assign Shift (${selectedEmployees.length})`
+                : "Assign Shift"}
+            </button>
+          )}
+          {canManageShifts && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingShift(null);
+                setShowShiftModal(true);
+              }}
+              className="att-tx att-press px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer"
+              style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+            >
+              + New Shift Profile
+            </button>
+          )}
         </div>
       </div>
 
-      {/* ─── ROSTER GRID ─── */}
-      <div className="flex-1 overflow-auto bg-surface rounded-[8px] border border-hairline">
-        <table className="w-full border-collapse text-[12px]" style={{ minWidth: "900px" }}>
-          <thead className="sticky top-0 z-10 bg-surface-1">
-            <tr>
-              <th className="sticky left-0 z-20 bg-surface-1 text-left px-4 py-3 font-medium text-ink-subtle border-b border-r border-hairline min-w-[200px]">
-                Employee
-              </th>
-              {weekDates.map((date, i) => {
-                const isToday = isSameDay(date, new Date());
-                const isSun = date.getDay() === 0;
+      {/* Interactive Shift Legend (Click to Edit when Permitted) */}
+      {shifts.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-[11px] flex-shrink-0">
+          {shifts.map((s) => {
+            const c = shiftColorMap[s._id] || SHIFT_COLORS[5];
+            return canManageShifts ? (
+              <button
+                key={s._id}
+                type="button"
+                onClick={() => {
+                  setEditingShift(s);
+                  setShowShiftModal(true);
+                }}
+                title="Click to edit shift profile"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-hairline bg-surface hover:bg-surface-1 text-ink cursor-pointer"
+              >
+                <span className="w-2 h-2 rounded-full" style={{ background: c.dot }} />
+                <span>{s.name} ({s.startTime}–{s.endTime})</span>
+              </button>
+            ) : (
+              <span key={s._id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-hairline bg-surface text-ink-muted">
+                <span className="w-2 h-2 rounded-full" style={{ background: c.dot }} />
+                <span>{s.name} ({s.startTime}–{s.endTime})</span>
+              </span>
+            );
+          })}
+          {selectedEmployees.length > 0 && (
+            <span className="ml-auto inline-flex items-center gap-2 text-[11px] text-ink-muted">
+              <span>
+                {selectedEmployees.length} selected
+                {hiddenSelectedCount > 0 && ` (${hiddenSelectedCount} hidden by filter)`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedEmployeeIds([])}
+                className="underline hover:text-ink cursor-pointer"
+              >
+                Clear
+              </button>
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Truncation Notices */}
+      {employeesTruncated && (
+        <div className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-ink-muted flex-shrink-0">
+          Showing the first 500 active employees. Use the employee search or department view once your directory exceeds 500 staff.
+        </div>
+      )}
+      {assignmentsTruncated && (
+        <div className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-ink-muted flex-shrink-0">
+          Loaded the maximum 2,000 active shift assignments. Server-side validation still protects against every conflict during bulk assignment.
+        </div>
+      )}
+
+      {/* Body */}
+      {loading ? (
+        <div className="flex-1 flex items-center justify-center text-xs text-ink-muted">
+          Loading shift roster…
+        </div>
+      ) : fetchError ? (
+        <div className="rounded-xl border border-hairline bg-surface py-10 px-4 text-center space-y-2">
+          <p className="text-sm font-semibold" style={{ color: "var(--att-error)" }}>Shift Roster Unavailable</p>
+          <p className="text-xs text-ink-muted max-w-[65ch] mx-auto">{fetchError}</p>
+          <button
+            type="button"
+            onClick={fetchData}
+            className="att-tx att-press mt-1 px-4 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+            style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+          >
+            Retry
+          </button>
+        </div>
+      ) : (
+        <div className="flex-1 overflow-auto bg-surface rounded-xl border border-hairline" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+          <table className="w-full border-collapse text-[12px]" style={{ minWidth: "900px" }}>
+            <thead className="sticky top-0 z-10 bg-surface-1">
+              <tr>
+                <th className="sticky left-0 z-20 bg-surface-1 text-left px-4 py-3 font-semibold text-ink-muted border-b border-r border-hairline min-w-[220px]">
+                  <div className="flex items-center gap-2.5">
+                    {canAssignShifts && (
+                      <input
+                        type="checkbox"
+                        aria-label="Select all visible employees"
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAllVisible}
+                        className="h-3.5 w-3.5 accent-teal-700 cursor-pointer"
+                      />
+                    )}
+                    <span>
+                      Employee
+                      {selectedEmployees.length > 0 && (
+                        <span className="ml-1.5 text-[10px] font-normal text-ink-muted">
+                          ({selectedEmployees.length} selected)
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                </th>
+                {weekDates.map((date, i) => {
+                  const isToday = isSameDay(date, new Date());
+                  const isSun = date.getDay() === 0;
+                  return (
+                    <th
+                      key={i}
+                      className={`px-2 py-3 text-center font-medium border-b border-hairline min-w-[110px] ${isToday ? "text-ink font-bold" : isSun ? "text-ink-muted" : "text-ink-muted"
+                        }`}
+                      style={isToday ? { background: "var(--module-hr-light)" } : undefined}
+                    >
+                      <div className="flex flex-col items-center leading-tight">
+                        <span className="text-[10px] uppercase">{DAY_LABELS[i]}</span>
+                        <span className="text-[13px]">{fmtShortDate(date)}</span>
+                      </div>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {filteredEmployees.map((emp) => {
+                const empId = emp._id;
+                const name = `${emp.basicInfo?.firstName || ""} ${emp.basicInfo?.lastName || ""}`.trim();
+                const rawDept = emp.professionalInfo?.department;
+                const rawDesg = emp.professionalInfo?.designation;
+                const dept = typeof rawDept === "object" ? rawDept?.name || "" : rawDept || "";
+                const desg = typeof rawDesg === "object" ? rawDesg?.title || rawDesg?.name || "" : rawDesg || "";
+
                 return (
-                  <th key={i} className={`px-2 py-3 text-center font-medium border-b border-hairline min-w-[110px]
-                    ${isToday ? 'bg-accent/10 text-accent' : isSun ? 'text-red-400' : 'text-ink-subtle'}`}
-                  >
-                    <div className="flex flex-col items-center leading-tight">
-                      <span className="text-[10px]">{DAY_LABELS[i]}</span>
-                      <span className="text-[13px]">{fmtDate(date)}</span>
-                    </div>
-                  </th>
+                  <tr key={empId} className="hover:bg-surface-1/40 transition">
+                    <td className="sticky left-0 z-10 bg-surface px-4 py-2.5 border-b border-r border-hairline-soft">
+                      <div className="flex items-center gap-2.5">
+                        {canAssignShifts && (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${name}`}
+                            checked={selectedIdSet.has(String(empId))}
+                            onChange={() => toggleEmployeeSelection(empId)}
+                            className="h-3.5 w-3.5 accent-teal-700 cursor-pointer flex-shrink-0"
+                          />
+                        )}
+                        <div className="h-8 w-8 rounded-full bg-surface-1 flex items-center justify-center text-[11px] font-semibold text-ink-muted flex-shrink-0">
+                          {(emp.basicInfo?.firstName?.[0] || "").toUpperCase()}
+                          {(emp.basicInfo?.lastName?.[0] || "").toUpperCase()}
+                        </div>
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-semibold text-ink text-[12px] truncate">{name}</span>
+                          <span className="text-[10px] text-ink-muted truncate">{desg || dept || "Unassigned"}</span>
+                        </div>
+                      </div>
+                    </td>
+                    {weekDates.map((date, i) => {
+                      const dateKey = toLocalYMD(date);
+                      const isToday = isSameDay(date, new Date());
+                      const isSun = date.getDay() === 0;
+                      const att = attMap[`${empId}_${dateKey}`];
+                      const assignment = resolveAssignmentForDate(empId, dateKey);
+                      const shiftData = assignment?.shiftId;
+                      const shiftId = typeof shiftData === "object" ? shiftData?._id : shiftData;
+                      const colors = shiftColorMap[shiftId] || SHIFT_COLORS[5];
+
+                      return (
+                        <td
+                          key={i}
+                          className="text-left border-b border-hairline-soft px-2 py-1.5"
+                          style={isToday ? { background: "color-mix(in srgb, var(--module-hr-light) 35%, transparent)" } : undefined}
+                        >
+                          {isSun && !shiftData && !att ? (
+                            <div className="text-[10px] text-ink-muted font-medium py-0.5 text-center">Week Off</div>
+                          ) : shiftData && typeof shiftData === "object" ? (
+                            <div className="border-l-2 pl-2 py-0.5" style={{ borderColor: colors.border }}>
+                              <div className="text-[11px] font-semibold text-ink truncate">{shiftData.name}</div>
+                              <div className="text-[10px] text-ink-muted tabular-nums">
+                                {shiftData.startTime}–{shiftData.endTime}
+                              </div>
+                              {att && (
+                                <div className="mt-0.5 text-[10px] font-medium text-ink-muted truncate">{att.status}</div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="border-l-2 border-hairline pl-2 py-0.5">
+                              <div className="text-[11px] font-medium text-ink-muted">Unassigned</div>
+                              {att && (
+                                <div className="mt-0.5 text-[10px] font-medium text-ink truncate">{att.status}</div>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
                 );
               })}
-            </tr>
-          </thead>
-          <tbody>
-            {filteredEmployees.map((emp, idx) => {
-              const empId = emp._id;
-              const name = `${emp.basicInfo?.firstName || ""} ${emp.basicInfo?.lastName || ""}`;
-              const dept = emp.professionalInfo?.department?.name || "";
-              const desg = emp.professionalInfo?.designation?.title || "";
-              const assignment = empShiftMap[empId];
-              const shiftData = assignment?.shiftId;
-              const shiftId = shiftData?._id || assignment?.shiftId;
-              const colors = shiftColorMap[shiftId] || SHIFT_COLORS[0];
-
-              return (
-                <tr key={empId} className={`${idx % 2 === 0 ? '' : 'bg-surface-1/20'} hover:bg-accent/5 transition`}>
-                  <td className="sticky left-0 z-10 bg-inherit px-4 py-2.5 border-b border-r border-hairline-soft">
-                    <div className="flex items-center gap-2.5">
-                      <div className="h-8 w-8 rounded-full bg-surface-1 flex items-center justify-center text-[11px] font-semibold text-ink-subtle flex-shrink-0">
-                        {(emp.basicInfo?.firstName?.[0] || "").toUpperCase()}{(emp.basicInfo?.lastName?.[0] || "").toUpperCase()}
-                      </div>
-                      <div className="flex flex-col min-w-0">
-                        <span className="font-medium text-ink text-[12px] truncate">{name}</span>
-                        <span className="text-[10px] text-ink-tertiary truncate">{desg || dept}</span>
-                      </div>
-                    </div>
+              {filteredEmployees.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="text-center py-12 text-ink-muted text-[13px]">
+                    No active employees match your current filters.
                   </td>
-                  {weekDates.map((date, i) => {
-                    const isToday = isSameDay(date, new Date());
-                    const isSun = date.getDay() === 0;
-                    const att = attMap[`${empId}_${date.toDateString()}`];
-
-                    const shiftName = shiftData?.name || "General";
-                    const shiftTime = shiftData ? `${shiftData.startTime}–${shiftData.endTime}` : "9:00–18:00";
-
-                    return (
-                      <td key={i} className={`text-left border-b border-hairline-soft px-2 py-1.5 ${isToday ? 'bg-accent/5' : ''}`}>
-                        {isSun ? (
-                          <div className="text-[10px] text-ink-subtle font-medium py-0.5 text-center">Week Off</div>
-                        ) : (
-                          <div className={`border-l-2 pl-2 py-0.5 ${colors.border}`}>
-                            <div className={`text-[11px] font-semibold ${colors.text} truncate`}>{shiftName}</div>
-                            <div className="text-[10px] text-ink-tertiary tabular-nums">{shiftTime}</div>
-                            {att && (
-                              <div className="mt-0.5 text-[10px] font-medium text-ink-muted truncate">
-                                {att.status}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </td>
-                    );
-                  })}
                 </tr>
-              );
-            })}
-            {filteredEmployees.length === 0 && (
-              <tr>
-                <td colSpan={8} className="text-center py-12 text-ink-tertiary text-[14px]">
-                  No employees found
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-      {/* Shift Configuration Modal */}
       <ShiftEditorModal
         shiftData={editingShift}
         isOpen={showShiftModal}
-        onClose={() => { setShowShiftModal(false); setEditingShift(null); }}
+        isSaving={isSavingShift}
+        onClose={() => {
+          if (isSavingShift) return;
+          setShowShiftModal(false);
+          setEditingShift(null);
+        }}
         onSave={handleSaveShift}
+      />
+
+      <BulkShiftAssignModal
+        isOpen={showBulkAssignModal}
+        isSubmitting={isAssigningShifts}
+        selectedEmployees={selectedEmployees}
+        hiddenSelectedCount={hiddenSelectedCount}
+        shifts={shifts}
+        assignments={assignments}
+        errorMessage={bulkAssignError}
+        onClose={() => {
+          if (isAssigningShifts) return;
+          setShowBulkAssignModal(false);
+          setBulkAssignError("");
+        }}
+        onSubmit={handleBulkAssignSubmit}
       />
     </div>
   );

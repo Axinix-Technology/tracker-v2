@@ -25,6 +25,7 @@ AttendancePolicy → Shift → GeneralSettings → REJECT
 | `Regularization` | `Regularization.js` | `Regularization` | `regularizations` | `employeeId`, `attendanceId`, `requestedCheckIn`, `requestedCheckOut`, `status` | Clock correction workflow; updates `Attendance` upon approval. |
 | `WFHRequest` | `WFHRequest.js` | `WFHRequest` | `wfh_requests` | `employeeId`, `startDate`, `endDate`, `status`, `reason` | Work-from-home requests; syncs `Attendance.status` to WFH. |
 | `CompOffRequest` | `CompOffRequest.js` | `CompOffRequest` | `comp_off_requests` | `employeeId`, `workedDate`, `hoursWorked`, `status`, `expiryDate` | Compensatory off claims; issues 90-day credit transaction. |
+| `AttendanceLock` | — | `AttendanceLock` | `attendance_locks` | `tenant_id`, `start_date`, `end_date`, `department`, `is_active`, `locked_by`, `unlocked_by` | Freeze periods blocking all attendance, punch, leave, regularization, WFH, comp-off, permission, holiday, policy, and shift assignment mutations. |
 
 ## Axinix-Core Service Hooks (`backend_django/attendance/services.py`)
 - **`LeaveService`**:
@@ -37,6 +38,9 @@ AttendancePolicy → Shift → GeneralSettings → REJECT
   - `after_update`: When approved, credits `LeaveTransaction` with a 90-day expiry.
 - **`WFHService`**:
   - `after_update`: When approved, updates `Attendance.status` to `Work From Home`.
+- **`AttendanceLockService`**:
+  - `before_create` / `before_update` / `before_delete`: HR-admin only (`is_superadmin`, `attendance.all`, or `attendance_lock.manage`); enforces overlap checks, immutable dates/department/status, strict boolean `is_active` unlock with `unlocked_by`/`unlocked_at` audit fields, and tenant isolation.
+  - `_assert_attendance_unlocked`: Enforced across `AttendanceService`, `AttendancePunchService`, `BiometricPunchAPIView` (HTTP 423, with overnight lookback evaluated against yesterday's lock first), `LeaveService`, `RegularizationService`, `CompOffService`, `WFHService`, `PermissionTransactionService`, `PermissionBalanceService`, `ShiftAssignmentService`, `PolicyAssignmentService`, and `HolidayService`.
 
 ## Dynamic API Usage
 | File | Method | URL | Target Model |

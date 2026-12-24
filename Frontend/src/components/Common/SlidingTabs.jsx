@@ -87,23 +87,27 @@ export default function SlidingTabs({
       role="tablist"
       aria-label={ariaLabel}
       className={`relative inline-flex items-center p-1.5 rounded-2xl bg-surface border border-hairline shadow-xs select-none overflow-x-auto ${className}`}
-      style={{ boxShadow: "var(--att-shadow-sm)" }}
+      style={{ boxShadow: "var(--att-shadow-sm)", scrollbarWidth: "none" }}
     >
-      {/* Gliding indicator pill with subtle squeeze/stretch mid-transition */}
+      {/* Clipped track so mid-transition scaleX stretch never flashes a scrollbar */}
       {indicator.ready && (
-        <span
+        <div
           aria-hidden="true"
-          className={`pointer-events-none absolute top-1.5 bottom-1.5 left-0 rounded-xl shadow-xs transition-[transform,width] duration-300 ease-[cubic-bezier(0.34,1.35,0.64,1)] motion-reduce:transition-none ${pillClassName}`}
-          style={{
-            backgroundColor: "var(--att-primary-500, var(--brand-solid))",
-            width: `${indicator.width}px`,
-            transform: `translate3d(${indicator.left}px, 0, 0) ${
-              squeezing ? "scaleX(1.06) scaleY(0.84)" : "scaleX(1) scaleY(1)"
-            }`,
-            transformOrigin: "center",
-            ...pillStyle,
-          }}
-        />
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"
+        >
+          <span
+            className={`pointer-events-none absolute top-1.5 bottom-1.5 left-0 rounded-xl shadow-xs transition-[transform,width] duration-300 ease-[cubic-bezier(0.34,1.35,0.64,1)] motion-reduce:transition-none ${pillClassName}`}
+            style={{
+              backgroundColor: "var(--att-primary-500, var(--brand-solid))",
+              width: `${indicator.width}px`,
+              transform: `translate3d(${indicator.left}px, 0, 0) ${
+                squeezing ? "scaleX(1.06) scaleY(0.84)" : "scaleX(1) scaleY(1)"
+              }`,
+              transformOrigin: "center",
+              ...pillStyle,
+            }}
+          />
+        </div>
       )}
 
       {tabs.map((t, idx) => {

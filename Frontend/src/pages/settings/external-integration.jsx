@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Globe, Key, Copy, RefreshCw, CheckCircle2, Briefcase, Users, Link2 } from 'lucide-react';
+import { Globe, Key, Copy, RefreshCw, CheckCircle2, Briefcase, Users, Link2, ShieldAlert, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import axiosInstance from '@api/axiosInstance';
 import FormPageLayout from '@components/Forms/FormPageLayout';
@@ -9,6 +9,8 @@ export default function ExternalIntegrationSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [integration, setIntegration] = useState(null);
+  const [revealedKey, setRevealedKey] = useState(null);
+  const [confirmRotate, setConfirmRotate] = useState(false);
   const [form, setForm] = useState({
     website_name: '',
     website_base_url: '',
@@ -19,10 +21,16 @@ export default function ExternalIntegrationSettingsPage() {
     is_active: true,
   });
 
+  useEffect(() => {
+    return () => {
+      setRevealedKey(null);
+    };
+  }, []);
+
   const loadIntegration = async () => {
     try {
       setLoading(true);
-      const res = await axiosInstance.get('/populate/read/external_integration');
+      const res = await axiosInstance.post('/populate/read/external_integration', { limit: 1 });
       const rows = res.data?.data || [];
       if (rows.length > 0) {
         const row = rows[0];
@@ -36,6 +44,8 @@ export default function ExternalIntegrationSettingsPage() {
           crm_inquiries_enabled: row.crm_inquiries_enabled !== false,
           is_active: row.is_active !== false,
         });
+      } else {
+        setIntegration(null);
       }
     } catch (err) {
       toast.error(getUserFriendlyError(err, 'Failed to load external website integration settings.'));
@@ -50,6 +60,10 @@ export default function ExternalIntegrationSettingsPage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (!form.website_name.trim()) {
+      toast.error('Please enter your website name.');
+      return;
+    }
     if (!form.website_base_url.trim()) {
       toast.error('Please enter your external website Base URL.');
       return;
@@ -60,8 +74,14 @@ export default function ExternalIntegrationSettingsPage() {
       .map((s) => s.trim().replace(/\/+$/, ''))
       .filter(Boolean);
 
+    const invalidOrigin = allowedOrigins.find((o) => !/^https?:\/\/[^/\s*]+$/i.test(o));
+    if (invalidOrigin) {
+      toast.error(`Invalid origin "${invalidOrigin}". Use full http:// or https:// URLs without wildcards.`);
+      return;
+    }
+
     const payload = {
-      website_name: form.website_name.trim() || 'Corporate Website',
+      website_name: form.website_name.trim(),
       website_base_url: form.website_base_url.trim().replace(/\/+$/, ''),
       allowed_origins: allowedOrigins,
       default_lead_source: form.default_lead_source.trim() || 'External Website',
@@ -72,11 +92,16 @@ export default function ExternalIntegrationSettingsPage() {
 
     try {
       setSaving(true);
+      let res;
       if (integration?._id || integration?.id) {
         const id = integration._id || integration.id;
-        await axiosInstance.put(`/populate/update/external_integration/${id}`, payload);
+        res = await axiosInstance.put(`/populate/update/external_integration/${id}`, payload);
       } else {
-        await axiosInstance.post('/populate/create/external_integration', payload);
+        res = await axiosInstance.post('/populate/create/external_integration', payload);
+      }
+      const oneTimeKey = res?.data?.data?.one_time_api_key;
+      if (oneTimeKey) {
+        setRevealedKey(oneTimeKey);
       }
       toast.success('External website integration saved.');
       await loadIntegration();
@@ -91,9 +116,16 @@ export default function ExternalIntegrationSettingsPage() {
     if (!integration?._id && !integration?.id) return;
     try {
       setSaving(true);
+      setConfirmRotate(false);
       const id = integration._id || integration.id;
-      await axiosInstance.put(`/populate/update/external_integration/${id}`, { regenerate_key: true });
-      toast.success('New Integration Key generated.');
+      const res = await axiosInstance.put(`/populate/update/external_integration/${id}`, { regenerate_key: true });
+      const oneTimeKey = res?.data?.data?.one_time_api_key;
+      if (oneTimeKey) {
+        setRevealedKey(oneTimeKey);
+        toast.success('New Integration Key generated. Copy it now — it will not be shown again.');
+      } else {
+        toast.success('Integration Key rotated.');
+      }
       await loadIntegration();
     } catch (err) {
       toast.error(getUserFriendlyError(err, 'Failed to regenerate key.'));
@@ -102,15 +134,25 @@ export default function ExternalIntegrationSettingsPage() {
     }
   };
 
-  const copyText = (text, label) => {
+  const copyText = async (text, label) => {
     if (!text) return;
-    navigator.clipboard?.writeText(text);
-    toast.success(`${label} copied to clipboard.`);
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard API unavailable');
+      }
+      await navigator.clipboard.writeText(text);
+      toast.success(`${label} copied to clipboard.`);
+    } catch {
+      toast.error(`Unable to copy ${label}. Select and copy it manually.`);
+    }
   };
 
-  const apiOrigin =
-    import.meta.env.VITE_API_URL ||
-    (typeof window !== 'undefined' ? window.location.origin : '');
+  const apiOrigin = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+  const displayEndpointBase = apiOrigin || '<YOUR_API_BASE_URL>';
+  const keyMask = integration?.api_key_prefix || 'Not generated';
+  const lastUsedLabel = integration?.api_key_last_used_at
+    ? new Date(integration.api_key_last_used_at).toLocaleString()
+    : 'Never used';
 
   return (
     <FormPageLayout
@@ -244,44 +286,109 @@ export default function ExternalIntegrationSettingsPage() {
           </div>
         </div>
 
-        {/* Integration Key & API Endpoints */}
-        {integration?.api_key && (
+        {/* One-Time Key Reveal (Only Shown Immediately After Create or Rotate) */}
+        {revealedKey && (
+          <div className="rounded-[10px] border-2 border-amber-500/60 bg-amber-500/10 p-4 space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2">
+                <ShieldAlert className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                <div>
+                  <h3 className="text-sm font-semibold text-ink">Copy your Integration Key now</h3>
+                  <p className="text-xs text-ink-muted">
+                    For security, this key is stored hashed and will never be displayed again after you dismiss this panel.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss new key"
+                onClick={() => setRevealedKey(null)}
+                className="p-1 text-ink-muted hover:text-ink cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                readOnly
+                value={revealedKey}
+                className="lmx-input font-mono text-xs flex-1"
+              />
+              <button
+                type="button"
+                onClick={() => copyText(revealedKey, 'Integration Key')}
+                className="tracker-btn-brand px-3 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Copy className="h-3.5 w-3.5" /> Copy Key
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Integration Key & API Endpoints (Masked Prefix Only) */}
+        {integration && (
           <div className="tracker-card-plain p-4 space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-hairline-soft">
               <div className="flex items-center gap-2">
                 <Key className="h-4 w-4 text-accent" />
                 <h3 className="text-sm font-semibold text-ink">Tenant Integration Credentials & Endpoints</h3>
               </div>
-              <button
-                type="button"
-                onClick={handleRegenerateKey}
-                className="text-xs px-2.5 py-1 rounded border border-hairline hover:bg-surface-1 text-ink inline-flex items-center gap-1 cursor-pointer"
-              >
-                <RefreshCw className="h-3.5 w-3.5" /> Rotate Key
-              </button>
+              {confirmRotate ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-ink-muted">Revokes active key immediately.</span>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleRegenerateKey}
+                    className="text-xs px-2.5 py-1 rounded bg-rose-600 text-white font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    Confirm Rotate
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setConfirmRotate(false)}
+                    className="text-xs px-2 py-1 rounded border border-hairline text-ink-muted hover:text-ink cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setConfirmRotate(true)}
+                  className="text-xs px-2.5 py-1 rounded border border-hairline hover:bg-surface-1 text-ink inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" /> Rotate Key
+                </button>
+              )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
               <input
                 type="text"
                 readOnly
-                value={integration.api_key}
+                value={keyMask}
+                aria-label="Masked integration key prefix"
                 className="lmx-input font-mono text-xs flex-1"
               />
-              <button
-                type="button"
-                onClick={() => copyText(integration.api_key, 'Integration Key')}
-                className="tracker-btn-brand px-3 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Copy className="h-3.5 w-3.5" /> Copy Key
-              </button>
+              <span className="text-[11px] text-ink-muted whitespace-nowrap">
+                Last used: <b className="text-ink">{lastUsedLabel}</b>
+              </span>
             </div>
 
+            <p className="text-[11px] text-ink-muted">
+              Only the masked key prefix is stored for display. Use <b>Rotate Key</b> to generate a new secret if lost or compromised.
+            </p>
+
             <div className="bg-surface-1 border border-hairline-soft rounded-lg p-3 text-xs font-mono space-y-1.5 text-ink-muted overflow-x-auto">
-              <div><b className="text-ink">Header:</b> X-Integration-Key: {integration.api_key}</div>
-              <div><b className="text-ink">Fetch Open Vacancies (HRMS):</b> GET {apiOrigin}/api/populate/read/job_openings</div>
-              <div><b className="text-ink">Submit Job Application (HRMS):</b> POST {apiOrigin}/api/populate/create/candidate</div>
-              <div><b className="text-ink">Submit Customer Inquiry (CRM):</b> POST {apiOrigin}/api/populate/create/website_inquiry</div>
+              <div><b className="text-ink">Header:</b> X-Integration-Key: &lt;YOUR_INTEGRATION_KEY&gt;</div>
+              <div><b className="text-ink">Fetch Open Vacancies (HRMS):</b> GET {displayEndpointBase}/api/populate/read/job_openings</div>
+              <div><b className="text-ink">Submit Job Application (HRMS):</b> POST {displayEndpointBase}/api/populate/create/candidate</div>
+              <div><b className="text-ink">Submit Customer Inquiry (CRM):</b> POST {displayEndpointBase}/api/populate/create/website_inquiry</div>
+              <div><b className="text-ink">Biometric IN/OUT Punch (Attendance):</b> POST {displayEndpointBase}/api/attendance/biometric/punch/</div>
             </div>
           </div>
         )}

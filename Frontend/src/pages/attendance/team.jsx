@@ -9,7 +9,7 @@ import { useModuleAccess } from "../../hooks/useModuleAccess";
 import { usePendingApprovals } from "@hooks/usePendingApprovals";
 import "../../styles/attendanceTheme.css";
 import {
-  Users, Clock, CheckSquare, Search, RefreshCw,
+  Users, Clock, CheckSquare, Search, RefreshCw, Calendar,
   CheckCircle, XCircle, AlertCircle, Check, ShieldAlert
 } from "lucide-react";
 
@@ -17,15 +17,18 @@ const fmt12 = (d) => {
   if (!d) return "—";
   const s = String(d).trim();
   if (/^\d{2}:\d{2}(:\d{2})?/.test(s) && !s.includes("T")) {
-    return new Date(`1970-01-01T${s.slice(0, 8)}`).toLocaleTimeString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true,
-    });
+    const dt = new Date(`1970-01-01T${s.slice(0, 8)}`);
+    return isNaN(dt.getTime())
+      ? "—"
+      : dt.toLocaleTimeString("en-US", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        });
   }
   const dt = new Date(s);
   return isNaN(dt.getTime())
-    ? s
+    ? "—"
     : dt.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
 };
 
@@ -34,12 +37,20 @@ const getLocalDateString = (d = new Date()) => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 
+const resolveLabel = (val, fallback = "Unassigned") => {
+  if (!val) return fallback;
+  if (typeof val === "string") return val.trim() || fallback;
+  if (typeof val === "object") return String(val.name || val.title || val.label || fallback).trim() || fallback;
+  return String(val);
+};
+
 const PRIORITY_ORDER = {
   Absent: 0,
   Late: 1,
   "On Leave": 2,
   "Checked In": 3,
   "Completed Shift": 4,
+  Holiday: 5,
 };
 
 export default function TeamAttendancePage() {
@@ -64,14 +75,27 @@ export default function TeamAttendancePage() {
       can("approve", "leaves") ||
       can("approve", "regularizations") ||
       can("approve", "wfh_requests") ||
-      can("approve", "comp_off_requests")
+      can("approve", "comp_off_requests") ||
+      can("update", "leaves") ||
+      can("update", "regularizations")
   );
 
-  const { pendingApprovals, fetchPendingApprovals } = usePendingApprovals(canViewApprovals);
+  const canViewShiftRoster = Boolean(
+    isSuperAdmin ||
+      hasAnyCapability(["shift_roster:view", "shifts:view"]) ||
+      can("read", "shifts") ||
+      can("read", "shift_assignments")
+  );
+
+  const { pendingApprovals, hasMore: approvalsHasMore, fetchPendingApprovals } = usePendingApprovals(
+    isAttendanceLicensed && canViewApprovals
+  );
 
   const [teamPresence, setTeamPresence] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
+  const [truncated, setTruncated] = useState(false);
+  const [todayHoliday, setTodayHoliday] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("exceptions"); // "exceptions" | "all" | "On Leave" | "Checked In"
   const [deptFilter, setDeptFilter] = useState("all");
@@ -89,14 +113,15 @@ export default function TeamAttendancePage() {
   }, []);
 
   const fetchTeamPresence = useCallback(async () => {
-    if (!canViewTeam || authLoading || !user?.id) return;
+    if (!isAttendanceLicensed || !canViewTeam || authLoading || !user?.id) return;
     setLoading(true);
     setFetchError("");
     try {
       const todayStr = getLocalDateString();
-      const [empRes, attRes] = await Promise.all([
+      const [empRes, attRes, holRes] = await Promise.all([
         axiosInstance.post("/populate/read/employees", {
           limit: 500,
+          filter: { is_active: true },
           populateFields: {
             basicInfo: ["firstName", "lastName", "profileImage"],
             professionalInfo: ["designation", "department"],
@@ -106,12 +131,22 @@ export default function TeamAttendancePage() {
           limit: 500,
           filter: { date: todayStr },
         }),
+        axiosInstance
+          .post("/populate/read/holidays", {
+            limit: 10,
+            filter: { date: todayStr },
+          })
+          .catch(() => ({ data: { data: [] } })),
       ]);
 
       const employees = empRes.data?.data || [];
+      setTruncated(employees.length >= 500);
+      const holidayRow = (holRes.data?.data || [])[0] || null;
+      setTodayHoliday(holidayRow);
+
       const attMap = new Map();
       (attRes.data?.data || []).forEach((a) => {
-        const eid = String(a.employee?._id || a.employee?.id || a.employee || "");
+        const eid = String(a.employee_id ?? a.employee?._id ?? a.employee?.id ?? a.employee ?? "");
         if (eid) attMap.set(eid, a);
       });
 
@@ -122,10 +157,13 @@ export default function TeamAttendancePage() {
           const ci = att?.checkIn || att?.check_in;
           const co = att?.checkOut || att?.check_out;
           const rawStatus = att?.status;
+          const isLate = Boolean(att?.isLate ?? att?.is_late);
 
-          let status = "Absent";
+          let status = holidayRow ? "Holiday" : "Absent";
           if (rawStatus === "On Leave" || rawStatus === "Leave") status = "On Leave";
-          else if (ci && !co) status = att?.isLate ? "Late" : "Checked In";
+          else if (rawStatus === "WFH" || rawStatus === "Work From Home") status = "Checked In";
+          else if (rawStatus === "Half Day" || rawStatus === "Present") status = isLate ? "Late" : "Checked In";
+          else if (ci && !co) status = isLate ? "Late" : "Checked In";
           else if (ci && co) status = "Completed Shift";
 
           return {
@@ -133,8 +171,8 @@ export default function TeamAttendancePage() {
             firstName: emp.basicInfo?.firstName || emp.first_name || "Employee",
             lastName: emp.basicInfo?.lastName || emp.last_name || "",
             profileImage: emp.basicInfo?.profileImage,
-            designation: emp.professionalInfo?.designation || "Team Member",
-            department: emp.professionalInfo?.department || "General",
+            designation: resolveLabel(emp.designation || emp.professionalInfo?.designation, "Unassigned"),
+            department: resolveLabel(emp.department || emp.professionalInfo?.department, "Unassigned"),
             status,
             checkIn: ci || null,
             checkOut: co || null,
@@ -149,16 +187,16 @@ export default function TeamAttendancePage() {
     } finally {
       setLoading(false);
     }
-  }, [canViewTeam, authLoading, user?.id]);
+  }, [isAttendanceLicensed, canViewTeam, authLoading, user?.id]);
 
   useEffect(() => {
-    if (!authLoading && canViewTeam) {
+    if (!authLoading && isAttendanceLicensed && canViewTeam) {
       fetchTeamPresence();
       if (canViewApprovals) fetchPendingApprovals();
     } else if (!authLoading) {
       setLoading(false);
     }
-  }, [authLoading, canViewTeam, canViewApprovals, fetchTeamPresence, fetchPendingApprovals]);
+  }, [authLoading, isAttendanceLicensed, canViewTeam, canViewApprovals, fetchTeamPresence, fetchPendingApprovals]);
 
   const departments = useMemo(
     () => ["all", ...Array.from(new Set(teamPresence.map((p) => p.department).filter(Boolean)))],
@@ -237,14 +275,32 @@ export default function TeamAttendancePage() {
               <CheckSquare size={14} aria-hidden="true" />
               <span>Approvals</span>
               {pendingApprovals.length > 0 && (
-                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]">
-                  {pendingApprovals.length}
+                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold" style={{ background: "var(--module-hr-light)", color: "var(--module-hr)" }}>
+                  {pendingApprovals.length}{approvalsHasMore ? "+" : ""}
                 </span>
               )}
             </button>
           )}
+          {canViewShiftRoster && (
+            <button type="button" onClick={() => navigate("/attendance/shift-roster")} className="lmx-tab cursor-pointer">
+              <Calendar size={14} aria-hidden="true" />
+              <span>Shift Roster</span>
+            </button>
+          )}
         </nav>
       </div>
+
+      {todayHoliday && (
+        <div className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-ink-muted">
+          Today is a configured holiday: <strong className="text-ink">{todayHoliday.name}</strong>. Unpunched team members are marked as Holiday rather than Absent.
+        </div>
+      )}
+
+      {truncated && (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-ink">
+          Showing the first 500 active employees. Use department filter or search to narrow results.
+        </div>
+      )}
 
       {/* Exception-First Filter Chips (Checkmark + 2px Border for Obvious Selection) */}
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter team by status">
@@ -388,27 +444,21 @@ export default function TeamAttendancePage() {
               </div>
               <span className="text-xs text-ink-muted truncate">{m.designation} · {m.department}</span>
               <div>
-                <span
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
-                  style={
-                    m.status === "Checked In" || m.status === "Completed Shift"
-                      ? { background: "var(--att-success-bg)", color: "var(--att-success)" }
-                      : m.status === "Late"
-                      ? { background: "var(--att-warning-bg)", color: "var(--att-warning)" }
-                      : m.status === "On Leave"
-                      ? { background: "var(--att-info-bg)", color: "var(--att-info)" }
-                      : { background: "var(--att-error-bg)", color: "var(--att-error)" }
-                  }
-                >
-                  {m.status === "Checked In" || m.status === "Completed Shift" ? (
-                    <CheckCircle size={11} />
-                  ) : m.status === "Late" ? (
-                    <Clock size={11} />
-                  ) : m.status === "On Leave" ? (
-                    <AlertCircle size={11} />
-                  ) : (
-                    <XCircle size={11} />
-                  )}
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink">
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{
+                      background:
+                        m.status === "Absent"
+                          ? "var(--att-error)"
+                          : m.status === "Late"
+                          ? "var(--att-warning)"
+                          : m.status === "Checked In" || m.status === "Completed Shift"
+                          ? "var(--att-primary-600)"
+                          : "var(--att-border-strong)",
+                    }}
+                    aria-hidden="true"
+                  />
                   {m.status}
                 </span>
               </div>

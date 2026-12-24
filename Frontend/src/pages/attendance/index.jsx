@@ -351,6 +351,7 @@ const AttendancePage = () => {
   const [holidayDates, setHolidayDates] = useState(() => new Set());
   const [selectedStripDate, setSelectedStripDate] = useState(() => new Date());
   const [monthRecords, setMonthRecords] = useState([]);
+  const [myRegularizations, setMyRegularizations] = useState({});
   const [showMonthlyFlip, setShowMonthlyFlip] = useState(false);
   const [reportMonth, setReportMonth] = useState(() => new Date().getMonth());
   const [reportYear, setReportYear] = useState(() => new Date().getFullYear());
@@ -482,6 +483,26 @@ const AttendancePage = () => {
         limit: 50,
       });
       setMonthRecords((res?.data?.data || []).map(normalizeAttendance));
+    } catch {
+      /* silent fallback */
+    }
+  }, [user?.id]);
+
+  const fetchMyRegularizations = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      const res = await axiosInstance.post("/populate/read/regularizations", {
+        filter: { employeeId: user.id },
+        sort: { id: -1 },
+        limit: 40,
+      });
+      const rows = res?.data?.data || [];
+      const byDate = {};
+      for (const r of rows) {
+        const dKey = String(r.requestDate || "").slice(0, 10);
+        if (dKey && !byDate[dKey]) byDate[dKey] = r;
+      }
+      setMyRegularizations(byDate);
     } catch {
       /* silent fallback */
     }
@@ -622,6 +643,8 @@ const AttendancePage = () => {
 
   useEffect(() => {
     if (!user?.id || authLoading) return;
+    fetchMonthSummary();
+    fetchMyRegularizations();
     const cached = getCachedAttendance(user.id);
     if (cached) {
       if (cached.records) setRecords(cached.records);
@@ -631,8 +654,7 @@ const AttendancePage = () => {
       if (Date.now() - cached.updatedAt < 60_000) return;
     }
     fetchAll();
-    fetchMonthSummary();
-  }, [user?.id, authLoading, fetchAll, fetchMonthSummary]);
+  }, [user?.id, authLoading, fetchAll, fetchMonthSummary, fetchMyRegularizations]);
 
   useEffect(() => {
     if (!user?.id || authLoading || !canViewApprovals) return;
@@ -1135,15 +1157,18 @@ const AttendancePage = () => {
     upcoming: "Upcoming",
   }[selStatus] || "—";
 
-  const selNeedsFix = (selStatus === "half" || selStatus === "absent" || selStatus === "missed_out") && (canRegularize || isSuperAdmin);
+  const selReg = myRegularizations[getLocalDateString(selectedStripDate)] || null;
+  const selHasPendingReg = selReg?.status === "Pending";
+  const selNeedsFix = !selHasPendingReg && (selStatus === "half" || selStatus === "absent" || selStatus === "missed_out") && (canRegularize || isSuperAdmin);
 
   // Auto-surface the single highest-priority unresolved day without forcing the user to hunt & click
   const suggestedFixDay = (() => {
-    if (selNeedsFix || !(canRegularize || isSuperAdmin)) return null;
+    if (selNeedsFix || selHasPendingReg || !(canRegularize || isSuperAdmin)) return null;
     const priority = { missed_out: 1, half: 2, absent: 3 };
     let best = null;
     for (const d of stripDays) {
       if (isToday(d) || isSameDay(d, selectedStripDate)) continue;
+      if (myRegularizations[getLocalDateString(d)]?.status === "Pending") continue;
       const st = getStripStatus(d);
       if (priority[st]) {
         if (!best || priority[st] < priority[best.status]) {
@@ -1152,6 +1177,16 @@ const AttendancePage = () => {
       }
     }
     return best;
+  })();
+
+  const pendingStripReg = (() => {
+    if (selHasPendingReg) return { date: selectedStripDate, reg: selReg };
+    if (suggestedFixDay) return null;
+    for (const d of [...stripDays].reverse()) {
+      const r = myRegularizations[getLocalDateString(d)];
+      if (r?.status === "Pending") return { date: d, reg: r };
+    }
+    return null;
   })();
   const selBreakMins = selRec ? Math.round(Number(selRec.breakMinutes || (isSameDay(selectedStripDate, now) ? activeBreakMinutes : 0))) : 0;
   const selWorkedHrs = selRec ? (isSameDay(selectedStripDate, now) ? activeHours : Number(selRec.workHours || 0)) : 0;
@@ -1587,7 +1622,24 @@ const AttendancePage = () => {
                 </div>
               </div>
 
-              {selNeedsFix ? (
+              {selHasPendingReg ? (
+                <div
+                  className="rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 border"
+                  style={{ background: "var(--att-warning-bg)", borderColor: "var(--att-border)" }}
+                >
+                  <p className="text-[13px] font-medium" style={{ color: "var(--att-warning)" }}>
+                    Regularization pending approval ({fmt12(selReg.requestedCheckIn)} &rarr; {fmt12(selReg.requestedCheckOut)}).
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/attendance/regularizations/${selReg.id ?? selReg._id}`)}
+                    className="att-tx att-press px-3.5 py-2 rounded-xl text-xs font-semibold text-white flex-shrink-0 cursor-pointer"
+                    style={{ background: "var(--att-primary-500)" }}
+                  >
+                    Track &rarr;
+                  </button>
+                </div>
+              ) : selNeedsFix ? (
                 <div
                   className="rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3"
                   style={{ background: "var(--att-fix-surface)" }}
@@ -1629,6 +1681,23 @@ const AttendancePage = () => {
                     style={{ background: "var(--att-fix-bg)" }}
                   >
                     Fix it
+                  </button>
+                </div>
+              ) : pendingStripReg ? (
+                <div
+                  className="rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 border"
+                  style={{ background: "var(--att-warning-bg)", borderColor: "var(--att-border)" }}
+                >
+                  <p className="text-[13px] font-medium" style={{ color: "var(--att-warning)" }}>
+                    {pendingStripReg.date.toLocaleDateString("en-US", { weekday: "short", day: "numeric" })} regularization is pending approval.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/attendance/regularizations/${pendingStripReg.reg.id ?? pendingStripReg.reg._id}`)}
+                    className="att-tx att-press px-3.5 py-2 rounded-xl text-xs font-semibold text-white flex-shrink-0 cursor-pointer"
+                    style={{ background: "var(--att-primary-500)" }}
+                  >
+                    Track &rarr;
                   </button>
                 </div>
               ) : (
@@ -1916,10 +1985,13 @@ const AttendancePage = () => {
           targetHours={TARGET}
           currentUserId={user?.id}
           canRegularize={canRegularize || isSuperAdmin}
+          holidayDates={holidayDates}
+          joiningDateStr={joiningDateStr}
           onClose={closeDayDetails}
           onRegularizationSubmitted={() => {
             fetchAll();
             fetchMonthSummary();
+            fetchMyRegularizations();
             if (canViewApprovals) fetchPendingApprovals();
           }}
         />
@@ -1931,11 +2003,23 @@ const AttendancePage = () => {
 /* ══════════════════════════════════════════════════════════════════
    SLIDE-OVER DRAWER / MOBILE BOTTOM SHEET WITH 2-STEP REGULARIZATION
    ══════════════════════════════════════════════════════════════════ */
-function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, currentUserId, canRegularize = true, onClose, onRegularizationSubmitted }) {
+function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, currentUserId, canRegularize = true, holidayDates, joiningDateStr = "", onClose, onRegularizationSubmitted }) {
   const TARGET = targetHours;
+  const drawerNavigate = useNavigate();
   if (!date) return null;
+  const dateStr = getLocalDateString(date);
   const isWeekendDay = isWeekend(date);
-  const status = record ? record.status : isWeekendDay ? "Weekend" : "Absent";
+  const isHolidayDay = Boolean(holidayDates?.has?.(dateStr));
+  const isPreJoinDay = Boolean(joiningDateStr && /^\d{4}-\d{2}-\d{2}$/.test(joiningDateStr) && dateStr < joiningDateStr);
+  const status = record
+    ? record.status
+    : isPreJoinDay
+      ? "Before Joining"
+      : isHolidayDay
+        ? "Holiday"
+        : isWeekendDay
+          ? "Weekend"
+          : "Absent";
   const punches = record?.punches || [];
 
   const toTimeInputValue = (rawVal, dateVal) => {
@@ -1951,9 +2035,33 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
   const [reqCheckOut, setReqCheckOut] = useState(() => toTimeInputValue(record?.checkOut, record?.date || date));
   const [reason, setReason] = useState("");
   const [isSubmittingReg, setIsSubmittingReg] = useState(false);
+  const [existingReg, setExistingReg] = useState(null);
+  const [loadingReg, setLoadingReg] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const dragStartRef = useRef(null);
+
+  const fetchExistingReg = useCallback(async () => {
+    if (!date || !currentUserId) {
+      setExistingReg(null);
+      return;
+    }
+    setLoadingReg(true);
+    try {
+      const targetDateStr = getLocalDateString(date);
+      const res = await axiosInstance.post("/populate/read/regularizations", {
+        filter: { employeeId: currentUserId, requestDate: targetDateStr },
+        sort: { id: -1 },
+        limit: 1,
+      });
+      const rows = res?.data?.data || [];
+      setExistingReg(rows[0] || null);
+    } catch {
+      setExistingReg(null);
+    } finally {
+      setLoadingReg(false);
+    }
+  }, [date, currentUserId]);
 
   useEffect(() => {
     setReqCheckIn(toTimeInputValue(record?.checkIn, record?.date || date));
@@ -1961,7 +2069,8 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
     setRegStep(1);
     setShowRegForm(false);
     setReason("");
-  }, [date, record?.id, record?.checkIn, record?.checkOut]);
+    fetchExistingReg();
+  }, [date, record?.id, record?.checkIn, record?.checkOut, fetchExistingReg]);
 
   const requestClose = () => {
     if (isClosing) return;
@@ -1996,7 +2105,22 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
   };
 
   const attRecordId = record?._id || record?.id;
-  const timeOrderInvalid = Boolean(reqCheckIn && reqCheckOut && reqCheckOut <= reqCheckIn);
+  const timeOrderInvalid = Boolean(reqCheckIn && reqCheckOut && reqCheckOut === reqCheckIn);
+  const isOvernightReg = Boolean(reqCheckIn && reqCheckOut && reqCheckOut < reqCheckIn);
+  const regDurationMins = (() => {
+    if (!reqCheckIn || !reqCheckOut || reqCheckIn === reqCheckOut) return 0;
+    const [inH, inM] = reqCheckIn.split(":").map(Number);
+    const [outH, outM] = reqCheckOut.split(":").map(Number);
+    let diff = (outH * 60 + outM) - (inH * 60 + inM);
+    if (diff < 0) diff += 24 * 60;
+    return diff;
+  })();
+  const regDurationLabel = (() => {
+    if (!regDurationMins) return "";
+    const h = Math.floor(regDurationMins / 60);
+    const m = regDurationMins % 60;
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  })();
   const step1Invalid = !reqCheckIn || !reqCheckOut || timeOrderInvalid;
   const reasonInvalid = reason.trim().length < 10;
 
@@ -2007,6 +2131,12 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
     : isToday(date)
       ? new Date()
       : null;
+  if (startDt && endDt && endDt < startDt) {
+    endDt.setDate(endDt.getDate() + 1);
+  }
+  const isOvernightRecorded = Boolean(
+    record?.checkIn && record?.checkOut && String(record.checkOut).slice(0, 8) < String(record.checkIn).slice(0, 8)
+  );
   const hrs = isMissingOut
     ? 0
     : record?.workHours != null && Number(record.workHours) > 0
@@ -2023,7 +2153,7 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
       const targetDateStr = getLocalDateString(date);
       const origInTime = toTimeInputValue(record?.checkIn, record?.date || date);
       const origOutTime = toTimeInputValue(record?.checkOut, record?.date || date);
-      await axiosInstance.post('/populate/create/regularizations', {
+      const res = await axiosInstance.post('/populate/create/regularizations', {
         ...(attRecordId ? { attendanceId: attRecordId } : {}),
         employeeId: currentUserId,
         requestDate: targetDateStr,
@@ -2037,6 +2167,11 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
       toast.success("Regularization request submitted for manager approval.");
       setShowRegForm(false);
       setRegStep(1);
+      if (res?.data?.data) {
+        setExistingReg(res.data.data);
+      } else {
+        fetchExistingReg();
+      }
       if (onRegularizationSubmitted) onRegularizationSubmitted();
     } catch (err) {
       const d = err?.response?.data;
@@ -2100,11 +2235,15 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
         <div className="py-4 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-ink-subtle uppercase">Attendance Status</span>
-            <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${status === "Present" ? "bg-[var(--tracker-success-light)] text-[var(--tracker-success)]" :
-                status === "Leave" ? "bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]" :
-                  status === "Weekend" ? "bg-surface-2 text-ink-muted" :
-                    "bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]"
-              }`}>
+            <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+              status === "Present" || status === "Work From Home"
+                ? "bg-[var(--tracker-success-light)] text-[var(--tracker-success)]"
+                : status === "Leave" || status === "On Leave" || status === "Half Day"
+                  ? "bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]"
+                  : status === "Weekend" || status === "Holiday" || status === "Before Joining"
+                    ? "bg-surface-2 text-ink-muted"
+                    : "bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)]"
+            }`}>
               {status}
             </span>
           </div>
@@ -2119,7 +2258,7 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
             <div className="bg-surface-1 p-3 rounded-xl border border-hairline-soft">
               <span className="text-[10.5px] font-semibold text-ink-subtle uppercase block mb-0.5">Clock Out</span>
               <span className="text-sm font-bold text-ink tabular-nums">
-                {record?.checkOut ? fmt12(record.checkOut) : "—"}
+                {record?.checkOut ? `${fmt12(record.checkOut)}${isOvernightRecorded ? " (next day)" : ""}` : "—"}
               </span>
             </div>
           </div>
@@ -2165,6 +2304,69 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
               <div className="text-xs text-ink-muted">
                 <p className="font-semibold text-ink">Punch Regularization Unavailable</p>
                 <p className="mt-0.5 max-w-[65ch]">Your current workspace plan does not include self-service regularization. Contact HR to adjust this day&apos;s punch.</p>
+              </div>
+            ) : !showRegForm && loadingReg ? (
+              <p className="text-xs text-ink-muted">Checking regularization status...</p>
+            ) : !showRegForm && existingReg ? (
+              <div className="space-y-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-ink">Regularization Request</span>
+                  <span
+                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                    style={{
+                      background:
+                        existingReg.status === "Approved"
+                          ? "var(--tracker-success-light, rgba(16,185,129,0.14))"
+                          : existingReg.status === "Rejected"
+                            ? "var(--tracker-danger-light, rgba(239,68,68,0.14))"
+                            : "var(--att-warn-light, rgba(245,158,11,0.15))",
+                      color:
+                        existingReg.status === "Approved"
+                          ? "var(--tracker-success, #059669)"
+                          : existingReg.status === "Rejected"
+                            ? "var(--att-error, #dc2626)"
+                            : "var(--att-warn, #d97706)",
+                    }}
+                  >
+                    {existingReg.status}
+                  </span>
+                </div>
+                <p className="text-ink-muted tabular-nums">
+                  Requested: <strong className="text-ink">{fmt12(existingReg.requestedCheckIn)} → {fmt12(existingReg.requestedCheckOut)}{existingReg.requestedCheckOut && existingReg.requestedCheckIn && String(existingReg.requestedCheckOut) < String(existingReg.requestedCheckIn) ? " (next day)" : ""}</strong>
+                </p>
+                {existingReg.reason && (
+                  <p className="text-[11px] text-ink-subtle break-words">Reason: {existingReg.reason}</p>
+                )}
+                {existingReg.status === "Rejected" && existingReg.reviewerRemarks && (
+                  <p className="text-[11px]" style={{ color: "var(--att-error)" }}>
+                    Manager note: {existingReg.reviewerRemarks}
+                  </p>
+                )}
+                <div className="flex items-center justify-between pt-1">
+                  <button
+                    type="button"
+                    onClick={() => drawerNavigate(`/attendance/regularizations/${existingReg.id ?? existingReg._id}`)}
+                    className="text-[11px] font-semibold hover:underline underline-offset-4 cursor-pointer"
+                    style={{ color: "var(--att-primary-600)" }}
+                  >
+                    Track application &rarr;
+                  </button>
+                  {existingReg.status === "Rejected" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReqCheckIn(toTimeInputValue(record?.checkIn, record?.date || date));
+                        setReqCheckOut(toTimeInputValue(record?.checkOut, record?.date || date));
+                        setShowRegForm(true);
+                        setRegStep(1);
+                      }}
+                      className="att-tx att-press px-2.5 py-1 text-xs font-semibold rounded-lg hover:opacity-90 cursor-pointer"
+                      style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+                    >
+                      Request Again
+                    </button>
+                  )}
+                </div>
               </div>
             ) : !showRegForm ? (
               <div className="flex items-center justify-between gap-3">
@@ -2230,7 +2432,13 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
                     </div>
                     {timeOrderInvalid && (
                       <p className="text-[11px]" style={{ color: "var(--att-error)" }}>
-                        Enter a clock-out time that is after your clock-in time.
+                        Clock-out time must be different from clock-in time.
+                      </p>
+                    )}
+                    {isOvernightReg && (
+                      <p className="text-[11px]" style={{ color: regDurationMins > 16 * 60 ? "var(--att-warning)" : "var(--att-ink-muted)" }}>
+                        Overnight shift: Clock-out counts on the next day ({regDurationLabel}).
+                        {regDurationMins > 16 * 60 ? " Double-check AM/PM if this wasn't intentional." : ""}
                       </p>
                     )}
                     <button
@@ -2303,7 +2511,7 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
                         Date: <strong className="text-ink">{new Date(date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</strong>
                       </p>
                       <p className="text-ink-muted tabular-nums">
-                        Time: <strong className="text-ink">{fmt12(`${reqCheckIn}:00`)} → {fmt12(`${reqCheckOut}:00`)}</strong>
+                        Time: <strong className="text-ink">{fmt12(`${reqCheckIn}:00`)} → {fmt12(`${reqCheckOut}:00`)}{isOvernightReg ? " (next day)" : ""}</strong>
                       </p>
                       <p className="text-ink-muted break-words">
                         Reason: <span className="text-ink">{reason.trim()}</span>

@@ -95,6 +95,7 @@ CLIENT_CORE_MODELS: Set[str] = {
 CLIENT_BUSINESS_MODULES: Dict[str, Set[str]] = {
     "attendance": {
         "attendance",
+        "attendance_lock",
         "attendance_punch",
         "attendance_policy",
         "holiday",

@@ -2,20 +2,31 @@ from django.apps import AppConfig
 
 
 def _cors_allow_external_integrations(sender, request, **kwargs):
-    """Allow CORS dynamically for any active tenant ExternalIntegration origin."""
+    """Allow CORS dynamically only for exact active tenant ExternalIntegration origins."""
+    from urllib.parse import urlparse
+
     origin = request.headers.get("Origin") or request.META.get("HTTP_ORIGIN")
     if not origin:
         return False
-    normalized = origin.strip().rstrip("/")
+    parsed_req = urlparse(origin.strip().rstrip("/"))
+    if not parsed_req.scheme or not parsed_req.netloc:
+        return False
+    normalized = f"{parsed_req.scheme.lower()}://{parsed_req.netloc.lower()}"
+
+    def _to_origin(value):
+        p = urlparse(str(value or "").strip().rstrip("/"))
+        return f"{p.scheme.lower()}://{p.netloc.lower()}" if p.scheme and p.netloc else ""
+
     try:
         from control_plane.models import ExternalIntegration
         for item in ExternalIntegration.objects.using("default").filter(
-            is_active=True, lifecycle_status=1
+            is_active=True, lifecycle_status=1, tenant__status="Active"
         ).only("website_base_url", "allowed_origins"):
-            origins = [str(o).strip().rstrip("/") for o in (item.allowed_origins or [])]
+            origins = {_to_origin(o) for o in (item.allowed_origins or []) if o}
+            base_origin = _to_origin(item.website_base_url)
+            if base_origin:
+                origins.add(base_origin)
             if normalized in origins:
-                return True
-            if item.website_base_url and str(item.website_base_url).strip().rstrip("/").startswith(normalized):
                 return True
     except Exception:
         return False

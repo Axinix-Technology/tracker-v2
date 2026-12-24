@@ -49,7 +49,7 @@ export function getUserFriendlyError(err, fallback = 'Something went wrong. Plea
   if (!candidate || typeof candidate !== 'string') return fallback;
 
   const looksTechnical =
-    /traceback|exception|sql|mongoose|sqlite|mysql|syntaxerror|typeerror|referenceerror|econnrefused|network error|status code \d{3}/i.test(
+    /traceback|exception|sql|mongoose|sqlite|mysql|pymysql|syntaxerror|typeerror|referenceerror|econnrefused|network error|status code \d{3}|doesn't exist|does not exist|\(\d{4},\s*["']|table\s+['"`]?[\w.]+['"`]?/i.test(
       candidate
     );
   if (looksTechnical) return fallback;

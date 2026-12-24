@@ -5,33 +5,45 @@ export const rolesConfig = createModuleConfig({
   folder: "Roles",
   model: "roles",
   title: "Roles",
-  subtitle: "Manage user roles and permissions",
+  subtitle: "Manage user roles and access status",
   singularName: "Role",
   fields: roleFormFields,
   submitButton: roleSubmitButton,
-  transformSubmit: (formData) => ({
-    ...formData,
-    isActive: formData.isActive === "true" || formData.isActive === true,
-  }),
+  transformSubmit: (formData) => {
+    const activeVal = formData.is_active ?? formData.isActive;
+    const isActive = activeVal === "true" || activeVal === true || activeVal === 1;
+    return {
+      ...formData,
+      is_active: isActive,
+    };
+  },
   list: {
-    customColumns: ["name", "description", "isActive", "capabilities"],
-    hiddenColumns: ["_id", "createdAt", "updatedAt", "__v", "navAccess", "permissions"],
+    customColumns: ["name", "description", "is_active"],
+    hiddenColumns: ["id", "_id", "created_at", "updated_at", "createdAt", "updatedAt", "__v", "navAccess", "permissions"],
     confirmDelete: (row) => `Delete role "${row.name}"?`,
+    mapTableData: (item) => ({
+      ...item,
+      id: item.id ?? item._id,
+      _id: item.id ?? item._id,
+      is_active: item.is_active ?? item.isActive ?? true,
+    }),
     customRender: {
-      isActive: (row) => (
-        <span
-          className={`px-3 py-1 text-xs font-medium rounded-full ${
-            row.isActive ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
-          }`}
-        >
-          {row.isActive ? "Active" : "Inactive"}
-        </span>
-      ),
-      capabilities: (row) => (
-        <span className="text-ink-muted text-sm">
-          {Array.isArray(row.capabilities) ? row.capabilities.length : 0} permissions
-        </span>
-      ),
+      description: (row) => row.description || "—",
+      is_active: (row) => {
+        const active = Boolean(row.is_active ?? row.isActive);
+        return (
+          <span className="inline-flex items-center gap-1.5 text-xs text-ink">
+            <span
+              className="w-1.5 h-1.5 rounded-full"
+              style={{
+                background: active ? "var(--att-primary-600, #12747C)" : "var(--att-border-strong, #94a3b8)",
+              }}
+              aria-hidden="true"
+            />
+            {active ? "Active" : "Inactive"}
+          </span>
+        );
+      },
     },
   },
 });

@@ -1,3 +1,4 @@
+
 """
 Deterministic India-First Payroll Calculation Engine & Attendance Bridge (Stage 4)
 ================================================================================
@@ -36,6 +37,20 @@ def _is_attendance_entitled(context: Any = None) -> bool:
         return False
 
 
+def _get_employee_doj(employee_id: int) -> datetime.date | None:
+    try:
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.filter(pk=employee_id).only("id", "doj").first()
+        doj = getattr(user, "doj", None) if user else None
+        if doj is None and user is not None:
+            prof = getattr(user, "professionalInfo", None)
+            doj = getattr(prof, "doj", None) if prof else None
+        return doj
+    except Exception:
+        return None
+
+
 def aggregate_attendance_for_payroll(
     employee_id: int,
     month: int,
@@ -45,6 +60,8 @@ def aggregate_attendance_for_payroll(
     """
     Read-only Attendance -> Payroll aggregation bridge.
     Returns None when `attendance` module is unsubscribed.
+    Respects employee `doj` for mid-month joiner proration and per-day frozen
+    `rules_snapshot` (`overtime_enabled` / `overtime_multiplier`).
     """
     if not _is_attendance_entitled(context):
         return None
@@ -54,17 +71,44 @@ def aggregate_attendance_for_payroll(
     except Exception:
         return None
 
-    days_in_month = Decimal(calendar.monthrange(int(year), int(month))[1])
+    last_day_int = calendar.monthrange(int(year), int(month))[1]
+    days_in_month = Decimal(last_day_int)
+    month_start = datetime.date(int(year), int(month), 1)
+    month_end = datetime.date(int(year), int(month), last_day_int)
+
+    doj = _get_employee_doj(employee_id)
+    if doj is not None and doj > month_end:
+        return {
+            "working_days": days_in_month,
+            "eligible_days": Decimal("0.00"),
+            "pre_joining_days": days_in_month,
+            "present_days": Decimal("0.00"),
+            "leave_days": Decimal("0.00"),
+            "lop_days": Decimal("0.00"),
+            "overtime_hours": Decimal("0.00"),
+            "overtime_weighted_hours": Decimal("0.00"),
+        }
+
+    if doj is not None and month_start < doj <= month_end:
+        pre_joining_days = Decimal((doj - month_start).days)
+        eligible_days = days_in_month - pre_joining_days
+        query_start = doj
+    else:
+        pre_joining_days = Decimal("0.00")
+        eligible_days = days_in_month
+        query_start = month_start
+
     rows = Attendance.objects.filter(
         employee_id=employee_id,
-        date__year=int(year),
-        date__month=int(month),
+        date__gte=query_start,
+        date__lte=month_end,
     )
 
     present_days = Decimal("0.00")
     leave_days = Decimal("0.00")
     lop_days = Decimal("0.00")
     overtime_hours = Decimal("0.00")
+    overtime_weighted_hours = Decimal("0.00")
 
     for row in rows:
         st = (getattr(row, "status", "") or "").strip().lower()
@@ -77,16 +121,30 @@ def aggregate_attendance_for_payroll(
             leave_days += Decimal("1.00")
         elif st in ("absent", "lop"):
             lop_days += Decimal("1.00")
+
         ot = getattr(row, "overtime_hours", None) or getattr(row, "ot_hours", None) or 0
         if ot:
-            overtime_hours += Decimal(str(ot))
+            ot_dec = Decimal(str(ot))
+            snap = getattr(row, "rules_snapshot", None)
+            if isinstance(snap, dict) and snap:
+                if snap.get("overtime_enabled") is False:
+                    continue
+                raw_mult = snap.get("overtime_multiplier")
+                mult = Decimal(str(raw_mult)) if raw_mult is not None else Decimal("1.00")
+            else:
+                mult = Decimal("1.00")
+            overtime_hours += ot_dec
+            overtime_weighted_hours += ot_dec * mult
 
     return {
         "working_days": days_in_month,
+        "eligible_days": _q2(eligible_days),
+        "pre_joining_days": _q2(pre_joining_days),
         "present_days": _q2(present_days),
         "leave_days": _q2(leave_days),
         "lop_days": _q2(lop_days),
         "overtime_hours": _q2(overtime_hours),
+        "overtime_weighted_hours": _q2(overtime_weighted_hours),
     }
 
 
@@ -167,8 +225,26 @@ def compute_payroll_for_employee(
         if override.get("overtime_hours") is not None
         else (bridge["overtime_hours"] if bridge else 0)
     )
+    overtime_weighted_hours = _q2(
+        override.get("overtime_weighted_hours")
+        if override.get("overtime_weighted_hours") is not None
+        else (
+            override.get("overtime_hours")
+            if override.get("overtime_hours") is not None
+            else (
+                bridge.get("overtime_weighted_hours", bridge["overtime_hours"])
+                if bridge
+                else 0
+            )
+        )
+    )
 
-    paid_days = max(Decimal("0.00"), working_days - lop_days)
+    eligible_days = _q2(
+        override.get("eligible_days")
+        if override.get("eligible_days") is not None
+        else (bridge.get("eligible_days", working_days) if bridge else working_days)
+    )
+    paid_days = max(Decimal("0.00"), min(working_days, eligible_days - lop_days))
     proration = paid_days / working_days
 
     monthly_ctc = _q2(Decimal(str(ss.ctc or "0")) / Decimal("12"))
@@ -186,7 +262,7 @@ def compute_payroll_for_employee(
         earned_breakdown["Special Allowance"] = str(_q2(monthly_ctc * Decimal("0.30") * proration))
 
     overtime_rate = _q2(getattr(ss, "overtime_rate", 0))
-    overtime_pay = _q2(overtime_hours * overtime_rate)
+    overtime_pay = _q2(overtime_weighted_hours * overtime_rate)
     if overtime_pay > Decimal("0.00"):
         earned_breakdown["Overtime Pay"] = str(overtime_pay)
 

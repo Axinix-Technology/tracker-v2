@@ -1,12 +1,19 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { usePermissions } from "../../hooks/usePermissions";
 import { useCapability } from "../../hooks/useCapability";
 import { useModuleAccess } from "../../hooks/useModuleAccess";
-import { usePendingApprovals } from "../../hooks/usePendingApprovals";
-import TableGenerator from "../../components/Common/TableGenerator";
+import {
+  usePendingApprovals,
+  formatApprovalDate,
+  formatPunchTime,
+} from "../../hooks/usePendingApprovals";
+import SlidingTabs from "../../components/Common/SlidingTabs";
+import FileViewerModal from "../../components/Common/FileViewerModal";
 import "../../styles/attendanceTheme.css";
-import { ShieldCheck, Clock, Users, CheckSquare, Check, X, ShieldAlert } from "lucide-react";
+import { ShieldAlert, RefreshCw, CheckCircle2, ChevronRight, Paperclip } from "lucide-react";
+
+const TYPE_FILTERS = ["all", "Leave", "Regularization", "WFH", "Comp-Off"];
 
 const PendingApprovals = () => {
   const navigate = useNavigate();
@@ -27,11 +34,73 @@ const PendingApprovals = () => {
     can("update", "regularizations")
   );
 
+  // All hooks MUST execute unconditionally before any early return.
+  const {
+    pendingApprovals: pendingRequests,
+    resolvedThisWeek,
+    decidedThisWeekCount,
+    loading,
+    actionBusy,
+    error: fetchError,
+    partialError,
+    hasMore,
+    fetchPendingApprovals,
+    resolveApproval,
+  } = usePendingApprovals(isAttendanceLicensed && canApprove);
+
+  const [viewMode, setViewMode] = useState("pending"); // "pending" | "resolved"
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [selectedId, setSelectedId] = useState(null);
+  const [note, setNote] = useState("");
+  const [noteError, setNoteError] = useState("");
+  const [viewingFile, setViewingFile] = useState(null);
+
+  useEffect(() => {
+    if (isAttendanceLicensed && canApprove) {
+      fetchPendingApprovals();
+    }
+  }, [isAttendanceLicensed, canApprove, fetchPendingApprovals]);
+
+  const activeSource = viewMode === "pending" ? pendingRequests : resolvedThisWeek;
+
+  const filteredRequests = useMemo(() => {
+    return activeSource.filter((req) => typeFilter === "all" || req.requestType === typeFilter);
+  }, [activeSource, typeFilter]);
+
+  const typeCounts = useMemo(() => {
+    const counts = { all: activeSource.length };
+    activeSource.forEach((r) => {
+      counts[r.requestType] = (counts[r.requestType] || 0) + 1;
+    });
+    return counts;
+  }, [activeSource]);
+
+  const filterTabs = useMemo(
+    () =>
+      TYPE_FILTERS.map((t) => ({
+        id: t,
+        label: t === "all" ? "All" : t,
+        badge: typeCounts[t] || 0,
+      })),
+    [typeCounts]
+  );
+
+  // Keep the active selection synced with the visible list.
+  const selectedRequest = useMemo(() => {
+    if (filteredRequests.length === 0) return null;
+    return filteredRequests.find((r) => r._id === selectedId) || filteredRequests[0];
+  }, [filteredRequests, selectedId]);
+
+  useEffect(() => {
+    setNote("");
+    setNoteError("");
+  }, [selectedRequest?._id, viewMode]);
+
   if (!isAttendanceLicensed || !canApprove) {
     return (
       <div data-module="hr" data-attendance-theme="teal" className="h-full flex items-center justify-center bg-canvas text-ink p-4">
-        <div className="max-w-md rounded-xl border border-hairline bg-surface p-5 text-center space-y-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-          <ShieldAlert size={28} className="mx-auto" style={{ color: "var(--att-warning)" }} />
+        <div className="max-w-md rounded-xl border border-hairline bg-surface p-5 text-center space-y-3">
+          <ShieldAlert size={28} className="mx-auto text-ink-muted" />
           <h1 className="text-base font-semibold">
             {!isAttendanceLicensed ? "Attendance Module Not Enabled" : "Approvals Access Restricted"}
           </h1>
@@ -53,208 +122,452 @@ const PendingApprovals = () => {
     );
   }
 
-  const canViewTeam = Boolean(
-    isSuperAdmin ||
-      hasAnyCapability(["team_attendance:view", "attendance:team:view"]) ||
-      can("read", "team_attendance")
-  );
-
-  const {
-    pendingApprovals: pendingRequests,
-    loading,
-    fetchPendingApprovals,
-    resolveApproval,
-  } = usePendingApprovals(canApprove);
-
-  const [selectedRequest, setSelectedRequest] = useState(null);
-  const [showDrawer, setShowDrawer] = useState(false);
-  const [actionType, setActionType] = useState("");
-  const [comment, setComment] = useState("");
-
-  useEffect(() => {
-    fetchPendingApprovals();
-  }, [fetchPendingApprovals]);
-
-  const handleAction = (request, action) => {
-    setSelectedRequest(request);
-    setActionType(action);
-    setShowDrawer(true);
-  };
-
-  const isRejectDisabled = actionType === "reject" && comment.trim().length < 5;
-
-  const submitAction = async () => {
-    if (!selectedRequest || isRejectDisabled) return;
-    const ok = await resolveApproval(selectedRequest, actionType, comment.trim());
+  const handleDecision = async (action) => {
+    if (!selectedRequest || actionBusy) return;
+    const trimmed = note.trim();
+    if (action === "reject" && trimmed.length < 5) {
+      setNoteError("Add a short note (at least 5 characters) explaining why this request is rejected.");
+      return;
+    }
+    setNoteError("");
+    const ok = await resolveApproval(selectedRequest, action, trimmed);
     if (ok) {
-      setShowDrawer(false);
-      setComment("");
+      setNote("");
+      setSelectedId(null);
     }
   };
 
-  const customRender = {
-    requestDate: (row) => (row.requestDate ? new Date(row.requestDate).toLocaleDateString() : "—"),
-    requestType: (row) => (
-      <span
-        className="px-2.5 py-0.5 rounded-full text-xs font-bold"
-        style={
-          row.requestType === "Regularization"
-            ? { background: "var(--module-hr-light)", color: "var(--module-hr)" }
-            : { background: "var(--att-warning-bg)", color: "var(--att-warning)" }
-        }
-      >
-        {row.requestType}
-      </span>
-    ),
-    status: (row) => (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--tracker-warning-light)] text-[var(--tracker-warning)]">
-        <Clock size={11} aria-hidden="true" />
-        {row.status}
-      </span>
-    ),
-    actions: (row) =>
-      canApprove ? (
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => handleAction(row, "approve")}
-            className="att-tx att-press inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-lg cursor-pointer shadow-xs"
-            style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
-          >
-            <Check size={12} aria-hidden="true" />
-            Approve
-          </button>
-          <span className="h-4 w-px bg-hairline" aria-hidden="true" />
-          <button
-            type="button"
-            onClick={() => handleAction(row, "reject")}
-            className="att-tx att-press inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold bg-[var(--tracker-danger-light)] text-[var(--tracker-danger)] rounded-lg cursor-pointer"
-          >
-            <X size={12} aria-hidden="true" />
-            Reject
-          </button>
-        </div>
-      ) : (
-        <span className="text-xs text-ink-subtle italic">Review pending</span>
-      ),
-  };
-
   return (
-    <div className="p-2 sm:p-4 bg-canvas min-h-screen text-ink space-y-4" data-module="hr" data-attendance-theme="teal">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-hairline-soft pb-3">
-        <div>
-          <p className="lmx-page-eyebrow mb-0.5">MANAGER OPERATIONS</p>
-          <h1 className="text-[20px] font-semibold text-ink tracking-tight flex items-center gap-2">
-            <ShieldCheck size={20} style={{ color: "var(--module-hr)" }} />
-            Pending Approvals
-          </h1>
-          <p className="text-xs text-ink-muted mt-0.5 max-w-[65ch]">
-            Review and resolve pending leave, regularization, WFH, and comp-off requests from your direct reports.
-          </p>
-        </div>
-
-        <nav aria-label="Attendance navigation" className="lmx-tab-bar flex items-center gap-1 p-1 rounded-xl">
-          <button type="button" onClick={() => navigate("/attendance")} className="lmx-tab cursor-pointer">
-            <Clock size={14} aria-hidden="true" />
-            <span>My Attendance</span>
-          </button>
-          {canViewTeam && (
-            <button type="button" onClick={() => navigate("/attendance/team")} className="lmx-tab cursor-pointer">
-              <Users size={14} aria-hidden="true" />
-              <span>My Team</span>
+    <div
+      data-module="hr"
+      data-attendance-theme="teal"
+      className="min-h-full bg-canvas text-ink px-4 sm:px-6 py-5"
+    >
+      <div className="max-w-5xl mx-auto space-y-4">
+        {/* Quiet Breadcrumb + Title */}
+        <header className="space-y-1">
+          <div className="flex items-center gap-1.5 text-xs text-ink-muted">
+            <button
+              type="button"
+              onClick={() => navigate("/attendance")}
+              className="hover:text-ink cursor-pointer"
+            >
+              Attendance
             </button>
-          )}
-          <button type="button" aria-current="page" className="lmx-tab lmx-tab-active cursor-pointer">
-            <CheckSquare size={14} aria-hidden="true" />
-            <span>Approvals ({pendingRequests.length})</span>
-          </button>
-        </nav>
-      </div>
+            <ChevronRight size={12} aria-hidden="true" />
+            <span className="text-ink font-medium">Pending approvals</span>
+          </div>
 
-      <div className="bg-surface border border-hairline rounded-tracker-card shadow-xs overflow-hidden">
-        <TableGenerator
-          data={pendingRequests}
-          customColumns={["employeeName", "requestType", "leaveDetails", "requestDate", "reason", "status", "actions"]}
-          customRender={customRender}
-          enableActions={false}
-          loading={loading}
-          emptyMessage="All team requests are resolved. New leave or regularization requests will appear here automatically."
-        />
-      </div>
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <div>
+              <h1 className="text-[22px] font-semibold tracking-tight text-ink">
+                Pending approvals
+              </h1>
+            </div>
 
-      {showDrawer && selectedRequest && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs att-backdrop-in">
-          <div className="absolute inset-0" onClick={() => setShowDrawer(false)} />
-          <div role="dialog" aria-modal="true" className="relative w-full max-w-lg bg-surface h-full flex flex-col p-4 att-drawer-in overflow-y-auto border-l border-hairline" style={{ boxShadow: "var(--att-shadow-drawer)" }}>
-            <div className="flex items-center justify-between pb-3 border-b border-hairline">
-              <h2 className="text-[17px] font-semibold text-ink">
-                {actionType === "approve" ? "Approve" : "Reject"} Request
-              </h2>
+            <div className="flex items-center gap-3 text-xs">
               <button
                 type="button"
-                aria-label="Close approval drawer"
-                onClick={() => setShowDrawer(false)}
-                className="text-ink-muted hover:text-ink text-lg cursor-pointer p-1"
+                onClick={() => {
+                  setViewMode("pending");
+                  setTypeFilter("all");
+                }}
+                className={`cursor-pointer pb-1 transition-colors ${viewMode === "pending"
+                    ? "text-ink font-semibold border-b-2"
+                    : "text-ink-muted hover:text-ink"
+                  }`}
+                style={viewMode === "pending" ? { borderColor: "var(--att-primary-600)" } : undefined}
               >
-                ×
+                Pending ({pendingRequests.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode("resolved");
+                  setTypeFilter("all");
+                }}
+                className={`cursor-pointer pb-1 transition-colors ${viewMode === "resolved"
+                    ? "text-ink font-semibold border-b-2"
+                    : "text-ink-muted hover:text-ink"
+                  }`}
+                style={viewMode === "resolved" ? { borderColor: "var(--att-primary-600)" } : undefined}
+              >
+                Resolved ({decidedThisWeekCount})
+              </button>
+              <button
+                type="button"
+                onClick={fetchPendingApprovals}
+                disabled={loading}
+                aria-label="Refresh approvals"
+                className="p-1.5 rounded-lg border border-hairline bg-surface text-ink-muted hover:text-ink cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
               </button>
             </div>
-            <div className="py-4 space-y-3 text-sm flex-1 max-w-[65ch]">
-              <p><strong>Employee:</strong> {selectedRequest.employeeName}</p>
-              <p><strong>Type:</strong> {selectedRequest.requestType} ({selectedRequest.leaveDetails})</p>
-              <p>
-                <strong>Date:</strong>{" "}
-                {selectedRequest.requestDate ? new Date(selectedRequest.requestDate).toLocaleDateString() : "—"}
-              </p>
-              {selectedRequest.reason && (
-                <p><strong>Reason:</strong> {selectedRequest.reason}</p>
-              )}
-              <div className="pt-2">
-                <label htmlFor="approval-comment" className="block text-xs font-semibold text-ink mb-1">
-                  Reviewer Comment {actionType === "reject" ? <span style={{ color: "var(--att-error)" }}>*</span> : "(Optional)"}
-                </label>
-                <textarea
-                  id="approval-comment"
-                  rows={3}
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  placeholder={actionType === "reject" ? "Explain why this request is rejected (min 5 characters)" : "Enter optional approval note"}
-                  className="lmx-input w-full"
-                />
-                {isRejectDisabled && (
-                  <p className="text-[11px] mt-1" style={{ color: "var(--att-error)" }}>
-                    Enter at least 5 characters explaining the rejection so the employee knows what to correct.
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="pt-3 border-t border-hairline flex flex-col gap-2">
-              <div className="flex justify-end gap-3">
-                <button type="button" onClick={() => setShowDrawer(false)} className="tracker-btn-ghost cursor-pointer">
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={isRejectDisabled}
-                  onClick={submitAction}
-                  className="att-tx att-press px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  style={
-                    actionType === "approve"
-                      ? { background: "var(--att-primary-600)", color: "#FFFFFF" }
-                      : { background: "var(--att-error)", color: "#FFFFFF" }
-                  }
-                >
-                  Confirm {actionType === "approve" ? "Approval" : "Rejection"}
-                </button>
-              </div>
-              {isRejectDisabled && (
-                <p className="text-[11px] text-right text-ink-muted">
-                  Confirm Rejection is disabled until you provide a 5+ character explanation above.
-                </p>
-              )}
-            </div>
           </div>
+        </header>
+
+        {/* Gliding Squeeze-and-Stretch SlidingTabs */}
+        <div>
+          <SlidingTabs
+            tabs={filterTabs}
+            value={typeFilter}
+            onChange={setTypeFilter}
+            ariaLabel="Filter pending approvals by type"
+            size="sm"
+            pillStyle={{ backgroundColor: "var(--att-primary-600)" }}
+          />
         </div>
+
+        {/* Quiet Notices */}
+        {partialError && !fetchError && (
+          <p className="text-xs text-ink-muted border-l-2 pl-3 py-0.5" style={{ borderColor: "var(--att-primary-600)" }}>
+            {partialError}
+          </p>
+        )}
+        {hasMore && !fetchError && (
+          <p className="text-xs text-ink-muted border-l-2 pl-3 py-0.5" style={{ borderColor: "var(--att-primary-600)" }}>
+            Showing the first 100 pending requests per category.
+          </p>
+        )}
+
+        {/* Primary Body */}
+        {loading ? (
+          <div className="bg-surface border border-hairline rounded-xl py-16 text-center text-xs text-ink-muted">
+            Loading requests…
+          </div>
+        ) : fetchError ? (
+          <div className="bg-surface border border-hairline rounded-xl py-14 px-4 text-center space-y-2.5">
+            <p className="text-sm font-semibold text-ink">Unable to load approvals</p>
+            <p className="text-xs text-ink-muted max-w-md mx-auto">{fetchError}</p>
+            <button
+              type="button"
+              onClick={fetchPendingApprovals}
+              className="mt-1 px-4 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+              style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+            >
+              Retry
+            </button>
+          </div>
+        ) : filteredRequests.length === 0 ? (
+          <div className="bg-surface border border-hairline rounded-xl py-16 px-4 text-center space-y-2">
+            <CheckCircle2 size={24} className="mx-auto text-ink-muted" />
+            <p className="text-sm font-semibold text-ink">
+              {typeFilter !== "all"
+                ? `No ${typeFilter.toLowerCase()} requests right now`
+                : viewMode === "pending"
+                  ? "You're all caught up"
+                  : "No decisions recorded this week"}
+            </p>
+            <p className="text-xs text-ink-muted max-w-md mx-auto">
+              {typeFilter !== "all"
+                ? "Choose All to view other request types."
+                : viewMode === "pending"
+                  ? decidedThisWeekCount > 0
+                    ? `You resolved ${decidedThisWeekCount} request${decidedThisWeekCount === 1 ? "" : "s"} in the past 7 days.`
+                    : "New requests from your team will appear here automatically."
+                  : "Approved and rejected requests from the last 7 days will show up here."}
+            </p>
+            {typeFilter !== "all" ? (
+              <button
+                type="button"
+                onClick={() => setTypeFilter("all")}
+                className="mt-2 px-3 py-1.5 rounded-lg border border-hairline text-xs font-medium text-ink hover:bg-surface-1 cursor-pointer"
+              >
+                Show all
+              </button>
+            ) : viewMode === "pending" && decidedThisWeekCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => setViewMode("resolved")}
+                className="mt-2 text-xs font-medium underline underline-offset-4 cursor-pointer"
+                style={{ color: "var(--att-primary-600)" }}
+              >
+                View {decidedThisWeekCount} resolved this week
+              </button>
+            ) : null}
+          </div>
+        ) : viewMode === "resolved" ? (
+          /* Resolved History List */
+          <div className="bg-surface border border-hairline rounded-xl divide-y divide-hairline-soft overflow-hidden">
+            {filteredRequests.map((req) => (
+              <div key={req._id} className="px-5 py-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[13px] font-semibold text-ink">
+                    {req.employeeName} <span className="font-normal text-ink-muted">· {req.requestType}</span>
+                  </div>
+                  <div className="text-xs text-ink-muted mt-0.5 tabular-nums">
+                    {formatApprovalDate(req.requestDate)} · {req.leaveDetails}
+                  </div>
+                </div>
+                <div className="text-xs text-ink-muted shrink-0 tabular-nums">
+                  <span className="font-medium text-ink">{req.status}</span> · {formatApprovalDate(req.decidedAt)}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          /* Master-Detail Split Decision Workspace */
+          <div className="grid grid-cols-1 lg:grid-cols-[310px_1fr] gap-4 items-start">
+            {/* Left Queue Rail */}
+            <div className="space-y-2">
+              <p className="text-[11px] text-ink-muted px-0.5">Urgent & oldest waiting first</p>
+              {filteredRequests.map((req) => {
+                const isSelected = selectedRequest?._id === req._id;
+                return (
+                  <button
+                    key={req._id}
+                    type="button"
+                    onClick={() => setSelectedId(req._id)}
+                    className="att-tx w-full text-left rounded-xl bg-surface px-3.5 py-3 cursor-pointer"
+                    style={{
+                      border: isSelected
+                        ? "1.5px solid var(--att-primary-600)"
+                        : "1px solid var(--att-border)",
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-semibold text-ink truncate">{req.employeeName}</span>
+                      {req.isEmergency && (
+                        <span className="text-[10px] font-semibold text-ink underline underline-offset-2 shrink-0">
+                          Urgent
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-ink-muted mt-0.5 truncate">
+                      {req.requestType === "Leave"
+                        ? `${req.leaveName}, ${formatApprovalDate(req.requestDate)}${req.endDate && req.endDate !== req.requestDate ? `–${formatApprovalDate(req.endDate)}` : ""}`
+                        : req.requestType === "Regularization"
+                          ? `Punch correction, ${formatApprovalDate(req.requestDate)}`
+                          : req.requestType === "WFH"
+                            ? `Work from home, ${formatApprovalDate(req.requestDate)}`
+                            : `Comp-off, ${formatApprovalDate(req.requestDate)}`}
+                    </div>
+                    <div className="text-[11px] text-ink-muted mt-1 truncate tabular-nums">
+                      {req.timingLabel ? `${req.timingLabel} · ` : ""}
+                      {req.shortLine}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Right Decision Panel */}
+            {selectedRequest && (
+              <section
+                aria-label="Selected request decision details"
+                className="bg-surface border border-hairline rounded-xl p-5 sm:p-6 space-y-5"
+              >
+                {/* Title + Employee Reason Quote */}
+                <div>
+                  <h2 className="text-[17px] font-semibold text-ink tracking-tight">
+                    {selectedRequest.employeeName}:{" "}
+                    {selectedRequest.requestType === "Leave"
+                      ? `${selectedRequest.leaveName}, ${formatApprovalDate(selectedRequest.requestDate)}`
+                      : selectedRequest.requestType === "Regularization"
+                        ? `Punch correction, ${formatApprovalDate(selectedRequest.requestDate)}`
+                        : selectedRequest.requestType === "WFH"
+                          ? `Work from home, ${formatApprovalDate(selectedRequest.requestDate)}`
+                          : `Comp-off for ${formatApprovalDate(selectedRequest.requestDate)}`}
+                  </h2>
+                  {selectedRequest.reason ? (
+                    <p className="text-xs text-ink-muted mt-1">“{selectedRequest.reason}”</p>
+                  ) : (
+                    <p className="text-xs text-ink-muted mt-1 italic">No reason provided.</p>
+                  )}
+                </div>
+
+                {/* Calm Decision Hint Callout */}
+                <div
+                  className="rounded-lg px-4 py-3 space-y-0.5"
+                  style={{
+                    background:
+                      selectedRequest.decisionTone === "warn"
+                        ? "var(--att-warning-bg, #fdf4e7)"
+                        : "var(--module-hr-light, #e4f1f1)",
+                  }}
+                >
+                  <p className="text-xs font-semibold text-ink">{selectedRequest.decisionHeadline}</p>
+                  <p className="text-xs text-ink-muted">{selectedRequest.decisionDetail}</p>
+                </div>
+
+                {/* Hairline-Divided Facts Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-4">
+                  {selectedRequest.requestType === "Regularization" && (
+                    <>
+                      <div className="border-t border-hairline pt-2.5">
+                        <span className="text-[11px] text-ink-muted block">Recorded punch</span>
+                        <span className="text-sm font-semibold text-ink tabular-nums">
+                          {formatPunchTime(selectedRequest.originalCheckIn)} – {formatPunchTime(selectedRequest.originalCheckOut)}
+                        </span>
+                      </div>
+                      <div className="border-t border-hairline pt-2.5">
+                        <span className="text-[11px] text-ink-muted block">Requested punch</span>
+                        <span className="text-sm font-semibold text-ink tabular-nums">
+                          {formatPunchTime(selectedRequest.requestedCheckIn)} – {formatPunchTime(selectedRequest.requestedCheckOut)}
+                        </span>
+                      </div>
+                      <div className="border-t border-hairline pt-2.5">
+                        <span className="text-[11px] text-ink-muted block">Regularizations this month</span>
+                        <span className="text-sm font-semibold text-ink tabular-nums">
+                          {selectedRequest.monthStats?.totalThisMonth || 1} total
+                        </span>
+                      </div>
+                    </>
+                  )}
+
+                  {selectedRequest.requestType === "Leave" && (
+                    <>
+                      <div className="border-t border-hairline pt-2.5">
+                        <span className="text-[11px] text-ink-muted block">Days requested</span>
+                        <span className="text-sm font-semibold text-ink tabular-nums">
+                          {selectedRequest.totalDays} day{selectedRequest.totalDays === 1 ? "" : "s"}
+                        </span>
+                      </div>
+                      <div className="border-t border-hairline pt-2.5">
+                        <span className="text-[11px] text-ink-muted block">Balance after</span>
+                        <span className="text-sm font-semibold text-ink tabular-nums">
+                          {selectedRequest.balanceBefore != null
+                            ? `${selectedRequest.balanceBefore}d → ${selectedRequest.balanceAfter}d`
+                            : "—"}
+                        </span>
+                      </div>
+                      <div className="border-t border-hairline pt-2.5">
+                        <span className="text-[11px] text-ink-muted block">Team overlap</span>
+                        <span className="text-sm font-semibold text-ink tabular-nums">
+                          {selectedRequest.overlapCount > 0
+                            ? `${selectedRequest.overlapCount} also off`
+                            : "None on leave"}
+                        </span>
+                      </div>
+                    </>
+                  )}
+
+                  {selectedRequest.requestType === "WFH" && (
+                    <>
+                      <div className="border-t border-hairline pt-2.5">
+                        <span className="text-[11px] text-ink-muted block">Dates</span>
+                        <span className="text-sm font-semibold text-ink tabular-nums">
+                          {formatApprovalDate(selectedRequest.startDate)}
+                          {selectedRequest.endDate && selectedRequest.endDate !== selectedRequest.startDate
+                            ? ` – ${formatApprovalDate(selectedRequest.endDate)}`
+                            : ""}
+                        </span>
+                      </div>
+                      <div className="border-t border-hairline pt-2.5">
+                        <span className="text-[11px] text-ink-muted block">WFH this month</span>
+                        <span className="text-sm font-semibold text-ink tabular-nums">
+                          {selectedRequest.monthStats?.totalThisMonth || 1} total
+                        </span>
+                      </div>
+                    </>
+                  )}
+
+                  {selectedRequest.requestType === "Comp-Off" && (
+                    <>
+                      <div className="border-t border-hairline pt-2.5">
+                        <span className="text-[11px] text-ink-muted block">Worked date</span>
+                        <span className="text-sm font-semibold text-ink tabular-nums">
+                          {formatApprovalDate(selectedRequest.requestDate)}
+                        </span>
+                      </div>
+                      <div className="border-t border-hairline pt-2.5">
+                        <span className="text-[11px] text-ink-muted block">Hours worked</span>
+                        <span className="text-sm font-semibold text-ink tabular-nums">
+                          {selectedRequest.hoursWorked}h
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Supporting Attachment Viewer */}
+                {selectedRequest.document && (
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-hairline px-3.5 py-2.5 bg-surface-1/40">
+                    <div className="flex items-center gap-2 min-w-0 text-xs text-ink">
+                      <Paperclip size={14} className="text-ink-muted shrink-0" aria-hidden="true" />
+                      <span className="truncate font-medium">
+                        {typeof selectedRequest.document === "string"
+                          ? selectedRequest.document.split("/").pop() || "Supporting document"
+                          : selectedRequest.document?.originalName || selectedRequest.document?.filename || "Supporting document"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const doc = selectedRequest.document;
+                        const fileObj =
+                          typeof doc === "string"
+                            ? {
+                                url: doc,
+                                originalName: doc.split("/").pop() || "attachment",
+                                filename: doc.split("/").pop() || "attachment",
+                              }
+                            : doc;
+                        setViewingFile(fileObj);
+                      }}
+                      className="text-xs font-semibold shrink-0 cursor-pointer hover:underline underline-offset-4"
+                      style={{ color: "var(--att-primary-600)" }}
+                    >
+                      View
+                    </button>
+                  </div>
+                )}
+
+                {/* Note & Direct Action Bar */}
+                <div className="space-y-2 pt-1">
+                  <label htmlFor="decision-note" className="block text-xs text-ink-muted">
+                    Note to employee (optional to approve, required to reject)
+                  </label>
+                  <textarea
+                    id="decision-note"
+                    rows={2}
+                    value={note}
+                    disabled={actionBusy}
+                    onChange={(e) => {
+                      setNote(e.target.value);
+                      if (noteError) setNoteError("");
+                    }}
+                    placeholder="Add a note for the employee"
+                    className="lmx-input w-full"
+                  />
+                  {noteError && (
+                    <p className="text-xs font-medium" style={{ color: "var(--att-error)" }}>
+                      {noteError}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={() => handleDecision("approve")}
+                    className="att-tx att-press px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+                  >
+                    {actionBusy ? "Saving..." : "Approve"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={() => handleDecision("reject")}
+                    className="att-tx att-press px-4 py-2 rounded-lg text-xs font-medium border border-hairline bg-surface text-ink hover:bg-surface-1 cursor-pointer disabled:opacity-50"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+      </div>
+
+      {viewingFile && (
+        <FileViewerModal
+          file={viewingFile}
+          onClose={() => setViewingFile(null)}
+        />
       )}
     </div>
   );

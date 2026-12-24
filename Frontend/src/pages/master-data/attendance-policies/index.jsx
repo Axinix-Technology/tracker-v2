@@ -1,4 +1,6 @@
-import { createListPage } from "../../../components/MasterData/simpleModuleFactory";
-import { attendance_policiesConfig } from "../../../components/MasterData/configs/attendance-policies";
+import { Navigate } from "react-router-dom";
 
-export default createListPage(attendance_policiesConfig);
+// Single source of truth: Attendance Policies live at /attendance/policies.
+export default function MasterDataAttendancePoliciesRedirect() {
+  return <Navigate to="/attendance/policies" replace />;
+}

@@ -13,36 +13,33 @@ export const departmentsConfig = createModuleConfig({
   fields: departmentFormFields,
   submitButton: departmentSubmitButton,
   list: {
-    hiddenColumns: ["_id", "professionalInfo"],
-    populateFields: [
-      { path: "attendancePolicy", select: "name" },
-      { path: "leavePolicy", select: "name" },
-      { path: "designations", select: "title" }
-    ],
+    customColumns: ["name", "short_code", "description", "status"],
+    hiddenColumns: ["id", "_id", "created_at", "updated_at"],
     customRender: {
-      Status: (row) => (
-        <span
-          className={`px-2 py-1 text-xs rounded-full ${
-            row.Status === "Active" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
-          }`}
-        >
-          {row.Status}
-        </span>
-      ),
+      short_code: (row) => row.short_code || "—",
+      description: (row) => row.description || "—",
+      status: (row) => {
+        const isActive =
+          row.status === 1 || row.status === true || String(row.status).toLowerCase() === "active";
+        return (
+          <span className="inline-flex items-center gap-1.5 text-xs text-ink">
+            <span
+              className="w-1.5 h-1.5 rounded-full"
+              style={{
+                background: isActive ? "var(--att-primary-600, #12747C)" : "var(--att-border-strong, #94a3b8)",
+              }}
+              aria-hidden="true"
+            />
+            {isActive ? "Active" : "Inactive"}
+          </span>
+        );
+      },
     },
-    mapTableData: (item) => {
-      return {
-        ...item,
-        attendancePolicy: item.attendancePolicy?.name || (typeof item.attendancePolicy === "object" ? item.attendancePolicy?.name : item.attendancePolicy) || "-",
-        leavePolicy: item.leavePolicy?.name || (typeof item.leavePolicy === "object" ? item.leavePolicy?.name : item.leavePolicy) || "-",
-        designations: Array.isArray(item.designations)
-          ? item.designations.map(d => typeof d === "object" ? (d.title || d.name) : d).filter(Boolean).join(", ")
-          : (item.designations?.title || item.designations?.name || item.designations || "-")
-      };
-    },
-    cleanData: (item) => {
-      const { professionalInfo, ...rest } = item;
-      return rest;
-    },
+    mapTableData: (item) => ({
+      ...item,
+      id: item.id ?? item._id,
+      _id: item.id ?? item._id,
+      short_code: item.short_code || item.shortCode || "",
+    }),
   },
 });

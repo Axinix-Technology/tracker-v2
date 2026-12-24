@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import "../../styles/attendanceTheme.css";
 import FormRenderer from "../../components/Common/FormRenderer";
 import SlidingTabs from "../../components/Common/SlidingTabs";
+import FileViewerModal from "../../components/Common/FileViewerModal";
 import { leaveFormFields, leaveSubmitButton } from "../../constants/leaveForm";
 import {
   regularizationFormFields,
@@ -31,7 +32,9 @@ import {
   HelpCircle,
   Clock3,
   CalendarCheck,
-  Sparkles
+  Sparkles,
+  Paperclip,
+  X
 } from "lucide-react";
 
 const getLocalDateString = (d = new Date()) => {
@@ -43,6 +46,7 @@ const getLocalDateString = (d = new Date()) => {
 };
 
 const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = "" } = {}) => {
+  const [previewAttachment, setPreviewAttachment] = useState(null);
   const [searchParams] = useSearchParams();
   const typeParam = searchParams.get("type");
   const dateParam = searchParams.get("date");
@@ -467,7 +471,16 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
           reason: data.reason,
         };
 
-        await create("leaves", payload, "Leave requested successfully!");
+        if (liveForm.attachment instanceof File) {
+          const formData = new FormData();
+          Object.entries(payload).forEach(([k, v]) => {
+            if (v !== undefined && v !== null) formData.append(k, String(v));
+          });
+          formData.append("document", liveForm.attachment);
+          await create("leaves", formData, "Leave requested successfully!", { isFormData: true });
+        } else {
+          await create("leaves", payload, "Leave requested successfully!");
+        }
         onSuccess?.();
         handleBack();
         return;
@@ -1143,6 +1156,66 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
                       />
                     </div>
 
+                    {/* Row 4: Optional Supporting Attachment */}
+                    <div>
+                      <label htmlFor="lv-attachment" className="text-xs font-semibold text-ink block mb-1.5">
+                        Attachment <span className="font-normal text-ink-muted">(optional · medical note, ticket, etc.)</span>
+                      </label>
+                      {liveForm.attachment instanceof File ? (
+                        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-hairline bg-surface-1/40 text-xs">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Paperclip size={14} className="text-ink-muted shrink-0" aria-hidden="true" />
+                            <span className="font-medium text-ink truncate">{liveForm.attachment.name}</span>
+                            <span className="text-ink-muted shrink-0">
+                              {(liveForm.attachment.size / 1024).toFixed(0)} KB
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewAttachment(liveForm.attachment)}
+                              className="font-semibold cursor-pointer hover:underline underline-offset-4"
+                              style={{ color: "var(--att-primary-600)" }}
+                            >
+                              Preview
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Remove attachment"
+                              onClick={() => handleFormChange({ ...liveForm, attachment: null })}
+                              className="text-ink-muted hover:text-ink cursor-pointer"
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <label
+                          htmlFor="lv-attachment"
+                          className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-dashed border-hairline bg-surface hover:bg-surface-1/50 text-xs text-ink-muted cursor-pointer transition-colors"
+                        >
+                          <Paperclip size={14} aria-hidden="true" />
+                          <span>Attach a file (PDF, JPG, PNG, WEBP, DOC — max 10 MB)</span>
+                          <input
+                            id="lv-attachment"
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
+                            className="sr-only"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              if (!file) return;
+                              if (file.size > 10 * 1024 * 1024) {
+                                toast.error("Attachment must be 10 MB or smaller.");
+                                return;
+                              }
+                              handleFormChange({ ...liveForm, attachment: file });
+                            }}
+                          />
+                        </label>
+                      )}
+                    </div>
+
                     {/* Single Unified Live Summary + Primary Teal CTA */}
                     <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="text-xs text-ink-muted">
@@ -1354,6 +1427,13 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
         </div>
       </div>
       </div>
+
+      {previewAttachment && (
+        <FileViewerModal
+          file={previewAttachment}
+          onClose={() => setPreviewAttachment(null)}
+        />
+      )}
     </div>
   );
 };

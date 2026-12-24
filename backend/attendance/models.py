@@ -70,6 +70,12 @@ class AttendancePolicy(models.Model):
     half_day_threshold_hours = models.FloatField(default=4.0)
     full_day_threshold_hours = models.FloatField(default=8.0)
     permission_quota_hours = models.FloatField(default=2.0)
+    overtime_enabled = models.BooleanField(default=True)
+    overtime_multiplier = models.FloatField(default=1.5)
+    late_permission_offset_enabled = models.BooleanField(default=False)
+    leave_encashment_enabled = models.BooleanField(default=False)
+    leave_encashment_max_days = models.FloatField(default=0.0)
+    week_off_days = models.JSONField(default=list, blank=True)
     geo_fence_enabled = models.BooleanField(default=False)
     geo_fence_strict_block = models.BooleanField(default=False)
     office_latitude = models.FloatField(blank=True, null=True)
@@ -83,6 +89,49 @@ class AttendancePolicy(models.Model):
 
     def __str__(self):
         return self.name
+
+
+@register_model("policy_assignment", table_type="transaction", aliases=["policy_assignments", "policyassignments"])
+class PolicyAssignment(models.Model):
+    SCOPE_CHOICES = [
+        ("company", "Company"),
+        ("department", "Department"),
+        ("role", "Role"),
+        ("designation", "Designation"),
+        ("employee", "Employee"),
+    ]
+    SCOPE_PRIORITY = {
+        "company": 10,
+        "department": 20,
+        "role": 30,
+        "designation": 40,
+        "employee": 50,
+    }
+
+    policy = models.ForeignKey(
+        AttendancePolicy,
+        on_delete=models.CASCADE,
+        related_name="assignments",
+    )
+    scope_type = models.CharField(max_length=24, choices=SCOPE_CHOICES, default="company", db_index=True)
+    scope_id = models.PositiveIntegerField(blank=True, null=True, db_index=True)
+    effective_from = models.DateField(db_index=True)
+    effective_to = models.DateField(blank=True, null=True, db_index=True)
+    priority = models.PositiveSmallIntegerField(default=10, db_index=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "policy_assignments"
+        indexes = [
+            models.Index(fields=["status", "is_active", "scope_type", "scope_id"]),
+            models.Index(fields=["effective_from", "effective_to", "priority"]),
+        ]
+
+    def __str__(self):
+        target = self.scope_id if self.scope_id is not None else "all"
+        return f"{self.policy} -> {self.scope_type}:{target} ({self.effective_from})"
 
 
 # ============================================================================
@@ -114,6 +163,14 @@ class Attendance(models.Model):
         blank=True,
         related_name="attendances"
     )
+    policy = models.ForeignKey(
+        AttendancePolicy,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="attendances"
+    )
+    rules_snapshot = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -686,3 +743,48 @@ class PermissionTransaction(models.Model):
     @property
     def durationMinutes(self):
         return self.duration_minutes
+
+
+@register_model("attendance_lock", table_type="transaction", aliases=["attendance_locks"])
+class AttendanceLock(models.Model):
+    tenant_id = models.CharField(max_length=64, blank=True, null=True, db_index=True)
+    start_date = models.DateField(db_index=True)
+    end_date = models.DateField(db_index=True)
+    department = models.ForeignKey(
+        "users.Department",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="attendance_locks",
+    )
+    reason = models.CharField(max_length=255, blank=True, default="")
+    locked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_attendance_locks",
+    )
+    locked_at = models.DateTimeField(auto_now_add=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    unlocked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="unlocked_attendance_locks",
+    )
+    unlocked_at = models.DateTimeField(blank=True, null=True)
+    status = models.SmallIntegerField(default=1, db_index=True)
+
+    class Meta:
+        db_table = "attendance_locks"
+        indexes = [
+            models.Index(fields=["status", "is_active", "start_date", "end_date"]),
+            models.Index(fields=["status", "is_active", "department", "start_date"]),
+        ]
+
+    def __str__(self):
+        scope = f"dept:{self.department_id}" if self.department_id else "company"
+        state = "Locked" if self.is_active else "Unlocked"
+        return f"AttendanceLock({scope} {self.start_date}..{self.end_date} [{state}])"

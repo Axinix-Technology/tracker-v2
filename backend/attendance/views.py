@@ -147,18 +147,19 @@ class BiometricPunchAPIView(APIView):
         }
 
         with transaction.atomic():
-            att, _ = Attendance.objects.select_for_update().get_or_create(
-                employee=employee,
-                date=local_date,
-                defaults={"status": "Present", "work_type": "biometric"},
-            )
-            open_punch = (
+            from .services import _find_active_attendance_lock
+
+            tenant_id_str = str(tenant.tenant_id)
+            today_open = (
                 AttendancePunch.objects.select_for_update()
-                .filter(attendance=att, is_open=True)
+                .filter(attendance__employee=employee, attendance__date=local_date, is_open=True)
                 .first()
             )
 
             # Night-shift lookback: if no open punch today, check yesterday's record (<= 18h ago)
+            # before evaluating today's lock so an overnight shift can still close on yesterday.
+            att = None
+            open_punch = today_open
             if not open_punch and action in ("check_out", "toggle"):
                 prev_date = local_date - datetime.timedelta(days=1)
                 prev_att = Attendance.objects.select_for_update().filter(employee=employee, date=prev_date).first()
@@ -169,8 +170,39 @@ class BiometricPunchAPIView(APIView):
                         .first()
                     )
                     if prev_open and 0 <= (event_dt - prev_open.check_in).total_seconds() <= _NIGHT_SHIFT_LOOKBACK_HOURS * 3600:
+                        prev_lock = _find_active_attendance_lock(prev_date, employee=employee, tenant_id=tenant_id_str)
+                        if prev_lock:
+                            return Response(
+                                {
+                                    "success": False,
+                                    "error": f"Attendance is locked for {prev_lock.start_date} to {prev_lock.end_date}.",
+                                },
+                                status=status.HTTP_423_LOCKED,
+                            )
                         att = prev_att
                         open_punch = prev_open
+
+            if att is None:
+                local_lock = _find_active_attendance_lock(local_date, employee=employee, tenant_id=tenant_id_str)
+                if local_lock:
+                    return Response(
+                        {
+                            "success": False,
+                            "error": f"Attendance is locked for {local_lock.start_date} to {local_lock.end_date}.",
+                        },
+                        status=status.HTTP_423_LOCKED,
+                    )
+                att, _ = Attendance.objects.select_for_update().get_or_create(
+                    employee=employee,
+                    date=local_date,
+                    defaults={"status": "Present", "work_type": "biometric"},
+                )
+                if open_punch is None:
+                    open_punch = (
+                        AttendancePunch.objects.select_for_update()
+                        .filter(attendance=att, is_open=True)
+                        .first()
+                    )
 
             if action == "toggle":
                 action = "check_out" if open_punch else "check_in"
