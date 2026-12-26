@@ -9,6 +9,7 @@ import axiosInstance from "@api/axiosInstance";
 import toast from "react-hot-toast";
 import ProfileImage from "@components/Common/ProfileImage";
 import SearchableDropdown from "@components/Common/SearchableDropdown";
+import MyShiftHolidaysView from "@components/Attendance/MyShiftHolidaysView";
 import { getBrowserLocation } from "@utils/geolocation";
 import { buildCheckInPayload, shouldRenderDayMetricsGrid } from "@utils/attendanceHelpers";
 import {
@@ -375,7 +376,18 @@ const AttendancePage = () => {
   const [reportRecords, setReportRecords] = useState([]);
   const [reportLoading, setReportLoading] = useState(false);
   const reportCacheRef = useRef(new Map());
-  const [shiftInfo, setShiftInfo] = useState({ start: "09:00", end: "18:30", graceMins: 15, label: "09:00 AM - 06:30 PM" });
+  const [shiftInfo, setShiftInfo] = useState({ name: null, start: "09:00", end: "18:30", graceMins: 15, label: "09:00 AM - 06:30 PM", unassigned: false });
+  const isScheduleTab = searchParams.get("tab") === "schedule";
+  const openScheduleTab = useCallback(() => {
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", "schedule");
+    setSearchParams(next);
+  }, [searchParams, setSearchParams]);
+  const closeScheduleTab = useCallback(() => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("tab");
+    setSearchParams(next);
+  }, [searchParams, setSearchParams]);
   const [geoFencePolicy, setGeoFencePolicy] = useState({ enabled: false, strict: false, radius: 200, lat: null, lng: null });
   const [geoStatus, setGeoStatus] = useState("idle"); // idle | checking | inside | outside | blocked
   const [activeLocks, setActiveLocks] = useState([]);
@@ -494,21 +506,61 @@ const AttendancePage = () => {
         .catch(() => { });
     }
 
-    axiosInstance.post('/populate/read/shifts', { limit: 1, filter: { is_active: true, status: 1 } })
+    axiosInstance.post('/populate/read/shift_assignments', {
+      limit: 20,
+      filter: { employeeId: user.id, is_active: true, status: 1 },
+      populate: ["shiftId"],
+    })
       .then((res) => {
-        const sh = res.data?.data?.[0];
+        const list = res.data?.data || [];
+        const todayStrLocal = getLocalDateString();
+        const active = list
+          .filter((a) => {
+            const st = String(a.start_date || "").slice(0, 10);
+            const en = a.end_date ? String(a.end_date).slice(0, 10) : null;
+            return st && st <= todayStrLocal && (!en || en >= todayStrLocal);
+          })
+          .sort((a, b) => String(b.start_date || "").localeCompare(String(a.start_date || "")))[0];
+        const sh = active?.shiftId || active?.shift;
         if (sh?.start_time && sh?.end_time) {
           const s = String(sh.start_time).slice(0, 5);
           const e = String(sh.end_time).slice(0, 5);
           setShiftInfo((prev) => ({
+            name: sh.name || "Assigned Shift",
             start: s,
             end: e,
             graceMins: sh.grace_period_mins != null ? Number(sh.grace_period_mins) : prev.graceMins,
             label: `${fmt12(s)} - ${fmt12(e)}`,
+            unassigned: false,
+          }));
+        } else {
+          setShiftInfo((prev) => ({
+            ...prev,
+            name: null,
+            label: "Unassigned",
+            unassigned: true,
           }));
         }
       })
-      .catch(() => { });
+      .catch(() => {
+        axiosInstance.post('/populate/read/shifts', { limit: 1, filter: { is_active: true, status: 1 } })
+          .then((res) => {
+            const sh = res.data?.data?.[0];
+            if (sh?.start_time && sh?.end_time) {
+              const s = String(sh.start_time).slice(0, 5);
+              const e = String(sh.end_time).slice(0, 5);
+              setShiftInfo((prev) => ({
+                name: sh.name || null,
+                start: s,
+                end: e,
+                graceMins: sh.grace_period_mins != null ? Number(sh.grace_period_mins) : prev.graceMins,
+                label: `${fmt12(s)} - ${fmt12(e)}`,
+                unassigned: false,
+              }));
+            }
+          })
+          .catch(() => { });
+      });
   }, [authLoading, user?.id]);
 
   /* Fetch current month summary (+ trailing 7 days for cross-month rolling strip) */
@@ -1368,11 +1420,29 @@ const AttendancePage = () => {
             Dashboard
           </button>
           <span className="opacity-50">/</span>
-          <span className="hover:text-ink transition-colors">Attendance</span>
+          <button
+            type="button"
+            onClick={closeScheduleTab}
+            className={`hover:text-ink transition-colors ${isScheduleTab ? "cursor-pointer" : ""}`}
+          >
+            Attendance
+          </button>
           <span className="opacity-50">/</span>
-          <span className="font-semibold text-ink">Punch In</span>
+          <span className="font-semibold text-ink">
+            {isScheduleTab ? "My Shift & Holidays" : "Punch In"}
+          </span>
         </nav>
 
+        {isScheduleTab ? (
+          <MyShiftHolidaysView
+            user={user}
+            onBack={closeScheduleTab}
+            onApplyLeave={(bridgeDate) =>
+              navigate(`/attendance/leave-regularization?type=leave&date=${bridgeDate}`)
+            }
+          />
+        ) : (
+        <>
         {/* Main Two-Column Single-Purpose Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* ─── LEFT: PRIMARY 4-STATE PUNCH FOCUS CARD ─── */}
@@ -1382,7 +1452,29 @@ const AttendancePage = () => {
             aria-label="Daily punch action"
           >
             <div key={punchState} className="space-y-1.5 att-mask-reveal">
-              <p className="text-xs font-medium text-ink-muted">{todayFormatted}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-ink-muted">{todayFormatted}</p>
+                <button
+                  type="button"
+                  onClick={openScheduleTab}
+                  className="att-tx inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border border-hairline hover:brightness-95 cursor-pointer"
+                  style={
+                    shiftInfo.unassigned
+                      ? { background: "var(--att-elevated)", color: "var(--att-ink-muted)" }
+                      : { background: "var(--att-primary-50)", color: "var(--att-primary-600)" }
+                  }
+                  title="View My Shift & Holidays"
+                >
+                  <Clock size={11} />
+                  <span>
+                    {shiftInfo.unassigned
+                      ? "Shift: Unassigned"
+                      : shiftInfo.name
+                        ? `${shiftInfo.name} · ${shiftInfo.label}`
+                        : `Shift ${shiftInfo.label}`}
+                  </span>
+                </button>
+              </div>
               {geoFencePolicy.enabled && (punchState === "before" || punchState === "paused") && (
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold" style={{
                   background: geoStatus === "inside" ? "var(--att-success-bg)" : geoStatus === "blocked" ? "var(--att-error-bg)" : geoStatus === "outside" ? "var(--att-warning-bg)" : "var(--att-elevated)",
@@ -1408,7 +1500,9 @@ const AttendancePage = () => {
                     {greetingPrefix},<br />{firstName}
                   </h1>
                   <p className="text-[13px] text-ink-muted pt-1">
-                    Shift starts at {shiftStartLabel}. Punch in by {graceTimeLabel} to stay on time.
+                    {(!shiftInfo.unassigned && !(shiftInfo.end < shiftInfo.start) && `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` > shiftInfo.end)
+                      ? `Shift window (${shiftInfo.label}) has ended. Today is marked Absent.`
+                      : `Shift starts at ${shiftStartLabel}. Punch in by ${graceTimeLabel} to stay on time.`}
                   </p>
                 </>
               )}
@@ -1484,6 +1578,29 @@ const AttendancePage = () => {
                 </div>
               )}
               {punchState === "before" && !todayNonWorking && canPunchIn && (
+                (!shiftInfo.unassigned && !(shiftInfo.end < shiftInfo.start) && `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` > shiftInfo.end) ? (
+                  <div className="flex flex-col items-center gap-2.5 text-center">
+                    <div
+                      className="px-4 py-2 rounded-full text-xs font-bold border"
+                      style={{ background: "var(--att-error-bg)", color: "var(--att-error)", borderColor: "var(--att-error)" }}
+                    >
+                      Marked Absent · Shift Ended
+                    </div>
+                    <p className="text-xs text-ink-muted max-w-[26ch]">
+                      Punch-in is closed after {fmt12(shiftInfo.end)}.
+                    </p>
+                    {(canRegularize || isSuperAdmin) && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/attendance/leave-regularization?type=regularization&date=${todayStr}`)}
+                        className="att-tx att-press px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                        style={{ background: "var(--att-primary-500)", color: "#FFFFFF" }}
+                      >
+                        Request Regularize
+                      </button>
+                    )}
+                  </div>
+                ) : (
                 <button
                   type="button"
                   onClick={handleCheckIn}
@@ -1500,6 +1617,7 @@ const AttendancePage = () => {
                   </span>
                   <span>Punch in</span>
                 </button>
+                )
               )}
 
               {punchState === "working" && canPunchOut && (
@@ -1647,7 +1765,13 @@ const AttendancePage = () => {
                 <div className="flex items-center justify-between text-xs text-ink-muted tabular-nums pt-2 border-t border-hairline/60">
                   <span>In {fmt12(todayRec?.checkIn)}</span>
                   <span>Break {Math.round(activeBreakMinutes)}m</span>
-                  <span>Shift {shiftInfo.label}</span>
+                  <button
+                    type="button"
+                    onClick={openScheduleTab}
+                    className="hover:underline underline-offset-2 cursor-pointer"
+                  >
+                    {shiftInfo.unassigned ? "Shift Unassigned" : `Shift ${shiftInfo.label}`}
+                  </button>
                 </div>
               )}
             </div>
@@ -2118,6 +2242,16 @@ const AttendancePage = () => {
         <nav aria-label="Attendance quick links" className="flex flex-wrap items-center justify-end gap-2.5 pt-1 relative">
           <button
             type="button"
+            onClick={openScheduleTab}
+            className="att-tx att-press inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-surface border border-hairline hover:bg-surface-1 cursor-pointer"
+            style={{ color: "var(--att-primary-600)", boxShadow: "var(--att-shadow-sm)" }}
+          >
+            <Clock size={14} />
+            My Shift &amp; Holidays
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowMonthlyFlip((v) => !v)}
             className="att-tx att-press inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold border border-hairline hover:brightness-95 cursor-pointer"
             style={{
@@ -2228,6 +2362,8 @@ const AttendancePage = () => {
           </div>
           )}
         </nav>
+        </>
+        )}
       </div>
 
       {/* ─── DAY DETAILS & 2-STEP REGULARIZATION DRAWER ─── */}

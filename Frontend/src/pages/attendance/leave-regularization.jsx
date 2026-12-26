@@ -146,7 +146,14 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
   const [compOffLoaded, setCompOffLoaded] = useState(false);
 
   // Form states
-  const [liveForm, setLiveForm] = useState(() => (initialType === "regularization" && dateParam ? { requestDate: toLocalYMD(dateParam) } : {}));
+  const [liveForm, setLiveForm] = useState(() => {
+    if (!dateParam) return {};
+    const ymd = toLocalYMD(dateParam);
+    if (!ymd) return {};
+    if (initialType === "regularization") return { requestDate: ymd };
+    if (initialType === "leave" || initialType === "wfh") return { startDate: ymd, endDate: ymd };
+    return {};
+  });
   const [submitting, setSubmitting] = useState(false);
   const formTypeRef = useRef(formType);
   formTypeRef.current = formType;
@@ -1310,302 +1317,302 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
         {/* SECTION A: MY REQUESTS LIST */}
         {viewMode === "list" && (
           <>
-          {attendanceIssues.filter((i) => !i.existingRegularization).length > 0 && (
-            <div className="rounded-xl px-4 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2 border border-hairline bg-surface">
-              <span className="text-ink">
-                <strong>{attendanceIssues.filter((i) => !i.existingRegularization).length}</strong> missed{" "}
-                {attendanceIssues.filter((i) => !i.existingRegularization).length === 1 ? "punch needs" : "punches need"} regularization in the last 35 days.
-              </span>
-              <button
-                type="button"
-                onClick={() => { switchComposerTab("regularization"); setViewMode("create"); }}
-                className="font-semibold underline cursor-pointer min-h-[44px] px-2"
-                style={{ color: "var(--att-primary-600)" }}
-              >
-                Fix now
-              </button>
-            </div>
-          )}
-          <section className="rounded-2xl bg-surface border border-hairline overflow-visible" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-            <div className="p-4 border-b border-hairline flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {["all", "Pending", "Approved", "Rejected", "Cancelled"].map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    aria-pressed={statusFilter === st}
-                    onClick={() => setStatusFilter(st)}
-                    className={`h-11 px-4 rounded-full text-xs font-semibold border cursor-pointer inline-flex items-center ${statusFilter === st ? "text-white border-transparent" : "bg-surface text-ink-muted border-hairline hover:bg-surface-1"}`}
-                    style={statusFilter === st ? { backgroundColor: "var(--att-primary-500)" } : undefined}
-                  >
-                    {st === "all" ? "All" : st}
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-ink-muted">From</span>
-                <div className="relative">
-                  <input type="date" aria-label="From date" max={listToDate || undefined} value={listFromDate} onChange={(e) => setListFromDate(e.target.value)} className="h-11 rounded-xl border border-hairline bg-surface-1 pl-3 pr-9 text-sm text-ink tabular-nums" />
-                  <span aria-hidden="true" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none"><Calendar className="h-4 w-4" /></span>
-                </div>
-                <span className="text-xs font-medium text-ink-muted">To</span>
-                <div className="relative">
-                  <input type="date" aria-label="To date" min={listFromDate || undefined} value={listToDate} onChange={(e) => setListToDate(e.target.value)} className="h-11 rounded-xl border border-hairline bg-surface-1 pl-3 pr-9 text-sm text-ink tabular-nums" />
-                  <span aria-hidden="true" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none"><Calendar className="h-4 w-4" /></span>
-                </div>
-                <select
-                  aria-label="Filter request type"
-                  value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value)}
-                  className="h-11 rounded-xl border border-hairline bg-surface-1 px-3 text-xs font-medium text-ink cursor-pointer focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20"
+            {attendanceIssues.filter((i) => !i.existingRegularization).length > 0 && (
+              <div className="rounded-xl px-4 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2 border border-hairline bg-surface">
+                <span className="text-ink">
+                  <strong>{attendanceIssues.filter((i) => !i.existingRegularization).length}</strong> missed{" "}
+                  {attendanceIssues.filter((i) => !i.existingRegularization).length === 1 ? "punch needs" : "punches need"} regularization in the last 35 days.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => { switchComposerTab("regularization"); setViewMode("create"); }}
+                  className="font-semibold underline cursor-pointer min-h-[44px] px-2"
+                  style={{ color: "var(--att-primary-600)" }}
                 >
-                  <option value="all">All Types</option>
-                  <option value="Leave">Leave</option>
-                  <option value="Regularization">Regularization</option>
-                  <option value="WFH">WFH</option>
-                  <option value="Comp-Off">Comp-Off</option>
-                </select>
-                <div className="relative">
-                  <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
-                  <input
-                    type="text"
-                    aria-label="Search requests"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search requests..."
-                    className="h-11 pl-8 pr-3 rounded-xl border border-hairline bg-surface-1 text-xs text-ink w-44"
-                  />
+                  Fix now
+                </button>
+              </div>
+            )}
+            <section className="rounded-2xl bg-surface border border-hairline overflow-visible" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+              <div className="p-4 border-b border-hairline flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {["all", "Pending", "Approved", "Rejected", "Cancelled"].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      aria-pressed={statusFilter === st}
+                      onClick={() => setStatusFilter(st)}
+                      className={`h-11 px-4 rounded-full text-xs font-semibold border cursor-pointer inline-flex items-center ${statusFilter === st ? "text-white border-transparent" : "bg-surface text-ink-muted border-hairline hover:bg-surface-1"}`}
+                      style={statusFilter === st ? { backgroundColor: "var(--att-primary-500)" } : undefined}
+                    >
+                      {st === "all" ? "All" : st}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium text-ink-muted">From</span>
+                  <div className="relative">
+                    <input type="date" aria-label="From date" max={listToDate || undefined} value={listFromDate} onChange={(e) => setListFromDate(e.target.value)} className="h-11 rounded-xl border border-hairline bg-surface-1 pl-3 pr-9 text-sm text-ink tabular-nums" />
+                    <span aria-hidden="true" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none"><Calendar className="h-4 w-4" /></span>
+                  </div>
+                  <span className="text-xs font-medium text-ink-muted">To</span>
+                  <div className="relative">
+                    <input type="date" aria-label="To date" min={listFromDate || undefined} value={listToDate} onChange={(e) => setListToDate(e.target.value)} className="h-11 rounded-xl border border-hairline bg-surface-1 pl-3 pr-9 text-sm text-ink tabular-nums" />
+                    <span aria-hidden="true" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none"><Calendar className="h-4 w-4" /></span>
+                  </div>
+                  <select
+                    aria-label="Filter request type"
+                    value={typeFilter}
+                    onChange={(e) => setTypeFilter(e.target.value)}
+                    className="h-11 rounded-xl border border-hairline bg-surface-1 px-3 text-xs font-medium text-ink cursor-pointer focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20"
+                  >
+                    <option value="all">All Types</option>
+                    <option value="Leave">Leave</option>
+                    <option value="Regularization">Regularization</option>
+                    <option value="WFH">WFH</option>
+                    <option value="Comp-Off">Comp-Off</option>
+                  </select>
+                  <div className="relative">
+                    <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
+                    <input
+                      type="text"
+                      aria-label="Search requests"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search requests..."
+                      className="h-11 pl-8 pr-3 rounded-xl border border-hairline bg-surface-1 text-xs text-ink w-44"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {requestsLoading && allRequests.length === 0 ? (
-              <div role="status" aria-busy="true" aria-label="Loading your requests" className="p-4 space-y-3">
-                {[0, 1, 2].map((idx) => (
-                  <div key={idx} className="h-14 w-full att-skeleton rounded-xl" />
-                ))}
-              </div>
-            ) : requestsError ? (
-              <div className="py-8 text-center space-y-2">
-                <p className="text-xs text-ink-muted">Unable to load your requests right now.</p>
-                <button type="button" onClick={() => fetchAllRequests()} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-3" style={{ color: "var(--att-primary-600)" }}>Retry</button>
-              </div>
-            ) : (() => {
-              const filtered = allRequests.filter((r) => {
-                const rStart = toLocalYMD(r.raw?.startDate || r.raw?.requestDate || r.raw?.workedDate || r.createdAt);
-                const rEnd = toLocalYMD(r.raw?.endDate || rStart);
-                if (listFromDate && rEnd && rEnd < listFromDate) return false;
-                if (listToDate && rStart && rStart > listToDate) return false;
-                if (statusFilter !== "all" && r.status !== statusFilter) return false;
-                if (typeFilter !== "all" && r.type !== typeFilter) return false;
-                if (searchQuery.trim() && !`${r.type} ${r.title} ${r.dates} ${r.status} ${r.reason}`.toLowerCase().includes(searchQuery.toLowerCase())) return false;
-                return true;
-              });
-              if (allRequests.length === 0) {
-                return (
-                  <div className="py-10 text-center space-y-2">
-                    <p className="text-sm font-semibold text-ink">No requests yet</p>
-                    <p className="text-xs text-ink-muted">Submit a Leave, Regularization, WFH, or Comp-Off request to track it here.</p>
-                    <button type="button" onClick={() => { setAttemptedSubmit(false); setViewMode("create"); }} className="att-tx att-press mt-2 h-11 px-5 rounded-xl text-sm font-semibold text-white cursor-pointer" style={{ backgroundColor: "var(--att-primary-500)" }}>
-                      + New Request
-                    </button>
-                  </div>
-                );
-              }
-              if (listFromDate && listToDate && listFromDate > listToDate) {
-                return (
-                  <div role="alert" className="py-8 text-center space-y-2">
-                    <p className="text-sm font-medium" style={{ color: "var(--att-error)" }}>
-                      &ldquo;From&rdquo; date cannot be after &ldquo;To&rdquo; date.
-                    </p>
-                    <button type="button" onClick={() => { setListFromDate(""); setListToDate(""); }} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-3" style={{ color: "var(--att-primary-600)" }}>
-                      Reset dates
-                    </button>
-                  </div>
-                );
-              }
-              if (filtered.length === 0) {
-                return (
-                  <div>
-                    <div className="py-8 text-center space-y-2">
-                      <p className="text-xs text-ink-muted">
-                        Showing 0 of {allRequests.length} requests ({listFromDate || "all dates"} – {listToDate || "today"}).
-                      </p>
-                      <button type="button" onClick={() => { setStatusFilter("all"); setTypeFilter("all"); setSearchQuery(""); setListFromDate(""); setListToDate(""); }} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-3" style={{ color: "var(--att-primary-600)" }}>
-                        Clear filters
+              {requestsLoading && allRequests.length === 0 ? (
+                <div role="status" aria-busy="true" aria-label="Loading your requests" className="p-4 space-y-3">
+                  {[0, 1, 2].map((idx) => (
+                    <div key={idx} className="h-14 w-full att-skeleton rounded-xl" />
+                  ))}
+                </div>
+              ) : requestsError ? (
+                <div className="py-8 text-center space-y-2">
+                  <p className="text-xs text-ink-muted">Unable to load your requests right now.</p>
+                  <button type="button" onClick={() => fetchAllRequests()} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-3" style={{ color: "var(--att-primary-600)" }}>Retry</button>
+                </div>
+              ) : (() => {
+                const filtered = allRequests.filter((r) => {
+                  const rStart = toLocalYMD(r.raw?.startDate || r.raw?.requestDate || r.raw?.workedDate || r.createdAt);
+                  const rEnd = toLocalYMD(r.raw?.endDate || rStart);
+                  if (listFromDate && rEnd && rEnd < listFromDate) return false;
+                  if (listToDate && rStart && rStart > listToDate) return false;
+                  if (statusFilter !== "all" && r.status !== statusFilter) return false;
+                  if (typeFilter !== "all" && r.type !== typeFilter) return false;
+                  if (searchQuery.trim() && !`${r.type} ${r.title} ${r.dates} ${r.status} ${r.reason}`.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+                  return true;
+                });
+                if (allRequests.length === 0) {
+                  return (
+                    <div className="py-10 text-center space-y-2">
+                      <p className="text-sm font-semibold text-ink">No requests yet</p>
+                      <p className="text-xs text-ink-muted">Submit a Leave, Regularization, WFH, or Comp-Off request to track it here.</p>
+                      <button type="button" onClick={() => { setAttemptedSubmit(false); setViewMode("create"); }} className="att-tx att-press mt-2 h-11 px-5 rounded-xl text-sm font-semibold text-white cursor-pointer" style={{ backgroundColor: "var(--att-primary-500)" }}>
+                        + New Request
                       </button>
                     </div>
-                    {hasMoreRequests && (
-                      <div className="p-3 border-t border-hairline-soft flex items-center justify-between text-xs text-ink-muted">
-                        <span>Showing latest {listLimit} records per category</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const next = listLimit + 50;
-                            setListLimit(next);
-                            fetchAllRequests(next);
-                          }}
-                          className="font-semibold underline cursor-pointer px-2 min-h-[44px]"
-                          style={{ color: "var(--att-primary-600)" }}
-                        >
-                          Load older requests
+                  );
+                }
+                if (listFromDate && listToDate && listFromDate > listToDate) {
+                  return (
+                    <div role="alert" className="py-8 text-center space-y-2">
+                      <p className="text-sm font-medium" style={{ color: "var(--att-error)" }}>
+                        &ldquo;From&rdquo; date cannot be after &ldquo;To&rdquo; date.
+                      </p>
+                      <button type="button" onClick={() => { setListFromDate(""); setListToDate(""); }} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-3" style={{ color: "var(--att-primary-600)" }}>
+                        Reset dates
+                      </button>
+                    </div>
+                  );
+                }
+                if (filtered.length === 0) {
+                  return (
+                    <div>
+                      <div className="py-8 text-center space-y-2">
+                        <p className="text-xs text-ink-muted">
+                          Showing 0 of {allRequests.length} requests ({listFromDate || "all dates"} – {listToDate || "today"}).
+                        </p>
+                        <button type="button" onClick={() => { setStatusFilter("all"); setTypeFilter("all"); setSearchQuery(""); setListFromDate(""); setListToDate(""); }} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-3" style={{ color: "var(--att-primary-600)" }}>
+                          Clear filters
                         </button>
                       </div>
-                    )}
-                  </div>
-                );
-              }
-              return (
-                <div>
-                  <div className="px-4 py-2 border-b border-hairline-soft flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted bg-surface-1/30">
-                    <span className="tabular-nums">
-                      Showing {filtered.length} of {allRequests.length} requests{hasMoreRequests ? ` (latest ${listLimit} per category)` : ""}
-                    </span>
-                  </div>
-                  {/* Mobile stacked cards */}
-                  <div className="sm:hidden divide-y divide-hairline">
-                    {filtered.map((req) => {
-                      const rStart = req.raw?.startDate || req.raw?.requestDate || req.raw?.workedDate;
-                      const rEnd = req.raw?.endDate || rStart;
-                      const reqLocked = locksReady && rStart && isRangeLocked(rStart, rEnd);
-                      return (
-                        <div key={`m-${req.modelName}-${req.id}`} className="p-4 space-y-2.5 text-sm">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <span className="text-xs font-semibold text-ink-muted block">{req.type}</span>
-                              <span className="font-semibold text-ink block mt-0.5">{req.title}</span>
-                            </div>
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0" style={{
-                              background: req.status === "Approved" ? "var(--att-success-bg)" : req.status === "Rejected" ? "var(--att-error-bg)" : req.status === "Cancelled" ? "var(--att-elevated)" : "var(--att-warning-bg)",
-                              color: req.status === "Approved" ? "var(--att-success)" : req.status === "Rejected" ? "var(--att-error)" : req.status === "Cancelled" ? "var(--att-ink-muted)" : "var(--att-warning)",
-                            }}>{req.status}</span>
-                          </div>
-                          <div className="text-xs text-ink-muted tabular-nums">{req.dates} · {req.days}</div>
-                          <div className="flex items-center justify-end gap-2">
-                            <button type="button" onClick={() => setSelectedRequest(req)} className="text-xs font-semibold hover:underline cursor-pointer px-3 min-h-[44px] inline-flex items-center rounded-lg" style={{ color: "var(--att-primary-600)" }}>
-                              View
-                            </button>
-                            {req.status === "Pending" && (
-                              !locksReady ? (
-                                <span className="text-xs text-ink-muted px-2">Verifying…</span>
-                              ) : reqLocked ? (
-                                <span className="inline-flex items-center gap-1 text-xs text-ink-muted px-2"><Lock size={11} /> Locked</span>
-                              ) : confirmWithdrawId === req.id ? (
-                                <>
-                                  <span className="text-xs text-ink-muted mr-auto">Cancel request?</span>
-                                  <button type="button" disabled={withdrawingId === req.id} onClick={() => handleWithdrawRequest(req)} className="text-xs font-semibold px-3 min-h-[44px] rounded-lg text-white cursor-pointer" style={{ background: "var(--att-error)" }}>
-                                    {withdrawingId === req.id ? "…" : "Confirm Withdraw"}
-                                  </button>
-                                  <button type="button" onClick={() => setConfirmWithdrawId(null)} className="text-xs font-semibold px-2.5 min-h-[44px] rounded-lg text-ink-muted cursor-pointer">
-                                    Keep
-                                  </button>
-                                </>
-                              ) : (
-                                <button type="button" onClick={() => setConfirmWithdrawId(req.id)} className="text-xs font-semibold text-ink-muted hover:text-ink underline cursor-pointer px-2.5 min-h-[44px] inline-flex items-center rounded-lg">
-                                  Withdraw
-                                </button>
-                              )
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Desktop table */}
-                  <div className="hidden sm:block overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="border-b border-hairline bg-surface-1/60 text-sm font-semibold text-ink-muted">
-                          <th className="py-2.5 px-4">Type</th>
-                          <th className="py-2.5 px-4">Request</th>
-                          <th className="py-2.5 px-4">Dates</th>
-                          <th className="py-2.5 px-4">Duration</th>
-                          <th className="py-2.5 px-4">Status</th>
-                          <th className="py-2.5 px-4 text-right">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-hairline text-sm">
-                        {filtered.map((req) => {
-                          const rStart = req.raw?.startDate || req.raw?.requestDate || req.raw?.workedDate;
-                          const rEnd = req.raw?.endDate || rStart;
-                          const reqLocked = locksReady && rStart && isRangeLocked(rStart, rEnd);
-                          return (
-                          <tr
-                            key={`${req.modelName}-${req.id}`}
-                            onClick={(e) => {
-                              const btn = e.currentTarget.querySelector("button[data-view-btn]");
-                              if (btn) lastFocusedRef.current = btn;
-                              setSelectedRequest(req);
+                      {hasMoreRequests && (
+                        <div className="p-3 border-t border-hairline-soft flex items-center justify-between text-xs text-ink-muted">
+                          <span>Showing latest {listLimit} records per category</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = listLimit + 50;
+                              setListLimit(next);
+                              fetchAllRequests(next);
                             }}
-                            className="hover:bg-surface-1/60 transition-colors cursor-pointer"
+                            className="font-semibold underline cursor-pointer px-2 min-h-[44px]"
+                            style={{ color: "var(--att-primary-600)" }}
                           >
-                            <td className="py-3 px-4 whitespace-nowrap font-semibold text-ink-muted">{req.type}</td>
-                            <td className="py-3 px-4 font-semibold text-ink">
-                              <span>{req.title}</span>
-                            </td>
-                            <td className="py-3 px-4 text-sm text-ink-muted tabular-nums whitespace-nowrap">{req.dates}</td>
-                            <td className="py-3 px-4 text-sm text-ink-muted tabular-nums whitespace-nowrap">{req.days}</td>
-                            <td className="py-3 px-4 whitespace-nowrap">
-                              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold" style={{
+                            Load older requests
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+                return (
+                  <div>
+                    <div className="px-4 py-2 border-b border-hairline-soft flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted bg-surface-1/30">
+                      <span className="tabular-nums">
+                        Showing {filtered.length} of {allRequests.length} requests{hasMoreRequests ? ` (latest ${listLimit} per category)` : ""}
+                      </span>
+                    </div>
+                    {/* Mobile stacked cards */}
+                    <div className="sm:hidden divide-y divide-hairline">
+                      {filtered.map((req) => {
+                        const rStart = req.raw?.startDate || req.raw?.requestDate || req.raw?.workedDate;
+                        const rEnd = req.raw?.endDate || rStart;
+                        const reqLocked = locksReady && rStart && isRangeLocked(rStart, rEnd);
+                        return (
+                          <div key={`m-${req.modelName}-${req.id}`} className="p-4 space-y-2.5 text-sm">
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <span className="text-xs font-semibold text-ink-muted block">{req.type}</span>
+                                <span className="font-semibold text-ink block mt-0.5">{req.title}</span>
+                              </div>
+                              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0" style={{
                                 background: req.status === "Approved" ? "var(--att-success-bg)" : req.status === "Rejected" ? "var(--att-error-bg)" : req.status === "Cancelled" ? "var(--att-elevated)" : "var(--att-warning-bg)",
                                 color: req.status === "Approved" ? "var(--att-success)" : req.status === "Rejected" ? "var(--att-error)" : req.status === "Cancelled" ? "var(--att-ink-muted)" : "var(--att-warning)",
                               }}>{req.status}</span>
-                            </td>
-                            <td className="py-2 px-4 text-right whitespace-nowrap space-x-1" onClick={(e) => e.stopPropagation()}>
-                              <button data-view-btn="true" type="button" onClick={() => setSelectedRequest(req)} className="text-sm font-semibold hover:underline cursor-pointer px-2.5 min-h-[44px] inline-flex items-center rounded-lg" style={{ color: "var(--att-primary-600)" }}>
+                            </div>
+                            <div className="text-xs text-ink-muted tabular-nums">{req.dates} · {req.days}</div>
+                            <div className="flex items-center justify-end gap-2">
+                              <button type="button" onClick={() => setSelectedRequest(req)} className="text-xs font-semibold hover:underline cursor-pointer px-3 min-h-[44px] inline-flex items-center rounded-lg" style={{ color: "var(--att-primary-600)" }}>
                                 View
                               </button>
                               {req.status === "Pending" && (
                                 !locksReady ? (
                                   <span className="text-xs text-ink-muted px-2">Verifying…</span>
                                 ) : reqLocked ? (
-                                  <span className="inline-flex items-center gap-1 text-xs text-ink-muted px-2 py-1"><Lock size={11} /> Locked</span>
+                                  <span className="inline-flex items-center gap-1 text-xs text-ink-muted px-2"><Lock size={11} /> Locked</span>
                                 ) : confirmWithdrawId === req.id ? (
                                   <>
-                                    <span className="text-sm text-ink-muted mr-1">Cancel request?</span>
-                                    <button type="button" disabled={withdrawingId === req.id} onClick={() => handleWithdrawRequest(req)} className="text-sm font-semibold px-3 min-h-[44px] rounded-lg text-white cursor-pointer" style={{ background: "var(--att-error)" }}>
+                                    <span className="text-xs text-ink-muted mr-auto">Cancel request?</span>
+                                    <button type="button" disabled={withdrawingId === req.id} onClick={() => handleWithdrawRequest(req)} className="text-xs font-semibold px-3 min-h-[44px] rounded-lg text-white cursor-pointer" style={{ background: "var(--att-error)" }}>
                                       {withdrawingId === req.id ? "…" : "Confirm Withdraw"}
                                     </button>
-                                    <button type="button" onClick={() => setConfirmWithdrawId(null)} className="text-sm font-semibold px-2.5 min-h-[44px] rounded-lg text-ink-muted cursor-pointer">
+                                    <button type="button" onClick={() => setConfirmWithdrawId(null)} className="text-xs font-semibold px-2.5 min-h-[44px] rounded-lg text-ink-muted cursor-pointer">
                                       Keep
                                     </button>
                                   </>
                                 ) : (
-                                  <button type="button" onClick={() => setConfirmWithdrawId(req.id)} className="text-sm font-semibold text-ink-muted hover:text-ink underline cursor-pointer px-2.5 min-h-[44px] inline-flex items-center rounded-lg">
+                                  <button type="button" onClick={() => setConfirmWithdrawId(req.id)} className="text-xs font-semibold text-ink-muted hover:text-ink underline cursor-pointer px-2.5 min-h-[44px] inline-flex items-center rounded-lg">
                                     Withdraw
                                   </button>
                                 )
                               )}
-                            </td>
-                          </tr>
+                            </div>
+                          </div>
                         );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                  {hasMoreRequests && (
-                    <div className="p-3 border-t border-hairline-soft flex items-center justify-between text-xs text-ink-muted">
-                      <span>Showing latest {listLimit} records per category</span>
-                      <button
-                        type="button"
-                        disabled={requestsLoading}
-                        onClick={() => {
-                          const next = listLimit + 50;
-                          setListLimit(next);
-                          fetchAllRequests(next);
-                        }}
-                        className="font-semibold underline cursor-pointer px-2 min-h-[44px] disabled:opacity-50"
-                        style={{ color: "var(--att-primary-600)" }}
-                      >
-                        {requestsLoading ? "Loading…" : "Load older requests"}
-                      </button>
+                      })}
                     </div>
-                  )}
-                </div>
-              );
-            })()}
-          </section>
+
+                    {/* Desktop table */}
+                    <div className="hidden sm:block overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-hairline bg-surface-1/60 text-sm font-semibold text-ink-muted">
+                            <th className="py-2.5 px-4">Type</th>
+                            <th className="py-2.5 px-4">Request</th>
+                            <th className="py-2.5 px-4">Dates</th>
+                            <th className="py-2.5 px-4">Duration</th>
+                            <th className="py-2.5 px-4">Status</th>
+                            <th className="py-2.5 px-4 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-hairline text-sm">
+                          {filtered.map((req) => {
+                            const rStart = req.raw?.startDate || req.raw?.requestDate || req.raw?.workedDate;
+                            const rEnd = req.raw?.endDate || rStart;
+                            const reqLocked = locksReady && rStart && isRangeLocked(rStart, rEnd);
+                            return (
+                              <tr
+                                key={`${req.modelName}-${req.id}`}
+                                onClick={(e) => {
+                                  const btn = e.currentTarget.querySelector("button[data-view-btn]");
+                                  if (btn) lastFocusedRef.current = btn;
+                                  setSelectedRequest(req);
+                                }}
+                                className="hover:bg-surface-1/60 transition-colors cursor-pointer"
+                              >
+                                <td className="py-3 px-4 whitespace-nowrap font-semibold text-ink-muted">{req.type}</td>
+                                <td className="py-3 px-4 font-semibold text-ink">
+                                  <span>{req.title}</span>
+                                </td>
+                                <td className="py-3 px-4 text-sm text-ink-muted tabular-nums whitespace-nowrap">{req.dates}</td>
+                                <td className="py-3 px-4 text-sm text-ink-muted tabular-nums whitespace-nowrap">{req.days}</td>
+                                <td className="py-3 px-4 whitespace-nowrap">
+                                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold" style={{
+                                    background: req.status === "Approved" ? "var(--att-success-bg)" : req.status === "Rejected" ? "var(--att-error-bg)" : req.status === "Cancelled" ? "var(--att-elevated)" : "var(--att-warning-bg)",
+                                    color: req.status === "Approved" ? "var(--att-success)" : req.status === "Rejected" ? "var(--att-error)" : req.status === "Cancelled" ? "var(--att-ink-muted)" : "var(--att-warning)",
+                                  }}>{req.status}</span>
+                                </td>
+                                <td className="py-2 px-4 text-right whitespace-nowrap space-x-1" onClick={(e) => e.stopPropagation()}>
+                                  <button data-view-btn="true" type="button" onClick={() => setSelectedRequest(req)} className="text-sm font-semibold hover:underline cursor-pointer px-2.5 min-h-[44px] inline-flex items-center rounded-lg" style={{ color: "var(--att-primary-600)" }}>
+                                    View
+                                  </button>
+                                  {req.status === "Pending" && (
+                                    !locksReady ? (
+                                      <span className="text-xs text-ink-muted px-2">Verifying…</span>
+                                    ) : reqLocked ? (
+                                      <span className="inline-flex items-center gap-1 text-xs text-ink-muted px-2 py-1"><Lock size={11} /> Locked</span>
+                                    ) : confirmWithdrawId === req.id ? (
+                                      <>
+                                        <span className="text-sm text-ink-muted mr-1">Cancel request?</span>
+                                        <button type="button" disabled={withdrawingId === req.id} onClick={() => handleWithdrawRequest(req)} className="text-sm font-semibold px-3 min-h-[44px] rounded-lg text-white cursor-pointer" style={{ background: "var(--att-error)" }}>
+                                          {withdrawingId === req.id ? "…" : "Confirm Withdraw"}
+                                        </button>
+                                        <button type="button" onClick={() => setConfirmWithdrawId(null)} className="text-sm font-semibold px-2.5 min-h-[44px] rounded-lg text-ink-muted cursor-pointer">
+                                          Keep
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <button type="button" onClick={() => setConfirmWithdrawId(req.id)} className="text-sm font-semibold text-ink-muted hover:text-ink underline cursor-pointer px-2.5 min-h-[44px] inline-flex items-center rounded-lg">
+                                        Withdraw
+                                      </button>
+                                    )
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                    {hasMoreRequests && (
+                      <div className="p-3 border-t border-hairline-soft flex items-center justify-between text-xs text-ink-muted">
+                        <span>Showing latest {listLimit} records per category</span>
+                        <button
+                          type="button"
+                          disabled={requestsLoading}
+                          onClick={() => {
+                            const next = listLimit + 50;
+                            setListLimit(next);
+                            fetchAllRequests(next);
+                          }}
+                          className="font-semibold underline cursor-pointer px-2 min-h-[44px] disabled:opacity-50"
+                          style={{ color: "var(--att-primary-600)" }}
+                        >
+                          {requestsLoading ? "Loading…" : "Load older requests"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </section>
           </>
         )}
 
@@ -1627,935 +1634,956 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
               ) : (
                 <>
 
-              {/* REGULARIZATION FLOW — Single Unified Card */}
-              {formType === "regularization" && (() => {
-                const timeSlots = Array.from({ length: 96 }, (_, i) => {
-                  const hh = String(Math.floor(i / 4)).padStart(2, "0");
-                  const mm = String((i % 4) * 15).padStart(2, "0");
-                  return `${hh}:${mm}`;
-                });
-                const withCustom = (val) => (val && !timeSlots.includes(val) ? [val, ...timeSlots].sort() : timeSlots);
-                const fmt24 = (d) => getTimeString(d, "—");
-                return (
-                  <div data-att-card="true" className="rounded-3xl bg-surface border border-hairline p-6 sm:p-7 space-y-5" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline-soft">
-                      <div>
-                        <h2 className="text-[17px] font-bold text-ink">Regularize Attendance</h2>
-                        <p className="text-xs text-ink-muted mt-0.5">Select a flagged date and adjust 24h punch times · Fields marked * are required</p>
-                      </div>
-                      <span className="text-xs font-medium text-ink-muted">
-                        Approves via: <strong className="text-ink">{approverLabel}</strong>
-                      </span>
-                    </div>
-
-                    {loadingIssues ? (
-                      <div role="status" aria-busy="true" aria-label="Scanning recent attendance logs" className="space-y-3 py-2">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <div className="h-16 att-skeleton rounded-xl" />
-                          <div className="h-16 att-skeleton rounded-xl" />
-                        </div>
-                        <div className="grid grid-cols-2 gap-3.5">
-                          <div className="h-11 att-skeleton rounded-xl" />
-                          <div className="h-11 att-skeleton rounded-xl" />
-                        </div>
-                      </div>
-                    ) : issuesError ? (
-                      <div className="py-6 text-center space-y-2">
-                        <p className="text-xs text-ink-muted">Unable to check attendance logs.</p>
-                        <button type="button" onClick={fetchAttendanceIssues} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-3" style={{ color: "var(--att-primary-600)" }}>Retry</button>
-                      </div>
-                    ) : attendanceIssues.length === 0 ? (
-                      <div className="p-4 rounded-2xl border border-hairline bg-surface-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-start gap-3">
-                          <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" style={{ color: "var(--att-success)" }} />
+                  {/* REGULARIZATION FLOW — Single Unified Card */}
+                  {formType === "regularization" && (() => {
+                    const timeSlots = Array.from({ length: 96 }, (_, i) => {
+                      const hh = String(Math.floor(i / 4)).padStart(2, "0");
+                      const mm = String((i % 4) * 15).padStart(2, "0");
+                      return `${hh}:${mm}`;
+                    });
+                    const withCustom = (val) => (val && !timeSlots.includes(val) ? [val, ...timeSlots].sort() : timeSlots);
+                    const fmt24 = (d) => getTimeString(d, "—");
+                    return (
+                      <div data-att-card="true" className="rounded-3xl bg-surface border border-hairline p-6 sm:p-7 space-y-5" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline-soft">
                           <div>
-                            <span className="font-semibold text-[13px] block text-ink">No missed punches detected in the last 35 days</span>
-                            <span className="text-xs text-ink-muted">Pick a past date if you still need a time adjustment.</span>
+                            <h2 className="text-[17px] font-bold text-ink">Regularize Attendance</h2>
+                            <p className="text-xs text-ink-muted mt-0.5">Select a flagged date and adjust 24h punch times · Fields marked * are required</p>
                           </div>
-                        </div>
-                        <div className="relative">
-                          <input
-                            type="date"
-                            aria-label="Pick date to regularize"
-                            aria-invalid={Boolean(liveForm.requestDate && toLocalYMD(liveForm.requestDate) >= getLocalDateString()) || undefined}
-                            aria-describedby={Boolean(liveForm.requestDate && toLocalYMD(liveForm.requestDate) >= getLocalDateString()) ? "reg-date-err" : undefined}
-                            max={(() => { const y = new Date(); y.setDate(y.getDate() - 1); return getLocalDateString(y); })()}
-                            value={toLocalYMD(selectedDate?.date)}
-                            onChange={(e) => {
-                              const d = e.target.value;
-                              if (!d) return;
-                              const matched = attendanceIssues.find((i) => toLocalYMD(i.date) === d);
-                              if (matched) { handleDateSelect(matched); return; }
-                              const existingReg = allRequests.find((r) => r.type === "Regularization" && (r.status === "Pending" || r.status === "Approved") && toLocalYMD(r.raw?.requestDate) === d)?.raw || null;
-                              handleDateSelect({ _id: null, date: d, checkIn: null, checkOut: null, existingRegularization: existingReg });
-                            }}
-                            className="h-11 rounded-xl border border-hairline bg-surface pl-3.5 pr-10 text-sm text-ink tabular-nums cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20"
-                          />
-                          <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none">
-                            <Calendar className="h-4 w-4" />
+                          <span className="text-xs font-medium text-ink-muted">
+                            Approves via: <strong className="text-ink">{approverLabel}</strong>
                           </span>
                         </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
-                          {attendanceIssues.map((record, idx) => {
-                            const date = parseLocalDate(record.date);
-                            const isSelected = Boolean(record._id && selectedDate?._id === record._id) || Boolean(selectedDate && toLocalYMD(selectedDate.date) === toLocalYMD(record.date));
-                            const existingReg = record.existingRegularization;
-                            const issueLocked = locksReady && isDateLocked(record.date);
-                            const issueReason = record.status || (!record.checkIn ? "Missing Check-In" : !record.checkOut ? "Missing Check-Out" : "Discrepancy");
-                            return (
-                              <button
-                                key={record._id || toLocalYMD(record.date) || idx}
-                                type="button"
-                                aria-pressed={isSelected}
-                                onClick={() => handleDateSelect(record)}
-                                className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${isSelected ? "border-[var(--att-primary-500)] bg-[var(--att-primary-50)]" : "border-hairline bg-surface-1/50 hover:bg-surface-1"}`}
-                              >
-                                <div>
-                                  <span className="text-[13px] font-bold text-ink block">
-                                    {date && !isNaN(date.getTime()) ? date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "—"}
-                                  </span>
-                                  <span className="text-xs text-ink-muted tabular-nums">
-                                    {fmt24(record.checkIn)} → {fmt24(record.checkOut)} · {issueReason}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  {issueLocked && (
-                                    <span className="inline-flex items-center gap-1 text-xs text-ink-muted"><Lock size={11} /> Locked</span>
-                                  )}
-                                  {existingReg && (
-                                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{
-                                      background: existingReg.status === "Approved" ? "var(--att-success-bg)" : existingReg.status === "Rejected" ? "var(--att-error-bg)" : existingReg.status === "Cancelled" ? "var(--att-elevated)" : "var(--att-warning-bg)",
-                                      color: existingReg.status === "Approved" ? "var(--att-success)" : existingReg.status === "Rejected" ? "var(--att-error)" : existingReg.status === "Cancelled" ? "var(--att-ink-muted)" : "var(--att-warning)",
-                                    }}>{existingReg.status}</span>
-                                  )}
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                          <label htmlFor="reg-other-date" className="text-xs text-ink-muted">Or pick another past date:</label>
-                          <div className="relative">
-                            <input
-                              id="reg-other-date"
-                              type="date"
-                              aria-invalid={Boolean(liveForm.requestDate && toLocalYMD(liveForm.requestDate) >= getLocalDateString()) || undefined}
-                              aria-describedby={Boolean(liveForm.requestDate && toLocalYMD(liveForm.requestDate) >= getLocalDateString()) ? "reg-date-err" : undefined}
-                              max={(() => { const y = new Date(); y.setDate(y.getDate() - 1); return getLocalDateString(y); })()}
-                              value={selectedDate?.date ? toLocalYMD(selectedDate.date) : ""}
-                              onChange={(e) => {
-                                const d = e.target.value;
-                                if (!d) return;
-                                const matched = attendanceIssues.find((i) => toLocalYMD(i.date) === d);
-                                if (matched) { handleDateSelect(matched); return; }
-                                const existingReg = allRequests.find((r) => r.type === "Regularization" && (r.status === "Pending" || r.status === "Approved") && toLocalYMD(r.raw?.requestDate) === d)?.raw || null;
-                                handleDateSelect({ _id: null, date: d, checkIn: null, checkOut: null, existingRegularization: existingReg });
-                              }}
-                              className="h-11 rounded-xl border border-hairline bg-surface pl-3.5 pr-10 text-sm text-ink tabular-nums cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20"
-                            />
-                            <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none">
-                              <Calendar className="h-4 w-4" />
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    )}
 
-                    {Boolean(toLocalYMD(liveForm.requestDate || selectedDate?.date) && toLocalYMD(liveForm.requestDate || selectedDate?.date) >= getLocalDateString()) && (
-                      <p id="reg-date-err" role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>
-                        Regularization can only be requested for past dates.
-                      </p>
-                    )}
-
-                    {selectedDate && (() => {
-                      const targetRegYmd = toLocalYMD(liveForm.requestDate || selectedDate?.date);
-                      const timeRegex = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-                      const regDateInvalid = Boolean(targetRegYmd && targetRegYmd >= getLocalDateString());
-                      const regShift = userData?.professionalInfo?.shift;
-                      const parseRegMin = (t, fb) => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : fb; };
-                      const regSStart = parseRegMin(regShift?.startTime || regShift?.start_time, 9 * 60);
-                      const regSEnd = parseRegMin(regShift?.endTime || regShift?.end_time, 18 * 60);
-                      const isConfiguredOvernight = regSEnd <= regSStart;
-                      const invalidOvernightSwap = Boolean(liveForm.requestedCheckIn && liveForm.requestedCheckOut && liveForm.requestedCheckOut < liveForm.requestedCheckIn && !isConfiguredOvernight);
-                      const regDurationLabel = (() => {
-                        if (!timeRegex.test(liveForm.requestedCheckIn || "") || !timeRegex.test(liveForm.requestedCheckOut || "")) return "";
-                        const [ih, im] = liveForm.requestedCheckIn.split(":").map(Number);
-                        const [oh, om] = liveForm.requestedCheckOut.split(":").map(Number);
-                        let diff = (oh * 60 + om) - (ih * 60 + im);
-                        if (diff < 0 && isConfiguredOvernight) diff += 24 * 60;
-                        if (diff <= 0) return "";
-                        const h = Math.floor(diff / 60);
-                        const m = diff % 60;
-                        return m > 0 ? `${h}h ${m}m` : `${h}h`;
-                      })();
-                      const canSubmitReg = Boolean(!submitting && locksReady && holidaysLoaded && !holidaysError && targetRegYmd && !regDateInvalid && !invalidOvernightSwap && timeRegex.test(liveForm.requestedCheckIn || "") && timeRegex.test(liveForm.requestedCheckOut || "") && liveForm.requestedCheckIn !== liveForm.requestedCheckOut && (liveForm.reason || "").trim());
-                      return (
-                      <div className="pt-4 border-t border-hairline-soft space-y-4">
-                        {!locksLoaded || locksError ? (
-                          <div className="p-4 rounded-xl bg-surface-1 border border-hairline flex items-center justify-between gap-2 text-xs text-ink-muted">
-                            <span>{locksError ? "Unable to verify payroll locks." : "Verifying payroll locks…"}</span>
-                            {locksError && <button type="button" onClick={fetchHolidaysAndLocks} className="font-semibold underline cursor-pointer min-h-[44px] px-2" style={{ color: "var(--att-primary-600)" }}>Retry</button>}
-                          </div>
-                        ) : isDateLocked(selectedDate.date) ? (
-                          <div className="p-4 rounded-xl bg-surface-1 border border-hairline flex items-center gap-2 text-xs text-ink-muted">
-                            <Lock size={14} />
-                            <span>Payroll Locked (Read-Only). Regularization is closed for this period.</span>
-                          </div>
-                        ) : selectedDate.existingRegularization ? (
-                          <div className="p-4 rounded-2xl bg-surface-1 border border-hairline space-y-2 text-xs">
-                            <div className="flex items-center justify-between font-semibold text-ink">
-                              <span>Request already submitted ({selectedDate.existingRegularization.status})</span>
-                              <span className="tabular-nums">{fmt24(selectedDate.existingRegularization.requestedCheckIn)} → {fmt24(selectedDate.existingRegularization.requestedCheckOut)}</span>
+                        {loadingIssues ? (
+                          <div role="status" aria-busy="true" aria-label="Scanning recent attendance logs" className="space-y-3 py-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <div className="h-16 att-skeleton rounded-xl" />
+                              <div className="h-16 att-skeleton rounded-xl" />
                             </div>
-                            {selectedDate.existingRegularization.reason && (
-                              <p className="text-ink-muted">{selectedDate.existingRegularization.reason}</p>
-                            )}
-                            {(() => {
-                              const er = selectedDate.existingRegularization;
-                              const matchReq = allRequests.find((r) => r.type === "Regularization" && String(r.id) === String(er._id)) || {
-                                id: er._id || er.id,
-                                modelName: "regularizations",
-                                type: "Regularization",
-                                title: "Attendance Regularization",
-                                dates: er.requestDate ? formatShortDate(er.requestDate) : formatShortDate(selectedDate.date),
-                                days: "Time fix",
-                                status: er.status || "Pending",
-                                reason: er.reason || "",
-                                reviewerRemarks: er.reviewerRemarks || "",
-                                createdAt: er.createdAt,
-                                raw: er,
-                              };
-                              return (
-                                <div className="pt-1 flex justify-end">
-                                  <button type="button" onClick={() => setSelectedRequest(matchReq)} className="font-semibold underline cursor-pointer min-h-[44px] px-2" style={{ color: "var(--att-primary-600)" }}>
-                                    View / Withdraw
-                                  </button>
-                                </div>
-                              );
-                            })()}
+                            <div className="grid grid-cols-2 gap-3.5">
+                              <div className="h-11 att-skeleton rounded-xl" />
+                              <div className="h-11 att-skeleton rounded-xl" />
+                            </div>
+                          </div>
+                        ) : issuesError ? (
+                          <div className="py-6 text-center space-y-2">
+                            <p className="text-xs text-ink-muted">Unable to check attendance logs.</p>
+                            <button type="button" onClick={fetchAttendanceIssues} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-3" style={{ color: "var(--att-primary-600)" }}>Retry</button>
+                          </div>
+                        ) : attendanceIssues.length === 0 ? (
+                          <div className="p-4 rounded-2xl border border-hairline bg-surface-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="flex items-start gap-3">
+                              <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" style={{ color: "var(--att-success)" }} />
+                              <div>
+                                <span className="font-semibold text-[13px] block text-ink">No missed punches detected in the last 35 days</span>
+                                <span className="text-xs text-ink-muted">Pick a past date if you still need a time adjustment.</span>
+                              </div>
+                            </div>
+                            <div className="relative">
+                              <input
+                                type="date"
+                                aria-label="Pick date to regularize"
+                                aria-invalid={Boolean(liveForm.requestDate && toLocalYMD(liveForm.requestDate) >= getLocalDateString()) || undefined}
+                                aria-describedby={Boolean(liveForm.requestDate && toLocalYMD(liveForm.requestDate) >= getLocalDateString()) ? "reg-date-err" : undefined}
+                                max={(() => { const y = new Date(); y.setDate(y.getDate() - 1); return getLocalDateString(y); })()}
+                                value={toLocalYMD(selectedDate?.date)}
+                                onChange={(e) => {
+                                  const d = e.target.value;
+                                  if (!d) return;
+                                  const matched = attendanceIssues.find((i) => toLocalYMD(i.date) === d);
+                                  if (matched) { handleDateSelect(matched); return; }
+                                  const existingReg = allRequests.find((r) => r.type === "Regularization" && (r.status === "Pending" || r.status === "Approved") && toLocalYMD(r.raw?.requestDate) === d)?.raw || null;
+                                  handleDateSelect({ _id: null, date: d, checkIn: null, checkOut: null, existingRegularization: existingReg });
+                                }}
+                                className="h-11 rounded-xl border border-hairline bg-surface pl-3.5 pr-10 text-sm text-ink tabular-nums cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20"
+                              />
+                              <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none">
+                                <Calendar className="h-4 w-4" />
+                              </span>
+                            </div>
                           </div>
                         ) : (
-                          <form noValidate onSubmit={(e) => { e.preventDefault(); setAttemptedSubmit(true); if (canSubmitReg) handleSubmit(liveForm); else focusFirstInvalid(e.currentTarget); }} className="space-y-4">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                              <div className="space-y-1.5">
-                                <label id="reg-ci-label" htmlFor="reg-ci" className="text-sm font-semibold text-ink block">Corrected Check-In (24h) <span style={{ color: "var(--att-error)" }}>*</span></label>
-                                <SearchableDropdown
-                                  id="reg-ci"
-                                  ariaLabelledBy="reg-ci-label"
-                                  required
-                                  allowCustom
-                                  customValidator={(v) => /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(v)}
-                                  invalidCustomMessage="Enter 24h time as HH:MM (e.g. 09:15)"
-                                  ariaDescribedBy={attemptedSubmit && !liveForm.requestedCheckIn ? "reg-ci-err" : liveForm.requestedCheckIn && liveForm.requestedCheckOut && liveForm.requestedCheckIn === liveForm.requestedCheckOut ? "reg-time-err" : undefined}
-                                  invalid={Boolean((attemptedSubmit && !liveForm.requestedCheckIn) || (liveForm.requestedCheckIn && liveForm.requestedCheckOut && liveForm.requestedCheckIn === liveForm.requestedCheckOut))}
-                                  value={liveForm.requestedCheckIn || ""}
-                                  onChange={(val) => handleFormChange({ ...liveForm, requestedCheckIn: val ? val.padStart(5, "0") : val })}
-                                  placeholder="Select or type HH:MM"
-                                  searchPlaceholder="Type e.g. 09:10 or 20:15..."
-                                  options={withCustom(liveForm.requestedCheckIn)}
+                          <div className="space-y-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+                              {attendanceIssues.map((record, idx) => {
+                                const date = parseLocalDate(record.date);
+                                const isSelected = Boolean(record._id && selectedDate?._id === record._id) || Boolean(selectedDate && toLocalYMD(selectedDate.date) === toLocalYMD(record.date));
+                                const existingReg = record.existingRegularization;
+                                const issueLocked = locksReady && isDateLocked(record.date);
+                                const issueReason = record.status || (!record.checkIn ? "Missing Check-In" : !record.checkOut ? "Missing Check-Out" : "Discrepancy");
+                                return (
+                                  <button
+                                    key={record._id || toLocalYMD(record.date) || idx}
+                                    type="button"
+                                    aria-pressed={isSelected}
+                                    onClick={() => handleDateSelect(record)}
+                                    className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${isSelected ? "border-[var(--att-primary-500)] bg-[var(--att-primary-50)]" : "border-hairline bg-surface-1/50 hover:bg-surface-1"}`}
+                                  >
+                                    <div>
+                                      <span className="text-[13px] font-bold text-ink block">
+                                        {date && !isNaN(date.getTime()) ? date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "—"}
+                                      </span>
+                                      <span className="text-xs text-ink-muted tabular-nums">
+                                        {fmt24(record.checkIn)} → {fmt24(record.checkOut)} · {issueReason}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      {issueLocked && (
+                                        <span className="inline-flex items-center gap-1 text-xs text-ink-muted"><Lock size={11} /> Locked</span>
+                                      )}
+                                      {existingReg && (
+                                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{
+                                          background: existingReg.status === "Approved" ? "var(--att-success-bg)" : existingReg.status === "Rejected" ? "var(--att-error-bg)" : existingReg.status === "Cancelled" ? "var(--att-elevated)" : "var(--att-warning-bg)",
+                                          color: existingReg.status === "Approved" ? "var(--att-success)" : existingReg.status === "Rejected" ? "var(--att-error)" : existingReg.status === "Cancelled" ? "var(--att-ink-muted)" : "var(--att-warning)",
+                                        }}>{existingReg.status}</span>
+                                      )}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                              <label htmlFor="reg-other-date" className="text-xs text-ink-muted">Or pick another past date:</label>
+                              <div className="relative">
+                                <input
+                                  id="reg-other-date"
+                                  type="date"
+                                  aria-invalid={Boolean(liveForm.requestDate && toLocalYMD(liveForm.requestDate) >= getLocalDateString()) || undefined}
+                                  aria-describedby={Boolean(liveForm.requestDate && toLocalYMD(liveForm.requestDate) >= getLocalDateString()) ? "reg-date-err" : undefined}
+                                  max={(() => { const y = new Date(); y.setDate(y.getDate() - 1); return getLocalDateString(y); })()}
+                                  value={selectedDate?.date ? toLocalYMD(selectedDate.date) : ""}
+                                  onChange={(e) => {
+                                    const d = e.target.value;
+                                    if (!d) return;
+                                    const matched = attendanceIssues.find((i) => toLocalYMD(i.date) === d);
+                                    if (matched) { handleDateSelect(matched); return; }
+                                    const existingReg = allRequests.find((r) => r.type === "Regularization" && (r.status === "Pending" || r.status === "Approved") && toLocalYMD(r.raw?.requestDate) === d)?.raw || null;
+                                    handleDateSelect({ _id: null, date: d, checkIn: null, checkOut: null, existingRegularization: existingReg });
+                                  }}
+                                  className="h-11 rounded-xl border border-hairline bg-surface pl-3.5 pr-10 text-sm text-ink tabular-nums cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20"
                                 />
-                                {attemptedSubmit && !liveForm.requestedCheckIn && (
-                                  <p id="reg-ci-err" role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>Please select a Check-In time.</p>
-                                )}
-                              </div>
-                              <div className="space-y-1.5">
-                                <label id="reg-co-label" htmlFor="reg-co" className="text-sm font-semibold text-ink block">Corrected Check-Out (24h) <span style={{ color: "var(--att-error)" }}>*</span></label>
-                                <SearchableDropdown
-                                  id="reg-co"
-                                  ariaLabelledBy="reg-co-label"
-                                  required
-                                  allowCustom
-                                  customValidator={(v) => /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(v)}
-                                  invalidCustomMessage="Enter 24h time as HH:MM (e.g. 18:22)"
-                                  ariaDescribedBy={attemptedSubmit && !liveForm.requestedCheckOut ? "reg-co-err" : liveForm.requestedCheckIn && liveForm.requestedCheckOut && liveForm.requestedCheckIn === liveForm.requestedCheckOut ? "reg-time-err" : invalidOvernightSwap ? "reg-overnight-err" : undefined}
-                                  invalid={Boolean((attemptedSubmit && !liveForm.requestedCheckOut) || (liveForm.requestedCheckIn && liveForm.requestedCheckOut && liveForm.requestedCheckIn === liveForm.requestedCheckOut) || invalidOvernightSwap)}
-                                  value={liveForm.requestedCheckOut || ""}
-                                  onChange={(val) => handleFormChange({ ...liveForm, requestedCheckOut: val ? val.padStart(5, "0") : val })}
-                                  placeholder="Select or type HH:MM"
-                                  searchPlaceholder="Type e.g. 18:22 or 05:15..."
-                                  options={withCustom(liveForm.requestedCheckOut)}
-                                />
-                                {attemptedSubmit && !liveForm.requestedCheckOut && (
-                                  <p id="reg-co-err" role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>Please select a Check-Out time.</p>
-                                )}
+                                <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none">
+                                  <Calendar className="h-4 w-4" />
+                                </span>
                               </div>
                             </div>
-                            {liveForm.requestedCheckIn && liveForm.requestedCheckOut && liveForm.requestedCheckIn === liveForm.requestedCheckOut && (
-                              <p id="reg-time-err" role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>
-                                Check-In and Check-Out times cannot be the same.
+                          </div>
+                        )}
+
+                        {Boolean(toLocalYMD(liveForm.requestDate || selectedDate?.date) && toLocalYMD(liveForm.requestDate || selectedDate?.date) >= getLocalDateString()) && (
+                          <p id="reg-date-err" role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>
+                            Regularization can only be requested for past dates.
+                          </p>
+                        )}
+
+                        {selectedDate && (() => {
+                          const targetRegYmd = toLocalYMD(liveForm.requestDate || selectedDate?.date);
+                          const timeRegex = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+                          const regDateInvalid = Boolean(targetRegYmd && targetRegYmd >= getLocalDateString());
+                          const regShift = userData?.professionalInfo?.shift;
+                          const parseRegMin = (t, fb) => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : fb; };
+                          const fmtMinHHMM = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+                          const regSStart = parseRegMin(regShift?.startTime || regShift?.start_time, 9 * 60);
+                          const regSEnd = parseRegMin(regShift?.endTime || regShift?.end_time, 18 * 60);
+                          const regGraceMins = Number(regShift?.grace_period_mins ?? regShift?.gracePeriodMins ?? 15);
+                          const isConfiguredOvernight = regSEnd <= regSStart;
+                          const invalidOvernightSwap = Boolean(liveForm.requestedCheckIn && liveForm.requestedCheckOut && liveForm.requestedCheckOut < liveForm.requestedCheckIn && !isConfiguredOvernight);
+                          const reqInMin = timeRegex.test(liveForm.requestedCheckIn || "") ? parseRegMin(liveForm.requestedCheckIn, null) : null;
+                          const reqOutMin = timeRegex.test(liveForm.requestedCheckOut || "") ? parseRegMin(liveForm.requestedCheckOut, null) : null;
+                          const lateCheckInViolation = Boolean(reqInMin !== null && reqInMin > regSStart + regGraceMins);
+                          const earlyCheckOutViolation = Boolean(
+                            reqOutMin !== null &&
+                            (isConfiguredOvernight
+                              ? (reqInMin !== null && reqOutMin >= reqInMin ? true : reqOutMin < regSEnd)
+                              : reqOutMin < regSEnd)
+                          );
+                          const regDurationLabel = (() => {
+                            if (!timeRegex.test(liveForm.requestedCheckIn || "") || !timeRegex.test(liveForm.requestedCheckOut || "")) return "";
+                            const [ih, im] = liveForm.requestedCheckIn.split(":").map(Number);
+                            const [oh, om] = liveForm.requestedCheckOut.split(":").map(Number);
+                            let diff = (oh * 60 + om) - (ih * 60 + im);
+                            if (diff < 0 && isConfiguredOvernight) diff += 24 * 60;
+                            if (diff <= 0) return "";
+                            const h = Math.floor(diff / 60);
+                            const m = diff % 60;
+                            return m > 0 ? `${h}h ${m}m` : `${h}h`;
+                          })();
+                          const canSubmitReg = Boolean(!submitting && locksReady && holidaysLoaded && !holidaysError && targetRegYmd && !regDateInvalid && !invalidOvernightSwap && !lateCheckInViolation && !earlyCheckOutViolation && timeRegex.test(liveForm.requestedCheckIn || "") && timeRegex.test(liveForm.requestedCheckOut || "") && liveForm.requestedCheckIn !== liveForm.requestedCheckOut && (liveForm.reason || "").trim());
+                          return (
+                            <div className="pt-4 border-t border-hairline-soft space-y-4">
+                              {!locksLoaded || locksError ? (
+                                <div className="p-4 rounded-xl bg-surface-1 border border-hairline flex items-center justify-between gap-2 text-xs text-ink-muted">
+                                  <span>{locksError ? "Unable to verify payroll locks." : "Verifying payroll locks…"}</span>
+                                  {locksError && <button type="button" onClick={fetchHolidaysAndLocks} className="font-semibold underline cursor-pointer min-h-[44px] px-2" style={{ color: "var(--att-primary-600)" }}>Retry</button>}
+                                </div>
+                              ) : isDateLocked(selectedDate.date) ? (
+                                <div className="p-4 rounded-xl bg-surface-1 border border-hairline flex items-center gap-2 text-xs text-ink-muted">
+                                  <Lock size={14} />
+                                  <span>Payroll Locked (Read-Only). Regularization is closed for this period.</span>
+                                </div>
+                              ) : selectedDate.existingRegularization ? (
+                                <div className="p-4 rounded-2xl bg-surface-1 border border-hairline space-y-2 text-xs">
+                                  <div className="flex items-center justify-between font-semibold text-ink">
+                                    <span>Request already submitted ({selectedDate.existingRegularization.status})</span>
+                                    <span className="tabular-nums">{fmt24(selectedDate.existingRegularization.requestedCheckIn)} → {fmt24(selectedDate.existingRegularization.requestedCheckOut)}</span>
+                                  </div>
+                                  {selectedDate.existingRegularization.reason && (
+                                    <p className="text-ink-muted">{selectedDate.existingRegularization.reason}</p>
+                                  )}
+                                  {(() => {
+                                    const er = selectedDate.existingRegularization;
+                                    const matchReq = allRequests.find((r) => r.type === "Regularization" && String(r.id) === String(er._id)) || {
+                                      id: er._id || er.id,
+                                      modelName: "regularizations",
+                                      type: "Regularization",
+                                      title: "Attendance Regularization",
+                                      dates: er.requestDate ? formatShortDate(er.requestDate) : formatShortDate(selectedDate.date),
+                                      days: "Time fix",
+                                      status: er.status || "Pending",
+                                      reason: er.reason || "",
+                                      reviewerRemarks: er.reviewerRemarks || "",
+                                      createdAt: er.createdAt,
+                                      raw: er,
+                                    };
+                                    return (
+                                      <div className="pt-1 flex justify-end">
+                                        <button type="button" onClick={() => setSelectedRequest(matchReq)} className="font-semibold underline cursor-pointer min-h-[44px] px-2" style={{ color: "var(--att-primary-600)" }}>
+                                          View / Withdraw
+                                        </button>
+                                      </div>
+                                    );
+                                  })()}
+                                </div>
+                              ) : (
+                                <form noValidate onSubmit={(e) => { e.preventDefault(); setAttemptedSubmit(true); if (canSubmitReg) handleSubmit(liveForm); else focusFirstInvalid(e.currentTarget); }} className="space-y-4">
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                    <div className="space-y-1.5">
+                                      <label id="reg-ci-label" htmlFor="reg-ci" className="text-sm font-semibold text-ink block">Corrected Check-In (24h) <span style={{ color: "var(--att-error)" }}>*</span></label>
+                                      <SearchableDropdown
+                                        id="reg-ci"
+                                        ariaLabelledBy="reg-ci-label"
+                                        required
+                                        allowCustom
+                                        customValidator={(v) => /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(v)}
+                                        invalidCustomMessage="Enter 24h time as HH:MM (e.g. 09:15)"
+                                        ariaDescribedBy={attemptedSubmit && !liveForm.requestedCheckIn ? "reg-ci-err" : liveForm.requestedCheckIn && liveForm.requestedCheckOut && liveForm.requestedCheckIn === liveForm.requestedCheckOut ? "reg-time-err" : undefined}
+                                        invalid={Boolean((attemptedSubmit && !liveForm.requestedCheckIn) || (liveForm.requestedCheckIn && liveForm.requestedCheckOut && liveForm.requestedCheckIn === liveForm.requestedCheckOut))}
+                                        value={liveForm.requestedCheckIn || ""}
+                                        onChange={(val) => handleFormChange({ ...liveForm, requestedCheckIn: val ? val.padStart(5, "0") : val })}
+                                        placeholder="Select or type HH:MM"
+                                        searchPlaceholder="Type e.g. 09:10 or 20:15..."
+                                        options={withCustom(liveForm.requestedCheckIn)}
+                                      />
+                                      {attemptedSubmit && !liveForm.requestedCheckIn && (
+                                        <p id="reg-ci-err" role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>Please select a Check-In time.</p>
+                                      )}
+                                    </div>
+                                    <div className="space-y-1.5">
+                                      <label id="reg-co-label" htmlFor="reg-co" className="text-sm font-semibold text-ink block">Corrected Check-Out (24h) <span style={{ color: "var(--att-error)" }}>*</span></label>
+                                      <SearchableDropdown
+                                        id="reg-co"
+                                        ariaLabelledBy="reg-co-label"
+                                        required
+                                        allowCustom
+                                        customValidator={(v) => /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(v)}
+                                        invalidCustomMessage="Enter 24h time as HH:MM (e.g. 18:22)"
+                                        ariaDescribedBy={attemptedSubmit && !liveForm.requestedCheckOut ? "reg-co-err" : liveForm.requestedCheckIn && liveForm.requestedCheckOut && liveForm.requestedCheckIn === liveForm.requestedCheckOut ? "reg-time-err" : invalidOvernightSwap ? "reg-overnight-err" : undefined}
+                                        invalid={Boolean((attemptedSubmit && !liveForm.requestedCheckOut) || (liveForm.requestedCheckIn && liveForm.requestedCheckOut && liveForm.requestedCheckIn === liveForm.requestedCheckOut) || invalidOvernightSwap)}
+                                        value={liveForm.requestedCheckOut || ""}
+                                        onChange={(val) => handleFormChange({ ...liveForm, requestedCheckOut: val ? val.padStart(5, "0") : val })}
+                                        placeholder="Select or type HH:MM"
+                                        searchPlaceholder="Type e.g. 18:22 or 05:15..."
+                                        options={withCustom(liveForm.requestedCheckOut)}
+                                      />
+                                      {attemptedSubmit && !liveForm.requestedCheckOut && (
+                                        <p id="reg-co-err" role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>Please select a Check-Out time.</p>
+                                      )}
+                                    </div>
+                                  </div>
+                                  {liveForm.requestedCheckIn && liveForm.requestedCheckOut && liveForm.requestedCheckIn === liveForm.requestedCheckOut && (
+                                    <p id="reg-time-err" role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>
+                                      Check-In and Check-Out times cannot be the same.
+                                    </p>
+                                  )}
+                                  {lateCheckInViolation && (
+                                    <p role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>
+                                      Check-In ({liveForm.requestedCheckIn}) is later than your shift start ({fmtMinHHMM(regSStart)} + {regGraceMins}m grace). Shift window: {fmtMinHHMM(regSStart)}–{fmtMinHHMM(regSEnd)}.
+                                    </p>
+                                  )}
+                                  {!invalidOvernightSwap && earlyCheckOutViolation && (
+                                    <p role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>
+                                      Check-Out ({liveForm.requestedCheckOut}) is earlier than your shift end ({fmtMinHHMM(regSEnd)}). Shift window: {fmtMinHHMM(regSStart)}–{fmtMinHHMM(regSEnd)}.
+                                    </p>
+                                  )}
+                                  {liveForm.requestedCheckIn && liveForm.requestedCheckOut && liveForm.requestedCheckOut < liveForm.requestedCheckIn && (
+                                    invalidOvernightSwap ? (
+                                      <p id="reg-overnight-err" role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>
+                                        Check-Out is earlier than Check-In. Your shift is not configured as an overnight shift — please verify 24h times.
+                                      </p>
+                                    ) : (
+                                      <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold tabular-nums" style={{ background: "var(--att-info-bg)", color: "var(--att-info)" }}>
+                                        Overnight shift: +1 day
+                                      </span>
+                                    )
+                                  )}
+                                  <div>
+                                    <div className="flex items-center justify-between mb-1.5">
+                                      <label htmlFor="reg-reason" className="text-sm font-semibold text-ink">Reason <span style={{ color: "var(--att-error)" }}>*</span></label>
+                                      {lastRegReason && (
+                                        <button type="button" onClick={() => handleFormChange({ ...liveForm, reason: lastRegReason })} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-2 -mr-2" style={{ color: "var(--att-primary-600)" }}>
+                                          Reuse last reason
+                                        </button>
+                                      )}
+                                    </div>
+                                    <textarea id="reg-reason" rows={3} required aria-invalid={attemptedSubmit && !(liveForm.reason || "").trim() ? true : undefined} aria-describedby={attemptedSubmit && !(liveForm.reason || "").trim() ? "reg-reason-err" : undefined} placeholder="Explain what happened (e.g. forgot to punch out, client visit)" value={liveForm.reason || ""} onChange={(e) => handleFormChange({ ...liveForm, reason: e.target.value })} className="w-full p-3.5 rounded-xl text-sm bg-surface text-ink border border-hairline focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 resize-none" />
+                                    {attemptedSubmit && !(liveForm.reason || "").trim() && (
+                                      <p id="reg-reason-err" role="alert" className="text-sm font-medium mt-1" style={{ color: "var(--att-error)" }}>Please enter a reason for regularization.</p>
+                                    )}
+                                  </div>
+                                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2">
+                                    <span className="text-xs text-ink-muted tabular-nums">
+                                      {regDurationLabel ? <>Total: <strong className="text-ink">{regDurationLabel}</strong></> : "Select valid 24h times to preview duration."}
+                                    </span>
+                                    <div className="flex flex-wrap items-center gap-2.5">
+                                      {attendanceIssues.filter((i) => !i.existingRegularization && toLocalYMD(i.date) !== toLocalYMD(selectedDate?.date)).length > 0 && (
+                                        <button type="button" disabled={submitting || !locksReady || !holidaysLoaded || holidaysError} onClick={(e) => { setAttemptedSubmit(true); if (canSubmitReg) handleSubmit(liveForm, { advanceNext: true }); else focusFirstInvalid(e.currentTarget.closest("form")); }} className="att-tx att-press h-11 px-4 rounded-xl text-xs font-semibold border border-hairline bg-surface text-ink hover:bg-surface-1 cursor-pointer disabled:bg-[var(--att-elevated)] disabled:text-[var(--att-ink-muted)]">
+                                          Submit &amp; Next Issue
+                                        </button>
+                                      )}
+                                      <button type="submit" disabled={submitting || !locksReady || !holidaysLoaded || holidaysError} className="att-tx att-press h-11 px-6 rounded-xl text-sm font-semibold text-white cursor-pointer disabled:bg-[var(--att-elevated)] disabled:text-[var(--att-ink-muted)] disabled:border disabled:border-hairline" style={{ backgroundColor: "var(--att-primary-500)" }}>
+                                        {submitting ? "Submitting..." : "Submit Regularization"}
+                                      </button>
+                                    </div>
+                                  </div>
+                                </form>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    );
+                  })()}
+
+                  {/* LEAVE FORM — Calm Single-Card Deep Forest Teal Experience */}
+                  {formType === "leave" && (() => {
+                    const getLeaveAvail = (lt) => {
+                      if (!lt) return null;
+                      const st = (userData?.leaveStatus || []).find(
+                        (s) => String(s.leaveType?._id || s.leaveType) === String(lt._id)
+                      );
+                      const isMonthly = lt.maxDaysPerMonth > 0 && (lt.maxDaysPerYear === null || lt.maxDaysPerYear === undefined);
+                      const quota = isMonthly ? lt.maxDaysPerMonth : (lt.maxDaysPerYear ?? null);
+                      const raw = st?.available ?? lt.available ?? quota;
+                      return raw !== null && raw !== undefined && raw !== "" && Number.isFinite(Number(raw))
+                        ? Number(raw)
+                        : null;
+                    };
+                    const selectedLtId = liveForm.leaveType?._id || liveForm.leaveType || "";
+                    const selectedLt = entitledLeaveTypes.find((lt) => String(lt._id) === String(selectedLtId));
+                    const ltAvail = getLeaveAvail(selectedLt);
+                    const isSingleDay = Boolean(liveForm.startDate && liveForm.endDate && liveForm.startDate === liveForm.endDate);
+                    const { calcDays, calTotal, weekOffs, hols } = (() => {
+                      const { working, total, weekOffs: wOff, holidays: hCount } = countWorkingDays(liveForm.startDate, liveForm.endDate, holidayDates, weekOffDays);
+                      if (total === 0) return { calcDays: 0, calTotal: 0, weekOffs: 0, hols: 0 };
+                      if (isSingleDay && liveForm.isHalfDay) {
+                        return { calcDays: working > 0 ? 0.5 : 0, calTotal: 1, weekOffs: wOff, hols: hCount };
+                      }
+                      return { calcDays: working, calTotal: total, weekOffs: wOff, hols: hCount };
+                    })();
+                    const leaveDateLocked = isRangeLocked(liveForm.startDate, liveForm.endDate);
+                    const balAfter = ltAvail != null && calcDays > 0 ? Math.round((Number(ltAvail) - calcDays) * 10) / 10 : null;
+                    const overBal = balAfter != null && balAfter < 0;
+                    const badRange = Boolean(liveForm.startDate && liveForm.endDate && liveForm.endDate < liveForm.startDate);
+                    const todayStr = getLocalDateString();
+                    const isPastDate = Boolean(liveForm.startDate && liveForm.startDate < todayStr);
+                    const isSameDayLeave = Boolean(liveForm.startDate && liveForm.startDate === todayStr && liveForm.endDate === todayStr);
+                    const includesToday = Boolean(liveForm.startDate && liveForm.endDate && liveForm.startDate <= todayStr && liveForm.endDate >= todayStr);
+                    const shiftObj = userData?.professionalInfo?.shift;
+                    const parseMin = (t, fb) => {
+                      const m = String(t || "").match(/^(\d{1,2}):(\d{2})/);
+                      return m ? Number(m[1]) * 60 + Number(m[2]) : fb;
+                    };
+                    const sStart = parseMin(shiftObj?.startTime || shiftObj?.start_time, 9 * 60);
+                    const sEndRaw = parseMin(shiftObj?.endTime || shiftObj?.end_time, 18 * 60);
+                    const isOvernightShift = sEndRaw <= sStart;
+                    const sEndFinal = isOvernightShift ? sEndRaw + 24 * 60 : sEndRaw;
+                    const sMid = Math.round((sStart + sEndFinal) / 2);
+                    const relNow = isOvernightShift && nowMinutes <= sEndRaw ? nowMinutes + 24 * 60 : nowMinutes;
+                    const firstHalfPassed = isSameDayLeave && relNow >= sMid;
+                    const secondHalfPassed = isSameDayLeave && relNow >= sEndFinal;
+                    const effectiveIsHalf = Boolean(isSingleDay && liveForm.isHalfDay);
+                    const effectiveHalfSession = liveForm.halfDaySession || (firstHalfPassed ? "second_half" : "first_half");
+                    const selectedHalfPassed = isSameDayLeave && effectiveIsHalf && ((effectiveHalfSession === "first_half" && firstHalfPassed) || (effectiveHalfSession === "second_half" && secondHalfPassed));
+                    const sameDayFullBlocked = isSameDayLeave && !effectiveIsHalf;
+                    const sameDayMultiBlocked = includesToday && !isSameDayLeave;
+                    const noRemainingHalfToday = isSameDayLeave && secondHalfPassed;
+                    const tomorrowDate = new Date();
+                    tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+                    const minLeaveDate = relNow >= sEndFinal ? getLocalDateString(tomorrowDate) : todayStr;
+                    const canSubmitLeave = Boolean(
+                      selectedLt &&
+                      liveForm.startDate &&
+                      liveForm.endDate &&
+                      !isPastDate &&
+                      !badRange &&
+                      !leaveDateLocked &&
+                      !sameDayFullBlocked &&
+                      !sameDayMultiBlocked &&
+                      !noRemainingHalfToday &&
+                      !selectedHalfPassed &&
+                      calcDays > 0 &&
+                      !overBal &&
+                      (liveForm.reason || "").trim().length > 0 &&
+                      locksReady &&
+                      holidaysLoaded &&
+                      !holidaysError &&
+                      !submitting
+                    );
+
+                    return (
+                      <div
+                        className="rounded-3xl bg-surface border border-hairline p-6 sm:p-7 space-y-5"
+                        style={{ boxShadow: "var(--att-shadow-sm)" }}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline-soft">
+                          <div>
+                            <h2 className="text-[17px] font-bold text-ink">Leave details</h2>
+                            <p className="text-xs text-ink-muted mt-0.5">Fields marked * are required</p>
+                          </div>
+                          <span className="text-xs font-medium text-ink-muted">
+                            Approves via: <strong className="text-ink">{approverLabel}</strong>
+                          </span>
+                        </div>
+
+                        {leavePoliciesLoading ? (
+                          <div role="status" aria-busy="true" className="space-y-4 py-2">
+                            <div className="h-11 w-full att-skeleton rounded-xl" />
+                            <div className="grid grid-cols-2 gap-4"><div className="h-11 att-skeleton rounded-xl" /><div className="h-11 att-skeleton rounded-xl" /></div>
+                            <div className="h-24 w-full att-skeleton rounded-xl" />
+                          </div>
+                        ) : leavePoliciesError ? (
+                          <div role="alert" className="py-6 text-center space-y-2">
+                            <p className="text-xs text-ink-muted">Unable to load your leave policies.</p>
+                            <button type="button" onClick={fetchUserData} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-3" style={{ color: "var(--att-primary-600)" }}>Retry</button>
+                          </div>
+                        ) : entitledLeaveTypes.length === 0 ? (
+                          <div role="alert" className="p-4 rounded-2xl bg-surface-1 border border-hairline text-xs text-ink-muted space-y-1">
+                            <p className="font-semibold text-ink">No leave types available</p>
+                            <p>No leave types are assigned to your policy or role. Contact your HR Admin.</p>
+                          </div>
+                        ) : (
+                          <form
+                            noValidate
+                            className="space-y-4"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              setAttemptedSubmit(true);
+                              if (!canSubmitLeave) { focusFirstInvalid(e.currentTarget); return; }
+                              const isHalf = effectiveIsHalf;
+                              const halfSession = effectiveHalfSession;
+                              const rawReason = (liveForm.reason || "").trim();
+                              handleSubmit({
+                                employeeId: userData?._id ?? userData?.id ?? user?.id,
+                                departmentId: userData?.professionalInfo?.department?._id || userData?.professionalInfo?.department,
+                                leaveType: selectedLtId,
+                                startDate: liveForm.startDate,
+                                endDate: liveForm.endDate,
+                                isHalfDay: isHalf,
+                                halfDaySession: isHalf ? halfSession : null,
+                                totalDays: calcDays,
+                                reason: rawReason,
+                              });
+                            }}
+                          >
+                            {/* Row 1: Searchable Leave Type Dropdown */}
+                            <div className="space-y-1.5">
+                              <label id="lv-type-label" htmlFor="lv-type" className="text-sm font-semibold text-ink block">
+                                Leave Type <span style={{ color: "var(--att-error)" }}>*</span>
+                              </label>
+                              <SearchableDropdown
+                                id="lv-type"
+                                ariaLabelledBy="lv-type-label"
+                                required
+                                ariaDescribedBy={attemptedSubmit && !selectedLt ? "lv-type-err" : undefined}
+                                invalid={attemptedSubmit && !selectedLt}
+                                value={selectedLt ? String(selectedLt._id) : ""}
+                                onChange={(val) => handleFormChange({ ...liveForm, leaveType: val })}
+                                placeholder="Search and select leave type"
+                                searchPlaceholder="Search leave type..."
+                                options={entitledLeaveTypes.map((lt) => {
+                                  const av = getLeaveAvail(lt);
+                                  const ltLabel = lt.name || lt.leaveName || "Leave";
+                                  return { value: String(lt._id ?? lt.id), label: av != null ? `${ltLabel} (${av} left)` : ltLabel };
+                                })}
+                              />
+                              {attemptedSubmit && !selectedLt && (
+                                <p id="lv-type-err" role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>Please select a leave type.</p>
+                              )}
+                            </div>
+
+                            {/* Row 2: From Date & To Date Side-by-Side (Same date allowed for Full Day & Half Day) */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                              <div>
+                                <label htmlFor="lv-from" className="text-sm font-semibold text-ink block mb-1.5">
+                                  From Date <span style={{ color: "var(--att-error)" }}>*</span>
+                                </label>
+                                <div className="relative">
+                                  <input
+                                    id="lv-from"
+                                    type="date"
+                                    required
+                                    min={minLeaveDate}
+                                    value={liveForm.startDate || ""}
+                                    aria-invalid={isPastDate || badRange || sameDayFullBlocked || sameDayMultiBlocked || noRemainingHalfToday || leaveDateLocked || overBal || (calTotal > 0 && calcDays === 0) || (attemptedSubmit && !liveForm.startDate) || undefined}
+                                    aria-describedby={(isPastDate || badRange || sameDayFullBlocked || sameDayMultiBlocked || noRemainingHalfToday || leaveDateLocked || overBal || (calTotal > 0 && calcDays === 0) || (attemptedSubmit && !liveForm.startDate)) ? "lv-date-err" : undefined}
+                                    onChange={(e) => {
+                                      const nextStart = e.target.value;
+                                      const nextEnd = !liveForm.endDate || liveForm.endDate < nextStart ? nextStart : liveForm.endDate;
+                                      const isTodaySingle = nextStart === todayStr && nextEnd === todayStr && !secondHalfPassed;
+                                      handleFormChange({
+                                        ...liveForm,
+                                        startDate: nextStart,
+                                        endDate: nextEnd,
+                                        isHalfDay: isTodaySingle ? true : (nextStart === nextEnd && userToggledHalfRef.current ? liveForm.isHalfDay : false),
+                                        halfDaySession: isTodaySingle ? (firstHalfPassed ? "second_half" : (liveForm.halfDaySession || "first_half")) : liveForm.halfDaySession,
+                                      });
+                                    }}
+                                    className="w-full h-11 pl-3.5 pr-10 rounded-xl text-sm bg-surface text-ink border border-hairline tabular-nums focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 transition-colors cursor-pointer"
+                                  />
+                                  <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none">
+                                    <Calendar className="h-4 w-4" />
+                                  </span>
+                                </div>
+                              </div>
+                              <div>
+                                <label htmlFor="lv-to" className="text-sm font-semibold text-ink block mb-1.5">
+                                  To Date <span style={{ color: "var(--att-error)" }}>*</span>
+                                </label>
+                                <div className="relative">
+                                  <input
+                                    id="lv-to"
+                                    type="date"
+                                    required
+                                    min={liveForm.startDate && liveForm.startDate > minLeaveDate ? liveForm.startDate : minLeaveDate}
+                                    value={liveForm.endDate || ""}
+                                    aria-invalid={badRange || sameDayMultiBlocked || leaveDateLocked || overBal || (calTotal > 0 && calcDays === 0) || (attemptedSubmit && !liveForm.endDate) || undefined}
+                                    aria-describedby={(badRange || sameDayMultiBlocked || leaveDateLocked || overBal || (calTotal > 0 && calcDays === 0) || (attemptedSubmit && !liveForm.endDate)) ? "lv-date-err" : undefined}
+                                    onChange={(e) => {
+                                      const nextEnd = e.target.value;
+                                      const isTodaySingle = liveForm.startDate === todayStr && nextEnd === todayStr && !secondHalfPassed;
+                                      handleFormChange({
+                                        ...liveForm,
+                                        endDate: nextEnd,
+                                        isHalfDay: isTodaySingle ? true : (liveForm.startDate === nextEnd && userToggledHalfRef.current ? liveForm.isHalfDay : false),
+                                        halfDaySession: isTodaySingle ? (firstHalfPassed ? "second_half" : (liveForm.halfDaySession || "first_half")) : liveForm.halfDaySession,
+                                      });
+                                    }}
+                                    className="w-full h-11 pl-3.5 pr-10 rounded-xl text-sm bg-surface text-ink border border-hairline tabular-nums focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 transition-colors cursor-pointer"
+                                  />
+                                  <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none">
+                                    <Calendar className="h-4 w-4" />
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            {(isPastDate || badRange || sameDayMultiBlocked || noRemainingHalfToday || sameDayFullBlocked || leaveDateLocked || overBal || (calTotal > 0 && calcDays === 0) || (attemptedSubmit && (!liveForm.startDate || !liveForm.endDate))) && (
+                              <div id="lv-date-err" role="alert" className="text-sm font-medium space-y-1" style={{ color: "var(--att-error)" }}>
+                                {attemptedSubmit && (!liveForm.startDate || !liveForm.endDate) && <p>Please select From and To dates.</p>}
+                                {isPastDate && <p>Leave cannot be applied for past dates. Use Regularize to fix a past day.</p>}
+                                {badRange && <p>To Date must be on or after From Date.</p>}
+                                {sameDayMultiBlocked && <p>Full-day leave cannot start today. Select tomorrow or apply for a single half day today.</p>}
+                                {noRemainingHalfToday && <p>Both halves for today have already passed. Select a future date.</p>}
+                                {sameDayFullBlocked && !noRemainingHalfToday && <p>Same-day full-day leave is not allowed. Keep &ldquo;Apply as half day&rdquo; checked or choose a future date.</p>}
+                                {leaveDateLocked && <p>Selected dates fall in a locked payroll period (Read-Only).</p>}
+                                {calTotal > 0 && calcDays === 0 && !badRange && <p>Selected range has 0 working days (all Week-Offs/Holidays).</p>}
+                                {overBal && <p>Requested {calcDays} {calcDays === 1 ? "day exceeds" : "days exceed"} your available balance ({ltAvail} {ltAvail === 1 ? "day" : "days"}).</p>}
+                              </div>
+                            )}
+
+                            {/* Optional Half-Day Toggle + First/Second Half selector for single-day leave */}
+                            {isSingleDay && !isPastDate && !noRemainingHalfToday && (
+                              <div className="space-y-2.5">
+                                <label className={`inline-flex items-center gap-2.5 min-h-[44px] text-xs font-medium text-ink select-none ${isSameDayLeave ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(liveForm.isHalfDay)}
+                                    disabled={isSameDayLeave}
+                                    onChange={(e) => {
+                                      userToggledHalfRef.current = e.target.checked;
+                                      handleFormChange({
+                                        ...liveForm,
+                                        isHalfDay: e.target.checked,
+                                        halfDaySession: firstHalfPassed ? "second_half" : (liveForm.halfDaySession || "first_half"),
+                                      });
+                                    }}
+                                    className="h-4 w-4 accent-[var(--att-primary-500)] rounded disabled:opacity-60 disabled:cursor-not-allowed"
+                                  />
+                                  <span>Apply as half day (0.5 day){isSameDayLeave ? " · Same-day leave is half-day only" : ""}</span>
+                                </label>
+
+                                {liveForm.isHalfDay && (
+                                  <div
+                                    className="flex items-center gap-2 flex-wrap"
+                                    role="radiogroup"
+                                    aria-label="Select half day session"
+                                    onKeyDown={(e) => {
+                                      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+                                      e.preventDefault();
+                                      const next = effectiveHalfSession === "first_half" && !secondHalfPassed ? "second_half" : !firstHalfPassed ? "first_half" : null;
+                                      if (next) {
+                                        handleFormChange({ ...liveForm, halfDaySession: next });
+                                        halfRadioRefs.current[next]?.focus();
+                                      }
+                                    }}
+                                  >
+                                    {[
+                                      { id: "first_half", label: "First Half (Morning)", disabled: firstHalfPassed },
+                                      { id: "second_half", label: "Second Half (Afternoon)", disabled: secondHalfPassed },
+                                    ].map((opt) => {
+                                      const active = effectiveHalfSession === opt.id;
+                                      return (
+                                        <button
+                                          key={opt.id}
+                                          ref={(el) => { halfRadioRefs.current[opt.id] = el; }}
+                                          type="button"
+                                          role="radio"
+                                          tabIndex={active ? 0 : -1}
+                                          aria-checked={active}
+                                          aria-invalid={(active && selectedHalfPassed) || undefined}
+                                          disabled={opt.disabled}
+                                          onClick={() => handleFormChange({ ...liveForm, halfDaySession: opt.id })}
+                                          className={`h-11 px-4 rounded-xl text-xs font-semibold border transition-all duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${active
+                                            ? "text-white border-transparent"
+                                            : "bg-surface text-ink-muted border-hairline hover:bg-surface-1 hover:text-ink"
+                                            }`}
+                                          style={active ? { backgroundColor: "var(--att-primary-500)" } : undefined}
+                                        >
+                                          {opt.label}{opt.disabled ? " (passed)" : ""}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Row 3: Reason */}
+                            <div>
+                              <label htmlFor="lv-reason" className="text-sm font-semibold text-ink block mb-1.5">
+                                Reason <span style={{ color: "var(--att-error)" }}>*</span>
+                              </label>
+                              <textarea
+                                id="lv-reason"
+                                rows={3}
+                                required
+                                aria-invalid={attemptedSubmit && !(liveForm.reason || "").trim() ? true : undefined}
+                                aria-describedby={attemptedSubmit && !(liveForm.reason || "").trim() ? "lv-reason-err" : undefined}
+                                value={liveForm.reason || ""}
+                                onChange={(e) => handleFormChange({ ...liveForm, reason: e.target.value })}
+                                placeholder="Explain the reason for your leave request"
+                                className="w-full p-3.5 rounded-xl text-sm bg-surface text-ink border border-hairline focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 transition-colors resize-none"
+                              />
+                              {attemptedSubmit && !(liveForm.reason || "").trim() && (
+                                <p id="lv-reason-err" role="alert" className="text-sm font-medium mt-1" style={{ color: "var(--att-error)" }}>Please enter a reason for your leave.</p>
+                              )}
+                            </div>
+
+                            {/* Row 4: Optional Supporting Attachment */}
+                            <div>
+                              <span className="text-sm font-semibold text-ink block mb-1.5">
+                                Attachment <span className="font-normal text-ink-muted">(optional · medical note, ticket, etc.)</span>
+                              </span>
+                              {liveForm.attachment instanceof File ? (
+                                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-hairline bg-surface-1/40 text-xs">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <Paperclip size={14} className="text-ink-muted shrink-0" aria-hidden="true" />
+                                    <span className="font-medium text-ink truncate">{liveForm.attachment.name}</span>
+                                    <span className="text-ink-muted shrink-0">
+                                      {(liveForm.attachment.size / 1024).toFixed(0)} KB
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => setPreviewAttachment(liveForm.attachment)}
+                                      className="font-semibold cursor-pointer hover:underline underline-offset-4 min-h-[44px] px-2.5"
+                                      style={{ color: "var(--att-primary-600)" }}
+                                    >
+                                      Preview
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-label="Remove attachment"
+                                      onClick={() => handleFormChange({ ...liveForm, attachment: null })}
+                                      className="h-11 w-11 -mr-2 flex items-center justify-center text-ink-muted hover:text-ink cursor-pointer"
+                                    >
+                                      <X size={14} />
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <label
+                                  htmlFor="lv-attachment"
+                                  className="min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-dashed border-hairline bg-surface hover:bg-surface-1/50 focus-within:ring-2 focus-within:ring-[var(--att-primary-500)]/25 text-xs text-ink-muted cursor-pointer transition-colors"
+                                >
+                                  <Paperclip size={14} aria-hidden="true" />
+                                  <span>Attach a file (PDF, JPG, PNG, WEBP, DOC — max 10 MB)</span>
+                                  <input
+                                    id="lv-attachment"
+                                    type="file"
+                                    accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
+                                    className="sr-only"
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      e.target.value = "";
+                                      if (!file) return;
+                                      if (file.size > 10 * 1024 * 1024) {
+                                        toast.error("Attachment must be 10 MB or smaller.");
+                                        return;
+                                      }
+                                      const ext = String(file.name || "").split(".").pop().toLowerCase();
+                                      const allowedExts = ["pdf", "jpg", "jpeg", "png", "webp", "doc", "docx"];
+                                      if (!allowedExts.includes(ext)) {
+                                        toast.error("Unsupported file type. Please upload PDF, JPG, PNG, WEBP, or DOC.");
+                                        return;
+                                      }
+                                      handleFormChange({ ...liveForm, attachment: file });
+                                    }}
+                                  />
+                                </label>
+                              )}
+                            </div>
+
+                            {selectedHalfPassed && (
+                              <p role="alert" className="text-xs font-medium" style={{ color: "var(--att-error)" }}>
+                                The selected half-day session has already passed. Choose Second Half or a future date.
                               </p>
                             )}
-                            {liveForm.requestedCheckIn && liveForm.requestedCheckOut && liveForm.requestedCheckOut < liveForm.requestedCheckIn && (
-                              invalidOvernightSwap ? (
-                                <p id="reg-overnight-err" role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>
-                                  Check-Out is earlier than Check-In. Your shift is not configured as an overnight shift — please verify 24h times.
-                                </p>
-                              ) : (
-                                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold tabular-nums" style={{ background: "var(--att-info-bg)", color: "var(--att-info)" }}>
-                                  Overnight shift: +1 day
-                                </span>
-                              )
-                            )}
-                            <div>
-                              <div className="flex items-center justify-between mb-1.5">
-                                <label htmlFor="reg-reason" className="text-sm font-semibold text-ink">Reason <span style={{ color: "var(--att-error)" }}>*</span></label>
-                                {lastRegReason && (
-                                  <button type="button" onClick={() => handleFormChange({ ...liveForm, reason: lastRegReason })} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-2 -mr-2" style={{ color: "var(--att-primary-600)" }}>
-                                    Reuse last reason
-                                  </button>
+                            {/* Single Unified Live Summary + Primary Teal CTA */}
+                            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <div className="text-xs text-ink-muted tabular-nums">
+                                {(!locksLoaded || !holidaysLoaded) ? (
+                                  <span>Verifying payroll locks &amp; holidays…</span>
+                                ) : calcDays > 0 ? (
+                                  <span style={{ color: overBal ? "var(--att-error)" : "var(--att-primary-600)" }} className="font-semibold">
+                                    {calcDays} working {calcDays === 1 ? "day" : "days"}
+                                    {isSingleDay && (
+                                      liveForm.isHalfDay
+                                        ? ` (${effectiveHalfSession === "second_half" ? "Second Half" : "First Half"})`
+                                        : " (Full day)"
+                                    )}
+                                    {weekOffs > 0 ? ` · ${weekOffs} Week-Off` : ""}
+                                    {hols > 0 ? ` · ${hols} Holiday` : ""}
+                                    {balAfter != null && ` · Balance: ${ltAvail} → ${balAfter}`}
+                                    {overBal && " (not enough balance)"}
+                                  </span>
+                                ) : (
+                                  <span>Select dates to preview deducted days.</span>
                                 )}
                               </div>
-                              <textarea id="reg-reason" rows={3} required aria-invalid={attemptedSubmit && !(liveForm.reason || "").trim() ? true : undefined} aria-describedby={attemptedSubmit && !(liveForm.reason || "").trim() ? "reg-reason-err" : undefined} placeholder="Explain what happened (e.g. forgot to punch out, client visit)" value={liveForm.reason || ""} onChange={(e) => handleFormChange({ ...liveForm, reason: e.target.value })} className="w-full p-3.5 rounded-xl text-sm bg-surface text-ink border border-hairline focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 resize-none" />
-                              {attemptedSubmit && !(liveForm.reason || "").trim() && (
-                                <p id="reg-reason-err" role="alert" className="text-sm font-medium mt-1" style={{ color: "var(--att-error)" }}>Please enter a reason for regularization.</p>
-                              )}
-                            </div>
-                            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2">
-                              <span className="text-xs text-ink-muted tabular-nums">
-                                {regDurationLabel ? <>Total: <strong className="text-ink">{regDurationLabel}</strong></> : "Select valid 24h times to preview duration."}
-                              </span>
-                              <div className="flex flex-wrap items-center gap-2.5">
-                              {attendanceIssues.filter((i) => !i.existingRegularization && toLocalYMD(i.date) !== toLocalYMD(selectedDate?.date)).length > 0 && (
-                                <button type="button" disabled={submitting || !locksReady || !holidaysLoaded || holidaysError} onClick={(e) => { setAttemptedSubmit(true); if (canSubmitReg) handleSubmit(liveForm, { advanceNext: true }); else focusFirstInvalid(e.currentTarget.closest("form")); }} className="att-tx att-press h-11 px-4 rounded-xl text-xs font-semibold border border-hairline bg-surface text-ink hover:bg-surface-1 cursor-pointer disabled:bg-[var(--att-elevated)] disabled:text-[var(--att-ink-muted)]">
-                                  Submit &amp; Next Issue
-                                </button>
-                              )}
-                              <button type="submit" disabled={submitting || !locksReady || !holidaysLoaded || holidaysError} className="att-tx att-press h-11 px-6 rounded-xl text-sm font-semibold text-white cursor-pointer disabled:bg-[var(--att-elevated)] disabled:text-[var(--att-ink-muted)] disabled:border disabled:border-hairline" style={{ backgroundColor: "var(--att-primary-500)" }}>
-                                {submitting ? "Submitting..." : "Submit Regularization"}
+                              <button
+                                type="submit"
+                                disabled={submitting || !locksReady || !holidaysLoaded || holidaysError}
+                                className="att-tx att-press h-11 px-6 rounded-xl text-sm font-semibold text-white cursor-pointer disabled:bg-[var(--att-elevated)] disabled:text-[var(--att-ink-muted)] disabled:border disabled:border-hairline disabled:cursor-not-allowed shrink-0"
+                                style={{ backgroundColor: "var(--att-primary-500)" }}
+                              >
+                                {submitting ? "Submitting..." : "Submit Leave Request"}
                               </button>
-                              </div>
                             </div>
                           </form>
                         )}
                       </div>
-                      );
-                    })()}
-                  </div>
-                );
-              })()}
-
-              {/* LEAVE FORM — Calm Single-Card Deep Forest Teal Experience */}
-              {formType === "leave" && (() => {
-                const getLeaveAvail = (lt) => {
-                  if (!lt) return null;
-                  const st = (userData?.leaveStatus || []).find(
-                    (s) => String(s.leaveType?._id || s.leaveType) === String(lt._id)
-                  );
-                  const isMonthly = lt.maxDaysPerMonth > 0 && (lt.maxDaysPerYear === null || lt.maxDaysPerYear === undefined);
-                  const quota = isMonthly ? lt.maxDaysPerMonth : (lt.maxDaysPerYear ?? null);
-                  const raw = st?.available ?? lt.available ?? quota;
-                  return raw !== null && raw !== undefined && raw !== "" && Number.isFinite(Number(raw))
-                    ? Number(raw)
-                    : null;
-                };
-                const selectedLtId = liveForm.leaveType?._id || liveForm.leaveType || "";
-                const selectedLt = entitledLeaveTypes.find((lt) => String(lt._id) === String(selectedLtId));
-                const ltAvail = getLeaveAvail(selectedLt);
-                const isSingleDay = Boolean(liveForm.startDate && liveForm.endDate && liveForm.startDate === liveForm.endDate);
-                const { calcDays, calTotal, weekOffs, hols } = (() => {
-                  const { working, total, weekOffs: wOff, holidays: hCount } = countWorkingDays(liveForm.startDate, liveForm.endDate, holidayDates, weekOffDays);
-                  if (total === 0) return { calcDays: 0, calTotal: 0, weekOffs: 0, hols: 0 };
-                  if (isSingleDay && liveForm.isHalfDay) {
-                    return { calcDays: working > 0 ? 0.5 : 0, calTotal: 1, weekOffs: wOff, hols: hCount };
-                  }
-                  return { calcDays: working, calTotal: total, weekOffs: wOff, hols: hCount };
-                })();
-                const leaveDateLocked = isRangeLocked(liveForm.startDate, liveForm.endDate);
-                const balAfter = ltAvail != null && calcDays > 0 ? Math.round((Number(ltAvail) - calcDays) * 10) / 10 : null;
-                const overBal = balAfter != null && balAfter < 0;
-                const badRange = Boolean(liveForm.startDate && liveForm.endDate && liveForm.endDate < liveForm.startDate);
-                const todayStr = getLocalDateString();
-                const isPastDate = Boolean(liveForm.startDate && liveForm.startDate < todayStr);
-                const isSameDayLeave = Boolean(liveForm.startDate && liveForm.startDate === todayStr && liveForm.endDate === todayStr);
-                const includesToday = Boolean(liveForm.startDate && liveForm.endDate && liveForm.startDate <= todayStr && liveForm.endDate >= todayStr);
-                const shiftObj = userData?.professionalInfo?.shift;
-                const parseMin = (t, fb) => {
-                  const m = String(t || "").match(/^(\d{1,2}):(\d{2})/);
-                  return m ? Number(m[1]) * 60 + Number(m[2]) : fb;
-                };
-                const sStart = parseMin(shiftObj?.startTime || shiftObj?.start_time, 9 * 60);
-                const sEndRaw = parseMin(shiftObj?.endTime || shiftObj?.end_time, 18 * 60);
-                const isOvernightShift = sEndRaw <= sStart;
-                const sEndFinal = isOvernightShift ? sEndRaw + 24 * 60 : sEndRaw;
-                const sMid = Math.round((sStart + sEndFinal) / 2);
-                const relNow = isOvernightShift && nowMinutes <= sEndRaw ? nowMinutes + 24 * 60 : nowMinutes;
-                const firstHalfPassed = isSameDayLeave && relNow >= sMid;
-                const secondHalfPassed = isSameDayLeave && relNow >= sEndFinal;
-                const effectiveIsHalf = Boolean(isSingleDay && liveForm.isHalfDay);
-                const effectiveHalfSession = liveForm.halfDaySession || (firstHalfPassed ? "second_half" : "first_half");
-                const selectedHalfPassed = isSameDayLeave && effectiveIsHalf && ((effectiveHalfSession === "first_half" && firstHalfPassed) || (effectiveHalfSession === "second_half" && secondHalfPassed));
-                const sameDayFullBlocked = isSameDayLeave && !effectiveIsHalf;
-                const sameDayMultiBlocked = includesToday && !isSameDayLeave;
-                const noRemainingHalfToday = isSameDayLeave && secondHalfPassed;
-                const tomorrowDate = new Date();
-                tomorrowDate.setDate(tomorrowDate.getDate() + 1);
-                const minLeaveDate = relNow >= sEndFinal ? getLocalDateString(tomorrowDate) : todayStr;
-                const canSubmitLeave = Boolean(
-                  selectedLt &&
-                  liveForm.startDate &&
-                  liveForm.endDate &&
-                  !isPastDate &&
-                  !badRange &&
-                  !leaveDateLocked &&
-                  !sameDayFullBlocked &&
-                  !sameDayMultiBlocked &&
-                  !noRemainingHalfToday &&
-                  !selectedHalfPassed &&
-                  calcDays > 0 &&
-                  !overBal &&
-                  (liveForm.reason || "").trim().length > 0 &&
-                  locksReady &&
-                  holidaysLoaded &&
-                  !holidaysError &&
-                  !submitting
-                );
-
-                return (
-                  <div
-                    className="rounded-3xl bg-surface border border-hairline p-6 sm:p-7 space-y-5"
-                    style={{ boxShadow: "var(--att-shadow-sm)" }}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline-soft">
-                      <div>
-                        <h2 className="text-[17px] font-bold text-ink">Leave details</h2>
-                        <p className="text-xs text-ink-muted mt-0.5">Fields marked * are required</p>
-                      </div>
-                      <span className="text-xs font-medium text-ink-muted">
-                        Approves via: <strong className="text-ink">{approverLabel}</strong>
-                      </span>
-                    </div>
-
-                    {leavePoliciesLoading ? (
-                      <div role="status" aria-busy="true" className="space-y-4 py-2">
-                        <div className="h-11 w-full att-skeleton rounded-xl" />
-                        <div className="grid grid-cols-2 gap-4"><div className="h-11 att-skeleton rounded-xl" /><div className="h-11 att-skeleton rounded-xl" /></div>
-                        <div className="h-24 w-full att-skeleton rounded-xl" />
-                      </div>
-                    ) : leavePoliciesError ? (
-                      <div role="alert" className="py-6 text-center space-y-2">
-                        <p className="text-xs text-ink-muted">Unable to load your leave policies.</p>
-                        <button type="button" onClick={fetchUserData} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-3" style={{ color: "var(--att-primary-600)" }}>Retry</button>
-                      </div>
-                    ) : entitledLeaveTypes.length === 0 ? (
-                      <div role="alert" className="p-4 rounded-2xl bg-surface-1 border border-hairline text-xs text-ink-muted space-y-1">
-                        <p className="font-semibold text-ink">No leave types available</p>
-                        <p>No leave types are assigned to your policy or role. Contact your HR Admin.</p>
-                      </div>
-                    ) : (
-                      <form
-                        noValidate
-                        className="space-y-4"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          setAttemptedSubmit(true);
-                          if (!canSubmitLeave) { focusFirstInvalid(e.currentTarget); return; }
-                          const isHalf = effectiveIsHalf;
-                          const halfSession = effectiveHalfSession;
-                          const rawReason = (liveForm.reason || "").trim();
-                          handleSubmit({
-                            employeeId: userData?._id ?? userData?.id ?? user?.id,
-                            departmentId: userData?.professionalInfo?.department?._id || userData?.professionalInfo?.department,
-                            leaveType: selectedLtId,
-                            startDate: liveForm.startDate,
-                            endDate: liveForm.endDate,
-                            isHalfDay: isHalf,
-                            halfDaySession: isHalf ? halfSession : null,
-                            totalDays: calcDays,
-                            reason: rawReason,
-                          });
-                        }}
-                      >
-                        {/* Row 1: Searchable Leave Type Dropdown */}
-                        <div className="space-y-1.5">
-                          <label id="lv-type-label" htmlFor="lv-type" className="text-sm font-semibold text-ink block">
-                            Leave Type <span style={{ color: "var(--att-error)" }}>*</span>
-                          </label>
-                          <SearchableDropdown
-                            id="lv-type"
-                            ariaLabelledBy="lv-type-label"
-                            required
-                            ariaDescribedBy={attemptedSubmit && !selectedLt ? "lv-type-err" : undefined}
-                            invalid={attemptedSubmit && !selectedLt}
-                            value={selectedLt ? String(selectedLt._id) : ""}
-                            onChange={(val) => handleFormChange({ ...liveForm, leaveType: val })}
-                            placeholder="Search and select leave type"
-                            searchPlaceholder="Search leave type..."
-                            options={entitledLeaveTypes.map((lt) => {
-                              const av = getLeaveAvail(lt);
-                              const ltLabel = lt.name || lt.leaveName || "Leave";
-                              return { value: String(lt._id ?? lt.id), label: av != null ? `${ltLabel} (${av} left)` : ltLabel };
-                            })}
-                          />
-                          {attemptedSubmit && !selectedLt && (
-                            <p id="lv-type-err" role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>Please select a leave type.</p>
-                          )}
-                        </div>
-
-                        {/* Row 2: From Date & To Date Side-by-Side (Same date allowed for Full Day & Half Day) */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div>
-                            <label htmlFor="lv-from" className="text-sm font-semibold text-ink block mb-1.5">
-                              From Date <span style={{ color: "var(--att-error)" }}>*</span>
-                            </label>
-                            <div className="relative">
-                              <input
-                                id="lv-from"
-                                type="date"
-                                required
-                                min={minLeaveDate}
-                                value={liveForm.startDate || ""}
-                                aria-invalid={isPastDate || badRange || sameDayFullBlocked || sameDayMultiBlocked || noRemainingHalfToday || leaveDateLocked || overBal || (calTotal > 0 && calcDays === 0) || (attemptedSubmit && !liveForm.startDate) || undefined}
-                                aria-describedby={(isPastDate || badRange || sameDayFullBlocked || sameDayMultiBlocked || noRemainingHalfToday || leaveDateLocked || overBal || (calTotal > 0 && calcDays === 0) || (attemptedSubmit && !liveForm.startDate)) ? "lv-date-err" : undefined}
-                                onChange={(e) => {
-                                  const nextStart = e.target.value;
-                                  const nextEnd = !liveForm.endDate || liveForm.endDate < nextStart ? nextStart : liveForm.endDate;
-                                  const isTodaySingle = nextStart === todayStr && nextEnd === todayStr && !secondHalfPassed;
-                                  handleFormChange({
-                                    ...liveForm,
-                                    startDate: nextStart,
-                                    endDate: nextEnd,
-                                    isHalfDay: isTodaySingle ? true : (nextStart === nextEnd && userToggledHalfRef.current ? liveForm.isHalfDay : false),
-                                    halfDaySession: isTodaySingle ? (firstHalfPassed ? "second_half" : (liveForm.halfDaySession || "first_half")) : liveForm.halfDaySession,
-                                  });
-                                }}
-                                className="w-full h-11 pl-3.5 pr-10 rounded-xl text-sm bg-surface text-ink border border-hairline tabular-nums focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 transition-colors cursor-pointer"
-                              />
-                              <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none">
-                                <Calendar className="h-4 w-4" />
-                              </span>
-                            </div>
-                          </div>
-                          <div>
-                            <label htmlFor="lv-to" className="text-sm font-semibold text-ink block mb-1.5">
-                              To Date <span style={{ color: "var(--att-error)" }}>*</span>
-                            </label>
-                            <div className="relative">
-                              <input
-                                id="lv-to"
-                                type="date"
-                                required
-                                min={liveForm.startDate && liveForm.startDate > minLeaveDate ? liveForm.startDate : minLeaveDate}
-                                value={liveForm.endDate || ""}
-                                aria-invalid={badRange || sameDayMultiBlocked || leaveDateLocked || overBal || (calTotal > 0 && calcDays === 0) || (attemptedSubmit && !liveForm.endDate) || undefined}
-                                aria-describedby={(badRange || sameDayMultiBlocked || leaveDateLocked || overBal || (calTotal > 0 && calcDays === 0) || (attemptedSubmit && !liveForm.endDate)) ? "lv-date-err" : undefined}
-                                onChange={(e) => {
-                                  const nextEnd = e.target.value;
-                                  const isTodaySingle = liveForm.startDate === todayStr && nextEnd === todayStr && !secondHalfPassed;
-                                  handleFormChange({
-                                    ...liveForm,
-                                    endDate: nextEnd,
-                                    isHalfDay: isTodaySingle ? true : (liveForm.startDate === nextEnd && userToggledHalfRef.current ? liveForm.isHalfDay : false),
-                                    halfDaySession: isTodaySingle ? (firstHalfPassed ? "second_half" : (liveForm.halfDaySession || "first_half")) : liveForm.halfDaySession,
-                                  });
-                                }}
-                                className="w-full h-11 pl-3.5 pr-10 rounded-xl text-sm bg-surface text-ink border border-hairline tabular-nums focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 transition-colors cursor-pointer"
-                              />
-                              <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none">
-                                <Calendar className="h-4 w-4" />
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {(isPastDate || badRange || sameDayMultiBlocked || noRemainingHalfToday || sameDayFullBlocked || leaveDateLocked || overBal || (calTotal > 0 && calcDays === 0) || (attemptedSubmit && (!liveForm.startDate || !liveForm.endDate))) && (
-                          <div id="lv-date-err" role="alert" className="text-sm font-medium space-y-1" style={{ color: "var(--att-error)" }}>
-                            {attemptedSubmit && (!liveForm.startDate || !liveForm.endDate) && <p>Please select From and To dates.</p>}
-                            {isPastDate && <p>Leave cannot be applied for past dates. Use Regularize to fix a past day.</p>}
-                            {badRange && <p>To Date must be on or after From Date.</p>}
-                            {sameDayMultiBlocked && <p>Full-day leave cannot start today. Select tomorrow or apply for a single half day today.</p>}
-                            {noRemainingHalfToday && <p>Both halves for today have already passed. Select a future date.</p>}
-                            {sameDayFullBlocked && !noRemainingHalfToday && <p>Same-day full-day leave is not allowed. Keep &ldquo;Apply as half day&rdquo; checked or choose a future date.</p>}
-                            {leaveDateLocked && <p>Selected dates fall in a locked payroll period (Read-Only).</p>}
-                            {calTotal > 0 && calcDays === 0 && !badRange && <p>Selected range has 0 working days (all Week-Offs/Holidays).</p>}
-                            {overBal && <p>Requested {calcDays} {calcDays === 1 ? "day exceeds" : "days exceed"} your available balance ({ltAvail} {ltAvail === 1 ? "day" : "days"}).</p>}
-                          </div>
-                        )}
-
-                        {/* Optional Half-Day Toggle + First/Second Half selector for single-day leave */}
-                        {isSingleDay && !isPastDate && !noRemainingHalfToday && (
-                          <div className="space-y-2.5">
-                            <label className={`inline-flex items-center gap-2.5 min-h-[44px] text-xs font-medium text-ink select-none ${isSameDayLeave ? "cursor-not-allowed" : "cursor-pointer"}`}>
-                              <input
-                                type="checkbox"
-                                checked={Boolean(liveForm.isHalfDay)}
-                                disabled={isSameDayLeave}
-                                onChange={(e) => {
-                                  userToggledHalfRef.current = e.target.checked;
-                                  handleFormChange({
-                                    ...liveForm,
-                                    isHalfDay: e.target.checked,
-                                    halfDaySession: firstHalfPassed ? "second_half" : (liveForm.halfDaySession || "first_half"),
-                                  });
-                                }}
-                                className="h-4 w-4 accent-[var(--att-primary-500)] rounded disabled:opacity-60 disabled:cursor-not-allowed"
-                              />
-                              <span>Apply as half day (0.5 day){isSameDayLeave ? " · Same-day leave is half-day only" : ""}</span>
-                            </label>
-
-                            {liveForm.isHalfDay && (
-                              <div
-                                className="flex items-center gap-2 flex-wrap"
-                                role="radiogroup"
-                                aria-label="Select half day session"
-                                onKeyDown={(e) => {
-                                  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-                                  e.preventDefault();
-                                  const next = effectiveHalfSession === "first_half" && !secondHalfPassed ? "second_half" : !firstHalfPassed ? "first_half" : null;
-                                  if (next) {
-                                    handleFormChange({ ...liveForm, halfDaySession: next });
-                                    halfRadioRefs.current[next]?.focus();
-                                  }
-                                }}
-                              >
-                                {[
-                                  { id: "first_half", label: "First Half (Morning)", disabled: firstHalfPassed },
-                                  { id: "second_half", label: "Second Half (Afternoon)", disabled: secondHalfPassed },
-                                ].map((opt) => {
-                                  const active = effectiveHalfSession === opt.id;
-                                  return (
-                                    <button
-                                      key={opt.id}
-                                      ref={(el) => { halfRadioRefs.current[opt.id] = el; }}
-                                      type="button"
-                                      role="radio"
-                                      tabIndex={active ? 0 : -1}
-                                      aria-checked={active}
-                                      aria-invalid={(active && selectedHalfPassed) || undefined}
-                                      disabled={opt.disabled}
-                                      onClick={() => handleFormChange({ ...liveForm, halfDaySession: opt.id })}
-                                      className={`h-11 px-4 rounded-xl text-xs font-semibold border transition-all duration-150 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${active
-                                        ? "text-white border-transparent"
-                                        : "bg-surface text-ink-muted border-hairline hover:bg-surface-1 hover:text-ink"
-                                        }`}
-                                      style={active ? { backgroundColor: "var(--att-primary-500)" } : undefined}
-                                    >
-                                      {opt.label}{opt.disabled ? " (passed)" : ""}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Row 3: Reason */}
-                        <div>
-                          <label htmlFor="lv-reason" className="text-sm font-semibold text-ink block mb-1.5">
-                            Reason <span style={{ color: "var(--att-error)" }}>*</span>
-                          </label>
-                          <textarea
-                            id="lv-reason"
-                            rows={3}
-                            required
-                            aria-invalid={attemptedSubmit && !(liveForm.reason || "").trim() ? true : undefined}
-                            aria-describedby={attemptedSubmit && !(liveForm.reason || "").trim() ? "lv-reason-err" : undefined}
-                            value={liveForm.reason || ""}
-                            onChange={(e) => handleFormChange({ ...liveForm, reason: e.target.value })}
-                            placeholder="Explain the reason for your leave request"
-                            className="w-full p-3.5 rounded-xl text-sm bg-surface text-ink border border-hairline focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 transition-colors resize-none"
-                          />
-                          {attemptedSubmit && !(liveForm.reason || "").trim() && (
-                            <p id="lv-reason-err" role="alert" className="text-sm font-medium mt-1" style={{ color: "var(--att-error)" }}>Please enter a reason for your leave.</p>
-                          )}
-                        </div>
-
-                        {/* Row 4: Optional Supporting Attachment */}
-                        <div>
-                          <span className="text-sm font-semibold text-ink block mb-1.5">
-                            Attachment <span className="font-normal text-ink-muted">(optional · medical note, ticket, etc.)</span>
-                          </span>
-                          {liveForm.attachment instanceof File ? (
-                            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-hairline bg-surface-1/40 text-xs">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <Paperclip size={14} className="text-ink-muted shrink-0" aria-hidden="true" />
-                                <span className="font-medium text-ink truncate">{liveForm.attachment.name}</span>
-                                <span className="text-ink-muted shrink-0">
-                                  {(liveForm.attachment.size / 1024).toFixed(0)} KB
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => setPreviewAttachment(liveForm.attachment)}
-                                  className="font-semibold cursor-pointer hover:underline underline-offset-4 min-h-[44px] px-2.5"
-                                  style={{ color: "var(--att-primary-600)" }}
-                                >
-                                  Preview
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-label="Remove attachment"
-                                  onClick={() => handleFormChange({ ...liveForm, attachment: null })}
-                                  className="h-11 w-11 -mr-2 flex items-center justify-center text-ink-muted hover:text-ink cursor-pointer"
-                                >
-                                  <X size={14} />
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
-                            <label
-                              htmlFor="lv-attachment"
-                              className="min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-dashed border-hairline bg-surface hover:bg-surface-1/50 focus-within:ring-2 focus-within:ring-[var(--att-primary-500)]/25 text-xs text-ink-muted cursor-pointer transition-colors"
-                            >
-                              <Paperclip size={14} aria-hidden="true" />
-                              <span>Attach a file (PDF, JPG, PNG, WEBP, DOC — max 10 MB)</span>
-                              <input
-                                id="lv-attachment"
-                                type="file"
-                                accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
-                                className="sr-only"
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0];
-                                  e.target.value = "";
-                                  if (!file) return;
-                                  if (file.size > 10 * 1024 * 1024) {
-                                    toast.error("Attachment must be 10 MB or smaller.");
-                                    return;
-                                  }
-                                  const ext = String(file.name || "").split(".").pop().toLowerCase();
-                                  const allowedExts = ["pdf", "jpg", "jpeg", "png", "webp", "doc", "docx"];
-                                  if (!allowedExts.includes(ext)) {
-                                    toast.error("Unsupported file type. Please upload PDF, JPG, PNG, WEBP, or DOC.");
-                                    return;
-                                  }
-                                  handleFormChange({ ...liveForm, attachment: file });
-                                }}
-                              />
-                            </label>
-                          )}
-                        </div>
-
-                        {selectedHalfPassed && (
-                          <p role="alert" className="text-xs font-medium" style={{ color: "var(--att-error)" }}>
-                            The selected half-day session has already passed. Choose Second Half or a future date.
-                          </p>
-                        )}
-                        {/* Single Unified Live Summary + Primary Teal CTA */}
-                        <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div className="text-xs text-ink-muted tabular-nums">
-                            {(!locksLoaded || !holidaysLoaded) ? (
-                              <span>Verifying payroll locks &amp; holidays…</span>
-                            ) : calcDays > 0 ? (
-                              <span style={{ color: overBal ? "var(--att-error)" : "var(--att-primary-600)" }} className="font-semibold">
-                                {calcDays} working {calcDays === 1 ? "day" : "days"}
-                                {isSingleDay && (
-                                  liveForm.isHalfDay
-                                    ? ` (${effectiveHalfSession === "second_half" ? "Second Half" : "First Half"})`
-                                    : " (Full day)"
-                                )}
-                                {weekOffs > 0 ? ` · ${weekOffs} Week-Off` : ""}
-                                {hols > 0 ? ` · ${hols} Holiday` : ""}
-                                {balAfter != null && ` · Balance: ${ltAvail} → ${balAfter}`}
-                                {overBal && " (not enough balance)"}
-                              </span>
-                            ) : (
-                              <span>Select dates to preview deducted days.</span>
-                            )}
-                          </div>
-                          <button
-                            type="submit"
-                            disabled={submitting || !locksReady || !holidaysLoaded || holidaysError}
-                            className="att-tx att-press h-11 px-6 rounded-xl text-sm font-semibold text-white cursor-pointer disabled:bg-[var(--att-elevated)] disabled:text-[var(--att-ink-muted)] disabled:border disabled:border-hairline disabled:cursor-not-allowed shrink-0"
-                            style={{ backgroundColor: "var(--att-primary-500)" }}
-                          >
-                            {submitting ? "Submitting..." : "Submit Leave Request"}
-                          </button>
-                        </div>
-                      </form>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* WORK FROM HOME (WFH) FORM */}
-              {formType === "wfh" && (() => {
-                const todayStr = getLocalDateString();
-                const isWfhPast = Boolean(liveForm.startDate && liveForm.startDate < todayStr);
-                const wfhBadRange = Boolean(liveForm.startDate && liveForm.endDate && liveForm.endDate < liveForm.startDate);
-                const wfhLocked = isRangeLocked(liveForm.startDate, liveForm.endDate);
-                const { working: wfhDays, total: wfhCalTotal, weekOffs: wfhWeekOffs, holidays: wfhHols } = countWorkingDays(liveForm.startDate, liveForm.endDate, holidayDates, weekOffDays);
-                const canSubmitWfh = Boolean(liveForm.startDate && liveForm.endDate && !isWfhPast && !wfhBadRange && !wfhLocked && wfhDays > 0 && (liveForm.reason || "").trim() && locksReady && holidaysLoaded && !holidaysError && !submitting);
-                return (
-                <div className="rounded-3xl bg-surface border border-hairline p-6 sm:p-7 space-y-5" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline-soft">
-                    <div>
-                      <h2 className="text-[17px] font-bold text-ink">Work From Home details</h2>
-                      <p className="text-xs text-ink-muted mt-0.5">Fields marked * are required</p>
-                    </div>
-                    <span className="text-xs font-medium text-ink-muted">
-                      Approves via: <strong className="text-ink">{approverLabel}</strong>
-                    </span>
-                  </div>
-                  <form noValidate onSubmit={(e) => { e.preventDefault(); setAttemptedSubmit(true); if (canSubmitWfh) handleSubmit(liveForm); else focusFirstInvalid(e.currentTarget); }} className="space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div>
-                        <label htmlFor="wfh-from" className="text-sm font-semibold text-ink block mb-1.5">From Date <span style={{ color: "var(--att-error)" }}>*</span></label>
-                        <div className="relative">
-                          <input id="wfh-from" type="date" required min={todayStr} value={liveForm.startDate || ""} aria-invalid={isWfhPast || wfhBadRange || wfhLocked || (wfhCalTotal > 0 && wfhDays === 0) || (attemptedSubmit && !liveForm.startDate) || undefined} aria-describedby={(isWfhPast || wfhBadRange || wfhLocked || (wfhCalTotal > 0 && wfhDays === 0) || (attemptedSubmit && (!liveForm.startDate || !liveForm.endDate))) ? "wfh-date-err" : undefined} onChange={(e) => handleFormChange({ ...liveForm, startDate: e.target.value, endDate: !liveForm.endDate || liveForm.endDate < e.target.value ? e.target.value : liveForm.endDate })} className="w-full h-11 pl-3.5 pr-10 rounded-xl text-sm bg-surface text-ink border border-hairline tabular-nums focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 cursor-pointer" />
-                          <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none"><Calendar className="h-4 w-4" /></span>
-                        </div>
-                      </div>
-                      <div>
-                        <label htmlFor="wfh-to" className="text-sm font-semibold text-ink block mb-1.5">To Date <span style={{ color: "var(--att-error)" }}>*</span></label>
-                        <div className="relative">
-                          <input id="wfh-to" type="date" required min={liveForm.startDate && liveForm.startDate > todayStr ? liveForm.startDate : todayStr} value={liveForm.endDate || ""} aria-invalid={wfhBadRange || wfhLocked || (wfhCalTotal > 0 && wfhDays === 0) || (attemptedSubmit && !liveForm.endDate) || undefined} aria-describedby={(wfhBadRange || wfhLocked || (wfhCalTotal > 0 && wfhDays === 0) || (attemptedSubmit && (!liveForm.startDate || !liveForm.endDate))) ? "wfh-date-err" : undefined} onChange={(e) => handleFormChange({ ...liveForm, endDate: e.target.value })} className="w-full h-11 pl-3.5 pr-10 rounded-xl text-sm bg-surface text-ink border border-hairline tabular-nums focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 cursor-pointer" />
-                          <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none"><Calendar className="h-4 w-4" /></span>
-                        </div>
-                      </div>
-                    </div>
-                    {(isWfhPast || wfhLocked || wfhBadRange || (wfhCalTotal > 0 && wfhDays === 0) || (attemptedSubmit && (!liveForm.startDate || !liveForm.endDate))) && (
-                      <div id="wfh-date-err" role="alert" className="text-sm font-medium space-y-1" style={{ color: "var(--att-error)" }}>
-                        {attemptedSubmit && (!liveForm.startDate || !liveForm.endDate) && <p>Please select From and To dates.</p>}
-                        {isWfhPast && <p>WFH cannot be requested for past dates.</p>}
-                        {wfhLocked && <p>Selected dates fall in a locked payroll period (Read-Only).</p>}
-                        {wfhBadRange && <p>To Date must be on or after From Date.</p>}
-                        {wfhCalTotal > 0 && wfhDays === 0 && !wfhBadRange && <p>Selected range has 0 working days (all Week-Offs/Holidays).</p>}
-                      </div>
-                    )}
-                    <div>
-                      <label htmlFor="wfh-reason" className="text-sm font-semibold text-ink block mb-1.5">Reason <span style={{ color: "var(--att-error)" }}>*</span></label>
-                      <textarea id="wfh-reason" rows={3} required aria-invalid={attemptedSubmit && !(liveForm.reason || "").trim() ? true : undefined} aria-describedby={attemptedSubmit && !(liveForm.reason || "").trim() ? "wfh-reason-err" : undefined} placeholder="Enter reason for working from home" value={liveForm.reason || ""} onChange={(e) => handleFormChange({ ...liveForm, reason: e.target.value })} className="w-full p-3.5 rounded-xl text-sm bg-surface text-ink border border-hairline focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 resize-none" />
-                      {attemptedSubmit && !(liveForm.reason || "").trim() && (
-                        <p id="wfh-reason-err" role="alert" className="text-sm font-medium mt-1" style={{ color: "var(--att-error)" }}>Please enter a reason for working from home.</p>
-                      )}
-                    </div>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-                      <span className="text-xs text-ink-muted tabular-nums">
-                        {(!locksLoaded || !holidaysLoaded) ? "Verifying payroll locks & holidays…" : wfhDays > 0 ? <><strong className="text-ink">{wfhDays} working {wfhDays === 1 ? "day" : "days"}</strong>{wfhWeekOffs > 0 ? ` · ${wfhWeekOffs} Week-Off` : ""}{wfhHols > 0 ? ` · ${wfhHols} Holiday` : ""}</> : "Select dates to preview WFH duration."}
-                      </span>
-                      <button
-                        type="submit"
-                        disabled={submitting || !locksReady || !holidaysLoaded || holidaysError}
-                        className="att-tx att-press h-11 px-6 rounded-xl text-sm font-semibold text-white cursor-pointer disabled:bg-[var(--att-elevated)] disabled:text-[var(--att-ink-muted)] disabled:border disabled:border-hairline disabled:cursor-not-allowed shrink-0"
-                        style={{ backgroundColor: "var(--att-primary-500)" }}
-                      >
-                        {submitting ? "Submitting..." : "Submit WFH Request"}
-                      </button>
-                    </div>
-                  </form>
-                </div>
-                );
-              })()}
-
-              {/* COMP-OFF FORM — Verified Holiday / Week-Off Work Claim */}
-              {formType === "compoff" && (
-                <div className="rounded-3xl bg-surface border border-hairline p-6 sm:p-7 space-y-5" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline-soft">
-                    <div>
-                      <h2 className="text-[17px] font-bold text-ink">Claim Comp-Off Credit</h2>
-                      <p className="text-xs text-ink-muted mt-0.5">Select a Holiday or Week-Off you worked · Fields marked * are required</p>
-                    </div>
-                    <span className="text-xs font-medium text-ink-muted">
-                      Approves via: <strong className="text-ink">{approverLabel}</strong>
-                    </span>
-                  </div>
-                  {holidaysError ? (
-                    <div className="py-6 text-center space-y-2">
-                      <p className="text-xs text-ink-muted">Unable to load holiday calendar to verify eligible days.</p>
-                      <button type="button" onClick={fetchHolidaysAndLocks} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-3" style={{ color: "var(--att-primary-600)" }}>Retry</button>
-                    </div>
-                  ) : (!holidaysLoaded || loadingCompOff) ? (
-                    <div role="status" aria-busy="true" aria-label="Checking holiday and week-off attendance" className="space-y-3 py-2">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div className="h-16 att-skeleton rounded-xl" />
-                        <div className="h-16 att-skeleton rounded-xl" />
-                      </div>
-                    </div>
-                  ) : compOffError ? (
-                    <div className="py-6 text-center space-y-2">
-                      <p className="text-xs text-ink-muted">Unable to check holiday &amp; week-off attendance.</p>
-                      <button type="button" onClick={fetchCompOffCandidates} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-3" style={{ color: "var(--att-primary-600)" }}>Retry</button>
-                    </div>
-                  ) : compOffCandidates.length === 0 ? (
-                    <div className="p-4 rounded-2xl bg-surface-1 border border-hairline text-xs text-ink-muted space-y-1">
-                      <p className="font-semibold text-ink">No unclaimed holiday or week-off work found</p>
-                      <p>Comp-Off credit is earned from verified punches on Holidays or Week-Offs. Once credited, apply it under the <strong>Leave</strong> tab.</p>
-                    </div>
-                  ) : (() => {
-                    const eligibleCompOff = compOffCandidates.filter((c) => c.credit !== "0d");
-                    const ineligibleCount = compOffCandidates.length - eligibleCompOff.length;
-                    const allCompOffLocked = locksReady && eligibleCompOff.length > 0 && eligibleCompOff.every((c) => isDateLocked(c.dateStr));
-                    const canSubmitCompOff = Boolean(!submitting && locksReady && holidaysLoaded && !holidaysError && !allCompOffLocked && liveForm.workedDate && liveForm.hoursWorked && !isDateLocked(liveForm.workedDate) && (liveForm.reason || "").trim());
-                    return eligibleCompOff.length === 0 ? (
-                      <div className="p-4 rounded-2xl bg-surface-1 border border-hairline text-xs text-ink-muted space-y-1">
-                        <p className="font-semibold text-ink">No eligible holiday or week-off work found</p>
-                        <p>Comp-Off credit requires at least 4 hours worked on a Holiday or Week-Off.{ineligibleCount > 0 ? ` (${ineligibleCount} under-4h day${ineligibleCount === 1 ? "" : "s"} not eligible.)` : ""}</p>
-                      </div>
-                    ) : (
-                    <form noValidate onSubmit={(e) => { e.preventDefault(); setAttemptedSubmit(true); if (canSubmitCompOff) handleSubmit(liveForm); else focusFirstInvalid(e.currentTarget); }} className="space-y-4">
-                      <div role="group" aria-label="Eligible holiday and week-off dates" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {eligibleCompOff.map((c, cIdx) => {
-                          const active = liveForm.workedDate === c.dateStr;
-                          const locked = isDateLocked(c.dateStr);
-                          const firstEnabledIdx = eligibleCompOff.findIndex((item) => !isDateLocked(item.dateStr));
-                          return (
-                            <button
-                              key={c.dateStr}
-                              type="button"
-                              aria-pressed={active}
-                              aria-invalid={attemptedSubmit && !liveForm.workedDate && cIdx === (firstEnabledIdx >= 0 ? firstEnabledIdx : 0) ? true : undefined}
-                              aria-describedby={attemptedSubmit && !liveForm.workedDate ? "compoff-date-err" : undefined}
-                              disabled={locked}
-                              onClick={() => handleFormChange({ ...liveForm, workedDate: c.dateStr, hoursWorked: c.hours })}
-                              className={`p-3 rounded-xl border text-left transition-colors ${locked ? "opacity-60 cursor-not-allowed bg-surface-1 border-hairline" : active ? "border-[var(--att-primary-500)] bg-[var(--att-primary-50)] cursor-pointer" : "border-hairline bg-surface-1/50 hover:bg-surface-1 cursor-pointer"}`}
-                            >
-                              <div className="flex items-center justify-between text-xs font-bold text-ink">
-                                <span>{formatShortDate(c.dateStr)}</span>
-                                {locked ? (
-                                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted"><Lock size={11} /> Locked</span>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ background: "var(--att-info-bg)", color: "var(--att-info)" }}>{c.kind}</span>
-                                )}
-                              </div>
-                              <p className="text-xs text-ink-muted tabular-nums mt-1">{c.hours}h worked · Eligible: <strong className="text-ink">{c.credit}</strong></p>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {ineligibleCount > 0 && (
-                        <p className="text-xs text-ink-muted">{ineligibleCount} under-4h holiday/week-off {ineligibleCount === 1 ? "day" : "days"} not eligible for credit.</p>
-                      )}
-                      {allCompOffLocked && (
-                        <div className="p-4 rounded-xl bg-surface-1 border border-hairline flex items-center gap-2 text-sm text-ink-muted">
-                          <Lock size={14} />
-                          <span>Payroll Locked (Read-Only). Comp-Off claims are closed for these worked dates.</span>
-                        </div>
-                      )}
-                      {liveForm.workedDate && isDateLocked(liveForm.workedDate) && !allCompOffLocked && (
-                        <p role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>Selected worked date falls in a locked payroll period.</p>
-                      )}
-                      {attemptedSubmit && !liveForm.workedDate && !allCompOffLocked && (
-                        <p id="compoff-date-err" role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>Please select a worked Holiday or Week-Off above.</p>
-                      )}
-                      <div>
-                        <label htmlFor="compoff-reason" className="text-sm font-semibold text-ink block mb-1.5">Work Summary / Reason <span style={{ color: "var(--att-error)" }}>*</span></label>
-                        <textarea id="compoff-reason" rows={3} required aria-invalid={attemptedSubmit && !(liveForm.reason || "").trim() ? true : undefined} aria-describedby={attemptedSubmit && !(liveForm.reason || "").trim() ? "compoff-reason-err" : undefined} placeholder="Describe the holiday/week-off work completed" value={liveForm.reason || ""} onChange={(e) => handleFormChange({ ...liveForm, reason: e.target.value })} className="w-full p-3.5 rounded-xl text-sm bg-surface text-ink border border-hairline focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 resize-none" />
-                        {attemptedSubmit && !(liveForm.reason || "").trim() && (
-                          <p id="compoff-reason-err" role="alert" className="text-sm font-medium mt-1" style={{ color: "var(--att-error)" }}>Please describe the work completed.</p>
-                        )}
-                      </div>
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-                        <span className="text-xs text-ink-muted tabular-nums">
-                          {(!locksLoaded || !holidaysLoaded) ? (
-                            "Verifying payroll locks & holidays…"
-                          ) : liveForm.workedDate ? (
-                            <>Selected credit: <strong className="text-ink">{eligibleCompOff.find((c) => c.dateStr === liveForm.workedDate)?.credit || "—"}</strong></>
-                          ) : (
-                            "Select a worked Holiday or Week-Off above."
-                          )}
-                        </span>
-                        <button type="submit" disabled={submitting || !locksReady || !holidaysLoaded || holidaysError || allCompOffLocked} className="att-tx att-press h-11 px-6 rounded-xl text-sm font-semibold text-white cursor-pointer disabled:bg-[var(--att-elevated)] disabled:text-[var(--att-ink-muted)] disabled:border disabled:border-hairline disabled:cursor-not-allowed shrink-0" style={{ backgroundColor: "var(--att-primary-500)" }}>
-                          {submitting ? "Submitting..." : "Claim Comp-Off Credit"}
-                        </button>
-                      </div>
-                    </form>
                     );
                   })()}
-                </div>
-              )}
+
+                  {/* WORK FROM HOME (WFH) FORM */}
+                  {formType === "wfh" && (() => {
+                    const todayStr = getLocalDateString();
+                    const isWfhPast = Boolean(liveForm.startDate && liveForm.startDate < todayStr);
+                    const wfhBadRange = Boolean(liveForm.startDate && liveForm.endDate && liveForm.endDate < liveForm.startDate);
+                    const wfhLocked = isRangeLocked(liveForm.startDate, liveForm.endDate);
+                    const { working: wfhDays, total: wfhCalTotal, weekOffs: wfhWeekOffs, holidays: wfhHols } = countWorkingDays(liveForm.startDate, liveForm.endDate, holidayDates, weekOffDays);
+                    const canSubmitWfh = Boolean(liveForm.startDate && liveForm.endDate && !isWfhPast && !wfhBadRange && !wfhLocked && wfhDays > 0 && (liveForm.reason || "").trim() && locksReady && holidaysLoaded && !holidaysError && !submitting);
+                    return (
+                      <div className="rounded-3xl bg-surface border border-hairline p-6 sm:p-7 space-y-5" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline-soft">
+                          <div>
+                            <h2 className="text-[17px] font-bold text-ink">Work From Home details</h2>
+                            <p className="text-xs text-ink-muted mt-0.5">Fields marked * are required</p>
+                          </div>
+                          <span className="text-xs font-medium text-ink-muted">
+                            Approves via: <strong className="text-ink">{approverLabel}</strong>
+                          </span>
+                        </div>
+                        <form noValidate onSubmit={(e) => { e.preventDefault(); setAttemptedSubmit(true); if (canSubmitWfh) handleSubmit(liveForm); else focusFirstInvalid(e.currentTarget); }} className="space-y-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                              <label htmlFor="wfh-from" className="text-sm font-semibold text-ink block mb-1.5">From Date <span style={{ color: "var(--att-error)" }}>*</span></label>
+                              <div className="relative">
+                                <input id="wfh-from" type="date" required min={todayStr} value={liveForm.startDate || ""} aria-invalid={isWfhPast || wfhBadRange || wfhLocked || (wfhCalTotal > 0 && wfhDays === 0) || (attemptedSubmit && !liveForm.startDate) || undefined} aria-describedby={(isWfhPast || wfhBadRange || wfhLocked || (wfhCalTotal > 0 && wfhDays === 0) || (attemptedSubmit && (!liveForm.startDate || !liveForm.endDate))) ? "wfh-date-err" : undefined} onChange={(e) => handleFormChange({ ...liveForm, startDate: e.target.value, endDate: !liveForm.endDate || liveForm.endDate < e.target.value ? e.target.value : liveForm.endDate })} className="w-full h-11 pl-3.5 pr-10 rounded-xl text-sm bg-surface text-ink border border-hairline tabular-nums focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 cursor-pointer" />
+                                <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none"><Calendar className="h-4 w-4" /></span>
+                              </div>
+                            </div>
+                            <div>
+                              <label htmlFor="wfh-to" className="text-sm font-semibold text-ink block mb-1.5">To Date <span style={{ color: "var(--att-error)" }}>*</span></label>
+                              <div className="relative">
+                                <input id="wfh-to" type="date" required min={liveForm.startDate && liveForm.startDate > todayStr ? liveForm.startDate : todayStr} value={liveForm.endDate || ""} aria-invalid={wfhBadRange || wfhLocked || (wfhCalTotal > 0 && wfhDays === 0) || (attemptedSubmit && !liveForm.endDate) || undefined} aria-describedby={(wfhBadRange || wfhLocked || (wfhCalTotal > 0 && wfhDays === 0) || (attemptedSubmit && (!liveForm.startDate || !liveForm.endDate))) ? "wfh-date-err" : undefined} onChange={(e) => handleFormChange({ ...liveForm, endDate: e.target.value })} className="w-full h-11 pl-3.5 pr-10 rounded-xl text-sm bg-surface text-ink border border-hairline tabular-nums focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 cursor-pointer" />
+                                <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none"><Calendar className="h-4 w-4" /></span>
+                              </div>
+                            </div>
+                          </div>
+                          {(isWfhPast || wfhLocked || wfhBadRange || (wfhCalTotal > 0 && wfhDays === 0) || (attemptedSubmit && (!liveForm.startDate || !liveForm.endDate))) && (
+                            <div id="wfh-date-err" role="alert" className="text-sm font-medium space-y-1" style={{ color: "var(--att-error)" }}>
+                              {attemptedSubmit && (!liveForm.startDate || !liveForm.endDate) && <p>Please select From and To dates.</p>}
+                              {isWfhPast && <p>WFH cannot be requested for past dates.</p>}
+                              {wfhLocked && <p>Selected dates fall in a locked payroll period (Read-Only).</p>}
+                              {wfhBadRange && <p>To Date must be on or after From Date.</p>}
+                              {wfhCalTotal > 0 && wfhDays === 0 && !wfhBadRange && <p>Selected range has 0 working days (all Week-Offs/Holidays).</p>}
+                            </div>
+                          )}
+                          <div>
+                            <label htmlFor="wfh-reason" className="text-sm font-semibold text-ink block mb-1.5">Reason <span style={{ color: "var(--att-error)" }}>*</span></label>
+                            <textarea id="wfh-reason" rows={3} required aria-invalid={attemptedSubmit && !(liveForm.reason || "").trim() ? true : undefined} aria-describedby={attemptedSubmit && !(liveForm.reason || "").trim() ? "wfh-reason-err" : undefined} placeholder="Enter reason for working from home" value={liveForm.reason || ""} onChange={(e) => handleFormChange({ ...liveForm, reason: e.target.value })} className="w-full p-3.5 rounded-xl text-sm bg-surface text-ink border border-hairline focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 resize-none" />
+                            {attemptedSubmit && !(liveForm.reason || "").trim() && (
+                              <p id="wfh-reason-err" role="alert" className="text-sm font-medium mt-1" style={{ color: "var(--att-error)" }}>Please enter a reason for working from home.</p>
+                            )}
+                          </div>
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+                            <span className="text-xs text-ink-muted tabular-nums">
+                              {(!locksLoaded || !holidaysLoaded) ? "Verifying payroll locks & holidays…" : wfhDays > 0 ? <><strong className="text-ink">{wfhDays} working {wfhDays === 1 ? "day" : "days"}</strong>{wfhWeekOffs > 0 ? ` · ${wfhWeekOffs} Week-Off` : ""}{wfhHols > 0 ? ` · ${wfhHols} Holiday` : ""}</> : "Select dates to preview WFH duration."}
+                            </span>
+                            <button
+                              type="submit"
+                              disabled={submitting || !locksReady || !holidaysLoaded || holidaysError}
+                              className="att-tx att-press h-11 px-6 rounded-xl text-sm font-semibold text-white cursor-pointer disabled:bg-[var(--att-elevated)] disabled:text-[var(--att-ink-muted)] disabled:border disabled:border-hairline disabled:cursor-not-allowed shrink-0"
+                              style={{ backgroundColor: "var(--att-primary-500)" }}
+                            >
+                              {submitting ? "Submitting..." : "Submit WFH Request"}
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    );
+                  })()}
+
+                  {/* COMP-OFF FORM — Verified Holiday / Week-Off Work Claim */}
+                  {formType === "compoff" && (
+                    <div className="rounded-3xl bg-surface border border-hairline p-6 sm:p-7 space-y-5" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline-soft">
+                        <div>
+                          <h2 className="text-[17px] font-bold text-ink">Claim Comp-Off Credit</h2>
+                          <p className="text-xs text-ink-muted mt-0.5">Select a Holiday or Week-Off you worked · Fields marked * are required</p>
+                        </div>
+                        <span className="text-xs font-medium text-ink-muted">
+                          Approves via: <strong className="text-ink">{approverLabel}</strong>
+                        </span>
+                      </div>
+                      {holidaysError ? (
+                        <div className="py-6 text-center space-y-2">
+                          <p className="text-xs text-ink-muted">Unable to load holiday calendar to verify eligible days.</p>
+                          <button type="button" onClick={fetchHolidaysAndLocks} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-3" style={{ color: "var(--att-primary-600)" }}>Retry</button>
+                        </div>
+                      ) : (!holidaysLoaded || loadingCompOff) ? (
+                        <div role="status" aria-busy="true" aria-label="Checking holiday and week-off attendance" className="space-y-3 py-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div className="h-16 att-skeleton rounded-xl" />
+                            <div className="h-16 att-skeleton rounded-xl" />
+                          </div>
+                        </div>
+                      ) : compOffError ? (
+                        <div className="py-6 text-center space-y-2">
+                          <p className="text-xs text-ink-muted">Unable to check holiday &amp; week-off attendance.</p>
+                          <button type="button" onClick={fetchCompOffCandidates} className="text-xs font-semibold underline cursor-pointer min-h-[44px] px-3" style={{ color: "var(--att-primary-600)" }}>Retry</button>
+                        </div>
+                      ) : compOffCandidates.length === 0 ? (
+                        <div className="p-4 rounded-2xl bg-surface-1 border border-hairline text-xs text-ink-muted space-y-1">
+                          <p className="font-semibold text-ink">No unclaimed holiday or week-off work found</p>
+                          <p>Comp-Off credit is earned from verified punches on Holidays or Week-Offs. Once credited, apply it under the <strong>Leave</strong> tab.</p>
+                        </div>
+                      ) : (() => {
+                        const eligibleCompOff = compOffCandidates.filter((c) => c.credit !== "0d");
+                        const ineligibleCount = compOffCandidates.length - eligibleCompOff.length;
+                        const allCompOffLocked = locksReady && eligibleCompOff.length > 0 && eligibleCompOff.every((c) => isDateLocked(c.dateStr));
+                        const canSubmitCompOff = Boolean(!submitting && locksReady && holidaysLoaded && !holidaysError && !allCompOffLocked && liveForm.workedDate && liveForm.hoursWorked && !isDateLocked(liveForm.workedDate) && (liveForm.reason || "").trim());
+                        return eligibleCompOff.length === 0 ? (
+                          <div className="p-4 rounded-2xl bg-surface-1 border border-hairline text-xs text-ink-muted space-y-1">
+                            <p className="font-semibold text-ink">No eligible holiday or week-off work found</p>
+                            <p>Comp-Off credit requires at least 4 hours worked on a Holiday or Week-Off.{ineligibleCount > 0 ? ` (${ineligibleCount} under-4h day${ineligibleCount === 1 ? "" : "s"} not eligible.)` : ""}</p>
+                          </div>
+                        ) : (
+                          <form noValidate onSubmit={(e) => { e.preventDefault(); setAttemptedSubmit(true); if (canSubmitCompOff) handleSubmit(liveForm); else focusFirstInvalid(e.currentTarget); }} className="space-y-4">
+                            <div role="group" aria-label="Eligible holiday and week-off dates" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              {eligibleCompOff.map((c, cIdx) => {
+                                const active = liveForm.workedDate === c.dateStr;
+                                const locked = isDateLocked(c.dateStr);
+                                const firstEnabledIdx = eligibleCompOff.findIndex((item) => !isDateLocked(item.dateStr));
+                                return (
+                                  <button
+                                    key={c.dateStr}
+                                    type="button"
+                                    aria-pressed={active}
+                                    aria-invalid={attemptedSubmit && !liveForm.workedDate && cIdx === (firstEnabledIdx >= 0 ? firstEnabledIdx : 0) ? true : undefined}
+                                    aria-describedby={attemptedSubmit && !liveForm.workedDate ? "compoff-date-err" : undefined}
+                                    disabled={locked}
+                                    onClick={() => handleFormChange({ ...liveForm, workedDate: c.dateStr, hoursWorked: c.hours })}
+                                    className={`p-3 rounded-xl border text-left transition-colors ${locked ? "opacity-60 cursor-not-allowed bg-surface-1 border-hairline" : active ? "border-[var(--att-primary-500)] bg-[var(--att-primary-50)] cursor-pointer" : "border-hairline bg-surface-1/50 hover:bg-surface-1 cursor-pointer"}`}
+                                  >
+                                    <div className="flex items-center justify-between text-xs font-bold text-ink">
+                                      <span>{formatShortDate(c.dateStr)}</span>
+                                      {locked ? (
+                                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted"><Lock size={11} /> Locked</span>
+                                      ) : (
+                                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ background: "var(--att-info-bg)", color: "var(--att-info)" }}>{c.kind}</span>
+                                      )}
+                                    </div>
+                                    <p className="text-xs text-ink-muted tabular-nums mt-1">{c.hours}h worked · Eligible: <strong className="text-ink">{c.credit}</strong></p>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {ineligibleCount > 0 && (
+                              <p className="text-xs text-ink-muted">{ineligibleCount} under-4h holiday/week-off {ineligibleCount === 1 ? "day" : "days"} not eligible for credit.</p>
+                            )}
+                            {allCompOffLocked && (
+                              <div className="p-4 rounded-xl bg-surface-1 border border-hairline flex items-center gap-2 text-sm text-ink-muted">
+                                <Lock size={14} />
+                                <span>Payroll Locked (Read-Only). Comp-Off claims are closed for these worked dates.</span>
+                              </div>
+                            )}
+                            {liveForm.workedDate && isDateLocked(liveForm.workedDate) && !allCompOffLocked && (
+                              <p role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>Selected worked date falls in a locked payroll period.</p>
+                            )}
+                            {attemptedSubmit && !liveForm.workedDate && !allCompOffLocked && (
+                              <p id="compoff-date-err" role="alert" className="text-sm font-medium" style={{ color: "var(--att-error)" }}>Please select a worked Holiday or Week-Off above.</p>
+                            )}
+                            <div>
+                              <label htmlFor="compoff-reason" className="text-sm font-semibold text-ink block mb-1.5">Work Summary / Reason <span style={{ color: "var(--att-error)" }}>*</span></label>
+                              <textarea id="compoff-reason" rows={3} required aria-invalid={attemptedSubmit && !(liveForm.reason || "").trim() ? true : undefined} aria-describedby={attemptedSubmit && !(liveForm.reason || "").trim() ? "compoff-reason-err" : undefined} placeholder="Describe the holiday/week-off work completed" value={liveForm.reason || ""} onChange={(e) => handleFormChange({ ...liveForm, reason: e.target.value })} className="w-full p-3.5 rounded-xl text-sm bg-surface text-ink border border-hairline focus:outline-none focus:border-[var(--att-primary-500)] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500)]/20 resize-none" />
+                              {attemptedSubmit && !(liveForm.reason || "").trim() && (
+                                <p id="compoff-reason-err" role="alert" className="text-sm font-medium mt-1" style={{ color: "var(--att-error)" }}>Please describe the work completed.</p>
+                              )}
+                            </div>
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+                              <span className="text-xs text-ink-muted tabular-nums">
+                                {(!locksLoaded || !holidaysLoaded) ? (
+                                  "Verifying payroll locks & holidays…"
+                                ) : liveForm.workedDate ? (
+                                  <>Selected credit: <strong className="text-ink">{eligibleCompOff.find((c) => c.dateStr === liveForm.workedDate)?.credit || "—"}</strong></>
+                                ) : (
+                                  "Select a worked Holiday or Week-Off above."
+                                )}
+                              </span>
+                              <button type="submit" disabled={submitting || !locksReady || !holidaysLoaded || holidaysError || allCompOffLocked} className="att-tx att-press h-11 px-6 rounded-xl text-sm font-semibold text-white cursor-pointer disabled:bg-[var(--att-elevated)] disabled:text-[var(--att-ink-muted)] disabled:border disabled:border-hairline disabled:cursor-not-allowed shrink-0" style={{ backgroundColor: "var(--att-primary-500)" }}>
+                                {submitting ? "Submitting..." : "Claim Comp-Off Credit"}
+                              </button>
+                            </div>
+                          </form>
+                        );
+                      })()}
+                    </div>
+                  )}
                 </>
               )}
             </div>
