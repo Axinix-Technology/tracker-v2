@@ -15,8 +15,13 @@ export function LandingFaqSection() {
         <div className="lg:col-span-5 space-y-3">
           <h2
             id="landing-faq-heading"
-            style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
-            className="font-sans font-semibold text-balance tracking-[-0.03em] leading-[1.08] text-[clamp(1.85rem,3vw,2.65rem)] text-[var(--ink-primary)]"
+            style={{
+              fontFamily: "'Instrument Serif', Georgia, serif",
+              fontWeight: 400,
+              lineHeight: 1.05,
+              letterSpacing: '-0.01em',
+            }}
+            className="font-normal text-balance text-[clamp(2.15rem,3.45vw,3.05rem)] text-[var(--ink-primary)]"
           >
             Straight answers before you&nbsp;commit.
           </h2>

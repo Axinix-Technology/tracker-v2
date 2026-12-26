@@ -8,6 +8,7 @@ import { ToastContainer } from '../components/ToastContainer';
 import { PageTransition, PagePreloader } from '../components/motion';
 import { SeoHead } from '../components/SeoHead';
 import { LiquidShaderBackground } from '../components/LiquidShaderBackground';
+import { OpeningIntroOverlay } from '../components/home/OpeningIntroOverlay';
 
 export function MainLayout() {
   const [showTopBtn, setShowTopBtn] = useState(false);
@@ -41,6 +42,7 @@ export function MainLayout() {
   if (isStoryHome) {
     return (
       <div className="min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)] relative selection:bg-[var(--accent-primary)]/25 overflow-x-clip">
+        <OpeningIntroOverlay />
         <SeoHead />
         <LiquidShaderBackground />
         <div className="relative z-10 flex flex-col min-h-screen">

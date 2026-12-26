@@ -927,7 +927,14 @@ export function LiquidShaderBackground() {
     } else {
       // Paint light base immediately on frame 0 so the screen is never black
       renderToScreen(0);
-      startLoop();
+      if (window.__axinixIntroDone) {
+        startLoop();
+      } else {
+        const onIntroComplete = () => {
+          if (!destroyed) startLoop();
+        };
+        window.addEventListener('axinix:intro-complete', onIntroComplete, { once: true });
+      }
     }
 
     return () => {

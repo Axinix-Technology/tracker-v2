@@ -55,8 +55,13 @@ export function ProductsStackSection() {
           <div className="space-y-2">
             <h2
               id="products-section-heading"
-              style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
-              className="font-sans font-semibold tracking-[-0.03em] leading-[1.06] text-[clamp(2rem,2.9vw,3rem)] text-[var(--ink-primary)]"
+              style={{
+                fontFamily: "'Instrument Serif', Georgia, serif",
+                fontWeight: 400,
+                lineHeight: 1.05,
+                letterSpacing: '-0.01em',
+              }}
+              className="font-normal text-[clamp(2.3rem,3.35vw,3.45rem)] text-[var(--ink-primary)]"
             >
               Products
               <br />

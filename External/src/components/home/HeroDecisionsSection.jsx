@@ -1,6 +1,6 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, ArrowDown } from 'lucide-react';
+import { ArrowUpRight, ArrowDown, MessageCircle, Phone } from 'lucide-react';
 import {
   motion,
   useScroll,
@@ -8,10 +8,64 @@ import {
   useReducedMotion,
 } from 'motion/react';
 import { HERO_EDITORIAL, REAL_NUMBERS, SOCIAL_PROOF_RESULTS } from '../../data/homepageData';
+import { LaptopHeroStage } from './LaptopHeroStage';
+import { SlideUpSection } from '../motion';
 
 const EASE_OUT = [0.22, 1, 0.36, 1];
 const EASE_IN_OUT = [0.4, 0, 0.2, 1];
 const BEHIND_CHARS = Array.from(HERO_EDITORIAL.behindWord);
+
+function splitWordsWithTiming(text, startMs, stepMs, seedOffset) {
+  const words = text.trim().split(/\s+/);
+  return words.map((word, idx) => {
+    const seed = idx + seedOffset + 1;
+    const r1 = ((seed * 9301 + 49297) % 233280) / 233280;
+    const r2 = ((seed * 4391 + 17389) % 233280) / 233280;
+    const r3 = ((seed * 7919 + 104729) % 233280) / 233280;
+    return {
+      word,
+      delayMs: startMs + idx * stepMs,
+      dx: `${Math.round((r1 - 0.5) * 240)}px`,
+      dy: `${Math.round((r2 - 0.5) * 160)}px`,
+      rot: `${Math.round((r3 - 0.5) * 40)}deg`,
+    };
+  });
+}
+
+const LINE1_WORDS = splitWordsWithTiming(HERO_EDITORIAL.scriptAccent, 0, 60, 0);
+const LINE2_WORDS = splitWordsWithTiming(HERO_EDITORIAL.headline, 240, 60, 10);
+const LINE3_WORDS = splitWordsWithTiming(HERO_EDITORIAL.subcopy, 540, 20, 30);
+
+function WordAssemblyText({ text, words, active, reducedMotion }) {
+  if (reducedMotion) return text;
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        {words.map((item, idx) => (
+          <React.Fragment key={`${item.word}-${idx}`}>
+            <span
+              className={active ? 'axinix-hero-word inline-block' : 'inline-block opacity-0'}
+              style={
+                active
+                  ? {
+                      '--wx': item.dx,
+                      '--wy': item.dy,
+                      '--wrot': item.rot,
+                      animationDelay: `${item.delayMs}ms`,
+                    }
+                  : undefined
+              }
+            >
+              {item.word}
+            </span>
+            {idx < words.length - 1 ? ' ' : null}
+          </React.Fragment>
+        ))}
+      </span>
+    </>
+  );
+}
 
 /**
  * HeroDecisionsSection — Unified Monolithic Hero + Production Results Narrative
@@ -23,6 +77,22 @@ const BEHIND_CHARS = Array.from(HERO_EDITORIAL.behindWord);
 export function HeroDecisionsSection() {
   const shouldReduceMotion = useReducedMotion();
   const heroRef = useRef(null);
+  const [introPhase, setIntroPhase] = useState(() => {
+    if (typeof window === 'undefined') return 'done';
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'done';
+    return window.__axinixIntroDone ? 'done' : 'waiting';
+  });
+
+  useEffect(() => {
+    const onRevealStart = () => setIntroPhase('revealing');
+    const onIntroDone = () => setIntroPhase('done');
+    window.addEventListener('axinix:intro-reveal-start', onRevealStart);
+    window.addEventListener('axinix:intro-complete', onIntroDone);
+    return () => {
+      window.removeEventListener('axinix:intro-reveal-start', onRevealStart);
+      window.removeEventListener('axinix:intro-complete', onIntroDone);
+    };
+  }, []);
 
   const { scrollYProgress } = useScroll({
     target: heroRef,
@@ -65,6 +135,22 @@ export function HeroDecisionsSection() {
       aria-labelledby="hero-primary-heading"
       className="relative w-full bg-transparent text-[var(--ink-primary)] overflow-x-clip"
     >
+      <style>{`
+        @keyframes axinixWordFlyIn {
+          0% {
+            opacity: 0;
+            transform: translate3d(var(--wx), var(--wy), 0) rotate(var(--wrot)) scale(0.6);
+          }
+          100% {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+          }
+        }
+        .axinix-hero-word {
+          opacity: 0;
+          animation: axinixWordFlyIn 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+      `}</style>
       {/* Opening Focal: Oversized Axinix Logo Zoom-Out (0ms -> 460ms) */}
       {!shouldReduceMotion && (
         <motion.div
@@ -87,79 +173,25 @@ export function HeroDecisionsSection() {
       {/* PART 1: Full-Screen Edge-to-Edge Opening Scene on Continuous Smoky Background */}
       <div
         ref={heroRef}
-        className="relative w-full min-h-[100svh] bg-transparent text-[var(--ink-primary)] overflow-hidden flex flex-col justify-between"
+        className="relative w-full min-h-[100svh] bg-transparent text-[var(--ink-primary)] overflow-x-clip flex flex-col justify-between"
+        style={
+          shouldReduceMotion
+            ? undefined
+            : {
+                transform: introPhase === 'waiting' ? 'scale(1.04)' : 'scale(1)',
+                transition: 'transform 900ms cubic-bezier(0.65, 0, 0.35, 1)',
+                transformOrigin: 'center center',
+              }
+        }
       >
-        {/* Subject Cutout + Display Word — Floating Directly Over Smoky Shader */}
-        <motion.div
-          initial={shouldReduceMotion ? false : { y: '14%', opacity: 0 }}
-          animate={{ y: '0%', opacity: 1 }}
-          transition={{ duration: 0.52, delay: 0.1, ease: EASE_IN_OUT }}
-          style={{
-            ...(shouldReduceMotion ? {} : { scale: subjectScale }),
-            WebkitMaskImage: 'linear-gradient(to bottom, black 58%, transparent 90%)',
-            maskImage: 'linear-gradient(to bottom, black 58%, transparent 90%)',
-          }}
-          className="absolute inset-0 z-0 origin-bottom select-none"
-        >
-          {/* Typing Display Word Behind the Subject Cutout */}
-          <motion.div
-            aria-hidden="true"
-            style={shouldReduceMotion ? undefined : { y: wordY, opacity: wordOpacity }}
-            className="hidden sm:flex pointer-events-none absolute inset-x-0 top-[15%] z-10 justify-center px-4"
-          >
-            <span className="font-sans font-bold uppercase tracking-[0.16em] leading-none text-[clamp(3.4rem,13vw,12.5rem)] text-[var(--ink-primary)]/45 whitespace-nowrap flex">
-              {BEHIND_CHARS.map((char, idx) =>
-                shouldReduceMotion ? (
-                  <span key={`${char}-${idx}`}>{char}</span>
-                ) : (
-                  <motion.span
-                    key={`${char}-${idx}`}
-                    initial={{ opacity: 0, y: 20, filter: 'blur(5px)' }}
-                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                    transition={{
-                      duration: 0.24,
-                      delay: 0.26 + idx * 0.045,
-                      ease: EASE_OUT,
-                    }}
-                  >
-                    {char}
-                  </motion.span>
-                )
-              )}
-            </span>
-          </motion.div>
-
-          {/* Foreground Cutout Occluding Display Word (Zero Studio Black Background) */}
-          <img
-            src="/images/hero-founder-studio.jpg"
-            alt="Axinix engineering environment running business operations software"
-            width={1344}
-            height={756}
-            fetchPriority="high"
-            loading="eager"
-            decoding="async"
-            className="pointer-events-none absolute inset-0 z-20 w-full h-full object-cover object-top lg:object-center"
-            style={{
-              WebkitMaskImage: 'url(/images/hero-founder-mask.png)',
-              maskImage: 'url(/images/hero-founder-mask.png)',
-              WebkitMaskSize: 'cover',
-              maskSize: 'cover',
-              WebkitMaskPosition: 'center',
-              maskPosition: 'center',
-              WebkitMaskRepeat: 'no-repeat',
-              maskRepeat: 'no-repeat',
-            }}
-          />
-        </motion.div>
-
         {/* Full-Width Edge-to-Edge Hero Mosaic Content */}
-        <div className="relative z-40 w-full min-h-[100svh] px-6 sm:px-10 lg:px-12 pt-16 pb-10 sm:pb-12 flex flex-col justify-between">
+        <div className="relative z-40 w-full min-h-[100svh] px-6 sm:px-10 lg:px-12 pt-14 pb-6 sm:pb-8 flex flex-col justify-between gap-2">
           {/* Top Edge Metadata */}
           <motion.div
             {...arrival(0.46, 12)}
             className="flex items-start justify-between gap-6 pt-3"
           >
-            <span className="font-mono text-[10.5px] tracking-[0.2em] uppercase text-[var(--ink-secondary)]">
+            <span className="font-mono text-[10.5px] tracking-[0.2em] uppercase text-[#334155] dark:text-[var(--ink-secondary)]">
               {HERO_EDITORIAL.corners.topLeft}
             </span>
 
@@ -168,85 +200,184 @@ export function HeroDecisionsSection() {
                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]" />
                 {HERO_EDITORIAL.corners.topRight}
               </span>
-              <p className="hidden sm:block text-[12px] text-[var(--ink-secondary)]">
+              <p className="hidden sm:block text-[12px] text-[#334155] dark:text-[var(--ink-secondary)]">
                 {HERO_EDITORIAL.spotsDetail}
               </p>
             </div>
           </motion.div>
 
-          {/* Lower Full-Width Asymmetric Text Mosaic */}
-          <div className="mt-auto grid grid-cols-1 lg:grid-cols-12 gap-x-8 gap-y-6 items-end pt-[38svh] sm:pt-28">
-            {/* Left Zone: BIG Lightweight Energetic Orange Sans-Script + Tight Contrasting Headline */}
-            <div className="lg:col-span-6 space-y-1.5">
-              <motion.span
-                {...arrival(0.54, 16)}
-                className="block text-[var(--accent-script)] font-normal text-[clamp(2.9rem,5.8vw,5.4rem)] leading-[0.88] tracking-[0.01em]"
-                style={{ fontFamily: "'Caveat', cursive", fontWeight: 400 }}
+          {/* Responsive Hero Grid:
+              Mobile (<768px): Headline -> Laptop -> Buttons -> Stats
+              Desktop (md+): Centered WORKHUB + Laptop Stage above, Headline (left) + Stats/Buttons (right) below */}
+          <div className="my-auto flex flex-col md:grid md:grid-cols-12 gap-x-8 gap-y-10 md:gap-y-12 md:items-end">
+            {/* Laptop + UNIO behind/above it (Order 2 on mobile, Row 1 full width on md+) */}
+            <div
+              className="order-2 md:order-1 md:col-span-12 relative flex flex-col items-center justify-center pt-1"
+              style={
+                shouldReduceMotion
+                  ? undefined
+                  : {
+                      opacity: introPhase === 'waiting' ? 0 : 1,
+                      transform: introPhase === 'waiting' ? 'translateY(24px)' : 'translateY(0px)',
+                      transition:
+                        'opacity 650ms cubic-bezier(0.22, 1, 0.36, 1) 100ms, transform 650ms cubic-bezier(0.22, 1, 0.36, 1) 100ms',
+                    }
+              }
+            >
+              {/* UNIO watermark above laptop: 56px clear gap to visible bezel top (2.9% of laptop height) & card top */}
+              <motion.div
+                aria-hidden="true"
+                style={shouldReduceMotion ? undefined : { y: wordY, opacity: wordOpacity }}
+                className="pointer-events-none relative z-0 mb-8 md:mb-[calc(56px-0.0198*min(38vw,640px,calc((100svh-460px)*3000/2050)))] flex justify-center px-2"
               >
-                {HERO_EDITORIAL.scriptAccent}
-              </motion.span>
+                <span
+                  className="font-bold uppercase tracking-[0.18em] leading-none text-[clamp(2.8rem,8.5vw,8.5rem)] text-[#1E293B]/65 dark:text-[var(--ink-primary)]/45 whitespace-nowrap flex"
+                  style={{ fontFamily: "'Cinzel', Georgia, serif", fontWeight: 700 }}
+                >
+                  {BEHIND_CHARS.map((char, idx) =>
+                    shouldReduceMotion ? (
+                      <span key={`${char}-${idx}`}>{char}</span>
+                    ) : (
+                      <motion.span
+                        key={`${char}-${idx}`}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          duration: 0.24,
+                          delay: 0.26 + idx * 0.045,
+                          ease: EASE_OUT,
+                        }}
+                      >
+                        {char}
+                      </motion.span>
+                    )
+                  )}
+                </span>
+              </motion.div>
 
-              <motion.h1
-                id="hero-primary-heading"
-                {...arrival(0.64, 18)}
-                style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
-                className="font-sans font-semibold text-balance tracking-[-0.03em] leading-[1.06] text-[clamp(1.75rem,2.9vw,2.65rem)] text-[var(--ink-primary)]"
-              >
-                {HERO_EDITORIAL.headline}
-              </motion.h1>
-
-              <motion.p
-                {...arrival(0.72, 14)}
-                className="pt-1 text-pretty text-[15px] sm:text-[16px] leading-[1.55] text-[var(--ink-secondary)] max-w-[44ch]"
-              >
-                {HERO_EDITORIAL.subcopy}
-              </motion.p>
+              <div className="relative z-10 w-full flex justify-center">
+                <LaptopHeroStage reducedMotion={shouldReduceMotion} />
+              </div>
             </div>
 
-            {/* Right Zone: Verified Compact Stats + Contrasting Primary CTA (NO Glow Halo) */}
-            <div className="lg:col-span-4 lg:col-start-9 flex flex-col lg:items-end gap-5">
+            {/* Headline + Description (Order 1 on mobile, Row 2 Left on md+) */}
+            <div className="order-1 md:order-2 md:col-span-6 space-y-1.5">
+              <span
+                className="block text-[var(--accent-script)] font-normal text-[clamp(2.7rem,5vw,4.8rem)] leading-[0.88] tracking-[0.01em]"
+                style={{ fontFamily: "'Caveat', cursive", fontWeight: 400 }}
+              >
+                <WordAssemblyText
+                  text={HERO_EDITORIAL.scriptAccent}
+                  words={LINE1_WORDS}
+                  active={introPhase === 'done'}
+                  reducedMotion={shouldReduceMotion}
+                />
+              </span>
+
+              <h1
+                id="hero-primary-heading"
+                style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+                className="font-sans font-semibold text-balance tracking-[-0.03em] leading-[1.06] text-[clamp(1.7rem,2.7vw,2.5rem)] text-[var(--ink-primary)]"
+              >
+                <WordAssemblyText
+                  text={HERO_EDITORIAL.headline}
+                  words={LINE2_WORDS}
+                  active={introPhase === 'done'}
+                  reducedMotion={shouldReduceMotion}
+                />
+              </h1>
+
+              <p className="pt-1 text-pretty text-[15px] sm:text-[16px] leading-[1.55] text-[#334155] dark:text-[var(--ink-secondary)] max-w-[44ch]">
+                <WordAssemblyText
+                  text={HERO_EDITORIAL.subcopy}
+                  words={LINE3_WORDS}
+                  active={introPhase === 'done'}
+                  reducedMotion={shouldReduceMotion}
+                />
+              </p>
+            </div>
+
+            {/* Stats + Buttons (Order 3/4 on mobile, Row 2 Right on md+) */}
+            <div
+              className="order-3 md:order-3 md:col-span-6 flex flex-col md:items-end gap-4"
+              style={
+                shouldReduceMotion
+                  ? undefined
+                  : {
+                      opacity: introPhase === 'waiting' ? 0 : 1,
+                      transform: introPhase === 'waiting' ? 'translateY(24px)' : 'translateY(0px)',
+                      transition:
+                        'opacity 650ms cubic-bezier(0.22, 1, 0.36, 1) 200ms, transform 650ms cubic-bezier(0.22, 1, 0.36, 1) 200ms',
+                    }
+              }
+            >
+              {/* Buttons: Order 3 on mobile (before stats), bottom on desktop */}
+              <motion.div
+                {...arrival(0.85, 14)}
+                className="order-1 md:order-2 flex flex-wrap items-center gap-2.5 md:justify-end"
+              >
+                <Link
+                  to={HERO_EDITORIAL.cta.to}
+                  className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] active:scale-[0.98] text-[var(--accent-contrast-ink)] text-[13.5px] font-semibold tracking-wide transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-primary)]"
+                >
+                  <span>{HERO_EDITORIAL.cta.label}</span>
+                  <ArrowUpRight size={15} strokeWidth={2.4} />
+                </Link>
+
+                <a
+                  href="https://wa.me/917904736342"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-full border border-[var(--ink-primary)]/25 bg-[var(--surface-elevated)]/70 hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] text-[var(--ink-primary)] text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-primary)]"
+                >
+                  <MessageCircle size={14} aria-hidden="true" />
+                  <span>WhatsApp us</span>
+                </a>
+
+                <a
+                  href="tel:+917904736342"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-full border border-[var(--ink-primary)]/25 bg-[var(--surface-elevated)]/70 hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] text-[var(--ink-primary)] text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-primary)]"
+                >
+                  <Phone size={14} aria-hidden="true" />
+                  <span>Call</span>
+                </a>
+              </motion.div>
+
+              {/* Four Stats: Order 2 on mobile (after buttons), above buttons on desktop */}
               <motion.div
                 {...arrival(0.78, 16)}
                 aria-label="Verified company numbers"
-                className="w-full max-w-[420px] grid grid-cols-2 gap-x-6 gap-y-3.5 lg:text-right"
+                className="order-2 md:order-1 w-full max-w-[460px] grid grid-cols-2 gap-x-6 gap-y-3 md:text-right"
               >
                 {REAL_NUMBERS.map((item) => (
                   <div key={item.unit} className="space-y-0.5">
-                    <div className="flex items-baseline gap-2 lg:justify-end">
-                      <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-primary)]">
+                    <div className="flex items-baseline gap-2 md:justify-end">
+                      <span
+                        className="text-2xl font-semibold tabular-nums text-[var(--accent-primary)]"
+                        style={{ fontFamily: "'Cinzel', Georgia, serif", fontWeight: 600 }}
+                      >
                         {item.value}
                       </span>
                       <span className="text-[13px] font-semibold text-[var(--ink-primary)]">
                         {item.unit}
                       </span>
                     </div>
-                    <p className="text-[12.5px] leading-[1.4] text-[var(--ink-secondary)]">
+                    <p className="text-[12.5px] leading-[1.4] text-[#334155] dark:text-[var(--ink-secondary)]">
                       {item.detail}
                     </p>
                   </div>
                 ))}
               </motion.div>
-
-              <motion.div {...arrival(0.85, 14)}>
-                <Link
-                  to={HERO_EDITORIAL.cta.to}
-                  className="inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] active:scale-[0.98] text-[var(--accent-contrast-ink)] text-[13.5px] font-semibold tracking-wide transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-primary)]"
-                >
-                  <span>{HERO_EDITORIAL.cta.label}</span>
-                  <ArrowUpRight size={15} strokeWidth={2.4} />
-                </Link>
-              </motion.div>
             </div>
           </div>
 
-          {/* Bottom Edge Scroll Cue */}
+          {/* Bottom Edge Scroll Cue (no place name line) */}
           <motion.div
             initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.32, delay: 0.92, ease: EASE_OUT }}
-            className="flex items-center justify-between gap-4 pt-6 font-mono text-[10.5px] tracking-[0.18em] uppercase"
+            className="flex items-center justify-end gap-4 pt-2 font-mono text-[10.5px] tracking-[0.18em] uppercase"
           >
-            <span className="text-[var(--ink-secondary)]">{HERO_EDITORIAL.corners.bottomLeft}</span>
             <button
               type="button"
               onClick={scrollToProof}
@@ -263,10 +394,11 @@ export function HeroDecisionsSection() {
       </div>
 
       {/* PART 2: Live Production Outcome — Floating on the Continuous Smoky Background */}
-      <div
-        id="proof"
-        className="relative z-40 w-full bg-transparent text-[var(--ink-primary)] pt-16 sm:pt-20 pb-20 sm:pb-24"
-      >
+      <SlideUpSection>
+        <div
+          id="proof"
+          className="relative z-40 w-full bg-transparent text-[var(--ink-primary)] pt-16 sm:pt-20 pb-20 sm:pb-24"
+        >
         <div className="w-full px-6 sm:px-10 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           {/* Left Narrative Column: Continuous Thread from Hero -> Live Outcome */}
           <div className="lg:col-span-5 space-y-6">
@@ -275,8 +407,13 @@ export function HeroDecisionsSection() {
               <span>Already live in production</span>
             </div>
             <h2
-              style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
-              className="font-sans font-semibold text-balance tracking-[-0.03em] leading-[1.08] text-[clamp(1.75rem,2.8vw,2.6rem)] text-[var(--ink-primary)]"
+              style={{
+                fontFamily: "'Instrument Serif', Georgia, serif",
+                fontWeight: 400,
+                lineHeight: 1.05,
+                letterSpacing: '-0.01em',
+              }}
+              className="font-normal text-balance text-[clamp(2rem,3.2vw,3rem)] text-[var(--ink-primary)]"
             >
               {SOCIAL_PROOF_RESULTS.heading}
             </h2>
@@ -331,7 +468,8 @@ export function HeroDecisionsSection() {
             </div>
           </div>
         </div>
-      </div>
+        </div>
+      </SlideUpSection>
     </section>
   );
 }

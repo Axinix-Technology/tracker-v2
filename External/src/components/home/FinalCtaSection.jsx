@@ -14,8 +14,13 @@ export function FinalCtaSection() {
         <div className="lg:col-span-8 space-y-3">
           <h2
             id="final-cta-heading"
-            style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
-            className="font-sans font-semibold text-balance tracking-[-0.03em] leading-[1.08] text-[clamp(1.9rem,3.3vw,3rem)] text-[var(--ink-primary)]"
+            style={{
+              fontFamily: "'Instrument Serif', Georgia, serif",
+              fontWeight: 400,
+              lineHeight: 1.05,
+              letterSpacing: '-0.01em',
+            }}
+            className="font-normal text-balance text-[clamp(2.2rem,3.8vw,3.45rem)] text-[var(--ink-primary)]"
           >
             {FINAL_FENCE_CTA.heading}
           </h2>
