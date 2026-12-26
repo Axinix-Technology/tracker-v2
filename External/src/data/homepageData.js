@@ -270,21 +270,21 @@ export const CLOSING_CTA_CONTENT = {
 };
 
 export const HERO_EDITORIAL = {
-  behindWord: 'UNIFIED',
-  headline: 'ERP, POS & Team\u00A0Software.',
+  behindWord: 'UNIO',
+  headline: 'UNIO ERP, POS & Team\u00A0Software.',
   scriptAccent: 'Built to run daily',
   subcopy:
-    'One system for retail stock, cafe billing, school apps, and team\u00A0ops.',
-  spotsLeft: '2 spots left this\u00A0month',
-  spotsDetail: 'Direct setup by core\u00A0engineers',
+    'One modular system for attendance, payroll, retail stock, cafe billing, and school\u00A0ops.',
+  spotsLeft: '7–14 day guided\u00A0rollout',
+  spotsDetail: 'Dedicated database per\u00A0company',
   cta: {
     label: 'Book a 20-minute demo',
     to: '/contact',
   },
   corners: {
-    topLeft: 'AXINIX // DIRECT ENGINEERING',
-    topRight: 'CAPACITY · 02 SPOTS LEFT',
-    bottomLeft: 'TAMIL NADU, IN · 01 LIVE CLIENT',
+    topLeft: 'UNIO · UNIFIED BUSINESS ERP',
+    topRight: 'MODULAR SUITE · FROM ₹2,199/MO',
+    bottomLeft: 'TAMIL NADU, IN · ISOLATED TENANT DB',
     bottomRight: 'SCROLL',
   },
 };
@@ -446,7 +446,7 @@ export const FINAL_FENCE_CTA = {
   heading: 'Replace scattered spreadsheets with one system built around your team—in under two\u00A0weeks.',
   subcopy:
     'See a working ERP or Workhub environment tailored to your workflow in a calm 20-minute session directly with our\u00A0engineers.',
-  spotsNote: '2 onboarding spots left this month · Zero obligation walkthrough',
+  spotsNote: '7–14 day guided setup · Zero obligation walkthrough',
   cta: {
     label: 'Book a 20-minute demo',
     to: '/contact',
@@ -455,24 +455,24 @@ export const FINAL_FENCE_CTA = {
 
 export const REAL_NUMBERS = [
   {
-    value: '01',
-    unit: 'Live client',
-    detail: 'Daily ERP, stock & web\u00A0orders.',
+    value: '1',
+    unit: 'Ledger',
+    detail: 'Counter, web & GST in\u00A0sync.',
   },
   {
-    value: '04',
-    unit: 'Systems',
-    detail: 'Workhub, Textile, Cafe &\u00A0School.',
+    value: '0',
+    unit: 'Re-entry',
+    detail: 'Post once across billing &\u00A0payroll.',
   },
   {
     value: '10',
     unit: 'Modules',
-    detail: 'Pick only what you\u00A0use.',
+    detail: 'Start with one, expand\u00A0anytime.',
   },
   {
     value: '1:1',
     unit: 'Own database',
-    detail: 'Isolated schema per\u00A0company.',
+    detail: 'Your company data is kept\u00A0separate.',
   },
 ];
 
@@ -524,7 +524,7 @@ export const PRODUCTS_SHOWCASE = [
     code: '02',
     name: 'Textiles & Retail ERP',
     category: 'Storefront + Inventory + GST Billing',
-    metric: '01 live production client running daily store & web orders',
+    metric: 'Counter POS · Barcode stock · Live web storefront sync',
     description:
       'End-to-end textile and garment ERP wired directly to your e-commerce storefront, barcode stock ledger, and counter GST\u00A0billing.',
     exploreTo: '/industries/textile',

@@ -5,9 +5,9 @@ export const DEFAULT_OG_IMAGE = `${SITE_URL}/axinix-brand-mark.jpg`;
 
 const STATIC_ROUTE_META = {
   '/': {
-    title: 'AXINIX TECHNOLOGIES — Enterprise ERP, POS, Cloud & Digital Solutions',
+    title: 'AXINIX TECHNOLOGIES — UNIO ERP, POS, Cloud & Digital Solutions',
     description:
-      'Powering every industry with intelligent ERP software, Workhub business operating platform, retail POS, custom web and mobile apps, and cloud engineering.',
+      'Powering every industry with intelligent ERP software, UNIO business operating platform, retail POS, custom web and mobile apps, and cloud engineering.',
   },
   '/about': {
     title: 'About Us | AXINIX TECHNOLOGIES',

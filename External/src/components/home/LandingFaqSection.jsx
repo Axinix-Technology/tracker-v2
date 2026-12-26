@@ -9,14 +9,19 @@ export function LandingFaqSection() {
     <section
       id="faq"
       aria-labelledby="landing-faq-heading"
-      className="w-full bg-[var(--surface-subtle)] text-[var(--ink-primary)] border-t border-[var(--rule-hairline)] py-20 sm:py-24 px-6 sm:px-10 lg:px-12"
+      className="w-full bg-transparent text-[var(--ink-primary)] py-20 sm:py-24 px-6 sm:px-10 lg:px-12"
     >
       <div className="w-full max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
         <div className="lg:col-span-5 space-y-3">
           <h2
             id="landing-faq-heading"
-            style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
-            className="font-sans font-semibold text-balance tracking-[-0.03em] leading-[1.08] text-[clamp(1.85rem,3vw,2.65rem)] text-[var(--ink-primary)]"
+            style={{
+              fontFamily: "'Instrument Serif', Georgia, serif",
+              fontWeight: 400,
+              lineHeight: 1.05,
+              letterSpacing: '-0.01em',
+            }}
+            className="font-normal text-balance text-[clamp(2.15rem,3.45vw,3.05rem)] text-[var(--ink-primary)]"
           >
             Straight answers before you&nbsp;commit.
           </h2>

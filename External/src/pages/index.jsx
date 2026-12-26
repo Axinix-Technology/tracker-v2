@@ -8,30 +8,43 @@ import {
   LandingFaqSection,
   FinalCtaSection,
 } from '../components/home';
+import { SlideUpSection } from '../components/motion';
 
 export default function HomePage() {
   return (
-    <div className="w-full bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
+    <div className="w-full bg-transparent text-[var(--ink-primary)]">
       {/* 1. Unified Monolithic Hero + Production Results Story */}
       <HeroDecisionsSection />
 
       {/* 2. Problem Statement & Real Cost (Pure Hairlines, Zero Cards) */}
-      <ProblemCostSection />
+      <SlideUpSection>
+        <ProblemCostSection />
+      </SlideUpSection>
 
       {/* 3. 2:6 Full-Viewport 3D Stacked Product Deck (Tap/Swipe to Peel) */}
-      <ProductsStackSection />
+      <SlideUpSection>
+        <ProductsStackSection />
+      </SlideUpSection>
 
       {/* 4. Solution Value: 6 Features + Benefits + Live Evidence (Zero Cards) */}
-      <SolutionFeaturesSection />
+      <SlideUpSection>
+        <SolutionFeaturesSection />
+      </SlideUpSection>
 
       {/* 5. How It Works: 3 Clear Steps (Zero Cards) */}
-      <HowItWorksSection />
+      <SlideUpSection>
+        <HowItWorksSection />
+      </SlideUpSection>
 
       {/* 6. FAQs: Straight Answers Before Committing */}
-      <LandingFaqSection />
+      <SlideUpSection>
+        <LandingFaqSection />
+      </SlideUpSection>
 
       {/* 7. Final Benefit-Driven CTA (Followed by Footer) */}
-      <FinalCtaSection />
+      <SlideUpSection>
+        <FinalCtaSection />
+      </SlideUpSection>
     </div>
   );
 }

@@ -6,15 +6,20 @@ export function HowItWorksSection() {
     <section
       id="how-it-works"
       aria-labelledby="how-it-works-heading"
-      className="w-full bg-[var(--surface-canvas)] text-[var(--ink-primary)] border-t border-[var(--rule-hairline)] py-20 sm:py-24 px-6 sm:px-10 lg:px-12"
+      className="w-full bg-transparent text-[var(--ink-primary)] py-20 sm:py-24 px-6 sm:px-10 lg:px-12"
     >
       <div className="w-full max-w-[1440px] mx-auto space-y-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
           <div className="lg:col-span-7">
             <h2
               id="how-it-works-heading"
-              style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
-              className="font-sans font-semibold text-balance tracking-[-0.03em] leading-[1.08] text-[clamp(1.85rem,3.1vw,2.75rem)] text-[var(--ink-primary)]"
+              style={{
+                fontFamily: "'Instrument Serif', Georgia, serif",
+                fontWeight: 400,
+                lineHeight: 1.05,
+                letterSpacing: '-0.01em',
+              }}
+              className="font-normal text-balance text-[clamp(2.15rem,3.55vw,3.15rem)] text-[var(--ink-primary)]"
             >
               {HOW_IT_WORKS_STEPS.heading}
             </h2>

@@ -7,65 +7,64 @@ export function Footer() {
   const { settings } = useSettings();
 
   return (
-    <footer className="bg-[#091017] border-t border-[#D29771]/18 text-slate-300 text-xs pt-14 pb-24 transition-colors relative overflow-hidden">
-      {/* Subtle brand color ambient glows */}
-      <div className="absolute bottom-0 right-0 w-[450px] h-[260px] rounded-full bg-gradient-to-tl from-[#05B292]/12 via-[#1CC7F4]/10 to-transparent blur-3xl pointer-events-none"></div>
-      <div className="absolute top-0 left-0 w-[450px] h-[260px] rounded-full bg-gradient-to-br from-[#123E87]/20 via-[#0E77C6]/15 to-transparent blur-3xl pointer-events-none"></div>
-
+    <footer className="bg-transparent text-[var(--ink-secondary)] text-xs pt-14 pb-24 transition-colors relative overflow-hidden">
       <div className="w-full px-[4vw] relative z-10">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-10 pb-12 border-b border-white/10">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-10 pb-12 border-b border-[var(--rule-hairline)]">
           {/* Brand Info */}
           <div className="lg:col-span-2 space-y-4">
             <Link to="/" className="inline-block">
-              <span className="font-sans font-semibold text-base tracking-[0.28em] text-[#F3EFEA] uppercase">
+              <span
+                className="font-semibold text-base tracking-[0.26em] text-[var(--ink-primary)] uppercase"
+                style={{ fontFamily: "'Cinzel', Georgia, serif", fontWeight: 600 }}
+              >
                 AXINIX
               </span>
             </Link>
-            <p className="text-pretty text-sm text-slate-300 max-w-sm leading-relaxed">
+            <p className="text-pretty text-sm text-[var(--ink-secondary)] max-w-sm leading-relaxed">
               ERP software, modular Workhub operations platform, POS billing, and custom web &amp; mobile applications built for growing&nbsp;businesses.
             </p>
             <div className="pt-2 flex items-center gap-3">
               {settings.fb && (
-                <a href={settings.fb} target="_blank" rel="noopener noreferrer" className="hover:text-gold transition-colors">
+                <a href={settings.fb} target="_blank" rel="noopener noreferrer" className="hover:text-[var(--accent-primary)] transition-colors">
                   Facebook
                 </a>
               )}
               {settings.ig && (
-                <a href={settings.ig} target="_blank" rel="noopener noreferrer" className="hover:text-gold transition-colors">
+                <a href={settings.ig} target="_blank" rel="noopener noreferrer" className="hover:text-[var(--accent-primary)] transition-colors">
                   Instagram
                 </a>
               )}
               {settings.li && (
-                <a href={settings.li} target="_blank" rel="noopener noreferrer" className="hover:text-gold transition-colors">
+                <a href={settings.li} target="_blank" rel="noopener noreferrer" className="hover:text-[var(--accent-primary)] transition-colors">
                   LinkedIn
                 </a>
               )}
               {settings.yt && (
-                <a href={settings.yt} target="_blank" rel="noopener noreferrer" className="hover:text-gold transition-colors">
+                <a href={settings.yt} target="_blank" rel="noopener noreferrer" className="hover:text-[var(--accent-primary)] transition-colors">
                   YouTube
                 </a>
               )}
             </div>
-            <p className="text-xs text-slate-300 pt-1">
+            <p className="text-xs text-[var(--ink-secondary)] pt-1">
               Direct Contact: {settings.phone} · {settings.email}
             </p>
           </div>
 
           {/* Solutions Column */}
           <div>
-            <h3 className="font-sans font-semibold text-white text-sm uppercase tracking-wider mb-3">
+            <h3 className="font-sans font-semibold text-[var(--ink-primary)] text-sm uppercase tracking-wider mb-3">
               Solutions
             </h3>
             <ul className="space-y-2">
               {SOLUTIONS.slice(0, 5).map(s => (
                 <li key={s.id}>
-                  <Link to={`/solutions/${s.id}`} className="hover:text-gold transition-colors">
+                  <Link to={`/solutions/${s.id}`} className="hover:text-[var(--accent-primary)] transition-colors">
                     {s.title}
                   </Link>
                 </li>
               ))}
               <li>
-                <Link to="/solutions" className="text-gold hover:underline font-medium">
+                <Link to="/solutions" className="text-[var(--accent-primary)] hover:underline font-medium">
                   View all solutions →
                 </Link>
               </li>
@@ -74,26 +73,26 @@ export function Footer() {
 
           {/* Industries & Services Column */}
           <div>
-            <h3 className="font-sans font-semibold text-white text-sm uppercase tracking-wider mb-3">
+            <h3 className="font-sans font-semibold text-[var(--ink-primary)] text-sm uppercase tracking-wider mb-3">
               Industries & Services
             </h3>
             <ul className="space-y-2">
               {INDUSTRIES.slice(0, 3).map(i => (
                 <li key={i.id}>
-                  <Link to={`/industries/${i.id}`} className="hover:text-gold transition-colors">
+                  <Link to={`/industries/${i.id}`} className="hover:text-[var(--accent-primary)] transition-colors">
                     {i.name}
                   </Link>
                 </li>
               ))}
               {SERVICES.slice(0, 2).map(srv => (
                 <li key={srv.id}>
-                  <Link to={`/services/${srv.id}`} className="hover:text-gold transition-colors">
+                  <Link to={`/services/${srv.id}`} className="hover:text-[var(--accent-primary)] transition-colors">
                     {srv.title}
                   </Link>
                 </li>
               ))}
               <li>
-                <Link to="/industries" className="text-gold hover:underline font-medium">
+                <Link to="/industries" className="text-[var(--accent-primary)] hover:underline font-medium">
                   All Industries & Services →
                 </Link>
               </li>
@@ -102,35 +101,35 @@ export function Footer() {
 
           {/* Company Column */}
           <div>
-            <h3 className="font-sans font-semibold text-white text-sm uppercase tracking-wider mb-3">
+            <h3 className="font-sans font-semibold text-[var(--ink-primary)] text-sm uppercase tracking-wider mb-3">
               Company
             </h3>
             <ul className="space-y-2">
               <li>
-                <Link to="/about" className="hover:text-gold transition-colors">
+                <Link to="/about" className="hover:text-[var(--accent-primary)] transition-colors">
                   About AXINIX
                 </Link>
               </li>
               <li>
-                <Link to="/workhub" className="hover:text-gold transition-colors">
+                <Link to="/workhub" className="hover:text-[var(--accent-primary)] transition-colors">
                   Workhub Platform
                 </Link>
               </li>
               <li>
-                <Link to="/products" className="hover:text-gold transition-colors">
+                <Link to="/products" className="hover:text-[var(--accent-primary)] transition-colors">
                   Products Catalog
                 </Link>
               </li>
               <li>
-                <Link to="/careers" className="hover:text-gold transition-colors flex items-center gap-1.5">
+                <Link to="/careers" className="hover:text-[var(--accent-primary)] transition-colors flex items-center gap-1.5">
                   <span>Careers</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-emerald-500/20 text-emerald-300 font-bold">
+                  <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] font-bold">
                     Hiring
                   </span>
                 </Link>
               </li>
               <li>
-                <Link to="/contact" className="hover:text-gold transition-colors">
+                <Link to="/contact" className="hover:text-[var(--accent-primary)] transition-colors">
                   Contact Our Team
                 </Link>
               </li>
@@ -139,16 +138,16 @@ export function Footer() {
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-300">
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--ink-secondary)]">
           <p>© {new Date().getFullYear()} AXINIX TECHNOLOGIES. All rights reserved.</p>
           <div className="flex items-center gap-6">
-            <Link to="/help-policies/privacy-policy" className="hover:text-gold transition-colors">
+            <Link to="/help-policies/privacy-policy" className="hover:text-[var(--accent-primary)] transition-colors">
               Privacy Policy
             </Link>
-            <Link to="/help-policies/terms" className="hover:text-gold transition-colors">
+            <Link to="/help-policies/terms" className="hover:text-[var(--accent-primary)] transition-colors">
               Terms of Service
             </Link>
-            <Link to="/help-policies/cookie-policy" className="hover:text-gold transition-colors">
+            <Link to="/help-policies/cookie-policy" className="hover:text-[var(--accent-primary)] transition-colors">
               Cookie Policy
             </Link>
           </div>
