@@ -93,6 +93,7 @@
 }
 
 .dark [data-attendance-theme] {
+  --att-primary-50: rgba(41, 162, 171, 0.18);
   --att-primary-500: #29A2AB;
   --att-primary-600: #1D828A;
   --att-cta-bg: #1D828A;
@@ -188,6 +189,8 @@
 
 /* Ensure native date picker indicator stays visible & matches theme */
 [data-attendance-theme] input[type="date"] {
+  position: relative;
+  overflow: hidden;
   color-scheme: light;
 }
 .dark [data-attendance-theme] input[type="date"] {
@@ -259,16 +262,12 @@
 
 @keyframes attDrawerIn {
   from {
-    opacity: 0.35;
-    clip-path: inset(0 0 0 100% round 28px 0 0 28px);
-    transform: scale(0.97);
-    filter: blur(4px);
+    opacity: 0;
+    transform: translateX(100%);
   }
   to {
     opacity: 1;
-    clip-path: inset(0 0 0 0 round 0px);
-    transform: scale(1);
-    filter: blur(0);
+    transform: translateX(0);
   }
 }
 

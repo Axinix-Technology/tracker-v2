@@ -48,3 +48,8 @@ AttendancePolicy → Shift → GeneralSettings → REJECT
 | `index.jsx` | GET/POST/PUT | `/populate/:action/attendances` | `attendances` |
 | `leave-regularization.jsx` | POST | `/populate/:action/leaves`, `/populate/:action/regularizations` | `leaves`, `regularizations` |
 | `pending-approvals.jsx` | GET | `/populate/read/leaves`, `/populate/read/regularizations` | `leaves`, `regularizations` |
+
+## Planned Policy & Schema Extensions (Verified Gaps for HR Master Pages `3.1.6` & `3.1.7`)
+- **Emergency Leave (`LeaveType` / `LeavePolicy`):** Currently `LeaveType` and `LeavePolicy` have no `is_emergency`, `allow_negative_balance`, or `allow_open_ended_return` flags, and `Leave.endDate` is non-null. Add configurable Emergency Leave flags in `LeaveType` / `LeavePolicy` before enabling the Emergency Leave / `Return TBD` option on `leave-regularization.jsx`.
+- **Comp-Off Expiry & Encashment (`AttendancePolicy` / `CompOff`):** Add configurable policy options for auto-crediting Comp-Off on holiday/week-off work, claim window (`comp_off_claim_window_days`), expiry deadline (`days`), and unused Comp-Off encashment (`per_day_salary` vs `dismiss`).
+- **Monthly Regularization Cap (`AttendancePolicy`):** Add `max_regularizations_per_month` to `AttendancePolicy` + `RegularizationService.before_create` if an org-configurable monthly limit is required.

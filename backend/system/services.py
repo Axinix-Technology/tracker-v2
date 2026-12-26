@@ -411,3 +411,42 @@ class WebsiteInquiryService(BaseService):
                 logger.warning("Failed updating integration inquiry stats: %s", exc)
 
 
+@register_service("access_policy")
+class AccessPolicyService(BaseService):
+    """Canonicalize model_name and invalidate PolicyEngine cache on AccessPolicy mutations."""
+
+    @staticmethod
+    def _canonicalize_model_name(data):
+        if isinstance(data, dict) and data.get("model_name"):
+            from populate_core.registry.model_registry import ModelRegistry
+            raw_m = str(data["model_name"]).lower().strip()
+            data["model_name"] = ModelRegistry._aliases.get(raw_m, raw_m)
+        return data
+
+    @staticmethod
+    def _clear_policy_cache():
+        from populate_core.policy.engine import PolicyEngine
+        from users.signals import bump_context_version
+        PolicyEngine.clear_cache()
+        bump_context_version("global")
+
+    def before_create(self, context, data):
+        return self._canonicalize_model_name(data)
+
+    def before_update(self, context, instance, data):
+        return self._canonicalize_model_name(data)
+
+    def after_create(self, context, instance):
+        self._clear_policy_cache()
+        return instance
+
+    def after_update(self, context, instance):
+        self._clear_policy_cache()
+        return instance
+
+    def after_delete(self, context, instance):
+        self._clear_policy_cache()
+        return instance
+
+
+

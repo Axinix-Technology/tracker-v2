@@ -339,8 +339,8 @@ axiosInstance.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    // Track failed requests (4xx, 5xx errors)
-    if (error.response?.status >= 400) {
+    // Only count auth/session failures toward forced logout; never log out on 403/400/404 RBAC or validation errors
+    if (error.response?.status === 401) {
       await incrementFailedCount();
     }
 

@@ -1089,7 +1089,6 @@ const RoleCapabilitiesTab = ({ selectedRole }) => {
             });
             if (res.data?.success) {
                 setMessage('✓ Capabilities saved!');
-                await axiosInstance.post('/config/refresh-policy').catch(() => {});
                 await refreshPermissions();
             } else {
                 setMessage('Save failed');
@@ -1286,13 +1285,22 @@ const RoleAccessPolicy = () => {
                         limit: 200,
                     }),
                     axiosInstance.post('/populate/read/resources', {
-                        filter: { isActive: true }, limit: 200,
-                    }),
+                        filter: { is_active: true }, limit: 200,
+                    }).catch(() => ({ data: { data: [] } })),
                 ]);
-                const normalizedRoles = (rolesRes.data.data || []).map(r => ({ ...r, _id: r._id?.$oid || r._id }));
+                const normalizedRoles = (rolesRes.data.data || []).map(r => {
+                    const cleanId = getCleanId(r._id ?? r.id);
+                    return { ...r, _id: cleanId, id: cleanId };
+                });
                 setRoles(normalizedRoles);
                 const attVirtualModels = isModuleEnabled('attendance')
-                    ? ['attendances', 'team_attendance', 'pending_approvals', 'leaves', 'regularizations', 'wfh_requests', 'comp_off_requests']
+                    ? [
+                        'attendance', 'attendance_punch', 'team_attendance', 'pending_approvals',
+                        'leave', 'leave_transaction', 'regularization', 'wfh_request', 'comp_off_request',
+                        'attendance_policy', 'attendance_lock', 'holiday', 'shift', 'shift_assignment',
+                        'leave_type', 'leave_policy', 'permission_balance', 'permission_transaction',
+                        'workflow', 'user'
+                    ]
                     : [];
                 let rawModels = Array.from(new Set([...(modelsRes.data.models || []), ...attVirtualModels]));
                 if (enabledModules && Array.isArray(enabledModules) && !enabledModules.includes('*') && enabledModules.length > 0) {
@@ -1310,7 +1318,8 @@ const RoleAccessPolicy = () => {
                 // Build resourceId → modelName map
                 const ridToModel = {};
                 (resourceRes.data.data || []).forEach(r => {
-                    if (r.modelName) ridToModel[getCleanId(r._id)] = r.modelName;
+                    const mName = r.modelName || r.model_name;
+                    if (mName) ridToModel[getCleanId(r._id ?? r.id)] = mName;
                 });
 
                 // Normalize sidebar IDs and store full list filtered by provisioned enabledModules
@@ -1373,8 +1382,11 @@ const RoleAccessPolicy = () => {
                             permissionsObj[act] = false;
                         }
                     });
-                    policyMap[p.modelName] = permissionsObj;
-                    rawMap[p.modelName] = p;
+                    const mName = p.modelName || p.model_name;
+                    if (mName) {
+                        policyMap[mName] = permissionsObj;
+                        rawMap[mName] = p;
+                    }
                 });
                 setPolicies(policyMap);
                 setRawPolicies(rawMap);
@@ -1459,8 +1471,8 @@ const RoleAccessPolicy = () => {
                     const activeActions = ACTIONS.filter(a => !!policies[model]?.[a]);
                     const existing = rawPolicies[model] || {};
 
-                    const allowAccess = { ...existing.allowAccess };
-                    const forbiddenAccess = { ...existing.forbiddenAccess };
+                    const allowAccess = { ...(existing.allowAccess || existing.allow_access) };
+                    const forbiddenAccess = { ...(existing.forbiddenAccess || existing.forbidden_access) };
 
                     ACTIONS.forEach(a => {
                         if (activeActions.includes(a)) {
@@ -1476,12 +1488,11 @@ const RoleAccessPolicy = () => {
                     });
 
                     return {
-                        filter: { role: selectedRole, modelName: model },
-                        body: {
-                            actions: activeActions,
-                            allowAccess,
-                            forbiddenAccess
-                        },
+                        role: Number(selectedRole) || selectedRole,
+                        model_name: model,
+                        actions: activeActions,
+                        allow_access: allowAccess,
+                        forbidden_access: forbiddenAccess,
                     };
                 });
                 res = await axiosInstance.post('/populate/bulk-upsert/access_policies', bulkPayload);
@@ -1521,7 +1532,6 @@ const RoleAccessPolicy = () => {
 
             if (res.data.success) {
                 setRbacMessage(`✓ Saved ${res.data.count} policies${Object.keys(navChanges).length > 0 ? ' + nav' : ''}`);
-                await axiosInstance.post('/config/refresh-policy').catch(() => {});
                 await refreshPermissions();
             } else {
                 setRbacMessage('Save failed');
@@ -1543,7 +1553,6 @@ const RoleAccessPolicy = () => {
             }]);
             if (res.data.success) {
                 setFbacMessage('✓ Field policies saved!');
-                await axiosInstance.post('/config/refresh-policy').catch(() => {});
                 await refreshPermissions();
             } else {
                 setFbacMessage('Save failed');
@@ -1565,7 +1574,6 @@ const RoleAccessPolicy = () => {
             }]);
             if (res.data.success) {
                 setRegMessage('✓ Registry saved!');
-                await axiosInstance.post('/config/refresh-policy').catch(() => {});
                 await refreshPermissions();
             } else {
                 setRegMessage('Save failed');
@@ -1579,7 +1587,6 @@ const RoleAccessPolicy = () => {
     };
     const handleRefreshCache = async () => {
         try {
-            await axiosInstance.post('/config/refresh-policy').catch(() => {});
             await refreshPermissions();
             toast.success('Policy Cache Refreshed!');
         } catch {
