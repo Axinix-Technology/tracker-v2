@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useId, useMemo } from "react";
 import { FiChevronDown, FiSearch, FiX } from "react-icons/fi";
 
 const SearchableDropdown = ({
@@ -8,19 +8,43 @@ const SearchableDropdown = ({
   placeholder = "Select option...",
   searchPlaceholder = "Search...",
   disabled = false,
-  required = false
+  required = false,
+  invalid = false,
+  allowCustom = false,
+  customValidator = null,
+  invalidCustomMessage = "",
+  id,
+  ariaLabel,
+  ariaLabelledBy,
+  ariaDescribedBy
 }) => {
   const [open, setOpen] = useState(false);
+  const [openUp, setOpenUp] = useState(false);
+  const [maxMenuHeight, setMaxMenuHeight] = useState(256);
   const [search, setSearch] = useState("");
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const containerRef = useRef(null);
   const triggerRef = useRef(null);
   const listRef = useRef(null);
+  const searchInputRef = useRef(null);
+  const mouseDownInsideRef = useRef(false);
+  const openedViaKeyboardRef = useRef(false);
+  const listboxId = useId();
+
+  const commitCustomIfValid = () => {
+    const q = search.trim();
+    if (allowCustom && q && (!customValidator || customValidator(q))) {
+      onChange?.(q);
+    }
+  };
+  const commitCustomIfValidRef = useRef(commitCustomIfValid);
+  commitCustomIfValidRef.current = commitCustomIfValid;
 
   // Close dropdown on click outside
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
+        commitCustomIfValidRef.current();
         setOpen(false);
         setSearch("");
       }
@@ -32,7 +56,7 @@ const SearchableDropdown = ({
   }, [open]);
 
   // Normalize options to objects with value and label
-  const normalizedOptions = options.map(opt => {
+  const normalizedOptions = useMemo(() => options.map(opt => {
     if (opt === null || opt === undefined) {
       return { value: "", label: "" };
     }
@@ -44,21 +68,80 @@ const SearchableDropdown = ({
       value: String(opt.value ?? opt._id ?? ""),
       label: String(opt.label ?? opt.name ?? opt.value ?? "")
     };
-  });
+  }), [options]);
 
-  const selectedOpt = normalizedOptions.find(opt => opt.value === String(value));
+  const normalizedValue = value === null || value === undefined ? "" : String(value);
+  const selectedOpt = normalizedOptions.find(opt => opt.value === normalizedValue);
 
-  // Filter options based on search query
-  const filtered = normalizedOptions.filter(opt =>
-    opt.label.toLowerCase().includes(search.toLowerCase())
-  );
+  // Filter options based on search query (+ optional custom entry)
+  const filtered = useMemo(() => {
+    const q = search.trim();
+    const base = normalizedOptions.filter(opt =>
+      opt.label.toLowerCase().includes(q.toLowerCase())
+    );
+    if (allowCustom && q && !normalizedOptions.some(o => o.value === q) && (!customValidator || customValidator(q))) {
+      return [{ value: q, label: `${q} (custom)` }, ...base];
+    }
+    return base;
+  }, [normalizedOptions, search, allowCustom, customValidator]);
 
-  // Reset highlighted index when search or open state changes
+  // Close when disabled becomes true
+  useEffect(() => {
+    if (disabled && open) {
+      setOpen(false);
+      setSearch("");
+    }
+  }, [disabled, open]);
+
+  // Reset mouseDownInsideRef on window mouseup so drag-out doesn't leave it stale
+  useEffect(() => {
+    const handleMouseUp = () => {
+      mouseDownInsideRef.current = false;
+    };
+    window.addEventListener("mouseup", handleMouseUp);
+    return () => window.removeEventListener("mouseup", handleMouseUp);
+  }, []);
+
+  // Compute vertical flip & clamped maxHeight on open and on viewport resize (mobile keyboard)
   useEffect(() => {
     if (!open) return;
-    const selectedIdx = filtered.findIndex(opt => opt.value === String(value));
+    const updateMenuPosition = () => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const vh = window.visualViewport?.height || window.innerHeight;
+      const below = vh - rect.bottom - 8;
+      const above = rect.top - 8;
+      const flip = below < 260 && above > below;
+      setOpenUp(flip);
+      setMaxMenuHeight(Math.min(300, Math.max(96, flip ? above : below)));
+    };
+    updateMenuPosition();
+    const isCoarse = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+    if (openedViaKeyboardRef.current || !isCoarse) {
+      requestAnimationFrame(() => searchInputRef.current?.focus?.());
+    }
+    openedViaKeyboardRef.current = false;
+    window.addEventListener("resize", updateMenuPosition);
+    window.visualViewport?.addEventListener("resize", updateMenuPosition);
+    return () => {
+      window.removeEventListener("resize", updateMenuPosition);
+      window.visualViewport?.removeEventListener("resize", updateMenuPosition);
+    };
+  }, [open]);
+
+  // Reset highlighted index when search, value, or open state changes
+  useEffect(() => {
+    if (!open) return;
+    const selectedIdx = filtered.findIndex(opt => opt.value === normalizedValue);
     setHighlightedIndex(selectedIdx >= 0 ? selectedIdx : 0);
-  }, [open, search]);
+  }, [open, search, normalizedValue, filtered]);
+
+  // Clamp highlightedIndex when filtered options shrink
+  useEffect(() => {
+    if (highlightedIndex >= filtered.length) {
+      setHighlightedIndex(Math.max(0, filtered.length - 1));
+    }
+  }, [filtered.length, highlightedIndex]);
 
   // Keep highlighted item scrolled into view
   useEffect(() => {
@@ -70,7 +153,7 @@ const SearchableDropdown = ({
   }, [highlightedIndex, open]);
 
   const handleSelect = (val) => {
-    onChange(val);
+    onChange?.(val);
     setOpen(false);
     setSearch("");
     triggerRef.current?.focus();
@@ -78,11 +161,44 @@ const SearchableDropdown = ({
 
   const handleTriggerKeyDown = (e) => {
     if (disabled) return;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
+    if (e.key === "ArrowDown") {
       e.preventDefault();
-      setOpen(true);
+      if (!open) {
+        openedViaKeyboardRef.current = true;
+        setOpen(true);
+      } else if (filtered.length > 0) {
+        setHighlightedIndex((prev) => (prev + 1) % filtered.length);
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) {
+        openedViaKeyboardRef.current = true;
+        setOpen(true);
+      } else if (filtered.length > 0) {
+        setHighlightedIndex((prev) => (prev - 1 + filtered.length) % filtered.length);
+      }
+    } else if (e.key === "Home" && open) {
+      e.preventDefault();
+      if (filtered.length > 0) setHighlightedIndex(0);
+    } else if (e.key === "End" && open) {
+      e.preventDefault();
+      if (filtered.length > 0) setHighlightedIndex(filtered.length - 1);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (!open) {
+        openedViaKeyboardRef.current = true;
+        setOpen(true);
+      } else {
+        const target = filtered[highlightedIndex];
+        if (target) handleSelect(target.value);
+        else {
+          setOpen(false);
+          setSearch("");
+        }
+      }
     } else if (e.key === "Escape" && open) {
       e.preventDefault();
+      e.stopPropagation();
       setOpen(false);
       setSearch("");
     }
@@ -99,103 +215,205 @@ const SearchableDropdown = ({
       if (filtered.length > 0) {
         setHighlightedIndex((prev) => (prev - 1 + filtered.length) % filtered.length);
       }
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      if (filtered.length > 0) setHighlightedIndex(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      if (filtered.length > 0) setHighlightedIndex(filtered.length - 1);
     } else if (e.key === "Enter") {
       e.preventDefault();
       const target = filtered[highlightedIndex];
       if (target) handleSelect(target.value);
     } else if (e.key === "Escape") {
       e.preventDefault();
+      e.stopPropagation();
       setOpen(false);
       setSearch("");
       triggerRef.current?.focus();
     } else if (e.key === "Tab") {
-      setOpen(false);
-      setSearch("");
+      commitCustomIfValidRef.current();
+      if (e.shiftKey) {
+        e.preventDefault();
+        triggerRef.current?.focus();
+        setOpen(false);
+        setSearch("");
+      } else if (search) {
+        return; // Allow Tab to move focus to Clear search button
+      } else {
+        e.preventDefault();
+        triggerRef.current?.focus();
+        setOpen(false);
+        setSearch("");
+      }
     }
   };
 
   return (
-    <div ref={containerRef} className="relative w-full">
+    <div
+      ref={containerRef}
+      onBlur={(e) => {
+        if (!open) return;
+        if (mouseDownInsideRef.current) {
+          mouseDownInsideRef.current = false;
+          return;
+        }
+        if (e.relatedTarget) {
+          if (containerRef.current && !containerRef.current.contains(e.relatedTarget)) {
+            commitCustomIfValid();
+            setOpen(false);
+            setSearch("");
+          }
+        } else {
+          setTimeout(() => {
+            if (!mouseDownInsideRef.current && containerRef.current && !containerRef.current.contains(document.activeElement)) {
+              commitCustomIfValid();
+              setOpen(false);
+              setSearch("");
+            }
+            mouseDownInsideRef.current = false;
+          }, 0);
+        }
+      }}
+      className="relative w-full"
+    >
       <button
         ref={triggerRef}
+        id={id}
         type="button"
         disabled={disabled}
+        aria-label={ariaLabel || undefined}
+        aria-labelledby={!ariaLabel && ariaLabelledBy ? ariaLabelledBy : undefined}
+        aria-describedby={ariaDescribedBy || undefined}
+        aria-invalid={invalid || undefined}
+        aria-required={required || undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? listboxId : undefined}
         onClick={() => setOpen(prev => !prev)}
         onKeyDown={handleTriggerKeyDown}
         className={`
-          w-full h-11 px-3.5 rounded-tracker-md text-left flex items-center justify-between gap-2
-          border transition-all duration-200 outline-none text-sm bg-surface text-ink
-          focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20
+          w-full h-11 px-3.5 text-sm rounded-xl text-left flex items-center justify-between gap-2
+          border transition-all duration-200 outline-none bg-surface text-ink tabular-nums
+          focus-visible:border-[var(--att-primary-500,var(--tracker-border-focus))] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500,var(--tracker-border-focus))]/20
+          ${invalid ? "border-[var(--att-error,#dc2626)] focus-visible:border-[var(--att-error,#dc2626)] focus-visible:ring-[var(--att-error,#dc2626)]/20" : ""}
           ${disabled 
             ? "border-hairline bg-surface-1 text-ink-tertiary cursor-not-allowed opacity-60" 
-            : "border-hairline hover:border-ink-subtle cursor-pointer"
+            : invalid ? "hover:border-[var(--att-error,#dc2626)] cursor-pointer" : "border-hairline hover:border-ink-subtle cursor-pointer"
           }
-          ${open ? "border-indigo-500 ring-2 ring-indigo-500/20" : ""}
+          ${open && !invalid ? "border-[var(--att-primary-500,var(--tracker-border-focus))] ring-2 ring-[var(--att-primary-500,var(--tracker-border-focus))]/20" : ""}
         `}
       >
         <span className="truncate">
-          {selectedOpt ? selectedOpt.label : <span className="text-ink-subtle">{placeholder}</span>}
+          {selectedOpt
+            ? selectedOpt.label
+            : allowCustom && normalizedValue
+              ? normalizedValue
+              : <span className="text-ink-subtle">{placeholder}</span>}
         </span>
         <FiChevronDown className={`h-4 w-4 shrink-0 text-ink-subtle transition-transform duration-200 ${open ? "rotate-180 text-ink" : ""}`} />
       </button>
 
       {open && (
-        <div className="absolute z-50 mt-1 w-full bg-surface border border-hairline rounded-tracker-md shadow-tracker-overlay overflow-hidden flex flex-col max-h-64 animate-fade-in animate-fade-in-up">
+        <div
+          style={{ maxHeight: maxMenuHeight }}
+          onMouseDown={() => { mouseDownInsideRef.current = true; }}
+          className={`absolute z-50 ${openUp ? "bottom-full mb-1" : "top-full mt-1"} w-full bg-surface border border-hairline rounded-xl shadow-tracker-overlay overflow-hidden flex flex-col motion-safe:animate-fade-in`}
+        >
           {/* Search box header */}
           <div className="p-2 border-b border-hairline-soft bg-surface relative flex items-center flex-shrink-0">
-            <FiSearch className="absolute left-4.5 text-ink-subtle h-3.5 w-3.5 pointer-events-none" />
+            <FiSearch className="absolute left-4 text-ink-subtle h-3.5 w-3.5 pointer-events-none" />
             <input
+              ref={searchInputRef}
               type="text"
+              role="combobox"
+              aria-expanded={open}
+              aria-autocomplete="list"
+              aria-invalid={Boolean(allowCustom && search.trim() && customValidator && !customValidator(search.trim())) || undefined}
+              aria-label={ariaLabel ? `Search ${ariaLabel}` : (!ariaLabelledBy ? searchPlaceholder : undefined)}
+              aria-labelledby={!ariaLabel && ariaLabelledBy ? ariaLabelledBy : undefined}
+              aria-controls={listboxId}
+              aria-activedescendant={filtered[highlightedIndex] ? `${listboxId}-opt-${highlightedIndex}` : undefined}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={handleSearchKeyDown}
               placeholder={searchPlaceholder}
-              autoFocus
-              className="w-full pl-8.5 pr-8 py-1.5 bg-surface-1 border border-hairline rounded-tracker-sm text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-[var(--tracker-border-focus)]"
+              className="w-full h-11 pl-8 pr-11 bg-surface-1 border border-hairline rounded-lg text-sm text-ink outline-none placeholder:text-ink-subtle focus-visible:border-[var(--att-primary-500,var(--tracker-border-focus))]"
             />
             {search && (
               <button
                 type="button"
-                onClick={() => setSearch("")}
-                className="absolute right-4 text-ink-subtle hover:text-ink p-1 rounded-full hover:bg-surface-2"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearch("");
+                  searchInputRef.current?.focus();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Tab" && !e.shiftKey) {
+                    e.preventDefault();
+                    commitCustomIfValidRef.current();
+                    triggerRef.current?.focus();
+                    setOpen(false);
+                    setSearch("");
+                  }
+                }}
+                className="absolute right-2 text-ink-subtle hover:text-ink h-11 w-11 flex items-center justify-center rounded-full hover:bg-surface-2 cursor-pointer"
               >
-                <FiX className="h-3 w-3" />
+                <FiX className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
 
+          {/* Persistent live region for empty/invalid-custom announcements */}
+          <div className="sr-only" aria-live="polite">
+            {filtered.length === 0
+              ? (allowCustom && search.trim() && customValidator && !customValidator(search.trim()) && invalidCustomMessage
+                ? invalidCustomMessage
+                : "No options found")
+              : ""}
+          </div>
+
           {/* List items */}
-          <ul ref={listRef} role="listbox" className="overflow-y-auto py-1 flex-1">
+          <ul id={listboxId} ref={listRef} role="listbox" aria-labelledby={ariaLabelledBy || undefined} aria-label={!ariaLabelledBy ? (ariaLabel || "Options") : undefined} className="overflow-y-auto py-1 flex-1">
             {filtered.length === 0 ? (
-              <li className="px-4 py-4 text-sm text-ink-subtle text-center">No options found</li>
+              (() => {
+                const isInvalidCustom = Boolean(allowCustom && search.trim() && customValidator && !customValidator(search.trim()) && invalidCustomMessage);
+                return (
+                  <li
+                    role="none"
+                    className={`px-4 py-4 text-sm text-center ${isInvalidCustom ? "font-medium" : "text-ink-subtle"}`}
+                    style={isInvalidCustom ? { color: "var(--att-error, #dc2626)" } : undefined}
+                  >
+                    {isInvalidCustom ? invalidCustomMessage : "No options found"}
+                  </li>
+                );
+              })()
             ) : (
               filtered.map((opt, idx) => {
-                const isActive = opt.value === String(value);
+                const isActive = opt.value === normalizedValue;
                 const isHighlighted = idx === highlightedIndex;
                 return (
-                  <li key={idx}>
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={isActive}
-                      onMouseEnter={() => setHighlightedIndex(idx)}
-                      onClick={() => handleSelect(opt.value)}
-                      className={`
-                        w-full text-left px-4 py-2 text-sm transition-colors flex items-center justify-between
-                        ${isActive 
-                          ? "bg-[var(--module-accent-light)] text-[var(--module-accent)] font-semibold" 
-                          : isHighlighted
-                            ? "bg-surface-2 text-ink"
-                            : "text-ink hover:bg-surface-1"
-                        }
-                        ${isHighlighted ? "ring-1 ring-inset ring-[var(--tracker-border-focus)]/40" : ""}
-                      `}
-                    >
-                      <span className="truncate">{opt.label}</span>
-                      {isActive && <span className="h-1.5 w-1.5 rounded-full bg-[var(--module-accent)] shrink-0 ml-2" />}
-                    </button>
+                  <li
+                    key={`${idx}-${opt.value}`}
+                    id={`${listboxId}-opt-${idx}`}
+                    role="option"
+                    aria-selected={isActive}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onMouseEnter={() => setHighlightedIndex(idx)}
+                    onClick={() => handleSelect(opt.value)}
+                    className={`
+                      w-full min-h-[44px] text-left px-3 py-2.5 text-sm tabular-nums transition-colors flex items-center justify-between cursor-pointer select-none
+                      ${isActive 
+                        ? "bg-[var(--att-primary-50,var(--module-accent-light))] text-[var(--att-primary-600,var(--module-accent))] font-semibold" 
+                        : isHighlighted
+                          ? "bg-surface-2 text-ink"
+                          : "text-ink hover:bg-surface-1"
+                      }
+                      ${isHighlighted ? "ring-1 ring-inset ring-[var(--att-primary-500,var(--tracker-border-focus))]/40" : ""}
+                    `}
+                  >
+                    <span className="truncate">{opt.label}</span>
+                    {isActive && <span className="h-1.5 w-1.5 rounded-full bg-[var(--att-primary-500,var(--module-accent))] shrink-0 ml-2" />}
                   </li>
                 );
               })

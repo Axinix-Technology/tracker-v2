@@ -318,7 +318,20 @@ class UserContextView(APIView):
             return Response({"success": True, "data": cached_payload})
 
         from populate_core.registry.model_registry import ModelRegistry
+        from populate_core.models import AccessPolicy
         from control_plane.registry import is_model_entitled, is_platform_model
+
+        role_policy_map = {}
+        if not is_super and role_obj is not None:
+            for pol in AccessPolicy.objects.filter(role_id=role_obj.id, status=1):
+                m_key = (pol.model_name or "").lower().strip()
+                if not m_key:
+                    continue
+                acts = {str(a).lower().strip().replace("_", "-") for a in (pol.actions or [])}
+                role_policy_map[m_key] = role_policy_map.get(m_key, set()) | acts
+                canon = ModelRegistry._aliases.get(m_key)
+                if canon:
+                    role_policy_map[canon] = role_policy_map.get(canon, set()) | acts
 
         permissions = {}
         for m_name in ModelRegistry.get_all().keys():
@@ -327,19 +340,50 @@ class UserContextView(APIView):
                 continue
 
             entitled = is_model_entitled(m_name, enabled_modules)
-            permissions[m_name] = {
-                "read": entitled,
-                "create": is_super and entitled,
-                "update": is_super and entitled,
-                "delete": is_super and entitled,
-                "report": entitled,
-                "isEntitled": entitled,
-            }
+            if is_super:
+                permissions[m_name] = {
+                    "read": entitled,
+                    "create": entitled,
+                    "update": entitled,
+                    "delete": entitled,
+                    "report": entitled,
+                    "isEntitled": entitled,
+                }
+            else:
+                m_low = m_name.lower()
+                canon = ModelRegistry._aliases.get(m_low, m_low)
+                acts = role_policy_map.get(m_low) or role_policy_map.get(canon) or set()
+                permissions[m_name] = {
+                    "read": entitled and ("read" in acts),
+                    "create": entitled and ("create" in acts),
+                    "update": entitled and ("update" in acts),
+                    "delete": entitled and ("delete" in acts),
+                    "report": entitled and ("report" in acts),
+                    "isEntitled": entitled,
+                }
+
+        if not is_super:
+            for virtual_key, acts in role_policy_map.items():
+                if virtual_key not in permissions:
+                    entitled = is_model_entitled(virtual_key, enabled_modules)
+                    permissions[virtual_key] = {
+                        "read": entitled and ("read" in acts),
+                        "create": entitled and ("create" in acts),
+                        "update": entitled and ("update" in acts),
+                        "delete": entitled and ("delete" in acts),
+                        "report": entitled and ("report" in acts),
+                        "isEntitled": entitled,
+                    }
 
         user_full_name = f"{user.first_name} {user.last_name}".strip() or user.username
 
         from users.navigation import get_user_navigation
-        nav_tree = get_user_navigation(user, enabled_modules=enabled_modules, is_superadmin=is_super)
+        nav_tree = get_user_navigation(
+            user,
+            enabled_modules=enabled_modules,
+            is_superadmin=is_super,
+            role_policy_map=role_policy_map,
+        )
 
         payload = {
             "user": {

@@ -61,7 +61,7 @@ export const leavePolicyFormFields = [
   { name: "name", label: "Policy Name", type: "text", required: true },
   { name: "description", label: "Description", type: "textarea" },
   {
-    name: "applicableRoles",
+    name: "applicable_roles",
     label: "Applicable Roles",
     type: "AutoComplete",
     multiple: true,
@@ -70,7 +70,7 @@ export const leavePolicyFormFields = [
     fieldName: "_id"
   },
   {
-    name: "applicableDepartments",
+    name: "applicable_departments",
     label: "Applicable Departments",
     type: "AutoComplete",
     multiple: true,
@@ -79,7 +79,7 @@ export const leavePolicyFormFields = [
     fieldName: "_id"
   },
   {
-    name: "applicableDesignations",
+    name: "applicable_designations",
     label: "Applicable Designations",
     type: "AutoComplete",
     multiple: true,
@@ -88,7 +88,7 @@ export const leavePolicyFormFields = [
     fieldName: "_id"
   },
   {
-    name: "leaves",
+    name: "leaves_config",
     label: "Leaves Configuration",
     type: "SubForm",
     multiple: true,
@@ -121,22 +121,20 @@ export const leavePolicyFormFields = [
     label: "Policy Status",
     type: "select",
     options: [
-      { value: "Draft", label: "Draft" },
-      { value: "Scheduled", label: "Scheduled" },
-      { value: "Active", label: "Active" },
-      { value: "Expired", label: "Expired" }
+      { value: 1, label: "Active" },
+      { value: 0, label: "Inactive" }
     ],
-    defaultValue: "Active",
+    defaultValue: 1,
     required: true
   },
   {
-    name: "effectiveFrom",
+    name: "effective_from",
     label: "Effective From Date",
     type: "date",
     required: true
   },
   {
-    name: "effectiveTo",
+    name: "effective_to",
     label: "Effective To Date",
     type: "date"
   },

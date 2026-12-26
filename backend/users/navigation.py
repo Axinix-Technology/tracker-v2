@@ -159,13 +159,50 @@ def _load_base_tree() -> List[Dict[str, Any]]:
     return _CACHED_TREE
 
 
-def get_user_navigation(user: Any, enabled_modules: List[str] = None, is_superadmin: bool = False) -> List[Dict[str, Any]]:
+MODULE_MODELS = {
+    "attendance": {"attendance", "attendances", "leave", "leaves", "regularization", "regularizations", "wfh_request", "wfh_requests", "comp_off_request", "comp_off_requests"},
+    "payroll": {"payroll", "payrolls", "salary_structure", "payslip"},
+    "crm": {"lead", "leads", "client", "clients", "deal", "deals", "contact", "contacts"},
+    "tasks": {"task", "tasks"},
+    "tickets": {"ticket", "tickets"},
+    "accounts": {"account", "accounts", "expense", "expenses", "payment", "payments"},
+    "assets": {"asset", "assets"},
+    "contributions": {"contribution", "contributions"},
+    "hrms": {"employee", "employees", "department", "designation"},
+}
+
+ATTENDANCE_CHILD_REQUIREMENTS = {
+    "/attendance": ({"attendance", "attendances"}, "read"),
+    "/attendance/leave-regularization": ({"leave", "leaves", "regularization", "regularizations", "wfh_request", "wfh_requests", "comp_off_request", "comp_off_requests"}, "read"),
+    "/attendance/leaves/calendar": ({"leave", "leaves", "holiday", "holidays"}, "read"),
+    "/attendance/monthly-summary": ({"attendance", "attendances"}, "read"),
+    "/attendance/pending-approvals": ({"pending_approvals", "team_attendance"}, "read"),
+    "/attendance/policies": ({"attendance_policy", "attendance_policies"}, "create"),
+    "/attendance/reports": ({"attendance", "attendances", "team_attendance"}, "report"),
+    "/attendance/shift-roster": ({"shift_assignment", "shift_assignments"}, "create"),
+}
+
+
+def _has_any_action(policy_map: Dict[str, set], models: set, action: str) -> bool:
+    for m in models:
+        if action in policy_map.get(m, set()):
+            return True
+    return False
+
+
+def get_user_navigation(
+    user: Any,
+    enabled_modules: List[str] = None,
+    is_superadmin: bool = False,
+    role_policy_map: Dict[str, set] = None,
+) -> List[Dict[str, Any]]:
     """
-    Returns filtered navigation nodes for the requesting user and tenant.
+    Returns filtered navigation nodes for the requesting user, tenant, and AccessPolicy.
     """
     base_tree = _load_base_tree()
     if enabled_modules is None:
         enabled_modules = []
+    policy_map = role_policy_map or {}
 
     enabled_set = set()
     for m in enabled_modules:
@@ -185,10 +222,34 @@ def get_user_navigation(user: Any, enabled_modules: List[str] = None, is_superad
         title_lower = (node.get("title") or "").lower()
         route_lower = (node.get("mainRoute") or "").lower()
 
-        # Core items always visible (feed is included as a Core module in every subscription)
-        if title_lower in ("dashboard", "feed", "master data", "settings", "teams", "policies", "messages", "reports", "j.a.r.v.i.s."):
+        # Personal core items always visible to authenticated users
+        if title_lower in ("dashboard", "feed", "messages"):
             filtered.append(node)
             continue
+
+        if is_superadmin:
+            if title_lower in ("master data", "settings", "teams", "policies", "reports", "j.a.r.v.i.s."):
+                filtered.append(node)
+                continue
+        else:
+            if title_lower in ("master data", "settings"):
+                if _has_any_action(policy_map, {"role", "roles", "sidebar", "sidebars", "access_policy", "access_policies"}, "read"):
+                    filtered.append(node)
+                continue
+            if title_lower == "teams":
+                if _has_any_action(policy_map, {"team", "teams"}, "read"):
+                    filtered.append(node)
+                continue
+            if title_lower == "policies":
+                if _has_any_action(policy_map, {"hr_policy", "hr_policies", "leave_policy", "leave_policies", "attendance_policy", "attendance_policies"}, "create"):
+                    filtered.append(node)
+                continue
+            if title_lower == "reports":
+                if any("report" in acts for acts in policy_map.values()):
+                    filtered.append(node)
+                continue
+            if title_lower == "j.a.r.v.i.s.":
+                continue
 
         # Check module matching
         matched_mod = None
@@ -197,11 +258,26 @@ def get_user_navigation(user: Any, enabled_modules: List[str] = None, is_superad
                 matched_mod = mod
                 break
 
-        if not matched_mod:
+        if not matched_mod or matched_mod not in enabled_set:
             continue
 
-        if matched_mod in enabled_set:
-            filtered.append(node)
+        if not is_superadmin:
+            mod_models = MODULE_MODELS.get(matched_mod, {matched_mod})
+            if not _has_any_action(policy_map, mod_models, "read"):
+                continue
+
+            if matched_mod == "attendance" and node.get("children"):
+                allowed_children = []
+                for child in node["children"]:
+                    c_route = (child.get("mainRoute") or "").lower()
+                    req = ATTENDANCE_CHILD_REQUIREMENTS.get(c_route)
+                    if req is None or _has_any_action(policy_map, req[0], req[1]):
+                        allowed_children.append(child)
+                if not allowed_children:
+                    continue
+                node = {**node, "children": allowed_children}
+
+        filtered.append(node)
 
     return filtered
 

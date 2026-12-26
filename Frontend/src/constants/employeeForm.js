@@ -99,27 +99,27 @@ export function buildEmployeeFormFields({ designations = [], departments = [], r
       name: "professionalInfo.designation",
       label: "Designation",
       type: "select",
-      options: designations.map((d) => ({ value: d._id, label: d.title || d.name })),
+      options: designations.map((d) => ({ value: d._id ?? d.id, label: d.title || d.name })),
     },
     {
       name: "professionalInfo.department",
       label: "Department",
       type: "select",
-      options: departments.map((d) => ({ value: d._id, label: d.name })),
+      options: departments.map((d) => ({ value: d._id ?? d.id, label: d.name })),
     },
     {
       name: "professionalInfo.role",
       label: "Role",
       type: "select",
-      options: roles.map((r) => ({ value: r._id, label: r.name })),
+      options: roles.map((r) => ({ value: r._id ?? r.id, label: r.name })),
     },
     {
       name: "professionalInfo.reportingManager",
       label: "Reporting Manager",
       type: "select",
       options: employees.map((e) => ({
-        value: e._id,
-        label: `${e.basicInfo?.firstName || ""} ${e.basicInfo?.lastName || ""}`.trim() || "Unknown",
+        value: e._id ?? e.id,
+        label: `${e.basicInfo?.firstName || e.first_name || ""} ${e.basicInfo?.lastName || e.last_name || ""}`.trim() || e.username || e.email || "Unknown",
       })),
     },
     {
@@ -127,8 +127,8 @@ export function buildEmployeeFormFields({ designations = [], departments = [], r
       label: "Team Lead",
       type: "select",
       options: employees.map((e) => ({
-        value: e._id,
-        label: `${e.basicInfo?.firstName || ""} ${e.basicInfo?.lastName || ""}`.trim() || "Unknown",
+        value: e._id ?? e.id,
+        label: `${e.basicInfo?.firstName || e.first_name || ""} ${e.basicInfo?.lastName || e.last_name || ""}`.trim() || e.username || e.email || "Unknown",
       })),
     },
     {

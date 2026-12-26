@@ -9,6 +9,7 @@ export function buildSimpleModule({
   fields,
   submitButton,
   list = {},
+  ...rest
 }) {
   return createModuleConfig({
     folder,
@@ -18,6 +19,7 @@ export function buildSimpleModule({
     singularName,
     fields,
     submitButton,
+    ...rest,
     list: {
       hiddenColumns: ["_id", "createdAt", "updatedAt", "__v", ...(list.hiddenColumns || [])],
       ...list,

@@ -2,12 +2,13 @@ import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import "../../styles/attendanceTheme.css";
 import { createPortal } from "react-dom";
 import { useAuth } from "@providers/AuthProvider";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useGenericAPI } from "@hooks/useGenericAPI";
 import { usePendingApprovals } from "@hooks/usePendingApprovals";
 import axiosInstance from "@api/axiosInstance";
 import toast from "react-hot-toast";
 import ProfileImage from "@components/Common/ProfileImage";
+import SearchableDropdown from "@components/Common/SearchableDropdown";
 import { getBrowserLocation } from "@utils/geolocation";
 import { buildCheckInPayload, shouldRenderDayMetricsGrid } from "@utils/attendanceHelpers";
 import {
@@ -15,7 +16,7 @@ import {
   Clock, TrendingUp, Zap, ChevronLeft, ChevronRight, Plus, MapPin,
   Users, CheckSquare, Search, SlidersHorizontal, ArrowRight,
   ShieldCheck, AlertCircle, CalendarDays, Check, X, FileText,
-  Activity, ExternalLink, RefreshCw, Send, Loader2
+  Activity, ExternalLink, RefreshCw, Send, Loader2, Lock, AlertTriangle
 } from "lucide-react";
 
 /* ════════════════════════════════
@@ -190,6 +191,7 @@ const AttendancePage = () => {
   const { hasAnyCapability } = useCapability();
   const { read, create, update } = useGenericAPI();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // Active Control Center Tab: "my" | "team" | "approvals"
   const [activeTab, setActiveTab] = useState("my");
@@ -259,6 +261,7 @@ const AttendancePage = () => {
   const { isModuleEnabled, isFeatureEnabled, isHydrated } = useModuleAccess();
   const isAttendanceLicensed = !isHydrated || isModuleEnabled("attendance");
   const canRegularize = isFeatureEnabled("attendance", "regularization");
+  const canApplyPermission = isFeatureEnabled("attendance", "short_permissions") || isSuperAdmin;
   const scrollContainerRef = useRef(null);
   const savedScrollTopRef = useRef(0);
   const [detailDate, setDetailDate] = useState(null);
@@ -349,16 +352,42 @@ const AttendancePage = () => {
   const [moreOpen, setMoreOpen] = useState(false);
   const moreMenuRef = useRef(null);
   const [holidayDates, setHolidayDates] = useState(() => new Set());
-  const [selectedStripDate, setSelectedStripDate] = useState(() => new Date());
+  const [selectedStripDate, setSelectedStripDate] = useState(() => {
+    const qd = searchParams.get("date");
+    if (qd && /^\d{4}-\d{2}-\d{2}$/.test(qd)) {
+      const dt = new Date(`${qd}T00:00:00`);
+      if (!isNaN(dt.getTime()) && dt <= new Date()) return dt;
+    }
+    return new Date();
+  });
   const [monthRecords, setMonthRecords] = useState([]);
   const [myRegularizations, setMyRegularizations] = useState({});
-  const [showMonthlyFlip, setShowMonthlyFlip] = useState(false);
-  const [reportMonth, setReportMonth] = useState(() => new Date().getMonth());
-  const [reportYear, setReportYear] = useState(() => new Date().getFullYear());
+  const [showMonthlyFlip, setShowMonthlyFlip] = useState(() => searchParams.get("view") === "monthly");
+  const [reportMonth, setReportMonth] = useState(() => {
+    const qm = Number(searchParams.get("month"));
+    return Number.isInteger(qm) && qm >= 0 && qm <= 11 ? qm : new Date().getMonth();
+  });
+  const [reportYear, setReportYear] = useState(() => {
+    const qy = Number(searchParams.get("year"));
+    const curY = new Date().getFullYear();
+    return Number.isInteger(qy) && qy >= 2020 && qy <= curY ? qy : curY;
+  });
   const [reportRecords, setReportRecords] = useState([]);
   const [reportLoading, setReportLoading] = useState(false);
   const reportCacheRef = useRef(new Map());
   const [shiftInfo, setShiftInfo] = useState({ start: "09:00", end: "18:30", graceMins: 15, label: "09:00 AM - 06:30 PM" });
+  const [geoFencePolicy, setGeoFencePolicy] = useState({ enabled: false, strict: false, radius: 200, lat: null, lng: null });
+  const [geoStatus, setGeoStatus] = useState("idle"); // idle | checking | inside | outside | blocked
+  const [activeLocks, setActiveLocks] = useState([]);
+  const [locksFailed, setLocksFailed] = useState(false);
+  const [compOffConfirm, setCompOffConfirm] = useState(false);
+  const [snoozeTick, setSnoozeTick] = useState(0);
+  const [permOpen, setPermOpen] = useState(false);
+  const [permBusy, setPermBusy] = useState(false);
+  const [permRemainingHrs, setPermRemainingHrs] = useState(null);
+  const [permForm, setPermForm] = useState({ type: "LATE_CHECKIN", date: getLocalDateString(), duration_minutes: 30, reason: "" });
+  const lastDayRef = useRef(getLocalDateString());
+  const tapAnchorRef = useRef(null);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -444,8 +473,26 @@ const AttendancePage = () => {
         if (pol?.grace_period_mins != null) {
           setShiftInfo((prev) => ({ ...prev, graceMins: Number(pol.grace_period_mins) }));
         }
+        if (pol) {
+          setGeoFencePolicy({
+            enabled: Boolean(pol.geo_fence_enabled),
+            strict: Boolean(pol.geo_fence_strict_block),
+            radius: Number(pol.geo_fence_radius_meters || 200),
+            lat: pol.office_latitude != null ? Number(pol.office_latitude) : null,
+            lng: pol.office_longitude != null ? Number(pol.office_longitude) : null,
+          });
+        }
       })
       .catch(() => { });
+    axiosInstance.post('/populate/read/attendance_locks', { limit: 50, filter: { is_active: true } })
+      .then((res) => { setActiveLocks(res.data?.data || []); setLocksFailed(false); })
+      .catch(() => { setLocksFailed(true); });
+    if (canApplyPermission) {
+      const nowDt = new Date();
+      axiosInstance.post('/populate/read/permission_balances', { limit: 1, filter: { employee: user.id, year: nowDt.getFullYear(), month: nowDt.getMonth() + 1, status: 1 } })
+        .then((res) => { const b = res.data?.data?.[0]; if (b?.remaining_hours != null) setPermRemainingHrs(Number(b.remaining_hours)); })
+        .catch(() => { });
+    }
 
     axiosInstance.post('/populate/read/shifts', { limit: 1, filter: { is_active: true, status: 1 } })
       .then((res) => {
@@ -499,8 +546,8 @@ const AttendancePage = () => {
       const rows = res?.data?.data || [];
       const byDate = {};
       for (const r of rows) {
-        const dKey = String(r.requestDate || "").slice(0, 10);
-        if (dKey && !byDate[dKey]) byDate[dKey] = r;
+        const dKey = String(r.requestDate || r.request_date || "").slice(0, 10);
+        if (dKey && (!byDate[dKey] || r.status === "Pending")) byDate[dKey] = r;
       }
       setMyRegularizations(byDate);
     } catch {
@@ -523,7 +570,10 @@ const AttendancePage = () => {
         const start = parseAttTime(p.checkIn, todayRec.date);
         const end = p.checkOut ? parseAttTime(p.checkOut, todayRec.date) : now;
         if (!start || !end) return;
-        const diff = Math.max(0, end - start);
+        const anchor = !p.checkOut && p.punchType !== "break" && tapAnchorRef.current?.date === String(todayRec.date || "").slice(0, 10) && Math.abs(start.getTime() - tapAnchorRef.current.tapMs) < 15000
+          ? Math.min(start.getTime(), tapAnchorRef.current.tapMs)
+          : start.getTime();
+        const diff = Math.max(0, end.getTime() - anchor);
         if (p.punchType === "break") {
           breakMs += diff;
           explicitBreaks.push([start.getTime(), end.getTime()]);
@@ -553,8 +603,11 @@ const AttendancePage = () => {
     }
     const start = parseAttTime(todayRec.checkIn, todayRec.date);
     const end = todayRec.checkOut ? parseAttTime(todayRec.checkOut, todayRec.date) : now;
+    const anchor = start && !todayRec.checkOut && tapAnchorRef.current?.date === String(todayRec.date || "").slice(0, 10) && Math.abs(start.getTime() - tapAnchorRef.current.tapMs) < 15000
+      ? Math.min(start.getTime(), tapAnchorRef.current.tapMs)
+      : start?.getTime();
     return {
-      activeHours: start && end ? Math.max(0, (end - start) / 3_600_000) : 0,
+      activeHours: anchor && end ? Math.max(0, (end.getTime() - anchor) / 3_600_000) : 0,
       activeBreakMinutes: Number(todayRec.breakMinutes || 0),
       isOnBreak: Boolean(todayRec.isOnBreak),
     };
@@ -627,7 +680,12 @@ const AttendancePage = () => {
       setRecords(list);
 
       if (todayStr >= startLocalDate && todayStr <= endLocalDate) {
-        const match = list.find((r) => String(r.date || '').slice(0, 10) === todayStr) || null;
+        const yest = new Date(); yest.setDate(yest.getDate() - 1);
+        const yestStr = getLocalDateString(yest);
+        const isOvernightShift = shiftInfo.end < shiftInfo.start;
+        const match = list.find((r) => String(r.date || '').slice(0, 10) === todayStr) ||
+          (isOvernightShift ? list.find((r) => String(r.date || '').slice(0, 10) === yestStr && r.checkIn && !r.checkOut) : null) ||
+          null;
         setTodayRec(match);
         setCachedAttendance(user.id, { records: list, todayRec: match });
       } else {
@@ -660,6 +718,58 @@ const AttendancePage = () => {
     if (!user?.id || authLoading || !canViewApprovals) return;
     fetchPendingApprovals();
   }, [user?.id, authLoading, canViewApprovals, fetchPendingApprovals]);
+
+  /* Auto-refresh on tab focus or midnight rollover so open tabs never stay stale */
+  useEffect(() => {
+    if (!user?.id) return;
+    const syncIfNeeded = () => {
+      if (document.visibilityState === "hidden") return;
+      const curDay = getLocalDateString();
+      if (curDay !== lastDayRef.current) lastDayRef.current = curDay;
+      fetchTodayRecord();
+      fetchAll();
+      fetchMonthSummary();
+    };
+    document.addEventListener("visibilitychange", syncIfNeeded);
+    const id = setInterval(() => {
+      if (getLocalDateString() !== lastDayRef.current) syncIfNeeded();
+    }, 60_000);
+    return () => {
+      document.removeEventListener("visibilitychange", syncIfNeeded);
+      clearInterval(id);
+    };
+  }, [user?.id, fetchTodayRecord, fetchAll, fetchMonthSummary]);
+
+  /* Pre-flight location readiness check before user taps Punch In */
+  useEffect(() => {
+    if (!user?.id || authLoading || !geoFencePolicy.enabled) return;
+    let cancelled = false;
+    setGeoStatus("checking");
+    const runCheck = async () => {
+      try {
+        if (navigator?.permissions?.query) {
+          const perm = await navigator.permissions.query({ name: "geolocation" });
+          if (perm.state === "denied" && !cancelled) { setGeoStatus("blocked"); return; }
+        }
+      } catch { /* Safari / unsupported */ }
+      const res = await getBrowserLocation({ timeout: 2500 }).catch(() => ({ status: "DENIED" }));
+      if (cancelled) return;
+      if (res.status === "DENIED") { setGeoStatus("blocked"); return; }
+      if (!res.location) { setGeoStatus("idle"); return; }
+      if (geoFencePolicy.lat != null && geoFencePolicy.lng != null) {
+        const toRad = (v) => (v * Math.PI) / 180;
+        const dLat = toRad(res.location.latitude - geoFencePolicy.lat);
+        const dLon = toRad(res.location.longitude - geoFencePolicy.lng);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(geoFencePolicy.lat)) * Math.cos(toRad(res.location.latitude)) * Math.sin(dLon / 2) ** 2;
+        const dist = 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        setGeoStatus(dist <= geoFencePolicy.radius ? "inside" : "outside");
+      } else {
+        setGeoStatus("inside");
+      }
+    };
+    runCheck();
+    return () => { cancelled = true; };
+  }, [user?.id, authLoading, geoFencePolicy]);
 
   const extractErrMsg = (e) => {
     const d = e?.response?.data;
@@ -733,6 +843,7 @@ const AttendancePage = () => {
     const nowIso = new Date().toISOString();
 
     // 1. Respond IMMEDIATELY (<16ms): optimistic state + cache update + SVG check-draw pulse
+    tapAnchorRef.current = (action === "check_in" || action === "end_break") ? { date: todayStr, tapMs: Date.now() } : null;
     setGeoError("");
     setLastFailedAction(null);
     const optimistic = buildOptimisticRec(prevTodayRec, action, nowIso, todayStr);
@@ -776,6 +887,7 @@ const AttendancePage = () => {
       await fetchMonthSummary();
     } catch (e) {
       // Revert optimistic UI & cache immediately if server rejected
+      tapAnchorRef.current = null;
       setTodayRec(prevTodayRec);
       setCachedAttendance(user.id, { todayRec: prevTodayRec });
       setConfirmPulse(false);
@@ -1113,6 +1225,7 @@ const AttendancePage = () => {
     if (r && r.status === "Half Day") return "half";
     if (isFuture(d)) return "upcoming";
     if (isWeekend(d)) return "weekoff";
+    if (myRegularizations[dStr]?.status === "Approved") return "present";
     if (!r || !r.checkIn) return isToday(d) ? "today" : "absent";
     if (r.checkIn && !r.checkOut && !isToday(d)) return "missed_out";
     if (r.workHours > 0 && r.workHours < TARGET / 2 && !isToday(d)) return "half";
@@ -1159,7 +1272,53 @@ const AttendancePage = () => {
 
   const selReg = myRegularizations[getLocalDateString(selectedStripDate)] || null;
   const selHasPendingReg = selReg?.status === "Pending";
-  const selNeedsFix = !selHasPendingReg && (selStatus === "half" || selStatus === "absent" || selStatus === "missed_out") && (canRegularize || isSuperAdmin);
+  const selHasApprovedReg = selReg?.status === "Approved";
+  const userDeptId = user?.department_id ?? user?.department?.id ?? user?.department ?? null;
+  const isDateLocked = (d) => {
+    const dStr = getLocalDateString(d);
+    return activeLocks.some((l) => dStr >= String(l.start_date).slice(0, 10) && dStr <= String(l.end_date).slice(0, 10) && (l.department == null || l.department === userDeptId));
+  };
+  const selIsToday = isToday(selectedStripDate);
+  const selIsLocked = isDateLocked(selectedStripDate);
+  const selNeedsFix = !selHasPendingReg && !selHasApprovedReg && !selIsToday && !selIsLocked && (selStatus === "half" || selStatus === "absent" || selStatus === "missed_out") && (canRegularize || isSuperAdmin);
+
+  const todayStr = getLocalDateString();
+  const todayNonWorking = !hasIn && (holidayDates.has(todayStr) ? "Holiday" : (todayRec?.status === "On Leave" || todayRec?.status === "Leave") ? "Approved Leave" : isWeekend(now) ? "Week-Off" : null);
+
+  /* Unclosed prior-day punch (distinct from active overnight shift) with snooze support */
+  const unclosedPriorDay = (() => {
+    const match = [...records, ...monthRecords].find((r) => {
+      const dStr = String(r.date || "").slice(0, 10);
+      if (!dStr || dStr >= todayStr) return false;
+      if (todayRec && (r.id === todayRec.id || dStr === String(todayRec.date || "").slice(0, 10))) return false;
+      return r.checkIn && !r.checkOut && myRegularizations[dStr]?.status !== "Pending" && !isDateLocked(new Date(`${dStr}T00:00:00`));
+    });
+    if (!match) return null;
+    const dStr = String(match.date).slice(0, 10);
+    const until = Number(localStorage.getItem(`att_snooze_${user?.id}_${dStr}`) || 0);
+    return until > Date.now() ? null : { dateStr: dStr, dateObj: new Date(`${dStr}T00:00:00`) };
+  })();
+
+  const snoozeUnclosed = (hours) => {
+    if (!unclosedPriorDay || !user?.id) return;
+    localStorage.setItem(`att_snooze_${user.id}_${unclosedPriorDay.dateStr}`, String(Date.now() + hours * 3_600_000));
+    setSnoozeTick((t) => t + 1);
+  };
+
+  const regStats = Object.values(myRegularizations).reduce((acc, r) => {
+    const dKey = String(r?.requestDate || r?.request_date || "").slice(0, 7);
+    if (dKey === todayStr.slice(0, 7)) acc.month += 1;
+    if (r?.status === "Pending") acc.pending += 1;
+    return acc;
+  }, { month: 0, pending: 0 });
+
+  /* Attention stepper days for current strip/month (unlocked, non-today, non-pending) */
+  const attentionDays = stripDays.filter((d) => {
+    if (isToday(d) || isDateLocked(d) || myRegularizations[getLocalDateString(d)]?.status === "Pending") return false;
+    const st = getStripStatus(d);
+    return st === "missed_out" || st === "half" || st === "absent";
+  });
+  const attentionIdx = attentionDays.findIndex((d) => isSameDay(d, selectedStripDate));
 
   // Auto-surface the single highest-priority unresolved day without forcing the user to hunt & click
   const suggestedFixDay = (() => {
@@ -1224,7 +1383,26 @@ const AttendancePage = () => {
           >
             <div key={punchState} className="space-y-1.5 att-mask-reveal">
               <p className="text-xs font-medium text-ink-muted">{todayFormatted}</p>
-              {punchState === "before" && (
+              {geoFencePolicy.enabled && (punchState === "before" || punchState === "paused") && (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold" style={{
+                  background: geoStatus === "inside" ? "var(--att-success-bg)" : geoStatus === "blocked" ? "var(--att-error-bg)" : geoStatus === "outside" ? "var(--att-warning-bg)" : "var(--att-elevated)",
+                  color: geoStatus === "inside" ? "var(--att-success)" : geoStatus === "blocked" ? "var(--att-error)" : geoStatus === "outside" ? "var(--att-warning)" : "var(--att-ink-muted)",
+                }}>
+                  <MapPin size={12} />
+                  <span>{geoStatus === "inside" ? "Inside Zone" : geoStatus === "checking" ? "Locating…" : geoStatus === "blocked" ? "Location Blocked" : geoStatus === "outside" ? (geoFencePolicy.strict ? "Outside Radius" : "Outside Radius · Remote") : "Location Ready"}</span>
+                </div>
+              )}
+              {punchState === "before" && todayNonWorking && (
+                <>
+                  <h1 className="text-[28px] sm:text-[31px] leading-[1.15] font-bold tracking-tight text-ink">
+                    {todayNonWorking}
+                  </h1>
+                  <p className="text-[13px] text-ink-muted pt-1">
+                    No regular shift scheduled today. Enjoy your day off.
+                  </p>
+                </>
+              )}
+              {punchState === "before" && !todayNonWorking && (
                 <>
                   <h1 className="text-[28px] sm:text-[31px] leading-[1.15] font-bold tracking-tight text-ink">
                     {greetingPrefix},<br />{firstName}
@@ -1268,23 +1446,6 @@ const AttendancePage = () => {
                   </p>
                 </>
               )}
-              {punchState === "paused" && canPunchIn && (
-                <>
-                  <button
-                    type="button"
-                    onClick={handleCheckIn}
-                    disabled={actionBusy}
-                    className="att-punch-circle"
-                    style={{ background: "var(--att-punch-gradient)" }}
-                  >
-                    {actionBusy ? <Loader2 size={28} className="animate-spin" /> : <LogIn size={28} />}
-                    <span>Punch in</span>
-                  </button>
-                  <p className="text-xs text-ink-muted text-center">
-                    Last out at {fmt12(todayRec?.checkOut)} · Break {Math.round(activeBreakMinutes)}m
-                  </p>
-                </>
-              )}
 
               {punchState === "done" && (
                 <>
@@ -1300,7 +1461,29 @@ const AttendancePage = () => {
 
             {/* Center Primary Circle CTA */}
             <div className="flex flex-col items-center justify-center gap-3.5 py-6">
-              {punchState === "before" && canPunchIn && (
+              {punchState === "before" && todayNonWorking && canPunchIn && (
+                <div className="flex flex-col items-center gap-2 text-center">
+                  {!compOffConfirm ? (
+                    <button
+                      type="button"
+                      onClick={() => setCompOffConfirm(true)}
+                      className="att-tx att-press min-h-[44px] px-5 py-2 rounded-full text-xs font-semibold border border-hairline bg-surface text-ink hover:bg-surface-1 cursor-pointer"
+                    >
+                      Work Today
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <button type="button" onClick={() => { setCompOffConfirm(false); handleCheckIn(); }} disabled={actionBusy} className="att-tx att-press min-h-[40px] px-4 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer" style={{ background: "var(--att-primary-500)" }}>
+                        Confirm Punch In
+                      </button>
+                      <button type="button" onClick={() => setCompOffConfirm(false)} className="min-h-[40px] px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink cursor-pointer">
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+              {punchState === "before" && !todayNonWorking && canPunchIn && (
                 <button
                   type="button"
                   onClick={handleCheckIn}
@@ -1554,20 +1737,31 @@ const AttendancePage = () => {
                 })}
               </div>
 
-              <p className="text-[12.5px] text-ink-muted pt-3 border-t border-hairline-soft">
-                This month:{" "}
-                <strong className="text-ink font-semibold">{monthSummary.present} present</strong>
-                {" · "}
-                <strong className="text-ink font-semibold">{monthSummary.half} half day</strong>
-                {monthSummary.absent > 0 && (
-                  <>
-                    {" · "}
-                    <strong className="font-semibold" style={{ color: "var(--att-error)" }}>
-                      {monthSummary.absent} absent
-                    </strong>
-                  </>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-hairline-soft">
+                <p className="text-[12.5px] text-ink-muted">
+                  This month:{" "}
+                  <strong className="text-ink font-semibold">{monthSummary.present} present</strong>
+                  {" · "}
+                  <strong className="text-ink font-semibold">{monthSummary.half} half day</strong>
+                  {monthSummary.absent > 0 && (
+                    <>
+                      {" · "}
+                      <strong className="font-semibold" style={{ color: "var(--att-error)" }}>
+                        {monthSummary.absent} absent
+                      </strong>
+                    </>
+                  )}
+                </p>
+                {attentionDays.length > 0 && (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold" style={{ background: "var(--att-warning-bg)", color: "var(--att-warning)" }}>
+                    <AlertTriangle size={12} />
+                    <span>{attentionDays.length} need attention</span>
+                    <button type="button" onClick={() => setSelectedStripDate(attentionDays[(attentionIdx <= 0 ? attentionDays.length : attentionIdx) - 1])} aria-label="Previous attention day" className="px-1 hover:opacity-75 cursor-pointer">&lt;</button>
+                    <span className="tabular-nums">{attentionIdx >= 0 ? attentionIdx + 1 : 1}/{attentionDays.length}</span>
+                    <button type="button" onClick={() => setSelectedStripDate(attentionDays[(attentionIdx + 1) % attentionDays.length])} aria-label="Next attention day" className="px-1 hover:opacity-75 cursor-pointer">&gt;</button>
+                  </div>
                 )}
-              </p>
+              </div>
             </section>
 
             {/* Bottom Card: Selected Day Details + Quiet Mistake Callout */}
@@ -1604,7 +1798,13 @@ const AttendancePage = () => {
                   <div>
                     <span className="text-[11px] font-medium text-ink-muted block mb-0.5">Out</span>
                     <span className="text-[15px] font-bold text-ink tabular-nums">
-                      {selRec?.checkOut ? fmt12(selRec.checkOut) : "—"}
+                      {(() => {
+                        const outVal = selRec?.checkOut || (selHasApprovedReg ? selReg?.requestedCheckOut : null);
+                        const inVal = selRec?.checkIn || (selHasApprovedReg ? selReg?.requestedCheckIn : null);
+                        if (!outVal) return "—";
+                        const overnight = inVal && String(outVal).slice(0, 8) < String(inVal).slice(0, 8);
+                        return `${fmt12(outVal)}${overnight ? " (+1d)" : ""}`;
+                      })()}
                     </span>
                   </div>
                   <div>
@@ -1622,7 +1822,36 @@ const AttendancePage = () => {
                 </div>
               </div>
 
-              {selHasPendingReg ? (
+              {selIsLocked ? (
+                <div className="rounded-2xl px-4 py-3 flex items-center gap-2 text-xs font-medium bg-surface-1 border border-hairline text-ink-muted">
+                  <Lock size={14} />
+                  <span>Locked for payroll (Read-Only). Regularization is closed for this period.</span>
+                </div>
+              ) : selIsToday ? (
+                <div className="space-y-3">
+                  {unclosedPriorDay && (
+                    <div className="rounded-2xl px-4 py-3 text-xs border flex flex-col gap-1.5" style={{ background: "var(--att-warning-bg)", borderColor: "var(--att-border)", color: "var(--att-warning)" }}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold flex items-center gap-1.5"><AlertTriangle size={13} />Unclosed punch on {unclosedPriorDay.dateObj.toLocaleDateString("en-US", { weekday: "short", day: "numeric" })}</span>
+                        {(canRegularize || isSuperAdmin) && (
+                          <button type="button" onClick={() => { setSelectedStripDate(unclosedPriorDay.dateObj); openDayDetails(unclosedPriorDay.dateObj); }} className="font-bold underline underline-offset-2 cursor-pointer">
+                            Regularize
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 text-[11px] opacity-90">
+                        <span>Snooze:</span>
+                        <button type="button" onClick={() => snoozeUnclosed(4)} className="underline cursor-pointer">Today</button>
+                        <button type="button" onClick={() => snoozeUnclosed(72)} className="underline cursor-pointer">3 days</button>
+                        <button type="button" onClick={() => snoozeUnclosed(168)} className="underline cursor-pointer">Next week</button>
+                      </div>
+                    </div>
+                  )}
+                  <div className="text-xs text-ink-muted pt-2 border-t border-hairline-soft">
+                    In Progress · Provisional. Today&apos;s record finalizes after punch-out.
+                  </div>
+                </div>
+              ) : selHasPendingReg ? (
                 <div
                   className="rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 border"
                   style={{ background: "var(--att-warning-bg)", borderColor: "var(--att-border)" }}
@@ -1655,7 +1884,7 @@ const AttendancePage = () => {
                     className="att-tx att-press px-4 py-2 rounded-xl text-xs font-semibold text-white flex-shrink-0 cursor-pointer"
                     style={{ background: "var(--att-fix-bg)" }}
                   >
-                    Fix it
+                    Regularize
                   </button>
                 </div>
               ) : suggestedFixDay ? (
@@ -1680,7 +1909,7 @@ const AttendancePage = () => {
                     className="att-tx att-press px-4 py-2 rounded-xl text-xs font-semibold text-white flex-shrink-0 cursor-pointer"
                     style={{ background: "var(--att-fix-bg)" }}
                   >
-                    Fix it
+                    Regularize
                   </button>
                 </div>
               ) : pendingStripReg ? (
@@ -1779,6 +2008,18 @@ const AttendancePage = () => {
                           </button>
                         </div>
                       </div>
+
+                      {/* Payroll Lock / Verification Banner */}
+                      {isDateLocked(new Date(reportYear, reportMonth, 1)) ? (
+                        <div className="rounded-xl px-3 py-2 text-xs font-medium bg-surface-1 border border-hairline flex items-center gap-2 text-ink-muted">
+                          <Lock size={13} />
+                          <span>Payroll Locked (Read-Only) for {MONTH_NAMES[reportMonth]} {reportYear}.</span>
+                        </div>
+                      ) : locksFailed && (
+                        <div className="rounded-xl px-3 py-2 text-[11px] bg-surface-1 border border-hairline text-ink-muted">
+                          Couldn&apos;t verify period lock status.
+                        </div>
+                      )}
 
                       {/* Quiet Summary Strip */}
                       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
@@ -1899,15 +2140,27 @@ const AttendancePage = () => {
             Request Leave
           </button>
 
-          {(canRegularize || isSuperAdmin) && (
+          {(canRegularize || isSuperAdmin) && !selIsLocked && !selIsToday && (
             <button
               type="button"
-              onClick={() => navigate(`/attendance/leave-regularization?type=regularization&date=${getLocalDateString(selectedStripDate)}`)}
+              onClick={() => navigate(`/attendance/leave-regularization?type=regularization&date=${getLocalDateString(selectedStripDate)}&month=${reportMonth}&year=${reportYear}`)}
               className="att-tx att-press inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-surface border border-hairline hover:bg-surface-1 cursor-pointer"
               style={{ color: "var(--att-primary-600)", boxShadow: "var(--att-shadow-sm)" }}
             >
               <RefreshCw size={14} />
               Request Regularize
+            </button>
+          )}
+
+          {canApplyPermission && (
+            <button
+              type="button"
+              onClick={() => { setPermForm((p) => ({ ...p, date: todayStr })); setPermOpen(true); }}
+              className="att-tx att-press inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-surface border border-hairline hover:bg-surface-1 cursor-pointer"
+              style={{ color: "var(--att-primary-600)", boxShadow: "var(--att-shadow-sm)" }}
+            >
+              <Clock size={14} />
+              Apply Permission
             </button>
           )}
 
@@ -1984,17 +2237,104 @@ const AttendancePage = () => {
           record={detailRecord}
           targetHours={TARGET}
           currentUserId={user?.id}
-          canRegularize={canRegularize || isSuperAdmin}
+          canRegularize={(canRegularize || isSuperAdmin) && !isDateLocked(detailDate) && !isToday(detailDate)}
+          isLocked={isDateLocked(detailDate)}
+          regStats={regStats}
           holidayDates={holidayDates}
           joiningDateStr={joiningDateStr}
           onClose={closeDayDetails}
-          onRegularizationSubmitted={() => {
+          onRegularizationSubmitted={(createdReg) => {
+            if (createdReg) {
+              const dKey = String(createdReg.requestDate || createdReg.request_date || getLocalDateString(detailDate)).slice(0, 10);
+              setMyRegularizations((prev) => ({ ...prev, [dKey]: createdReg }));
+            }
             fetchAll();
             fetchMonthSummary();
             fetchMyRegularizations();
             if (canViewApprovals) fetchPendingApprovals();
           }}
         />
+      )}
+
+      {/* ─── QUICK PERMISSION MODAL ─── */}
+      {permOpen && createPortal(
+        <div data-attendance-theme="teal" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+          <div className="absolute inset-0" onClick={() => !permBusy && setPermOpen(false)} />
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!permForm.reason.trim() || permBusy) return;
+              setPermBusy(true);
+              try {
+                await axiosInstance.post("/populate/create/permission_transactions", {
+                  employee: user.id,
+                  date: permForm.date,
+                  type: permForm.type,
+                  duration_minutes: Number(permForm.duration_minutes),
+                  reason: permForm.reason.trim(),
+                  status: "Pending",
+                });
+                toast.success("Permission request submitted.");
+                setPermOpen(false);
+                setPermForm((p) => ({ ...p, reason: "" }));
+                if (permRemainingHrs != null) setPermRemainingHrs((h) => Math.max(0, h - Number(permForm.duration_minutes) / 60));
+              } catch (err) {
+                toast.error(extractErrMsg(err) || "Unable to submit permission request.");
+              } finally {
+                setPermBusy(false);
+              }
+            }}
+            className="relative w-full max-w-md rounded-2xl bg-surface border border-hairline p-5 space-y-4"
+            style={{ boxShadow: "var(--att-shadow-drawer)" }}
+          >
+            <div className="flex items-center justify-between border-b border-hairline pb-3">
+              <div>
+                <h3 className="text-[16px] font-bold text-ink">Apply Short Permission</h3>
+                {permRemainingHrs != null && (
+                  <p className="text-[11px] text-ink-muted tabular-nums">Remaining this month: {permRemainingHrs.toFixed(1)}h</p>
+                )}
+              </div>
+              <button type="button" onClick={() => setPermOpen(false)} className="h-8 w-8 rounded-full flex items-center justify-center hover:bg-surface-1 cursor-pointer"><X size={16} /></button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="text-xs font-semibold text-ink space-y-1">
+                <span>Type *</span>
+                <SearchableDropdown
+                  value={permForm.type}
+                  onChange={(val) => setPermForm((p) => ({ ...p, type: val }))}
+                  options={[
+                    { value: "LATE_CHECKIN", label: "Late Check-in" },
+                    { value: "EARLY_CHECKOUT", label: "Early Check-out" },
+                    { value: "PERSONAL_OUTING", label: "Personal Outing" },
+                  ]}
+                />
+              </div>
+              <label className="text-xs font-semibold text-ink space-y-1">
+                <span>Date *</span>
+                <input type="date" required min={todayStr} value={permForm.date} onChange={(e) => setPermForm((p) => ({ ...p, date: e.target.value }))} className="w-full rounded-xl border border-hairline bg-surface-1 px-3 py-2 text-xs text-ink" />
+              </label>
+            </div>
+            <div className="block text-xs font-semibold text-ink space-y-1">
+              <span>Duration (minutes) *</span>
+              <SearchableDropdown
+                value={String(permForm.duration_minutes)}
+                onChange={(val) => setPermForm((p) => ({ ...p, duration_minutes: Number(val) }))}
+                options={[15, 30, 45, 60, 90, 120].map((m) => ({ value: String(m), label: `${m} mins` }))}
+              />
+            </div>
+            <label className="block text-xs font-semibold text-ink space-y-1">
+              <span>Reason *</span>
+              <textarea rows={2} required placeholder="Enter reason for short permission" value={permForm.reason} onChange={(e) => setPermForm((p) => ({ ...p, reason: e.target.value }))} className="w-full rounded-xl border border-hairline bg-surface-1 px-3 py-2 text-xs text-ink" />
+            </label>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setPermOpen(false)} className="px-4 py-2 rounded-xl text-xs font-semibold text-ink-muted hover:bg-surface-1 cursor-pointer">Cancel</button>
+              <button type="submit" disabled={permBusy || !permForm.reason.trim()} className="att-tx att-press px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-50" style={{ background: "var(--att-primary-500)" }}>
+                {permBusy ? "Submitting…" : "Submit Permission"}
+              </button>
+            </div>
+          </form>
+        </div>,
+        document.body
       )}
     </div>
   );
@@ -2003,7 +2343,7 @@ const AttendancePage = () => {
 /* ══════════════════════════════════════════════════════════════════
    SLIDE-OVER DRAWER / MOBILE BOTTOM SHEET WITH 2-STEP REGULARIZATION
    ══════════════════════════════════════════════════════════════════ */
-function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, currentUserId, canRegularize = true, holidayDates, joiningDateStr = "", onClose, onRegularizationSubmitted }) {
+function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, currentUserId, canRegularize = true, isLocked = false, regStats = { month: 0, pending: 0 }, holidayDates, joiningDateStr = "", onClose, onRegularizationSubmitted }) {
   const TARGET = targetHours;
   const drawerNavigate = useNavigate();
   if (!date) return null;
@@ -2124,10 +2464,12 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
   const step1Invalid = !reqCheckIn || !reqCheckOut || timeOrderInvalid;
   const reasonInvalid = reason.trim().length < 10;
 
-  const isMissingOut = Boolean(record?.checkIn && !record?.checkOut && !isToday(date));
-  const startDt = parseAttTime(record?.checkIn, record?.date || date);
-  const endDt = record?.checkOut
-    ? parseAttTime(record.checkOut, record?.date || date)
+  const effectiveIn = record?.checkIn || (existingReg?.status === "Approved" ? existingReg?.requestedCheckIn : null);
+  const effectiveOut = record?.checkOut || (existingReg?.status === "Approved" ? existingReg?.requestedCheckOut : null);
+  const isMissingOut = Boolean(effectiveIn && !effectiveOut && !isToday(date));
+  const startDt = parseAttTime(effectiveIn, record?.date || date);
+  const endDt = effectiveOut
+    ? parseAttTime(effectiveOut, record?.date || date)
     : isToday(date)
       ? new Date()
       : null;
@@ -2167,12 +2509,15 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
       toast.success("Regularization request submitted for manager approval.");
       setShowRegForm(false);
       setRegStep(1);
-      if (res?.data?.data) {
-        setExistingReg(res.data.data);
-      } else {
-        fetchExistingReg();
-      }
-      if (onRegularizationSubmitted) onRegularizationSubmitted();
+      const createdPayload = res?.data?.data || {
+        requestDate: targetDateStr,
+        requestedCheckIn: `${reqCheckIn}:00`,
+        requestedCheckOut: `${reqCheckOut}:00`,
+        reason: reason.trim(),
+        status: "Pending",
+      };
+      setExistingReg(createdPayload);
+      if (onRegularizationSubmitted) onRegularizationSubmitted(createdPayload);
     } catch (err) {
       const d = err?.response?.data;
       const errObj = d?.error;
@@ -2302,8 +2647,8 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
           <div className="my-2 p-3 bg-surface-1 rounded-xl border border-hairline-soft">
             {!canRegularize ? (
               <div className="text-xs text-ink-muted">
-                <p className="font-semibold text-ink">Punch Regularization Unavailable</p>
-                <p className="mt-0.5 max-w-[65ch]">Your current workspace plan does not include self-service regularization. Contact HR to adjust this day&apos;s punch.</p>
+                <p className="font-semibold text-ink">{isLocked ? "Locked for Payroll (Read-Only)" : isToday(date) ? "In Progress · Provisional" : "Punch Regularization Unavailable"}</p>
+                <p className="mt-0.5 max-w-[65ch]">{isLocked ? "This attendance period is locked for payroll." : isToday(date) ? "Today's punches can be adjusted after the day ends." : "Your current workspace plan does not include self-service regularization. Contact HR to adjust this day's punch."}</p>
               </div>
             ) : !showRegForm && loadingReg ? (
               <p className="text-xs text-ink-muted">Checking regularization status...</p>
@@ -2372,7 +2717,7 @@ function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, cu
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold text-ink">Need an adjustment?</p>
-                  <p className="text-[11px] text-ink-subtle max-w-[65ch]">Missed punch or incorrect hours logged.</p>
+                  <p className="text-[11px] text-ink-subtle max-w-[65ch]">This month: {regStats.month} submitted{regStats.pending > 0 ? ` · ${regStats.pending} pending` : ""}.</p>
                 </div>
                 <button
                   type="button"

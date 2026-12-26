@@ -90,4 +90,36 @@ export const employeesConfig = createModuleConfig({
     const rows = res.data?.data;
     return Array.isArray(rows) ? rows[0] : rows;
   },
+  transformSubmit: (payload, { isEdit } = {}) => {
+    const basic = payload?.basicInfo || {};
+    const prof = payload?.professionalInfo || {};
+    const auth = payload?.authInfo || {};
+    const workEmail = (auth.workEmail || payload?.email || "").trim();
+    const firstName = (basic.firstName || payload?.first_name || "").trim();
+    const lastName = (basic.lastName || payload?.last_name || "").trim();
+    const empId = (prof.empId || payload?.emp_id || "").trim();
+    const rawPassword = auth.password || payload?.password;
+    const statusVal =
+      payload?.status === "Inactive" || payload?.status === 0 || payload?.status === "0" ? 0 : 1;
+
+    const flat = {
+      ...(firstName ? { first_name: firstName } : {}),
+      ...(lastName ? { last_name: lastName } : {}),
+      ...(workEmail ? { email: workEmail } : {}),
+      ...(!isEdit && (workEmail || empId) ? { username: workEmail || empId } : {}),
+      ...(rawPassword && String(rawPassword).trim() ? { password: String(rawPassword).trim() } : {}),
+      ...(empId ? { emp_id: empId } : {}),
+      ...(prof.role ? { role: prof.role?._id || prof.role?.id || prof.role } : {}),
+      ...(prof.department ? { department: prof.department?._id || prof.department?.id || prof.department } : {}),
+      ...(prof.designation ? { designation: prof.designation?._id || prof.designation?.id || prof.designation } : {}),
+      ...(prof.reportingManager ? { reporting_manager: prof.reportingManager?._id || prof.reportingManager?.id || prof.reportingManager } : {}),
+      ...(prof.teamLead ? { team_lead: prof.teamLead?._id || prof.teamLead?.id || prof.teamLead } : {}),
+      ...(basic.phone ? { phone: basic.phone } : {}),
+      ...(basic.dob ? { dob: basic.dob } : {}),
+      ...(prof.doj ? { doj: prof.doj } : {}),
+      status: statusVal,
+      is_active: statusVal === 1,
+    };
+    return flat;
+  },
 });

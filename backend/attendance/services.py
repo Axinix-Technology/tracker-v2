@@ -579,6 +579,25 @@ class AttendanceService(BaseService):
                 _sync_attendance_from_punches(att, tenant_tz)
         return instance
 
+    def before_read(self, context, queryset):
+        from .models import AttendancePunch, Regularization
+        pag = getattr(context, "pagination", None) or {}
+        limit = min(int(pag.get("limit", 100) or 100), 500)
+        offset = max(int(pag.get("offset", 0) or 0), 0)
+        att_ids = list(queryset.values_list("id", flat=True)[offset : offset + limit])
+        punches_map = {aid: [] for aid in att_ids}
+        reg_map = {}
+        if att_ids:
+            for p in AttendancePunch.objects.filter(attendance_id__in=att_ids, status=1).order_by("check_in"):
+                punches_map.setdefault(p.attendance_id, []).append(p)
+            for r in Regularization.objects.filter(attendanceId_id__in=att_ids, status="Approved").order_by("-id"):
+                if r.attendanceId_id not in reg_map:
+                    reg_map[r.attendanceId_id] = r
+        if isinstance(getattr(context, "metadata", None), dict):
+            context.metadata["_att_punches_by_id"] = punches_map
+            context.metadata["_att_approved_regs_by_id"] = reg_map
+        return queryset
+
     def after_read(self, context, data):
         if not isinstance(data, dict) or not data.get("id"):
             return data
@@ -587,7 +606,12 @@ class AttendanceService(BaseService):
         tenant_tz = _get_tenant_tz(context)
         att_id = data["id"]
 
-        punches_qs = AttendancePunch.objects.filter(attendance_id=att_id, status=1).order_by("check_in")
+        meta = getattr(context, "metadata", None) or {}
+        preloaded_punches = meta.get("_att_punches_by_id")
+        if isinstance(preloaded_punches, dict) and att_id in preloaded_punches:
+            punches_qs = preloaded_punches[att_id]
+        else:
+            punches_qs = AttendancePunch.objects.filter(attendance_id=att_id, status=1).order_by("check_in")
         punches_list = []
         caller_id = getattr(getattr(context, "user", None), "id", None)
         emp_id = data.get("employee") or data.get("employee_id")
@@ -641,6 +665,19 @@ class AttendanceService(BaseService):
             has_open_any = any(not p["checkOut"] for p in punches_list)
             closed_outs = [p["checkOut"] for p in src_list if p["checkOut"]]
             data["checkOut"] = None if has_open_any else (closed_outs[-1] if closed_outs else None)
+            if data["checkOut"] is None and data.get("date"):
+                preloaded_regs = meta.get("_att_approved_regs_by_id")
+                if isinstance(preloaded_regs, dict) and isinstance(preloaded_punches, dict) and att_id in preloaded_punches:
+                    app_reg = preloaded_regs.get(att_id)
+                else:
+                    from .models import Regularization
+                    app_reg = Regularization.objects.filter(attendanceId_id=att_id, status="Approved").order_by("-id").first()
+                if app_reg and app_reg.requestedCheckIn and app_reg.requestedCheckOut:
+                    d_obj = datetime.date.fromisoformat(str(data["date"])[:10])
+                    out_d = d_obj + datetime.timedelta(days=1) if app_reg.requestedCheckOut < app_reg.requestedCheckIn else d_obj
+                    data["checkIn"] = _combine_local_dt(d_obj, app_reg.requestedCheckIn, tenant_tz).isoformat()
+                    data["checkOut"] = _combine_local_dt(out_d, app_reg.requestedCheckOut, tenant_tz).isoformat()
+                    punches_list = [p for p in punches_list if p["checkOut"]]
         else:
             # Legacy TimeField fallback using tenant timezone (handles overnight shifts)
             raw_date = data.get("date")
@@ -1482,6 +1519,12 @@ class LeaveService(BaseService):
         if should_reject:
             instance.delete()
             raise ValidationError(reject_msg)
+        _notify_request_submitted(
+            context,
+            instance,
+            "Leave",
+            f"{instance.startDate} to {instance.endDate}",
+        )
         return instance
 
     def after_read(self, context, data):
@@ -1567,6 +1610,12 @@ class LeaveService(BaseService):
                         status="On Leave",
                     ).delete()
 
+        _notify_request_decision(
+            context,
+            instance,
+            "Leave",
+            f"{instance.startDate} to {instance.endDate}",
+        )
         return instance
 
 
@@ -1584,10 +1633,77 @@ _ALLOWED_REQUEST_TRANSITIONS = {
 }
 
 
+def _send_attendance_notification(recipient_id, sender_id, title, message, path="/attendance/leave-regularization", ntype="attendance_request"):
+    if not recipient_id:
+        return
+    try:
+        from notifications.models import Notification
+        Notification.objects.create(
+            recipient_id=recipient_id,
+            sender_id=sender_id,
+            type=ntype,
+            title=title[:255],
+            message=message,
+            path=path,
+        )
+    except Exception:
+        pass
+
+
+def _notify_request_submitted(context, instance, kind_label, summary_str):
+    try:
+        emp_id = getattr(instance, "employeeId_id", None)
+        if not emp_id:
+            return
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        emp = User.objects.select_related("professionalInfo").filter(pk=emp_id).first()
+        if not emp:
+            return
+        prof = getattr(emp, "professionalInfo", None)
+        manager_id = getattr(prof, "reporting_manager_id", None) or getattr(emp, "reporting_manager_id", None) or getattr(prof, "team_lead_id", None) or getattr(emp, "team_lead_id", None)
+        if manager_id and str(manager_id) != str(emp_id):
+            emp_name = f"{getattr(emp, 'first_name', '') or ''} {getattr(emp, 'last_name', '') or ''}".strip() or getattr(emp, "username", None) or "Employee"
+            _send_attendance_notification(
+                recipient_id=manager_id,
+                sender_id=emp_id,
+                title=f"New {kind_label} Request",
+                message=f"{emp_name} submitted a {kind_label.lower()} request ({summary_str}).",
+                path="/attendance/pending-approvals",
+                ntype="attendance_request",
+            )
+    except Exception:
+        pass
+
+
+def _notify_request_decision(context, instance, kind_label, summary_str):
+    meta = getattr(context, "metadata", None) or {}
+    if meta.get("_status_changed_to") not in ("Approved", "Rejected"):
+        return
+    emp_id = getattr(instance, "employeeId_id", None)
+    if not emp_id:
+        return
+    sender_id = getattr(getattr(context, "user", None), "id", None)
+    _send_attendance_notification(
+        recipient_id=emp_id,
+        sender_id=sender_id,
+        title=f"{kind_label} Request {instance.status}",
+        message=f"Your {kind_label.lower()} request ({summary_str}) was {instance.status.lower()}.",
+        path="/attendance/leave-regularization",
+        ntype="attendance_decision",
+    )
+
+
 def _guard_request_mutation(context, instance, data, employee_field="employeeId_id"):
-    """Enforce valid status transitions and block self-approval/self-rejection."""
+    """Enforce valid status transitions, block self-approval/self-rejection, and record reviewer remarks."""
     if not isinstance(data, dict):
         return data
+    comment = data.pop("approverComment", None)
+    if comment is None:
+        comment = data.pop("reviewerRemarks", None)
+    if comment is None:
+        comment = data.pop("rejectionReason", None)
+
     new_status = data.get("status")
     current_status = getattr(instance, "status", None)
     if new_status and new_status != current_status:
@@ -1610,6 +1726,17 @@ def _guard_request_mutation(context, instance, data, employee_field="employeeId_
                     tl_id = getattr(prof, "team_lead_id", None)
                     if str(caller_id) not in {str(rm_id), str(tl_id)}:
                         raise AuthorizationError("Only the employee's reporting manager, team lead, or HR admin can approve or reject this request.")
+            if isinstance(getattr(context, "metadata", None), dict):
+                context.metadata["_status_changed_to"] = new_status
+            if hasattr(instance, "approvals"):
+                existing_approvals = list(getattr(instance, "approvals", None) or [])
+                existing_approvals.append({
+                    "action": new_status,
+                    "comment": str(comment or "").strip(),
+                    "by": caller_id,
+                    "at": timezone.now().isoformat(),
+                })
+                data["approvals"] = existing_approvals
     return data
 
 
@@ -1741,8 +1868,26 @@ class RegularizationService(_AttendanceTierGateMixin, BaseService):
     def after_read(self, context, data):
         if isinstance(data, dict) and not data.get("employeeName"):
             emp_val = data.get("employeeId") or data.get("employeeId_id")
-            data["employeeName"] = _resolve_employee_name(emp_val)
+            emp_key = emp_val.get("id") or emp_val.get("_id") if isinstance(emp_val, dict) else emp_val
+            meta = getattr(context, "metadata", None)
+            cache = meta.setdefault("_reg_emp_names", {}) if isinstance(meta, dict) else {}
+            if emp_key in cache:
+                data["employeeName"] = cache[emp_key]
+            else:
+                resolved = _resolve_employee_name(emp_val)
+                if emp_key is not None and isinstance(meta, dict):
+                    cache[emp_key] = resolved
+                data["employeeName"] = resolved
         return data
+
+    def after_create(self, context, instance):
+        _notify_request_submitted(
+            context,
+            instance,
+            "Regularization",
+            f"{instance.requestDate}",
+        )
+        return instance
 
     def after_update(self, context, instance):
         if instance.status == "Approved" and instance.attendanceId:
@@ -1785,6 +1930,12 @@ class RegularizationService(_AttendanceTierGateMixin, BaseService):
                     att.save(update_fields=["status"])
                 _sync_attendance_from_punches(att, tenant_tz)
 
+        _notify_request_decision(
+            context,
+            instance,
+            "Regularization",
+            f"{instance.requestDate}",
+        )
         return instance
 
 
@@ -1843,6 +1994,15 @@ class CompOffService(_AttendanceTierGateMixin, BaseService):
         super().before_delete(context, instance)
         _assert_attendance_unlocked(instance.workedDate, employee=instance.employeeId_id, context=context)
 
+    def after_create(self, context, instance):
+        _notify_request_submitted(
+            context,
+            instance,
+            "Comp-Off",
+            f"{instance.workedDate}",
+        )
+        return instance
+
     def after_update(self, context, instance):
         from .models import LeaveTransaction
         if instance.status == "Approved":
@@ -1899,6 +2059,12 @@ class CompOffService(_AttendanceTierGateMixin, BaseService):
                         description=f"Reversal for {instance.status.lower()} comp-off: {instance.workedDate}"
                     )
 
+        _notify_request_decision(
+            context,
+            instance,
+            "Comp-Off",
+            f"{instance.workedDate}",
+        )
         return instance
 
 
@@ -1960,6 +2126,15 @@ class WFHService(_AttendanceTierGateMixin, BaseService):
         super().before_delete(context, instance)
         _assert_attendance_unlocked(instance.startDate, instance.endDate, employee=instance.employeeId_id, context=context)
 
+    def after_create(self, context, instance):
+        _notify_request_submitted(
+            context,
+            instance,
+            "WFH",
+            f"{instance.startDate} to {instance.endDate}",
+        )
+        return instance
+
     def after_update(self, context, instance):
         if instance.status == "Approved":
             from .models import Attendance
@@ -1972,7 +2147,33 @@ class WFHService(_AttendanceTierGateMixin, BaseService):
                 )
                 curr_date += datetime.timedelta(days=1)
 
+        _notify_request_decision(
+            context,
+            instance,
+            "WFH",
+            f"{instance.startDate} to {instance.endDate}",
+        )
         return instance
+
+
+@register_service("leave_transaction")
+class LeaveTransactionService(BaseService):
+    def check_permission(self, context):
+        if getattr(context, "is_superadmin", False):
+            return True
+        if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
+            return False
+        if getattr(context, "action", None) == "read":
+            return True
+        return None
+
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return models.Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "attendance.all"):
+            return models.Q()
+        return models.Q(employeeId=context.user)
 
 
 # ============================================================================
@@ -2744,6 +2945,16 @@ class LeavePolicyService(_AttendanceTierGateMixin, BaseService):
         )
         data["status"] = _parse_binary_status(data.get("status", instance.status if instance else 1))
 
+        for src_key, m2m_key in (
+            ("role_ids", "applicable_roles"),
+            ("department_ids", "applicable_departments"),
+            ("designation_ids", "applicable_designations"),
+        ):
+            if src_key in data:
+                raw_ids = data.pop(src_key)
+                if isinstance(raw_ids, list):
+                    data[m2m_key] = [int(x) for x in raw_ids if str(x).strip().isdigit()]
+
         if "leaves_config" in data:
             from .models import LeaveType
 
@@ -2751,11 +2962,9 @@ class LeavePolicyService(_AttendanceTierGateMixin, BaseService):
             if not isinstance(cfg, list):
                 raise ValidationError("leaves_config must be a list of leave quota entries.")
             seen_lt_keys = set()
-            valid_lt_ids = set(LeaveType.objects.filter(status=1).values_list("id", flat=True))
-            valid_lt_names = {
-                (n or "").strip().lower()
-                for n in LeaveType.objects.filter(status=1).values_list("name", flat=True)
-            }
+            lt_rows = list(LeaveType.objects.filter(status=1).values_list("id", "name"))
+            valid_lt_ids = {lt_id for lt_id, _ in lt_rows}
+            valid_lt_names = {(n or "").strip().lower() for _, n in lt_rows}
             normalized_cfg = []
             for item in cfg:
                 if not isinstance(item, dict):
@@ -2815,6 +3024,8 @@ class AttendanceLockService(BaseService):
             return True
         if not getattr(context, "user", None) or not getattr(context, "user", None).is_authenticated:
             return False
+        if getattr(context, "action", None) == "read":
+            return True
         return None
 
     def get_policy_scope(self, context):
@@ -2827,7 +3038,8 @@ class AttendanceLockService(BaseService):
         from populate_core.policy.engine import PolicyEngine
         if PolicyEngine.has_capability(context, "attendance.all") or PolicyEngine.has_capability(context, "attendance_lock.read"):
             return base_q
-        return models.Q(pk__in=[])
+        dept_id = getattr(context.user, "department_id", None)
+        return base_q & models.Q(is_active=True) & (models.Q(department__isnull=True) | models.Q(department_id=dept_id))
 
     @staticmethod
     def _require_lock_admin(context):
