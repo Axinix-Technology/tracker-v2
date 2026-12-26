@@ -161,7 +161,7 @@ export function Navbar() {
               className="pointer-events-auto inline-flex items-center shrink-0 rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A1F]"
               aria-label="AXINIX Home"
             >
-              <span className="font-sans font-semibold text-[15px] tracking-[0.3em] text-[#F5F2EE] uppercase">
+              <span className="font-sans font-semibold text-[15px] tracking-[0.3em] text-[var(--ink-primary)] uppercase">
                 AXINIX
               </span>
             </Link>

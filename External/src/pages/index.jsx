@@ -11,7 +11,7 @@ import {
 
 export default function HomePage() {
   return (
-    <div className="w-full bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
+    <div className="w-full bg-transparent text-[var(--ink-primary)]">
       {/* 1. Unified Monolithic Hero + Production Results Story */}
       <HeroDecisionsSection />
 

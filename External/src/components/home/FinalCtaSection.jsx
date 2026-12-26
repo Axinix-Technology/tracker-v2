@@ -8,7 +8,7 @@ export function FinalCtaSection() {
     <section
       id="cta"
       aria-labelledby="final-cta-heading"
-      className="w-full bg-[var(--surface-canvas)] text-[var(--ink-primary)] border-t border-[var(--rule-hairline)] py-20 sm:py-28 px-6 sm:px-10 lg:px-12"
+      className="w-full bg-transparent text-[var(--ink-primary)] py-20 sm:py-28 px-6 sm:px-10 lg:px-12"
     >
       <div className="w-full max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
         <div className="lg:col-span-8 space-y-3">
