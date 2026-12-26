@@ -34,6 +34,11 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(false);
   const [heroRevealed, setHeroRevealed] = useState(false);
+  const [introBrandHidden, setIntroBrandHidden] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    return !window.__axinixIntroDone;
+  });
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
   const [activeHomeSection, setActiveHomeSection] = useState('hero');
   const [pocEnvDark, setPocEnvDark] = useState(true);
@@ -59,9 +64,12 @@ export function Navbar() {
     setHeroRevealed(false);
     const onHeroRevealed = () => setHeroRevealed(true);
     window.addEventListener('axinix:hero-revealed', onHeroRevealed);
+    const onIntroBrandReady = () => setIntroBrandHidden(false);
+    window.addEventListener('axinix:intro-brand-ready', onIntroBrandReady);
     const fallback = window.setTimeout(() => setHeroRevealed(true), 1050);
     return () => {
       window.removeEventListener('axinix:hero-revealed', onHeroRevealed);
+      window.removeEventListener('axinix:intro-brand-ready', onIntroBrandReady);
       window.clearTimeout(fallback);
     };
   }, [isHome, shouldReduceMotion]);
@@ -158,10 +166,24 @@ export function Navbar() {
           <div className="flex items-center justify-between gap-4">
             <Link
               to="/"
-              className="pointer-events-auto inline-flex items-center shrink-0 rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A1F]"
+              data-intro-navbar-brand="true"
+              className={`pointer-events-auto inline-flex items-center gap-3 shrink-0 rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A1F] transition-opacity duration-300 ${
+                introBrandHidden ? 'opacity-0' : 'opacity-100'
+              }`}
               aria-label="AXINIX Home"
             >
-              <span className="font-sans font-semibold text-[15px] tracking-[0.3em] text-[var(--ink-primary)] uppercase">
+              <img
+                src="/axinix-emblem.svg"
+                alt=""
+                aria-hidden="true"
+                width={38}
+                height={27}
+                className="w-[34px] sm:w-[38px] h-auto shrink-0"
+              />
+              <span
+                className="font-semibold text-[16px] sm:text-[18px] tracking-[0.26em] sm:tracking-[0.3em] text-[var(--ink-primary)] uppercase"
+                style={{ fontFamily: "'Cinzel', Georgia, serif", fontWeight: 600 }}
+              >
                 AXINIX
               </span>
             </Link>
@@ -290,15 +312,24 @@ export function Navbar() {
     >
       <div className="w-full px-[3vw]">
         <div className="flex items-center justify-between h-16 gap-6">
-          {/* Left: The Logo Is The Word */}
+          {/* Left: The Logo + Wordmark */}
           <Link
             to="/"
-            className="flex items-center shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A1F]"
+            className="flex items-center gap-3 shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A1F]"
           >
+            <img
+              src="/axinix-emblem.svg"
+              alt=""
+              aria-hidden="true"
+              width={36}
+              height={25}
+              className="w-[32px] sm:w-[36px] h-auto shrink-0"
+            />
             <span
-              className={`font-sans font-semibold text-[15px] tracking-[0.26em] uppercase ${
+              className={`font-semibold text-[15px] sm:text-[17px] tracking-[0.24em] sm:tracking-[0.28em] uppercase ${
                 useLightText ? 'text-white/95' : 'text-slate-900'
               }`}
+              style={{ fontFamily: "'Cinzel', Georgia, serif", fontWeight: 600 }}
             >
               AXINIX
             </span>

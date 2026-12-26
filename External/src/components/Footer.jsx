@@ -13,7 +13,10 @@ export function Footer() {
           {/* Brand Info */}
           <div className="lg:col-span-2 space-y-4">
             <Link to="/" className="inline-block">
-              <span className="font-sans font-semibold text-base tracking-[0.28em] text-[var(--ink-primary)] uppercase">
+              <span
+                className="font-semibold text-base tracking-[0.26em] text-[var(--ink-primary)] uppercase"
+                style={{ fontFamily: "'Cinzel', Georgia, serif", fontWeight: 600 }}
+              >
                 AXINIX
               </span>
             </Link>
