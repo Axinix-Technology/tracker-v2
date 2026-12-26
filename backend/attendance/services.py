@@ -143,6 +143,82 @@ def _resolve_policy_and_shift(employee, target_date):
     return policy, shift
 
 
+def _parse_hhmm_time(val):
+    if isinstance(val, datetime.time):
+        return val
+    if not isinstance(val, str):
+        return None
+    s = val.strip()
+    for fmt in ("%H:%M:%S", "%H:%M"):
+        try:
+            return datetime.datetime.strptime(s[:8], fmt).time()
+        except ValueError:
+            continue
+    return None
+
+
+def _validate_punch_within_shift_window(context, emp_ref, target_date, shift, att=None):
+    if not shift or not getattr(shift, "start_time", None) or not getattr(shift, "end_time", None):
+        return
+    if isinstance(target_date, str):
+        target_date = datetime.date.fromisoformat(target_date[:10])
+    tenant_tz = _get_tenant_tz(context)
+    now_local = timezone.now().astimezone(tenant_tz)
+    start_t = shift.start_time
+    end_t = shift.end_time
+    end_date = target_date + datetime.timedelta(days=1) if end_t < start_t else target_date
+    shift_end_dt = datetime.datetime.combine(end_date, end_t, tzinfo=tenant_tz)
+    if now_local > shift_end_dt:
+        if att is not None and not getattr(att, "check_in", None) and getattr(att, "status", None) != "Absent":
+            att.status = "Absent"
+            att.save(update_fields=["status"])
+        raise ValidationError(
+            f"Shift window ({start_t.strftime('%H:%M')}–{end_t.strftime('%H:%M')}) has already ended. "
+            f"Today is marked Absent; submit a regularization request if you worked."
+        )
+
+
+def _validate_regularization_against_shift(emp_ref, req_date, req_in_val, req_out_val):
+    if isinstance(req_date, str):
+        req_date = datetime.date.fromisoformat(req_date[:10])
+    policy, shift = _resolve_policy_and_shift(emp_ref, req_date)
+    if not shift or not getattr(shift, "start_time", None) or not getattr(shift, "end_time", None):
+        return
+    req_in = _parse_hhmm_time(req_in_val)
+    req_out = _parse_hhmm_time(req_out_val)
+    if not req_in or not req_out:
+        return
+    grace_mins = int(
+        shift.grace_period_mins
+        if getattr(shift, "grace_period_mins", None) is not None
+        else (getattr(policy, "grace_period_mins", 15) or 15)
+    )
+    start_t = shift.start_time
+    end_t = shift.end_time
+    is_overnight = end_t < start_t
+    shift_start_dt = datetime.datetime.combine(req_date, start_t)
+    max_in_dt = shift_start_dt + datetime.timedelta(minutes=grace_mins)
+    shift_end_dt = datetime.datetime.combine(
+        req_date + (datetime.timedelta(days=1) if is_overnight else datetime.timedelta(0)),
+        end_t,
+    )
+    req_in_dt = datetime.datetime.combine(req_date, req_in)
+    req_out_dt = datetime.datetime.combine(
+        req_date + (datetime.timedelta(days=1) if (is_overnight and req_out < req_in) else datetime.timedelta(0)),
+        req_out,
+    )
+    if req_in_dt > max_in_dt:
+        raise ValidationError(
+            f"Check-in time ({req_in.strftime('%H:%M')}) is later than your shift start "
+            f"({start_t.strftime('%H:%M')} + {grace_mins}m grace). Shift window: {start_t.strftime('%H:%M')}–{end_t.strftime('%H:%M')}."
+        )
+    if req_out_dt < shift_end_dt:
+        raise ValidationError(
+            f"Check-out time ({req_out.strftime('%H:%M')}) is earlier than your shift end "
+            f"({end_t.strftime('%H:%M')}). Shift window: {start_t.strftime('%H:%M')}–{end_t.strftime('%H:%M')}."
+        )
+
+
 def _haversine_meters(lat1, lon1, lat2, lon2):
     r = 6371000.0
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
@@ -428,7 +504,8 @@ class AttendanceService(BaseService):
         if has_checkin_intent:
             if isinstance(target_date, str):
                 target_date = datetime.date.fromisoformat(target_date[:10])
-            policy, _ = _resolve_policy_and_shift(emp_ref, target_date)
+            policy, shift = _resolve_policy_and_shift(emp_ref, target_date)
+            _validate_punch_within_shift_window(context, emp_ref, target_date, shift)
             _validate_geofence(policy, loc, employee=emp_ref, target_date=target_date, att_status=data.get("status"))
 
         context.metadata["_pending_punch_action"] = "check_in" if has_checkin_intent else None
@@ -485,7 +562,9 @@ class AttendanceService(BaseService):
             data.pop(k, None)
 
         if has_checkin or has_checkout:
-            policy, _ = _resolve_policy_and_shift(instance.employee, instance.date)
+            policy, shift = _resolve_policy_and_shift(instance.employee, instance.date)
+            if has_checkin:
+                _validate_punch_within_shift_window(context, instance.employee, instance.date, shift, att=instance)
             _validate_geofence(policy, loc, employee=instance.employee, target_date=instance.date, att_status=instance.status)
 
         from .models import AttendancePunch
@@ -1455,6 +1534,15 @@ class LeaveService(BaseService):
                 except ValueError:
                     pass
 
+        reg_emp_id = data.get("employeeId_id") or data.get("employeeId") or caller_id
+        reg_date = data.get("requestDate") or att.date
+        _validate_regularization_against_shift(
+            reg_emp_id,
+            reg_date,
+            data.get("requestedCheckIn"),
+            data.get("requestedCheckOut"),
+        )
+
         data["status"] = "Pending"
         return data
 
@@ -1835,6 +1923,15 @@ class RegularizationService(_AttendanceTierGateMixin, BaseService):
                 except ValueError:
                     pass
 
+        reg_emp_id = data.get("employeeId_id") or data.get("employeeId") or caller_id
+        reg_date = data.get("requestDate") or att.date
+        _validate_regularization_against_shift(
+            reg_emp_id,
+            reg_date,
+            data.get("requestedCheckIn"),
+            data.get("requestedCheckOut"),
+        )
+
         data["status"] = "Pending"
         return data
 
@@ -1978,6 +2075,15 @@ class CompOffService(_AttendanceTierGateMixin, BaseService):
                 except ValueError:
                     pass
 
+        reg_emp_id = data.get("employeeId_id") or data.get("employeeId") or caller_id
+        reg_date = data.get("requestDate") or att.date
+        _validate_regularization_against_shift(
+            reg_emp_id,
+            reg_date,
+            data.get("requestedCheckIn"),
+            data.get("requestedCheckOut"),
+        )
+
         data["status"] = "Pending"
         return data
 
@@ -2108,6 +2214,15 @@ class WFHService(_AttendanceTierGateMixin, BaseService):
                     data[tf_key] = dt_local.strftime("%H:%M:%S")
                 except ValueError:
                     pass
+
+        reg_emp_id = data.get("employeeId_id") or data.get("employeeId") or caller_id
+        reg_date = data.get("requestDate") or att.date
+        _validate_regularization_against_shift(
+            reg_emp_id,
+            reg_date,
+            data.get("requestedCheckIn"),
+            data.get("requestedCheckOut"),
+        )
 
         data["status"] = "Pending"
         return data
@@ -2458,6 +2573,18 @@ def _parse_strict_bool(raw_val, field_name="is_active"):
 class ShiftAssignmentService(_AttendanceTierGateMixin, BaseService):
     feature_key = "shift_rosters"
 
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return models.Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "attendance.all") or PolicyEngine.has_capability(context, "shift_rosters.manage"):
+            return models.Q()
+        return (
+            models.Q(employeeId=context.user)
+            | models.Q(employeeId__professionalInfo__reporting_manager=context.user)
+            | models.Q(employeeId__professionalInfo__team_lead=context.user)
+        )
+
     @staticmethod
     def _extract_fk_id(data, field_name, instance=None, label=None):
         fk_key = f"{field_name}_id"
@@ -2658,6 +2785,35 @@ class ShiftAssignmentService(_AttendanceTierGateMixin, BaseService):
             employee=instance.employeeId_id,
             context=context,
         )
+
+    @staticmethod
+    def _notify_shift_assigned(context, instance, is_update=False):
+        if not getattr(instance, "is_active", True) or getattr(instance, "status", 1) != 1:
+            return
+        emp_id = getattr(instance, "employeeId_id", None)
+        if not emp_id:
+            return
+        caller_id = getattr(getattr(context, "user", None), "id", None)
+        shift_name = getattr(getattr(instance, "shiftId", None), "name", None) or "Assigned Shift"
+        start_str = instance.start_date.isoformat() if getattr(instance, "start_date", None) else ""
+        end_str = f" to {instance.end_date.isoformat()}" if getattr(instance, "end_date", None) else " onwards"
+        action_word = "updated" if is_update else "assigned"
+        _send_attendance_notification(
+            recipient_id=emp_id,
+            sender_id=caller_id,
+            title=f"Shift {action_word.capitalize()}: {shift_name}",
+            message=f"Your shift has been {action_word} to {shift_name} ({start_str}{end_str}).",
+            path="/attendance?tab=schedule",
+            ntype="attendance_shift",
+        )
+
+    def after_create(self, context, instance):
+        self._notify_shift_assigned(context, instance, is_update=False)
+        return instance
+
+    def after_update(self, context, instance):
+        self._notify_shift_assigned(context, instance, is_update=True)
+        return instance
 
 
 @register_service("attendance_policy")

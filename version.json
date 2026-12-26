@@ -1,8 +1,8 @@
 {
   "name": "workhub-tracker-v2",
-  "version": "4.11.0",
+  "version": "4.12.0",
   "description": "Workhub ERP Tracker Platform",
-  "updatedAt": "2026-12-26T05:08:36.912Z",
+  "updatedAt": "2026-12-26T12:48:22.087Z",
   "minSupportedClientVersion": "3.0.0",
   "forceDeploy": true
 }
