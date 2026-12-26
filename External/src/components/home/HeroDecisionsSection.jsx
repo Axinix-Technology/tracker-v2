@@ -63,7 +63,7 @@ export function HeroDecisionsSection() {
     <section
       id="hero"
       aria-labelledby="hero-primary-heading"
-      className="relative w-full bg-[var(--surface-canvas)] text-[var(--ink-primary)] overflow-x-clip"
+      className="relative w-full bg-transparent text-[var(--ink-primary)] overflow-x-clip"
     >
       {/* Opening Focal: Oversized Axinix Logo Zoom-Out (0ms -> 460ms) */}
       {!shouldReduceMotion && (
@@ -72,7 +72,7 @@ export function HeroDecisionsSection() {
           initial={{ opacity: 1, scale: 2.3 }}
           animate={{ opacity: 0, scale: 0.55 }}
           transition={{ duration: 0.46, ease: EASE_OUT }}
-          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[var(--photo-bg)]"
+          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[var(--surface-canvas)]"
         >
           <img
             src="/axinix-emblem.svg"
@@ -84,37 +84,30 @@ export function HeroDecisionsSection() {
         </motion.div>
       )}
 
-      {/* PART 1 OF MONOLITH: Full-Screen Edge-to-Edge Opening Scene */}
+      {/* PART 1: Full-Screen Edge-to-Edge Opening Scene on Continuous Smoky Background */}
       <div
         ref={heroRef}
-        className="relative w-full min-h-[100svh] bg-[var(--photo-bg)] text-[var(--photo-ink)] overflow-hidden flex flex-col justify-between"
+        className="relative w-full min-h-[100svh] bg-transparent text-[var(--ink-primary)] overflow-hidden flex flex-col justify-between"
       >
-        {/* Full-Screen Photo Stage — Bottom-to-Top Ease-In Entrance */}
+        {/* Subject Cutout + Display Word — Floating Directly Over Smoky Shader */}
         <motion.div
           initial={shouldReduceMotion ? false : { y: '14%', opacity: 0 }}
           animate={{ y: '0%', opacity: 1 }}
           transition={{ duration: 0.52, delay: 0.1, ease: EASE_IN_OUT }}
-          style={shouldReduceMotion ? undefined : { scale: subjectScale }}
+          style={{
+            ...(shouldReduceMotion ? {} : { scale: subjectScale }),
+            WebkitMaskImage: 'linear-gradient(to bottom, black 58%, transparent 90%)',
+            maskImage: 'linear-gradient(to bottom, black 58%, transparent 90%)',
+          }}
           className="absolute inset-0 z-0 origin-bottom select-none"
         >
-          <img
-            src="/images/hero-founder-studio.jpg"
-            alt="Axinix engineering environment running business operations software"
-            width={1344}
-            height={756}
-            fetchPriority="high"
-            loading="eager"
-            decoding="async"
-            className="absolute inset-0 z-0 w-full h-full object-cover object-top lg:object-center"
-          />
-
           {/* Typing Display Word Behind the Subject Cutout */}
           <motion.div
             aria-hidden="true"
             style={shouldReduceMotion ? undefined : { y: wordY, opacity: wordOpacity }}
             className="hidden sm:flex pointer-events-none absolute inset-x-0 top-[15%] z-10 justify-center px-4"
           >
-            <span className="font-sans font-bold uppercase tracking-[0.16em] leading-none text-[clamp(3.4rem,13vw,12.5rem)] text-[var(--photo-ink)]/86 whitespace-nowrap flex">
+            <span className="font-sans font-bold uppercase tracking-[0.16em] leading-none text-[clamp(3.4rem,13vw,12.5rem)] text-[var(--ink-primary)]/45 whitespace-nowrap flex">
               {BEHIND_CHARS.map((char, idx) =>
                 shouldReduceMotion ? (
                   <span key={`${char}-${idx}`}>{char}</span>
@@ -136,13 +129,13 @@ export function HeroDecisionsSection() {
             </span>
           </motion.div>
 
-          {/* Foreground Cutout Occluding Display Word */}
+          {/* Foreground Cutout Occluding Display Word (Zero Studio Black Background) */}
           <img
             src="/images/hero-founder-studio.jpg"
-            alt=""
-            aria-hidden="true"
+            alt="Axinix engineering environment running business operations software"
             width={1344}
             height={756}
+            fetchPriority="high"
             loading="eager"
             decoding="async"
             className="pointer-events-none absolute inset-0 z-20 w-full h-full object-cover object-top lg:object-center"
@@ -157,16 +150,6 @@ export function HeroDecisionsSection() {
               maskRepeat: 'no-repeat',
             }}
           />
-
-          {/* Clean Scrim Blending Seamlessly into the Lower Monolith Canvas */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-30"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(8,11,16,0.56) 0%, rgba(8,11,16,0.06) 24%, rgba(8,11,16,0.12) 48%, rgba(8,11,16,0.76) 76%, var(--photo-bg) 100%), linear-gradient(90deg, rgba(8,11,16,0.56) 0%, rgba(8,11,16,0) 28%, rgba(8,11,16,0) 72%, rgba(8,11,16,0.56) 100%)',
-            }}
-          />
         </motion.div>
 
         {/* Full-Width Edge-to-Edge Hero Mosaic Content */}
@@ -176,16 +159,16 @@ export function HeroDecisionsSection() {
             {...arrival(0.46, 12)}
             className="flex items-start justify-between gap-6 pt-3"
           >
-            <span className="font-mono text-[10.5px] tracking-[0.2em] uppercase text-[var(--photo-ink-muted)]">
+            <span className="font-mono text-[10.5px] tracking-[0.2em] uppercase text-[var(--ink-secondary)]">
               {HERO_EDITORIAL.corners.topLeft}
             </span>
 
             <div className="text-right space-y-1">
-              <span className="inline-flex items-center gap-2 font-mono text-[10.5px] tracking-[0.2em] uppercase text-[#22D3EE]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#22D3EE]" />
+              <span className="inline-flex items-center gap-2 font-mono text-[10.5px] tracking-[0.2em] uppercase text-[var(--accent-primary)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]" />
                 {HERO_EDITORIAL.corners.topRight}
               </span>
-              <p className="hidden sm:block text-[12px] text-[var(--photo-ink-muted)]">
+              <p className="hidden sm:block text-[12px] text-[var(--ink-secondary)]">
                 {HERO_EDITORIAL.spotsDetail}
               </p>
             </div>
@@ -207,14 +190,14 @@ export function HeroDecisionsSection() {
                 id="hero-primary-heading"
                 {...arrival(0.64, 18)}
                 style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
-                className="font-sans font-semibold text-balance tracking-[-0.03em] leading-[1.06] text-[clamp(1.75rem,2.9vw,2.65rem)] text-[var(--photo-ink)]"
+                className="font-sans font-semibold text-balance tracking-[-0.03em] leading-[1.06] text-[clamp(1.75rem,2.9vw,2.65rem)] text-[var(--ink-primary)]"
               >
                 {HERO_EDITORIAL.headline}
               </motion.h1>
 
               <motion.p
                 {...arrival(0.72, 14)}
-                className="pt-1 text-pretty text-[15px] sm:text-[16px] leading-[1.55] text-[var(--photo-ink-muted)] max-w-[44ch]"
+                className="pt-1 text-pretty text-[15px] sm:text-[16px] leading-[1.55] text-[var(--ink-secondary)] max-w-[44ch]"
               >
                 {HERO_EDITORIAL.subcopy}
               </motion.p>
@@ -230,14 +213,14 @@ export function HeroDecisionsSection() {
                 {REAL_NUMBERS.map((item) => (
                   <div key={item.unit} className="space-y-0.5">
                     <div className="flex items-baseline gap-2 lg:justify-end">
-                      <span className="font-mono text-2xl font-semibold tabular-nums text-[#22D3EE]">
+                      <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-primary)]">
                         {item.value}
                       </span>
-                      <span className="text-[13px] font-semibold text-[var(--photo-ink)]">
+                      <span className="text-[13px] font-semibold text-[var(--ink-primary)]">
                         {item.unit}
                       </span>
                     </div>
-                    <p className="text-[12.5px] leading-[1.4] text-[var(--photo-ink-muted)]">
+                    <p className="text-[12.5px] leading-[1.4] text-[var(--ink-secondary)]">
                       {item.detail}
                     </p>
                   </div>
@@ -247,7 +230,7 @@ export function HeroDecisionsSection() {
               <motion.div {...arrival(0.85, 14)}>
                 <Link
                   to={HERO_EDITORIAL.cta.to}
-                  className="inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 rounded-full bg-[#22D3EE] hover:bg-[#67E8F9] active:scale-[0.98] text-[#061018] text-[13.5px] font-semibold tracking-wide transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--photo-ink)]"
+                  className="inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] active:scale-[0.98] text-[var(--accent-contrast-ink)] text-[13.5px] font-semibold tracking-wide transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-primary)]"
                 >
                   <span>{HERO_EDITORIAL.cta.label}</span>
                   <ArrowUpRight size={15} strokeWidth={2.4} />
@@ -263,57 +246,57 @@ export function HeroDecisionsSection() {
             transition={{ duration: 0.32, delay: 0.92, ease: EASE_OUT }}
             className="flex items-center justify-between gap-4 pt-6 font-mono text-[10.5px] tracking-[0.18em] uppercase"
           >
-            <span className="text-[var(--photo-ink-muted)]">{HERO_EDITORIAL.corners.bottomLeft}</span>
+            <span className="text-[var(--ink-secondary)]">{HERO_EDITORIAL.corners.bottomLeft}</span>
             <button
               type="button"
               onClick={scrollToProof}
-              className="group inline-flex items-center gap-1.5 min-h-[44px] -my-2.5 text-[var(--photo-ink)] hover:text-[#22D3EE] transition-colors cursor-pointer"
+              className="group inline-flex items-center gap-1.5 min-h-[44px] -my-2.5 text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer"
             >
               <span>Read the live story</span>
               <ArrowDown
                 size={13}
-                className="transition-transform duration-200 group-hover:translate-y-0.5 text-[#22D3EE]"
+                className="transition-transform duration-200 group-hover:translate-y-0.5 text-[var(--accent-primary)]"
               />
             </button>
           </motion.div>
         </div>
       </div>
 
-      {/* PART 2 OF SAME MONOLITH: Zero Divider, Zero Dead Gap — Same Unbroken Canvas */}
+      {/* PART 2: Live Production Outcome — Floating on the Continuous Smoky Background */}
       <div
         id="proof"
-        className="relative z-40 w-full bg-[var(--photo-bg)] text-[var(--photo-ink)] -mt-2 pb-20 sm:pb-24"
+        className="relative z-40 w-full bg-transparent text-[var(--ink-primary)] pt-16 sm:pt-20 pb-20 sm:pb-24"
       >
-        <div className="w-full px-6 sm:px-10 lg:px-12 pt-4 sm:pt-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+        <div className="w-full px-6 sm:px-10 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           {/* Left Narrative Column: Continuous Thread from Hero -> Live Outcome */}
           <div className="lg:col-span-5 space-y-6">
-            <div className="flex items-center gap-3 text-[12px] font-mono tracking-[0.16em] uppercase text-[#22D3EE]">
-              <span className="h-px w-8 bg-[#22D3EE]" aria-hidden="true" />
+            <div className="flex items-center gap-3 text-[12px] font-mono tracking-[0.16em] uppercase text-[var(--accent-primary)]">
+              <span className="h-px w-8 bg-[var(--accent-primary)]" aria-hidden="true" />
               <span>Already live in production</span>
             </div>
             <h2
               style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
-              className="font-sans font-semibold text-balance tracking-[-0.03em] leading-[1.08] text-[clamp(1.75rem,2.8vw,2.6rem)] text-[var(--photo-ink)]"
+              className="font-sans font-semibold text-balance tracking-[-0.03em] leading-[1.08] text-[clamp(1.75rem,2.8vw,2.6rem)] text-[var(--ink-primary)]"
             >
               {SOCIAL_PROOF_RESULTS.heading}
             </h2>
-            <p className="text-pretty text-[15.5px] leading-[1.65] text-[var(--photo-ink-muted)] max-w-[54ch]">
+            <p className="text-pretty text-[15.5px] leading-[1.65] text-[var(--ink-secondary)] max-w-[54ch]">
               {SOCIAL_PROOF_RESULTS.summary}
             </p>
 
             {/* Pure Hairline Editorial Outcomes — Zero Cards */}
-            <div className="divide-y divide-white/12 border-t border-b border-white/12">
+            <div className="divide-y divide-[var(--rule-hairline)] border-t border-b border-[var(--rule-hairline)]">
               {SOCIAL_PROOF_RESULTS.outcomes.map((item) => (
                 <div
                   key={item.metric}
                   className="py-5 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 items-baseline"
                 >
-                  <div className="sm:col-span-4 font-mono text-lg font-semibold tabular-nums text-[#22D3EE]">
+                  <div className="sm:col-span-4 font-mono text-lg font-semibold tabular-nums text-[var(--accent-primary)]">
                     {item.metric}
                   </div>
                   <div className="sm:col-span-8 space-y-1">
-                    <p className="text-[12.5px] text-white/45 line-through">{item.before}</p>
-                    <p className="text-pretty text-[14.5px] leading-[1.52] text-[var(--photo-ink)]">
+                    <p className="text-[12.5px] text-[var(--ink-tertiary)] line-through">{item.before}</p>
+                    <p className="text-pretty text-[14.5px] leading-[1.52] text-[var(--ink-primary)]">
                       {item.after}
                     </p>
                   </div>
@@ -324,20 +307,16 @@ export function HeroDecisionsSection() {
 
           {/* Right Wide Unframed Photograph + Flat Pipeline Line */}
           <div className="lg:col-span-7 space-y-4">
-            <div className="relative w-full aspect-[16/10] overflow-hidden">
+            <div className="relative w-full aspect-[16/10] overflow-hidden rounded-xl border border-[var(--rule-hairline)]">
               <img
                 src={SOCIAL_PROOF_RESULTS.image}
                 alt="Retail counter POS terminal and garment shelves running unified stock and billing"
                 loading="lazy"
                 className="w-full h-full object-cover object-center"
               />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[var(--photo-bg)] to-transparent"
-              />
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-white/12 text-[12.5px]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-[var(--rule-hairline)] text-[12.5px]">
               {[
                 { stage: 'Counter Scan', state: 'SKU-408 billed' },
                 { stage: 'Stock Ledger', state: '−1 unit committed' },
@@ -345,8 +324,8 @@ export function HeroDecisionsSection() {
                 { stage: 'GST Journal', state: 'Invoice posted' },
               ].map((node) => (
                 <div key={node.stage} className="space-y-0.5">
-                  <div className="font-semibold text-[#22D3EE]">{node.stage}</div>
-                  <div className="text-[var(--photo-ink-muted)]">{node.state}</div>
+                  <div className="font-semibold text-[var(--accent-primary)]">{node.stage}</div>
+                  <div className="text-[var(--ink-secondary)]">{node.state}</div>
                 </div>
               ))}
             </div>

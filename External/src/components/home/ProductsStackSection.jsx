@@ -37,7 +37,7 @@ export function ProductsStackSection() {
     <section
       id="products"
       aria-labelledby="products-section-heading"
-      className="relative w-full min-h-[96svh] bg-[var(--surface-canvas)] text-[var(--ink-primary)] border-t border-[var(--rule-hairline)] overflow-x-clip flex items-center py-14 sm:py-16 px-6 sm:px-10 lg:px-12"
+      className="relative w-full min-h-[96svh] bg-transparent text-[var(--ink-primary)] overflow-x-clip flex items-center py-14 sm:py-16 px-6 sm:px-10 lg:px-12"
     >
       {/* Shared SVG clipPath matching exact rounded diagonal card geometry */}
       <svg width="0" height="0" className="absolute" aria-hidden="true">
