@@ -222,8 +222,8 @@ export function HeroDecisionsSection() {
             className="w-full flex flex-col items-center gap-1"
           >
             <span
-              style={{ fontFamily: "'Cinzel', Georgia, serif", fontWeight: 400 }}
-              className="w-full uppercase tracking-[0.06em] leading-[0.88] text-[clamp(2.2rem,7.5vw,7.5rem)] text-[var(--ink-primary)] whitespace-nowrap drop-shadow-[-8px_16px_32px_rgba(0,0,0,0.22)]"
+              style={{ fontFamily: "'Inter', system-ui, sans-serif", fontWeight: 800 }}
+              className="w-full uppercase tracking-[-0.03em] leading-[0.9] text-[clamp(2.2rem,7.5vw,7.5rem)] text-[var(--ink-primary)] whitespace-nowrap"
             >
               {BEHIND_CHARS1.map((char, idx) =>
                 shouldReduceMotion ? (
@@ -240,8 +240,8 @@ export function HeroDecisionsSection() {
               )}
             </span>
             <span
-              style={{ fontFamily: "'Caveat', cursive", fontWeight: 700 }}
-              className="w-full uppercase tracking-[0.04em] leading-[0.88] text-[clamp(1.75rem,8.8vw,10.5rem)] text-[var(--accent-primary)] whitespace-nowrap drop-shadow-[-8px_16px_32px_rgba(0,0,0,0.22)]"
+              style={{ fontFamily: "'Inter', system-ui, sans-serif", fontWeight: 700 }}
+              className="w-full uppercase tracking-[-0.02em] leading-[0.9] text-[clamp(1.75rem,8.8vw,10.5rem)] text-[var(--accent-primary)] whitespace-nowrap"
             >
               {BEHIND_CHARS2.map((char, idx) =>
                 shouldReduceMotion ? (
@@ -292,12 +292,10 @@ export function HeroDecisionsSection() {
         <div className="relative z-30 w-full px-6 sm:px-10 lg:px-12 pb-24 sm:pb-12 pt-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6">
           <motion.div
             {...arrival(0.45, 16)}
-            className="relative overflow-hidden w-full max-w-[440px] rounded-2xl bg-[var(--surface-elevated)]/78 backdrop-blur-xl border border-[var(--rule-hairline)] p-6 shadow-2xl space-y-3"
+            className="relative overflow-hidden w-full max-w-[440px] rounded-none bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] p-6 space-y-3"
           >
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 axinix-metallic-sweep opacity-20" />
             <span
-              className="relative block text-[var(--accent-script)] font-normal text-[clamp(2.1rem,3.6vw,3.1rem)] leading-[0.88] tracking-[0.01em]"
-              style={{ fontFamily: "'Caveat', cursive", fontWeight: 400 }}
+              className="relative block text-[var(--accent-primary)] font-mono font-medium text-xs tracking-[0.14em] uppercase"
             >
               <WordAssemblyText
                 text={HERO_EDITORIAL.scriptAccent}
@@ -333,7 +331,7 @@ export function HeroDecisionsSection() {
                   const el = document.getElementById('cta');
                   if (el) el.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] active:scale-[0.98] text-[var(--accent-contrast-ink)] text-[13.5px] font-semibold tracking-wide transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] cursor-pointer"
+                className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-[4px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-contrast-ink)] text-[13.5px] font-semibold tracking-wide transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] cursor-pointer"
               >
                 {HERO_EDITORIAL.cta.label}
               </button>
@@ -342,7 +340,7 @@ export function HeroDecisionsSection() {
                 href="https://wa.me/917904736342"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--rule-hairline)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] text-[var(--ink-primary)] text-[13px] font-medium transition-colors duration-200"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-[4px] border border-[var(--rule-hairline)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] text-[var(--ink-primary)] text-[13px] font-medium transition-colors duration-150"
               >
                 <MessageCircle size={14} aria-hidden="true" />
                 <span>WhatsApp</span>
@@ -350,7 +348,7 @@ export function HeroDecisionsSection() {
 
               <a
                 href="tel:+917904736342"
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--rule-hairline)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] text-[var(--ink-primary)] text-[13px] font-medium transition-colors duration-200"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-[4px] border border-[var(--rule-hairline)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] text-[var(--ink-primary)] text-[13px] font-medium transition-colors duration-150"
               >
                 <Phone size={14} aria-hidden="true" />
                 <span>Call</span>

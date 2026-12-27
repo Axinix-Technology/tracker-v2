@@ -13,8 +13,8 @@ export function SearchFilterBar({
   countLabel = 'results',
 }) {
   return (
-    <div className="space-y-6 mb-10">
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+    <div className="space-y-6 mb-8">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="w-full sm:max-w-md">
           <Input
             type="text"
@@ -22,13 +22,13 @@ export function SearchFilterBar({
             placeholder={searchPlaceholder}
             value={search}
             onChange={(e) => onSearchChange?.(e.target.value)}
-            className="bg-card/90 backdrop-blur-md border-border/80 rounded-xl py-2.5 text-xs sm:text-sm shadow-sm"
+            className="rounded-[4px] py-2.5 text-xs sm:text-sm"
           />
         </div>
 
         {typeof count === 'number' && (
-          <div className="text-xs text-muted">
-            Showing <b className="text-gold">{count}</b> {countLabel}
+          <div className="font-mono text-xs text-[var(--ink-secondary)]">
+            SHOWING <b className="text-[var(--accent-primary)]">{count}</b> {countLabel.toUpperCase()}
           </div>
         )}
       </div>
@@ -40,10 +40,10 @@ export function SearchFilterBar({
               key={idx}
               type="button"
               onClick={() => onCategoryChange(cat)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-[4px] font-mono text-xs uppercase tracking-[0.06em] transition-colors cursor-pointer ${
                 selectedCategory === cat
-                  ? 'bg-royal text-white border border-royal shadow-md shadow-royal/20 font-semibold'
-                  : 'bg-card/90 backdrop-blur-md border border-border/80 text-muted hover:text-foreground hover:border-gold/50'
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast-ink)] border border-[var(--accent-primary)] font-semibold'
+                  : 'bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-primary)]'
               }`}
             >
               {cat}
@@ -54,4 +54,3 @@ export function SearchFilterBar({
     </div>
   );
 }
-

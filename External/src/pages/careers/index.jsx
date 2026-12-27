@@ -244,27 +244,23 @@ export default function CareersPage() {
         title="Why You'll Love Building With Us"
         subtitle="We value technical curiosity, clear communication, craftsmanship, and a relentless focus on creating tools that genuinely empower businesses."
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {PERKS.map((perk, idx) => {
-            const Icon = perk.icon;
-            return (
-              <Card
-                key={idx}
-                interactive
-                className="p-6 bg-card/60 backdrop-blur-sm border border-border/80 hover:border-gold/50 transition-all group"
-              >
-                <div className="w-11 h-11 rounded-xl bg-gold/15 text-gold flex items-center justify-center mb-4 border border-gold/30 group-hover:scale-105 transition-transform">
-                  <Icon size={22} />
-                </div>
-                <h3 className="text-lg font-serif font-bold text-foreground group-hover:text-gold transition-colors mb-2">
-                  {perk.title}
-                </h3>
-                <p className="text-xs sm:text-sm text-muted leading-relaxed">
-                  {perk.desc}
-                </p>
-              </Card>
-            );
-          })}
+        <div className="border-t border-b border-[var(--rule-hairline)] divide-y divide-[var(--rule-hairline)] text-left">
+          {PERKS.map((perk, idx) => (
+            <div
+              key={idx}
+              className="py-5 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-8 items-baseline"
+            >
+              <div className="md:col-span-2 font-mono text-xs tracking-[0.14em] uppercase text-[var(--accent-primary)]">
+                0{idx + 1}
+              </div>
+              <h3 className="md:col-span-4 text-base sm:text-lg font-bold text-[var(--ink-primary)]">
+                {perk.title}
+              </h3>
+              <p className="md:col-span-6 text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+                {perk.desc}
+              </p>
+            </div>
+          ))}
         </div>
       </ContentSection>
 
@@ -281,10 +277,10 @@ export default function CareersPage() {
             <button
               key={dept}
               onClick={() => setSelectedDept(dept)}
-              className={`px-4 py-2 rounded-full text-xs font-semibold tracking-wide transition-all ${
+              className={`min-h-[44px] px-4 py-2 rounded-[4px] font-mono text-xs uppercase tracking-[0.08em] transition-colors cursor-pointer ${
                 selectedDept === dept
-                  ? 'bg-gold text-deep shadow-md shadow-gold/20'
-                  : 'bg-background hover:bg-white/10 text-muted hover:text-foreground border border-border/60'
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast-ink)] border border-[var(--accent-primary)] font-semibold'
+                  : 'bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-[var(--rule-hairline)]'
               }`}
             >
               {dept}

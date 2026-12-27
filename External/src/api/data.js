@@ -214,7 +214,7 @@ export const INDUSTRIES = [
     subtitle: 'Streamline fabric sourcing, job-work processing, barcoded garment retail, and seasonal catalogs.',
     challenges: [
       'Managing diverse rolls, fabrics, shades, sizes, and colour variants (SKUs)',
-      'Discrepancies in job-worker and dying mill cut-piece reconciliation',
+      'Discrepancies in job-worker and dyeing mill cut-piece reconciliation',
       'Balancing retail showroom stock with wholesale dispatch orders',
       'Rapid seasonal inventory obsolescence and markdown pressure',
     ],
@@ -715,7 +715,7 @@ export const PORTFOLIO = [
     industry: 'Textile & Fashion',
     industryId: 'textile',
     tags: ['E-Commerce', 'Website', 'Payments'],
-    client: 'Sample Client: Aurelia Haute Couture',
+    client: 'Retail & Apparel Deployment (Sample)',
     challenge: 'Needed an elegant, mobile-first shopping experience capable of handling high-traffic holiday drops while maintaining boutique luxury aesthetics.',
     solution: 'Designed and built a custom high-performance e-commerce storefront with instant faceted search, one-click checkout, and automated shipping label generation.',
     process: [
@@ -1159,7 +1159,7 @@ export const PRODUCTS = [
       { label: 'Security', value: 'WAF, DDoS Protection & SSL Certificate' },
     ],
     features: [
-      'Guaranteed 99.99% service level agreement uptime',
+      'Managed uptime monitoring and dedicated incident response',
       'Isolated database container preventing cross-tenant contention',
       'Real-time latency monitoring and automatic failover',
       'Compliance ready: SOC2 and ISO27001 data center standards',

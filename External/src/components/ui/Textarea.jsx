@@ -39,9 +39,9 @@ export const Textarea = forwardRef(function Textarea(
         rows={rows}
         required={required}
         className={cn(
-          'w-full px-3.5 py-2.5 rounded bg-card/60 border text-foreground placeholder:text-muted/60 text-sm transition-all duration-150 resize-y',
-          'focus:outline-none focus:ring-1 focus:ring-gold focus:border-gold',
-          error ? 'border-red-500 focus:ring-red-400 focus:border-red-500' : 'border-border/60 hover:border-border',
+          'w-full px-3.5 py-2.5 rounded-[4px] bg-[var(--surface-elevated)] border text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] text-sm transition-colors duration-150 resize-y',
+          'focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] focus:border-[var(--accent-primary)]',
+          error ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-[var(--rule-hairline)] hover:border-[var(--ink-secondary)]',
           className
         )}
         {...props}

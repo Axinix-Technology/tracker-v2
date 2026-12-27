@@ -35,39 +35,39 @@ export default function WorkhubPlatformPage() {
           title="Engineered for Physical Multi-Tenancy & Zero Data Leakage"
           subtitle="Unlike common shared-database multi-tenant systems, Workhub enforces strict physical boundaries for every client."
         >
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 text-left">
-            <div className="rounded-2xl p-6 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-gold/15 text-gold flex items-center justify-center">
-                <Database size={20} />
+          <div className="border-t border-b border-[var(--rule-hairline)] divide-y divide-[var(--rule-hairline)] pt-2 text-left">
+            <div className="py-6 grid grid-cols-1 md:grid-cols-12 gap-4 items-baseline">
+              <div className="md:col-span-2 font-mono text-xs tracking-[0.14em] uppercase text-[var(--accent-primary)]">
+                01 // ISOLATION
               </div>
-              <h4 className="font-serif font-bold text-base text-slate-900 dark:text-white">
+              <h4 className="md:col-span-4 font-bold text-base text-[var(--ink-primary)]">
                 Physical Database-Per-Tenant
               </h4>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="md:col-span-6 text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
                 Your data resides in its own isolated MySQL database schema. Row leaks between organizations are physically impossible at the database engine level.
               </p>
             </div>
 
-            <div className="rounded-2xl p-6 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center">
-                <Layers size={20} />
+            <div className="py-6 grid grid-cols-1 md:grid-cols-12 gap-4 items-baseline">
+              <div className="md:col-span-2 font-mono text-xs tracking-[0.14em] uppercase text-[var(--accent-primary)]">
+                02 // INTEGRITY
               </div>
-              <h4 className="font-serif font-bold text-base text-slate-900 dark:text-white">
+              <h4 className="md:col-span-4 font-bold text-base text-[var(--ink-primary)]">
                 Graceful Modular Downgrades
               </h4>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="md:col-span-6 text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
                 Removing a module never corrupts your operational workflow. Downstream records (like Tasks linked to Tickets) preserve immutable JSON snapshots permanently.
               </p>
             </div>
 
-            <div className="rounded-2xl p-6 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
-                <ShieldCheck size={20} />
+            <div className="py-6 grid grid-cols-1 md:grid-cols-12 gap-4 items-baseline">
+              <div className="md:col-span-2 font-mono text-xs tracking-[0.14em] uppercase text-[var(--accent-primary)]">
+                03 // RETENTION
               </div>
-              <h4 className="font-serif font-bold text-base text-slate-900 dark:text-white">
+              <h4 className="md:col-span-4 font-bold text-base text-[var(--ink-primary)]">
                 Automated 30-Day Storage Purge
               </h4>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="md:col-span-6 text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
                 Degraded modules enter a 30-day read-only grace period, followed by automated cold ZIP archival, physical local/S3 attachment removal, and GDPR-compliant row purging.
               </p>
             </div>

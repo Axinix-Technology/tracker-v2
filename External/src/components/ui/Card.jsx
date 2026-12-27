@@ -11,8 +11,8 @@ export function Card({
   return (
     <Component
       className={cn(
-        'bg-card/90 backdrop-blur-md border border-border/80 rounded-xl p-6 relative transition-all duration-300',
-        interactive && 'hover:-translate-y-1 hover:border-gold/80 hover:shadow-xl hover:shadow-[#0E77C6]/15 cursor-pointer',
+        'bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] rounded-none p-6 relative transition-colors duration-150',
+        interactive && 'hover:border-[var(--accent-primary)] cursor-pointer',
         className
       )}
       {...props}

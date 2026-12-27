@@ -272,8 +272,23 @@ const DISPLAY_SHADER = `
     float drift2 = 0.5 + 0.5 * cos(vUv.y * 2.4 - vUv.x * 1.3 - uTime * 0.09 + vel.y * 0.015);
     float blend = clamp(drift * 0.55 + drift2 * 0.45, 0.0, 1.0);
 
-    vec3 lightCol = vec3(0.9608, 0.9608, 0.9569); // #F5F5F4 neutral light canvas
-    vec3 darkCol = vec3(0.0314, 0.0392, 0.0863);  // #080A16 deep dark canvas
+    // Subtle fluid smoke anchored to #F5F5F4 (light) and #080A16 (dark)
+    vec3 lightBase = mix(vec3(0.935, 0.940, 0.945), vec3(0.965, 0.965, 0.960), blend);
+    vec3 cMint   = vec3(0.7216, 0.9412, 0.8784); // #b8f0e0
+    vec3 cSky    = vec3(0.7098, 0.8784, 1.0000); // #b5e0ff
+    vec3 cYellow = vec3(0.9647, 0.9529, 0.7686); // #f6f3c4
+
+    float dyeStrength = clamp(length(dye) * 0.9, 0.0, 1.0);
+    float wSum = dye.r + dye.g + dye.b + 0.0001;
+    vec3 normW = dye / wSum;
+
+    vec3 iridLight = normW.r * cMint + normW.g * cSky + normW.b * cYellow;
+    vec3 lightCol = mix(lightBase, iridLight, smoothstep(0.0, 0.95, dyeStrength) * 0.45);
+
+    vec3 darkBase = mix(vec3(0.0314, 0.0392, 0.0863), vec3(0.0510, 0.0588, 0.1255), blend);
+    vec3 iridDark = normW.r * (cMint * 0.42) + normW.g * (cSky * 0.45) + normW.b * (cYellow * 0.35);
+    vec3 darkCol = mix(darkBase, darkBase + iridDark, smoothstep(0.0, 0.95, dyeStrength));
+
     vec3 color = mix(lightCol, darkCol, uDark);
 
     // Light IGN dithering to eliminate banding

@@ -1,20 +1,21 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
 import { cn } from '../utils/cn';
 import { ScrollReveal } from './motion';
 
 export function CtaBanner({
-  badge,
-  title = "Let's Build Something Powerful Together.",
-  subtitle = "Tell us about your business goals and operational challenges. Our technology architects will demonstrate the exact software solution built for you.",
+  badge = 'Start Your Transformation',
+  title = 'Ready to Deploy Your Modular Business Platform?',
+  subtitle = 'Discuss your specific industry workflows with our enterprise software architects.',
+  primaryAction,
+  secondaryAction,
   primaryText,
   primaryTo,
   secondaryText,
   secondaryTo,
-  primaryAction,
-  secondaryAction,
   className = '',
 }) {
   const pText = primaryAction?.label || primaryText || 'Contact Our Specialists';
@@ -23,14 +24,13 @@ export function CtaBanner({
   const sTo = secondaryAction?.to || secondaryTo || '/solutions';
 
   return (
-    <section className={cn(
-      'py-12 sm:py-16 px-4 sm:px-6 lg:px-8 text-center border-t border-b border-border/60 w-full text-foreground relative overflow-hidden',
-      'bg-gradient-to-b from-transparent via-[#0E77C6]/5 to-[#1CC7F4]/10 dark:via-[#123E87]/15 dark:to-[#0E77C6]/20',
-      className
-    )}>
-      {/* Relative atmospheric glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[300px] rounded-full bg-gradient-to-r from-[#123E87]/15 via-[#1CC7F4]/10 to-[#05B292]/12 blur-3xl pointer-events-none -z-0 opacity-60 dark:opacity-100" />
-      <ScrollReveal direction="pop" className="max-w-4xl mx-auto space-y-4 relative z-10">
+    <section
+      className={cn(
+        'py-12 sm:py-16 px-4 sm:px-6 lg:px-8 text-center border-t border-b border-[var(--rule-hairline)] w-full bg-transparent text-[var(--ink-primary)]',
+        className
+      )}
+    >
+      <ScrollReveal direction="pop" className="max-w-4xl mx-auto space-y-4">
         {badge && (
           <div className="inline-block">
             <Badge variant="gold" size="sm">
@@ -38,20 +38,20 @@ export function CtaBanner({
             </Badge>
           </div>
         )}
-        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold text-slate-900 dark:text-white">
+        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[var(--ink-primary)] tracking-[-0.025em]">
           {title}
         </h2>
-        <p className="text-base sm:text-lg text-slate-600 dark:text-slate-200/90 max-w-2xl mx-auto leading-relaxed">
+        <p className="text-base sm:text-lg text-[var(--ink-secondary)] max-w-2xl mx-auto leading-relaxed">
           {subtitle}
         </p>
-        <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <Link to={pTo} className="w-full sm:w-auto">
-            <Button size="md" variant="gold" className="w-full sm:w-auto shadow-xl shadow-gold/25 font-semibold">
-              {pText}
+        <div className="flex flex-wrap items-center justify-center gap-4 pt-3">
+          <Link to={pTo}>
+            <Button variant="primary" size="lg">
+              {pText} <ArrowRight size={18} />
             </Button>
           </Link>
-          <Link to={sTo} className="w-full sm:w-auto">
-            <Button size="md" variant="outline" className="w-full sm:w-auto text-slate-800 border-slate-300 hover:bg-slate-100 hover:border-gold dark:text-white dark:border-white/40 dark:hover:bg-white/10 dark:hover:border-gold">
+          <Link to={sTo}>
+            <Button variant="outline" size="lg">
               {sText}
             </Button>
           </Link>
@@ -60,5 +60,3 @@ export function CtaBanner({
     </section>
   );
 }
-
-export default CtaBanner;
