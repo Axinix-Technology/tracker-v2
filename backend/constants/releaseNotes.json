@@ -1,10 +1,26 @@
 [
   {
+    "version": "4.13.0",
+    "releaseDate": "2026-12-27",
+    "title": "Release v4.13.0",
+    "tagline": "Platform enhancements and continuous improvements.",
+    "isLatest": true,
+    "type": "Feature & Maintenance Release",
+    "categories": {
+      "features": [],
+      "improvements": [
+        "Release increment to v4.13.0"
+      ],
+      "security": [],
+      "fixes": []
+    }
+  },
+  {
     "version": "4.12.0",
     "releaseDate": "2026-12-26",
     "title": "Release v4.12.0",
     "tagline": "Platform enhancements and continuous improvements.",
-    "isLatest": true,
+    "isLatest": false,
     "type": "Feature & Maintenance Release",
     "categories": {
       "features": [],
