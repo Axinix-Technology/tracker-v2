@@ -8,6 +8,10 @@ import { SettingsProvider } from './context/SettingsContext';
 import { AdminAuthProvider } from './context/AdminAuthContext';
 import './index.css';
 
+if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
+  window.history.scrollRestoration = 'manual';
+}
+
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error('Root element not found in DOM.');

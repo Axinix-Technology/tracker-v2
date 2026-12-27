@@ -185,9 +185,9 @@ export function FinancialClaritySection() {
                           <span
                             className={`h-3.5 w-3.5 sm:h-4 sm:w-4 rounded-full mx-auto transition-all duration-500 ${
                               !isSplit
-                                ? 'bg-[var(--accent-primary)] scale-100 opacity-100'
+                                ? 'bg-[var(--accent-green)] scale-100 opacity-100'
                                 : isSold
-                                  ? 'bg-[var(--accent-primary)] scale-100 opacity-100'
+                                  ? 'bg-[var(--accent-green)] scale-100 opacity-100'
                                   : 'bg-transparent border-2 border-[var(--ink-tertiary)] scale-90 opacity-65'
                             }`}
                           />
@@ -213,7 +213,7 @@ export function FinancialClaritySection() {
                   </div>
                   <div className="relative h-4 w-full rounded-full bg-[var(--surface-canvas)] border border-[var(--rule-hairline)] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-700 ease-out"
+                      className="h-full rounded-full bg-[var(--accent-green)] transition-all duration-700 ease-out"
                       style={{ width: showProfitBar ? `${profitPct}%` : '0%' }}
                     />
                   </div>

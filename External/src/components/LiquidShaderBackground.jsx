@@ -247,8 +247,8 @@ const CLEAR_SHADER = `
   }
 `;
 
-// Composites the soft blue-lavender base (#c9d8f2 to #d9cff0) with iridescent
-// mint (#b8f0e0), sky (#b5e0ff) and pale yellow (#f6f3c4) fluid dye bands
+// Composites the off-white/dark canvas base with Peach Glow smoke:
+// Primary #FFB38A (soft peach) and Secondary #FFD6A5 (light amber)
 const DISPLAY_SHADER = `
   precision highp float;
   precision highp sampler2D;
@@ -274,19 +274,19 @@ const DISPLAY_SHADER = `
 
     // Subtle fluid smoke anchored to #F5F5F4 (light) and #080A16 (dark)
     vec3 lightBase = mix(vec3(0.935, 0.940, 0.945), vec3(0.965, 0.965, 0.960), blend);
-    vec3 cMint   = vec3(0.7216, 0.9412, 0.8784); // #b8f0e0
-    vec3 cSky    = vec3(0.7098, 0.8784, 1.0000); // #b5e0ff
-    vec3 cYellow = vec3(0.9647, 0.9529, 0.7686); // #f6f3c4
+    vec3 cPeach    = vec3(1.0000, 0.7020, 0.5412); // #FFB38A (soft peach)
+    vec3 cAmber    = vec3(1.0000, 0.8392, 0.6471); // #FFD6A5 (light amber)
+    vec3 cPeachMid = mix(cPeach, cAmber, 0.5);
 
     float dyeStrength = clamp(length(dye) * 0.9, 0.0, 1.0);
     float wSum = dye.r + dye.g + dye.b + 0.0001;
     vec3 normW = dye / wSum;
 
-    vec3 iridLight = normW.r * cMint + normW.g * cSky + normW.b * cYellow;
-    vec3 lightCol = mix(lightBase, iridLight, smoothstep(0.0, 0.95, dyeStrength) * 0.45);
+    vec3 iridLight = normW.r * cPeach + normW.g * cAmber + normW.b * cPeachMid;
+    vec3 lightCol = mix(lightBase, iridLight, smoothstep(0.0, 0.95, dyeStrength) * 0.22);
 
     vec3 darkBase = mix(vec3(0.0314, 0.0392, 0.0863), vec3(0.0510, 0.0588, 0.1255), blend);
-    vec3 iridDark = normW.r * (cMint * 0.42) + normW.g * (cSky * 0.45) + normW.b * (cYellow * 0.35);
+    vec3 iridDark = normW.r * (cPeach * 0.35) + normW.g * (cAmber * 0.35) + normW.b * (cPeachMid * 0.32);
     vec3 darkCol = mix(darkBase, darkBase + iridDark, smoothstep(0.0, 0.95, dyeStrength));
 
     vec3 color = mix(lightCol, darkCol, uDark);
@@ -648,13 +648,13 @@ export function LiquidShaderBackground() {
     };
 
     const getIridescentDye = (phase) => {
-      const wMint = 0.5 + 0.5 * Math.sin(phase);
-      const wSky = 0.5 + 0.5 * Math.sin(phase + 2.094);
-      const wYellow = 0.5 + 0.5 * Math.sin(phase + 4.188);
+      const wPeach = 0.5 + 0.5 * Math.sin(phase);
+      const wAmber = 0.5 + 0.5 * Math.sin(phase + 2.094);
+      const wMid = 0.5 + 0.5 * Math.sin(phase + 4.188);
       return {
-        r: wMint * 0.65,
-        g: wSky * 0.65,
-        b: wYellow * 0.55,
+        r: wPeach * 0.65,
+        g: wAmber * 0.65,
+        b: wMid * 0.55,
       };
     };
 

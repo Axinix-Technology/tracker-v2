@@ -251,6 +251,38 @@ export function OpeningIntroOverlay() {
   const rafRef = useRef(null);
 
   useEffect(() => {
+    if (!active) return undefined;
+
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyTouchAction = body.style.touchAction;
+    const isReload =
+      typeof performance !== 'undefined' &&
+      performance.getEntriesByType?.('navigation')?.[0]?.type === 'reload';
+
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    body.style.touchAction = 'none';
+
+    if (!window.location.hash || isReload) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.touchAction = prevBodyTouchAction;
+      if (!window.location.hash || isReload) {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      }
+      window.dispatchEvent(new Event('resize'));
+      window.dispatchEvent(new Event('scroll'));
+    };
+  }, [active]);
+
+  useEffect(() => {
     if (!active) {
       window.__axinixIntroDone = true;
       window.dispatchEvent(new CustomEvent('axinix:intro-reveal-start'));
@@ -521,8 +553,8 @@ export function OpeningIntroOverlay() {
         }
       `}</style>
 
-      {/* Solid #DEDCF3 background that cross-fades out over 900ms */}
-      <div ref={bgRef} className="absolute inset-0 bg-[#DEDCF3]" />
+      {/* Solid theme-aware canvas background matching the home page, cross-fading out over 900ms */}
+      <div ref={bgRef} className="absolute inset-0 bg-[var(--surface-canvas)]" />
 
       {/* Centered Group: [Logo above Name] on left, Runner slot on right, gap 3-4vw (max 56px) */}
       <div className="relative z-10 w-full h-full flex items-center justify-center px-4">

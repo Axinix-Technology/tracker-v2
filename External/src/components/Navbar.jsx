@@ -43,15 +43,30 @@ export function Navbar() {
   }, [location.pathname]);
 
   useEffect(() => {
-    if (location.pathname === '/' && location.hash) {
-      const targetId = location.hash.replace('#', '');
-      const timer = window.setTimeout(() => {
-        const target = document.getElementById(targetId);
-        if (target) target.scrollIntoView({ behavior: 'smooth' });
-      }, 120);
+    if (location.pathname !== '/' || !location.hash) return undefined;
+    const isReload =
+      typeof performance !== 'undefined' &&
+      performance.getEntriesByType?.('navigation')?.[0]?.type === 'reload';
+    if (isReload) return undefined;
+
+    const rawId = location.hash.replace('#', '').toLowerCase();
+    const targetId = rawId === 'contact' ? 'cta' : rawId;
+
+    const scrollToTarget = () => {
+      const target = document.getElementById(targetId);
+      if (target) target.scrollIntoView({ behavior: 'smooth' });
+    };
+
+    if (window.__axinixHeroIntroDone) {
+      const timer = window.setTimeout(scrollToTarget, 60);
       return () => window.clearTimeout(timer);
     }
-    return undefined;
+
+    const onIntroComplete = () => {
+      window.requestAnimationFrame(scrollToTarget);
+    };
+    window.addEventListener('axinix:hero-intro-complete', onIntroComplete, { once: true });
+    return () => window.removeEventListener('axinix:hero-intro-complete', onIntroComplete);
   }, [location.pathname, location.hash]);
 
   useEffect(() => {
@@ -60,20 +75,20 @@ export function Navbar() {
       setIntroBrandHidden(false);
       return undefined;
     }
-    if (shouldReduceMotion) {
+    if (shouldReduceMotion || window.__axinixHeroIntroDone) {
       setHeroRevealed(true);
+      setIntroBrandHidden(false);
       return undefined;
     }
     setHeroRevealed(false);
+    setIntroBrandHidden(true);
     const onHeroRevealed = () => setHeroRevealed(true);
     window.addEventListener('axinix:hero-revealed', onHeroRevealed);
     const onIntroBrandReady = () => setIntroBrandHidden(false);
     window.addEventListener('axinix:intro-brand-ready', onIntroBrandReady);
-    const fallback = window.setTimeout(() => setHeroRevealed(true), 1050);
     return () => {
       window.removeEventListener('axinix:hero-revealed', onHeroRevealed);
       window.removeEventListener('axinix:intro-brand-ready', onIntroBrandReady);
-      window.clearTimeout(fallback);
     };
   }, [isHome, shouldReduceMotion]);
 

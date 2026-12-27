@@ -28,7 +28,7 @@ export function App() {
   ]);
 
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#061126]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[var(--surface-canvas)]" />}>
       {element}
     </Suspense>
   );

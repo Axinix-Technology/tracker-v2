@@ -76,22 +76,121 @@ function WordAssemblyText({ text, words, active, reducedMotion }) {
 export function HeroDecisionsSection() {
   const shouldReduceMotion = useReducedMotion();
   const heroRef = useRef(null);
-  const [introPhase, setIntroPhase] = useState(() => {
+  const [heroStage, setHeroStage] = useState(() => {
     if (typeof window === 'undefined') return 'done';
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'done';
-    return window.__axinixIntroDone ? 'done' : 'waiting';
+    if (window.__axinixHeroIntroDone) return 'done';
+    return 'hidden';
   });
 
+  const showBuilding = heroStage !== 'hidden';
+  const showHeadline1 =
+    heroStage === 'headline1' ||
+    heroStage === 'headline2' ||
+    heroStage === 'chrome' ||
+    heroStage === 'done';
+  const showHeadline2 =
+    heroStage === 'headline2' || heroStage === 'chrome' || heroStage === 'done';
+  const showChrome = heroStage === 'chrome' || heroStage === 'done';
+  const isHeroDone = heroStage === 'done';
+
+  // Lock scrolling until the entire hero intro sequence finishes, then unlock at top & refresh triggers
   useEffect(() => {
-    const onRevealStart = () => setIntroPhase('revealing');
-    const onIntroDone = () => setIntroPhase('done');
-    window.addEventListener('axinix:intro-reveal-start', onRevealStart);
-    window.addEventListener('axinix:intro-complete', onIntroDone);
-    return () => {
-      window.removeEventListener('axinix:intro-reveal-start', onRevealStart);
-      window.removeEventListener('axinix:intro-complete', onIntroDone);
+    if (shouldReduceMotion) {
+      setHeroStage('done');
+      window.__axinixHeroIntroDone = true;
+      window.dispatchEvent(new CustomEvent('axinix:hero-revealed'));
+      window.dispatchEvent(new CustomEvent('axinix:intro-brand-ready'));
+      window.dispatchEvent(new CustomEvent('axinix:hero-intro-complete'));
+      return undefined;
+    }
+
+    const html = document.documentElement;
+    const body = document.body;
+    const isReload =
+      typeof performance !== 'undefined' &&
+      performance.getEntriesByType?.('navigation')?.[0]?.type === 'reload';
+
+    const lockScroll = () => {
+      html.style.overflow = 'hidden';
+      body.style.overflow = 'hidden';
+      body.style.touchAction = 'none';
+      if (!window.location.hash || isReload) {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      }
     };
-  }, []);
+
+    if (!isHeroDone) {
+      lockScroll();
+      window.addEventListener('axinix:intro-complete', lockScroll);
+      return () => {
+        window.removeEventListener('axinix:intro-complete', lockScroll);
+      };
+    }
+
+    html.style.overflow = '';
+    body.style.overflow = '';
+    body.style.touchAction = '';
+    if (!window.location.hash || isReload) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+    window.dispatchEvent(new Event('resize'));
+    window.dispatchEvent(new Event('scroll'));
+    return undefined;
+  }, [isHeroDone, shouldReduceMotion]);
+
+  // Orchestrate the ~2.5s hero intro strictly after the loader's words finish scattering
+  useEffect(() => {
+    if (shouldReduceMotion || window.__axinixHeroIntroDone) {
+      setHeroStage('done');
+      window.__axinixHeroIntroDone = true;
+      window.dispatchEvent(new CustomEvent('axinix:hero-revealed'));
+      window.dispatchEvent(new CustomEvent('axinix:intro-brand-ready'));
+      window.dispatchEvent(new CustomEvent('axinix:hero-intro-complete'));
+      return undefined;
+    }
+
+    const timers = [];
+    let started = false;
+
+    const startSequence = () => {
+      if (started) return;
+      started = true;
+
+      // 1. Plain off-white background for 60ms, then 1.2s building rise (no bounce)
+      timers.push(window.setTimeout(() => setHeroStage('building'), 60));
+      // 2. After building settles (~1260ms), fade up LESS GUESSING, then CLEARER DECISION
+      timers.push(window.setTimeout(() => setHeroStage('headline1'), 1260));
+      timers.push(window.setTimeout(() => setHeroStage('headline2'), 1480));
+      // 3. Logo, corner labels, card, buttons & menu fade in together
+      timers.push(
+        window.setTimeout(() => {
+          setHeroStage('chrome');
+          window.dispatchEvent(new CustomEvent('axinix:hero-revealed'));
+          window.dispatchEvent(new CustomEvent('axinix:intro-brand-ready'));
+        }, 1920)
+      );
+      // 4. Intro complete (~2.45s total): unlock scroll, enable float + scroll drag
+      timers.push(
+        window.setTimeout(() => {
+          setHeroStage('done');
+          window.__axinixHeroIntroDone = true;
+          window.dispatchEvent(new CustomEvent('axinix:hero-intro-complete'));
+        }, 2450)
+      );
+    };
+
+    if (window.__axinixIntroDone) {
+      startSequence();
+    } else {
+      window.addEventListener('axinix:intro-complete', startSequence, { once: true });
+    }
+
+    return () => {
+      window.removeEventListener('axinix:intro-complete', startSequence);
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [shouldReduceMotion]);
 
   const { scrollYProgress } = useScroll({
     target: heroRef,
@@ -103,31 +202,10 @@ export function HeroDecisionsSection() {
   const subjectScale = useTransform(scrollYProgress, [0, 1], [1, 1.035]);
   const heroBlur = useTransform(scrollYProgress, [0, 0.55, 1], ['blur(0px)', 'blur(10px)', 'blur(20px)']);
 
-  // Signal Navbar after the 920ms arrival choreography finishes
-  useEffect(() => {
-    if (shouldReduceMotion) {
-      window.dispatchEvent(new CustomEvent('axinix:hero-revealed'));
-      return undefined;
-    }
-    const timer = window.setTimeout(() => {
-      window.dispatchEvent(new CustomEvent('axinix:hero-revealed'));
-    }, 920);
-    return () => window.clearTimeout(timer);
-  }, [shouldReduceMotion]);
-
   const scrollToProblem = () => {
     const el = document.getElementById('problem') || document.getElementById('proof') || document.getElementById('products');
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
-
-  const arrival = (delay, distance = 18) =>
-    shouldReduceMotion
-      ? undefined
-      : {
-        initial: { opacity: 0, y: distance },
-        animate: { opacity: 1, y: 0 },
-        transition: { duration: 0.36, delay, ease: EASE_OUT },
-      };
 
   return (
     <section
@@ -166,15 +244,8 @@ export function HeroDecisionsSection() {
           0% { background-position: -120% 0; }
           100% { background-position: 220% 0; }
         }
-        .axinix-building-rise {
-          animation: axinixBuildingRise 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
-        }
-        .axinix-type-char {
-          opacity: 0;
-          animation: axinixTypeChar 0.08s ease-out both;
-        }
         .axinix-float {
-          animation: axinixSubtleFloat 7s ease-in-out 1.45s infinite;
+          animation: axinixSubtleFloat 7s ease-in-out infinite;
         }
         .axinix-metallic-sweep {
           background-image: linear-gradient(
@@ -197,11 +268,16 @@ export function HeroDecisionsSection() {
       {/* PART 1: Full-Screen Architectural Hero over LiquidShaderBackground (progressively blurs on scroll) */}
       <motion.div
         ref={heroRef}
-        style={shouldReduceMotion ? undefined : { filter: heroBlur }}
+        style={shouldReduceMotion || !isHeroDone ? undefined : { filter: heroBlur }}
         className="relative w-full min-h-[100svh] bg-transparent text-[var(--ink-primary)] overflow-hidden flex flex-col justify-between will-change-[filter]"
       >
         {/* Pinned Corner Specs (Theme-aware tokens) */}
-        <div className="relative z-30 w-full px-6 sm:px-10 lg:px-12 pt-16 sm:pt-18 flex items-start justify-between gap-4 font-mono text-[10.5px] tracking-[0.18em] uppercase text-[var(--ink-secondary)]">
+        <motion.div
+          initial={shouldReduceMotion ? false : { opacity: 0 }}
+          animate={showChrome ? { opacity: 1 } : { opacity: 0 }}
+          transition={{ duration: 0.45, ease: EASE_OUT }}
+          className="relative z-30 w-full px-6 sm:px-10 lg:px-12 pt-16 sm:pt-18 flex items-start justify-between gap-4 font-mono text-[10.5px] tracking-[0.18em] uppercase text-[var(--ink-secondary)]"
+        >
           <div className="space-y-0.5">
             <div className="text-[var(--accent-primary)]">AXINIX TECHNOLOGIES</div>
             <div className="text-[10px] text-[var(--ink-tertiary)]">ISOLATED TENANT DB</div>
@@ -210,70 +286,51 @@ export function HeroDecisionsSection() {
             <div className="text-[var(--accent-primary)]">MODULAR ERP SUITE</div>
             <div className="text-[10px] text-[var(--ink-tertiary)]">DEDICATED SCHEMA</div>
           </div>
-        </div>
+        </motion.div>
 
-        {/* Layer 2 (Middle): Two-font Headline ("LESS GUESSING" in Cinzel + "Clear Decision" in Caveat) */}
+        {/* Layer 2 (Middle): Headline */}
         <motion.div
-          style={shouldReduceMotion ? undefined : { y: wordY, opacity: wordOpacity }}
-          className="relative z-10 w-full px-2 sm:px-4 pt-6 sm:pt-10 mb-auto flex flex-col items-center text-center select-none pointer-events-none"
+          style={shouldReduceMotion || !isHeroDone ? undefined : { y: wordY, opacity: wordOpacity }}
+          className="relative z-10 w-full px-2 sm:px-4 pt-[5.5vh] sm:pt-[9.5vh] mb-auto flex flex-col items-center text-center select-none pointer-events-none"
         >
           <h1
             id="hero-primary-heading"
-            className="w-full flex flex-col items-center gap-1"
+            className="w-full flex flex-col items-center gap-[clamp(18px,1.5vw,24px)]"
           >
-            <span
+            <motion.span
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+              animate={showHeadline1 ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
+              transition={{ duration: 0.42, ease: EASE_OUT }}
               style={{ fontFamily: "'Inter', system-ui, sans-serif", fontWeight: 800 }}
               className="w-full uppercase tracking-[-0.03em] leading-[0.9] text-[clamp(2.2rem,7.5vw,7.5rem)] text-[var(--ink-primary)] whitespace-nowrap"
             >
-              {BEHIND_CHARS1.map((char, idx) =>
-                shouldReduceMotion ? (
-                  <span key={`${char}-${idx}`}>{char === ' ' ? '\u00A0' : char}</span>
-                ) : (
-                  <span
-                    key={`${char}-${idx}`}
-                    className="axinix-type-char inline-block"
-                    style={{ animationDelay: `${360 + idx * 42}ms` }}
-                  >
-                    {char === ' ' ? '\u00A0' : char}
-                  </span>
-                )
-              )}
-            </span>
-            <span
+              {HERO_EDITORIAL.behindWord1}
+            </motion.span>
+            <motion.span
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+              animate={showHeadline2 ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
+              transition={{ duration: 0.42, ease: EASE_OUT }}
               style={{ fontFamily: "'Inter', system-ui, sans-serif", fontWeight: 700 }}
               className="w-full uppercase tracking-[-0.02em] leading-[0.9] text-[clamp(1.75rem,8.8vw,10.5rem)] text-[var(--accent-primary)] whitespace-nowrap"
             >
-              {BEHIND_CHARS2.map((char, idx) =>
-                shouldReduceMotion ? (
-                  <span key={`${char}-${idx}`}>{char === ' ' ? '\u00A0' : char}</span>
-                ) : (
-                  <span
-                    key={`${char}-${idx}`}
-                    className="axinix-type-char inline-block"
-                    style={{ animationDelay: `${360 + idx * 42}ms` }}
-                  >
-                    {char === ' ' ? '\u00A0' : char}
-                  </span>
-                )
-              )}
-            </span>
-            {/* <span
-              style={{ fontFamily: "'Caveat', cursive", fontWeight: 600 }}
-              className="relative z-30 text-[clamp(2.2rem,4.6vw,4.2rem)] leading-none text-[var(--lime-acid)] drop-shadow-[0_2px_14px_rgba(77,255,0,0.35)]"
-            >
               {HERO_EDITORIAL.behindWord2}
-            </span> */}
+            </motion.span>
           </h1>
         </motion.div>
 
-        {/* Layer 3 (Front): Photoroom Building Cutout rising Bottom-to-Top; scaled up & shifted up on mobile for overlapping depth */}
+        {/* Layer 3 (Front): Photoroom Building Cutout rising Bottom-to-Top; floating & scroll-scale start only after intro ends */}
         <motion.div
           aria-hidden="true"
-          style={shouldReduceMotion ? undefined : { scale: subjectScale }}
-          className="pointer-events-none absolute inset-0 z-20 scale-[1.05] -translate-y-[8%] sm:scale-100 sm:translate-y-[10%] origin-bottom will-change-transform"
+          style={shouldReduceMotion || !isHeroDone ? undefined : { scale: subjectScale }}
+          className="pointer-events-none absolute inset-0 z-20 scale-[1.05] -translate-y-[11%] sm:scale-100 sm:translate-y-[5%] origin-bottom will-change-transform"
         >
-          <div className="w-full h-full axinix-building-rise">
-            <div className="w-full h-full axinix-float">
+          <motion.div
+            initial={shouldReduceMotion ? false : { y: '100%', opacity: 0 }}
+            animate={showBuilding ? { y: '0%', opacity: 1 } : { y: '100%', opacity: 0 }}
+            transition={{ duration: 1.2, ease: EASE_OUT }}
+            className="w-full h-full will-change-transform"
+          >
+            <div className={isHeroDone && !shouldReduceMotion ? 'w-full h-full axinix-float' : 'w-full h-full'}>
               <img
                 src="/images/hero-angular-building-Photoroom.png"
                 alt="White angular office building seen from below"
@@ -281,17 +338,24 @@ export function HeroDecisionsSection() {
                 className="w-full h-full object-cover object-bottom brightness-[0.96] contrast-[1.06] dark:brightness-[0.88] dark:contrast-[1.12] drop-shadow-[-14px_24px_46px_rgba(0,0,0,0.45)] dark:drop-shadow-[-14px_24px_46px_rgba(0,0,0,0.88)]"
               />
             </div>
-          </div>
-          <div
+          </motion.div>
+          <motion.div
             aria-hidden="true"
+            initial={shouldReduceMotion ? false : { opacity: 0 }}
+            animate={showBuilding ? { opacity: 1 } : { opacity: 0 }}
+            transition={{ duration: 1.2, ease: EASE_OUT }}
             className="absolute inset-0 bg-gradient-to-t from-[var(--surface-canvas)]/45 via-transparent to-transparent"
           />
         </motion.div>
 
-        {/* Layer 4: Old-version Caveat (#FF5A1F) + Inter Editorial Marking on Bottom-Left + Frosted Controls */}
-        <div className="relative z-30 w-full px-6 sm:px-10 lg:px-12 pb-24 sm:pb-12 pt-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6">
-          <motion.div
-            {...arrival(0.45, 16)}
+        {/* Layer 4: Editorial Marking on Bottom-Left + Frosted Controls */}
+        <motion.div
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+          animate={showChrome ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+          transition={{ duration: 0.45, ease: EASE_OUT }}
+          className="relative z-30 w-full px-6 sm:px-10 lg:px-12 pb-24 sm:pb-12 pt-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6"
+        >
+          <div
             className="relative overflow-hidden w-full max-w-[440px] rounded-none bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] p-6 space-y-3"
           >
             <span
@@ -301,7 +365,7 @@ export function HeroDecisionsSection() {
               <WordAssemblyText
                 text={HERO_EDITORIAL.scriptAccent}
                 words={LINE1_WORDS}
-                active={introPhase === 'done'}
+                active={showChrome}
                 reducedMotion={shouldReduceMotion}
               />
             </span>
@@ -312,7 +376,7 @@ export function HeroDecisionsSection() {
               <WordAssemblyText
                 text={HERO_EDITORIAL.headline}
                 words={LINE2_WORDS}
-                active={introPhase === 'done'}
+                active={showChrome}
                 reducedMotion={shouldReduceMotion}
               />
             </p>
@@ -320,7 +384,7 @@ export function HeroDecisionsSection() {
               <WordAssemblyText
                 text={HERO_EDITORIAL.subcopy}
                 words={LINE3_WORDS}
-                active={introPhase === 'done'}
+                active={showChrome}
                 reducedMotion={shouldReduceMotion}
               />
             </p>
@@ -355,7 +419,7 @@ export function HeroDecisionsSection() {
                 <span>Call</span>
               </a>
             </div>
-          </motion.div>
+            </div>
 
           <button
             type="button"
@@ -364,7 +428,7 @@ export function HeroDecisionsSection() {
           >
             Explore problems
           </button>
-        </div>
+        </motion.div>
       </motion.div>
     </section>
   );

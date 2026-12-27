@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   HeroDecisionsSection,
   FinancialClaritySection,
@@ -11,6 +11,12 @@ import {
 } from '../components/home';
 
 export default function HomePage() {
+  useEffect(() => {
+    if (!window.location.hash) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+  }, []);
+
   return (
     <div className="w-full bg-transparent text-[var(--ink-primary)]">
       {/* 1 & 2. Sticky Hero + Full-Screen Problem Stacked Reveal (Hero stops once Problem fills screen) */}
