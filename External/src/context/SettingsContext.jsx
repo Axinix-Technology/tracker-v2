@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState } from 'react';
 
 const defaultSettings = {
-  phone: '+9179047 363420',
+  phone: '+91 79047 36342',
   email: 'axinixtechnologies@gmail.com',
   address: 'Coimbatore, India',
   wa: 'https://wa.me/917904736342',
@@ -15,7 +15,12 @@ const SettingsContext = createContext();
 export function SettingsProvider({ children }) {
   const [settings, setSettings] = useState(() => {
     const saved = localStorage.getItem('axinix_settings');
-    return saved ? JSON.parse(saved) : defaultSettings;
+    if (!saved) return defaultSettings;
+    const parsed = JSON.parse(saved);
+    if (parsed.phone === '+9179047 363420') {
+      parsed.phone = defaultSettings.phone;
+    }
+    return parsed;
   });
 
   const updateSettings = (newSettings) => {

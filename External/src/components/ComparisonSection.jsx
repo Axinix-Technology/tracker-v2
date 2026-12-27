@@ -30,7 +30,7 @@ export function ComparisonSection() {
   ];
 
   return (
-    <section className="py-16 sm:py-24 px-4 sm:px-8 lg:px-12 xl:px-16 max-w-[1600px] mx-auto w-full relative">
+    <section className="py-16 sm:py-24 px-4 sm:px-8 lg:px-12 xl:px-16 max-w-[1600px] mx-auto w-full relative overflow-x-clip">
       <div className="text-center max-w-2xl mx-auto space-y-3 mb-10">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/15 text-gold text-xs font-semibold uppercase tracking-wider border border-gold/30">
           <Sparkles size={12} />
@@ -46,7 +46,7 @@ export function ComparisonSection() {
 
       {/* Interactive 2-Way View Switcher */}
       <div className="flex justify-center mb-8">
-        <div className="p-1 rounded-2xl bg-white/5 border border-slate-200 dark:border-white/10 flex items-center gap-1 shadow-inner">
+        <div className="p-1 rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] flex flex-wrap justify-center items-center gap-1 max-w-full">
           <button
             type="button"
             onClick={() => setViewMode('without')}

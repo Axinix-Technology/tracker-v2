@@ -272,30 +272,8 @@ const DISPLAY_SHADER = `
     float drift2 = 0.5 + 0.5 * cos(vUv.y * 2.4 - vUv.x * 1.3 - uTime * 0.09 + vel.y * 0.015);
     float blend = clamp(drift * 0.55 + drift2 * 0.45, 0.0, 1.0);
 
-    vec3 lightBlue     = vec3(0.7882, 0.8471, 0.9490); // #c9d8f2
-    vec3 lightLavender = vec3(0.8510, 0.8118, 0.9412); // #d9cff0
-    vec3 lightLift     = vec3(0.9255, 0.9451, 0.9843);
-    vec3 lightBase     = mix(mix(lightBlue, lightLavender, blend), lightLift, 0.34);
-
-    // Iridescent dye bands inside the cursor trail: mint (#b8f0e0), sky (#b5e0ff), pale yellow (#f6f3c4)
-    vec3 cMint   = vec3(0.7216, 0.9412, 0.8784); // #b8f0e0
-    vec3 cSky    = vec3(0.7098, 0.8784, 1.0000); // #b5e0ff
-    vec3 cYellow = vec3(0.9647, 0.9529, 0.7686); // #f6f3c4
-
-    float dyeStrength = clamp(length(dye) * 0.9, 0.0, 1.0);
-    float wSum = dye.r + dye.g + dye.b + 0.0001;
-    vec3 normW = dye / wSum;
-
-    vec3 iridLight = normW.r * cMint + normW.g * cSky + normW.b * cYellow;
-    vec3 lightCol = mix(lightBase, iridLight, smoothstep(0.0, 0.95, dyeStrength) * 0.9);
-
-    // Dark mode complementary base + iridescent dye
-    vec3 darkBlue     = vec3(0.0392, 0.0706, 0.1451);
-    vec3 darkLavender = vec3(0.0745, 0.0627, 0.1608);
-    vec3 darkBase = mix(darkBlue, darkLavender, blend);
-    vec3 iridDark = normW.r * (cMint * 0.42) + normW.g * (cSky * 0.45) + normW.b * (cYellow * 0.35);
-    vec3 darkCol = mix(darkBase, darkBase + iridDark, smoothstep(0.0, 0.95, dyeStrength));
-
+    vec3 lightCol = vec3(0.9608, 0.9608, 0.9569); // #F5F5F4 neutral light canvas
+    vec3 darkCol = vec3(0.0314, 0.0392, 0.0863);  // #080A16 deep dark canvas
     vec3 color = mix(lightCol, darkCol, uDark);
 
     // Light IGN dithering to eliminate banding
@@ -878,7 +856,10 @@ export function LiquidShaderBackground() {
 
     const themeObserver = new MutationObserver(() => {
       darkTarget = document.documentElement.getAttribute('data-theme') === 'dark' ? 1 : 0;
-      if (reducedMotion) renderToScreen(0);
+      if (reducedMotion || !rafId) {
+        darkCurrent = darkTarget;
+        renderToScreen(0);
+      }
     });
     themeObserver.observe(document.documentElement, {
       attributes: true,
@@ -925,9 +906,9 @@ export function LiquidShaderBackground() {
       stepSimulation(1 / 60);
       renderToScreen(0);
     } else {
-      // Paint light base immediately on frame 0 so the screen is never black
+      // Paint theme base immediately on frame 0 so the screen is never black
       renderToScreen(0);
-      if (window.__axinixIntroDone) {
+      if (window.__axinixIntroDone || !document.getElementById('hero-primary-heading')) {
         startLoop();
       } else {
         const onIntroComplete = () => {
@@ -962,7 +943,7 @@ export function LiquidShaderBackground() {
         aria-hidden="true"
         className="fixed inset-0 pointer-events-none z-0"
         style={{
-          background: 'linear-gradient(135deg, #c9d8f2 0%, #d9cff0 100%)',
+          backgroundColor: 'var(--surface-canvas)',
         }}
       />
     );
@@ -973,7 +954,7 @@ export function LiquidShaderBackground() {
       ref={canvasRef}
       aria-hidden="true"
       className="fixed inset-0 w-full h-full pointer-events-none z-0 block"
-      style={{ backgroundColor: '#eef4fb' }}
+      style={{ backgroundColor: 'var(--surface-canvas)' }}
     />
   );
 }

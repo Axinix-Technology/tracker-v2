@@ -29,74 +29,74 @@
 }
 
 :root {
-  /* Theme-aware semantic editorial tokens (Light default) */
-  --surface-canvas: #F6F8FA;
-  --surface-subtle: #EDF1F5;
+  /* Theme-aware semantic editorial tokens (Light default: #F5F5F4 / #0A0A0A / #146C0A) */
+  --surface-canvas: #F5F5F4;
+  --surface-subtle: #EAEAE8;
   --surface-elevated: #FFFFFF;
-  --ink-primary: #0F172A;
-  --ink-secondary: #475569;
-  --ink-tertiary: #64748B;
-  --rule-hairline: rgba(15, 23, 42, 0.14);
-  --accent-primary: #0E77C6;       /* Crisp high-contrast cerulean blue */
-  --accent-primary-hover: #0B5FA0;
+  --ink-primary: #0A0A0A;
+  --ink-secondary: #404040;
+  --ink-tertiary: #525252;
+  --rule-hairline: rgba(10, 10, 10, 0.16);
+  --accent-primary: #146C0A;
+  --accent-primary-hover: #0F5307;
   --accent-contrast-ink: #FFFFFF;
-  --accent-script: #FF5A1F;        /* Minimal energetic neon-orange ONLY for sans script */
+  --accent-script: #146C0A;
 
   /* Hero photo scrim tokens */
-  --photo-bg: #080B10;
-  --photo-ink: #F5F2EE;
-  --photo-ink-muted: rgba(245, 242, 238, 0.78);
-  --photo-scrim-top: rgba(8, 11, 16, 0.56);
-  --photo-scrim-mid: rgba(8, 11, 16, 0.10);
-  --photo-scrim-bottom: rgba(8, 11, 16, 0.94);
+  --photo-bg: #080A16;
+  --photo-ink: #F5F5F4;
+  --photo-ink-muted: rgba(245, 245, 244, 0.80);
+  --photo-scrim-top: rgba(8, 10, 22, 0.56);
+  --photo-scrim-mid: rgba(8, 10, 22, 0.10);
+  --photo-scrim-bottom: rgba(8, 10, 22, 0.94);
 
-  /* Default Clean, Bright, High-Contrast Modern Enterprise Palette */
-  --bg: #F8FAFC;          /* Clean luminous slate-50 background */
-  --fg: #0F172A;          /* High-contrast deep slate heading/body text */
-  --card: #FFFFFF;        /* Crisp pure white cards */
-  --ln: #E2E8F0;          /* Crisp light border lines */
-  --mut: #64748B;         /* Slate-500 refined secondary text */
-  --navy: #0A1429;        /* Signature corporate navy */
-  --deep: #060E1F;        /* Anchor midnight navy */
-  --royal: #0E77C6;       /* Cerulean Blue from logo */
-  --cyan: #1CC7F4;        /* Electric Cyan from logo */
-  --teal: #05B292;        /* Aqua Teal from logo */
-  --gold: #C69A43;        /* Warm gold accent (use on dark/obsidian surfaces or borders) */
-  --gold-text: #8A6318;   /* WCAG AA accessible gold text on light surfaces (>= 4.5:1) */
-  --grey: #F1F5F9;        /* Soft alternating section background */
-  --soft: #EFF6FF;        /* Soft blue pill tint */
+  /* Unified Light Mode aliases for subpages */
+  --bg: #F5F5F4;
+  --fg: #0A0A0A;
+  --card: #FFFFFF;
+  --ln: rgba(10, 10, 10, 0.16);
+  --mut: #525252;
+  --navy: #080A16;
+  --deep: #080A16;
+  --royal: #146C0A;
+  --cyan: #146C0A;
+  --teal: #146C0A;
+  --gold: #146C0A;
+  --gold-text: #146C0A;
+  --grey: #EAEAE8;
+  --soft: #EAEAE8;
   box-sizing: border-box;
 }
 
 [data-theme="dark"] {
-  /* Theme-aware semantic editorial tokens (Dark mode) */
-  --surface-canvas: #080B10;
-  --surface-subtle: #0D1219;
-  --surface-elevated: #121923;
-  --ink-primary: #F5F2EE;
-  --ink-secondary: #B2BBC8;
-  --ink-tertiary: #7C8798;
-  --rule-hairline: rgba(245, 242, 238, 0.14);
-  --accent-primary: #22D3EE;       /* High-contrast electric cyan vs. minimal orange script */
-  --accent-primary-hover: #67E8F9;
-  --accent-contrast-ink: #061018;
-  --accent-script: #FF5A1F;        /* Minimal energetic neon-orange ONLY for sans script */
+  /* Theme-aware semantic editorial tokens (Dark mode: #080A16 / #F5F5F4 / #39FF14) */
+  --surface-canvas: #080A16;
+  --surface-subtle: #0E1226;
+  --surface-elevated: #10152B;
+  --ink-primary: #F5F5F4;
+  --ink-secondary: #D4D4D4;
+  --ink-tertiary: #A3A3A3;
+  --rule-hairline: rgba(245, 245, 244, 0.18);
+  --accent-primary: #39FF14;
+  --accent-primary-hover: #6BFF4D;
+  --accent-contrast-ink: #080A16;
+  --accent-script: #39FF14;
 
-  /* Modern Dark Palette with Brand Logo Color Mesh */
-  --bg: #061126;          /* Deep Cobalt Navy anchor from logo */
-  --fg: #F8FAFC;          /* Clean bright white-slate text */
-  --card: #0A1938;        /* Deep Cobalt-slate card */
-  --ln: #162E56;          /* Visible slate/navy border */
-  --mut: #94A3B8;         /* High-legibility slate-400 secondary text */
-  --navy: #050E20;        /* Deep header */
-  --deep: #040A18;        /* Deep anchor */
-  --royal: #0E77C6;       /* Vibrant Cerulean */
-  --cyan: #1CC7F4;        /* Electric Cyan */
-  --teal: #05B292;        /* Aqua Teal */
-  --gold: #E5C378;        /* Luminous gold accent */
-  --gold-text: #E5C378;   /* High-contrast luminous gold text on dark surfaces */
-  --grey: #081733;        /* Alternate section background */
-  --soft: #0E2954;        /* Subtle blue accent pill */
+  /* Unified Dark Mode aliases for subpages */
+  --bg: #080A16;
+  --fg: #F5F5F4;
+  --card: #10152B;
+  --ln: rgba(245, 245, 244, 0.18);
+  --mut: #A3A3A3;
+  --navy: #080A16;
+  --deep: #080A16;
+  --royal: #39FF14;
+  --cyan: #39FF14;
+  --teal: #39FF14;
+  --gold: #39FF14;
+  --gold-text: #39FF14;
+  --grey: #0E1226;
+  --soft: #10152B;
 }
 
 * {
@@ -106,6 +106,8 @@
 html {
   scroll-behavior: smooth;
   scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 80px);
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {

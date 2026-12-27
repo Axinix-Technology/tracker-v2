@@ -1,19 +1,18 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, ArrowDown, MessageCircle, Phone } from 'lucide-react';
+import { MessageCircle, Phone } from 'lucide-react';
 import {
   motion,
   useScroll,
   useTransform,
   useReducedMotion,
 } from 'motion/react';
-import { HERO_EDITORIAL, REAL_NUMBERS, SOCIAL_PROOF_RESULTS } from '../../data/homepageData';
-import { LaptopHeroStage } from './LaptopHeroStage';
+import { HERO_EDITORIAL, SOCIAL_PROOF_RESULTS } from '../../data/homepageData';
 import { SlideUpSection } from '../motion';
 
 const EASE_OUT = [0.22, 1, 0.36, 1];
-const EASE_IN_OUT = [0.4, 0, 0.2, 1];
-const BEHIND_CHARS = Array.from(HERO_EDITORIAL.behindWord);
+const BEHIND_CHARS1 = Array.from(HERO_EDITORIAL.behindWord1);
+const BEHIND_CHARS2 = Array.from(HERO_EDITORIAL.behindWord2);
 
 function splitWordsWithTiming(text, startMs, stepMs, seedOffset) {
   const words = text.trim().split(/\s+/);
@@ -49,11 +48,11 @@ function WordAssemblyText({ text, words, active, reducedMotion }) {
               style={
                 active
                   ? {
-                      '--wx': item.dx,
-                      '--wy': item.dy,
-                      '--wrot': item.rot,
-                      animationDelay: `${item.delayMs}ms`,
-                    }
+                    '--wx': item.dx,
+                    '--wy': item.dy,
+                    '--wrot': item.rot,
+                    animationDelay: `${item.delayMs}ms`,
+                  }
                   : undefined
               }
             >
@@ -102,6 +101,7 @@ export function HeroDecisionsSection() {
   const wordY = useTransform(scrollYProgress, [0, 1], ['0%', '26%']);
   const wordOpacity = useTransform(scrollYProgress, [0, 0.72], [1, 0.16]);
   const subjectScale = useTransform(scrollYProgress, [0, 1], [1, 1.035]);
+  const heroBlur = useTransform(scrollYProgress, [0, 0.55, 1], ['blur(0px)', 'blur(10px)', 'blur(20px)']);
 
   // Signal Navbar after the 920ms arrival choreography finishes
   useEffect(() => {
@@ -115,8 +115,8 @@ export function HeroDecisionsSection() {
     return () => window.clearTimeout(timer);
   }, [shouldReduceMotion]);
 
-  const scrollToProof = () => {
-    const el = document.getElementById('proof') || document.getElementById('products');
+  const scrollToProblem = () => {
+    const el = document.getElementById('problem') || document.getElementById('proof') || document.getElementById('products');
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
@@ -124,16 +124,16 @@ export function HeroDecisionsSection() {
     shouldReduceMotion
       ? undefined
       : {
-          initial: { opacity: 0, y: distance },
-          animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.36, delay, ease: EASE_OUT },
-        };
+        initial: { opacity: 0, y: distance },
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0.36, delay, ease: EASE_OUT },
+      };
 
   return (
     <section
       id="hero"
       aria-labelledby="hero-primary-heading"
-      className="relative w-full bg-transparent text-[var(--ink-primary)] overflow-x-clip"
+      className="sticky top-0 z-0 w-full bg-transparent text-[var(--ink-primary)] overflow-x-clip"
     >
       <style>{`
         @keyframes axinixWordFlyIn {
@@ -150,326 +150,303 @@ export function HeroDecisionsSection() {
           opacity: 0;
           animation: axinixWordFlyIn 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
+        @keyframes axinixSubtleFloat {
+          0%, 100% { transform: translate3d(0, 0, 0); }
+          50% { transform: translate3d(0, -6px, 0); }
+        }
+        @keyframes axinixBuildingRise {
+          0% { transform: translate3d(0, 100%, 0); opacity: 0.2; }
+          100% { transform: translate3d(0, 0, 0); opacity: 1; }
+        }
+        @keyframes axinixTypeChar {
+          0% { opacity: 0; transform: translateY(8px); }
+          100% { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes axinixMetallicSweep {
+          0% { background-position: -120% 0; }
+          100% { background-position: 220% 0; }
+        }
+        .axinix-building-rise {
+          animation: axinixBuildingRise 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
+        }
+        .axinix-type-char {
+          opacity: 0;
+          animation: axinixTypeChar 0.08s ease-out both;
+        }
+        .axinix-float {
+          animation: axinixSubtleFloat 7s ease-in-out 1.45s infinite;
+        }
+        .axinix-metallic-sweep {
+          background-image: linear-gradient(
+            110deg,
+            transparent 25%,
+            rgba(255, 255, 255, 0.35) 48%,
+            transparent 70%
+          );
+          background-size: 200% 100%;
+          animation: axinixMetallicSweep 6.5s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .axinix-hero-word, .axinix-building-rise, .axinix-type-char, .axinix-float, .axinix-metallic-sweep {
+            animation: none !important;
+            opacity: 1 !important;
+            transform: none !important;
+          }
+        }
       `}</style>
-      {/* Opening Focal: Oversized Axinix Logo Zoom-Out (0ms -> 460ms) */}
-      {!shouldReduceMotion && (
+      {/* PART 1: Full-Screen Architectural Hero over LiquidShaderBackground (progressively blurs on scroll) */}
+      <motion.div
+        ref={heroRef}
+        style={shouldReduceMotion ? undefined : { filter: heroBlur }}
+        className="relative w-full min-h-[100svh] bg-transparent text-[var(--ink-primary)] overflow-hidden flex flex-col justify-between will-change-[filter]"
+      >
+        {/* Pinned Corner Specs (Theme-aware tokens) */}
+        <div className="relative z-30 w-full px-6 sm:px-10 lg:px-12 pt-16 sm:pt-18 flex items-start justify-between gap-4 font-mono text-[10.5px] tracking-[0.18em] uppercase text-[var(--ink-secondary)]">
+          <div className="space-y-0.5">
+            <div className="text-[var(--accent-primary)]">AXINIX TECHNOLOGIES</div>
+            <div className="text-[10px] text-[var(--ink-tertiary)]">ISOLATED TENANT DB</div>
+          </div>
+          <div className="text-right space-y-0.5">
+            <div className="text-[var(--accent-primary)]">MODULAR ERP SUITE</div>
+            <div className="text-[10px] text-[var(--ink-tertiary)]">DEDICATED SCHEMA</div>
+          </div>
+        </div>
+
+        {/* Layer 2 (Middle): Two-font Headline ("LESS GUESSING" in Cinzel + "Clear Decision" in Caveat) */}
+        <motion.div
+          style={shouldReduceMotion ? undefined : { y: wordY, opacity: wordOpacity }}
+          className="relative z-10 w-full px-2 sm:px-4 pt-6 sm:pt-10 mb-auto flex flex-col items-center text-center select-none pointer-events-none"
+        >
+          <h1
+            id="hero-primary-heading"
+            className="w-full flex flex-col items-center gap-1"
+          >
+            <span
+              style={{ fontFamily: "'Cinzel', Georgia, serif", fontWeight: 400 }}
+              className="w-full uppercase tracking-[0.06em] leading-[0.88] text-[clamp(2.2rem,7.5vw,7.5rem)] text-[var(--ink-primary)] whitespace-nowrap drop-shadow-[-8px_16px_32px_rgba(0,0,0,0.22)]"
+            >
+              {BEHIND_CHARS1.map((char, idx) =>
+                shouldReduceMotion ? (
+                  <span key={`${char}-${idx}`}>{char === ' ' ? '\u00A0' : char}</span>
+                ) : (
+                  <span
+                    key={`${char}-${idx}`}
+                    className="axinix-type-char inline-block"
+                    style={{ animationDelay: `${360 + idx * 42}ms` }}
+                  >
+                    {char === ' ' ? '\u00A0' : char}
+                  </span>
+                )
+              )}
+            </span>
+            <span
+              style={{ fontFamily: "'Caveat', cursive", fontWeight: 700 }}
+              className="w-full uppercase tracking-[0.04em] leading-[0.88] text-[clamp(1.75rem,8.8vw,10.5rem)] text-[var(--accent-primary)] whitespace-nowrap drop-shadow-[-8px_16px_32px_rgba(0,0,0,0.22)]"
+            >
+              {BEHIND_CHARS2.map((char, idx) =>
+                shouldReduceMotion ? (
+                  <span key={`${char}-${idx}`}>{char === ' ' ? '\u00A0' : char}</span>
+                ) : (
+                  <span
+                    key={`${char}-${idx}`}
+                    className="axinix-type-char inline-block"
+                    style={{ animationDelay: `${360 + idx * 42}ms` }}
+                  >
+                    {char === ' ' ? '\u00A0' : char}
+                  </span>
+                )
+              )}
+            </span>
+            {/* <span
+              style={{ fontFamily: "'Caveat', cursive", fontWeight: 600 }}
+              className="relative z-30 text-[clamp(2.2rem,4.6vw,4.2rem)] leading-none text-[var(--lime-acid)] drop-shadow-[0_2px_14px_rgba(77,255,0,0.35)]"
+            >
+              {HERO_EDITORIAL.behindWord2}
+            </span> */}
+          </h1>
+        </motion.div>
+
+        {/* Layer 3 (Front): Photoroom Building Cutout rising Bottom-to-Top; scaled up & shifted up on mobile for overlapping depth */}
         <motion.div
           aria-hidden="true"
-          initial={{ opacity: 1, scale: 2.3 }}
-          animate={{ opacity: 0, scale: 0.55 }}
-          transition={{ duration: 0.46, ease: EASE_OUT }}
-          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[var(--surface-canvas)]"
+          style={shouldReduceMotion ? undefined : { scale: subjectScale }}
+          className="pointer-events-none absolute inset-0 z-20 scale-[1.05] -translate-y-[8%] sm:scale-100 sm:translate-y-[10%] origin-bottom will-change-transform"
         >
-          <img
-            src="/axinix-emblem.svg"
-            alt=""
-            width={160}
-            height={112}
-            className="w-28 sm:w-36 h-auto"
+          <div className="w-full h-full axinix-building-rise">
+            <div className="w-full h-full axinix-float">
+              <img
+                src="/images/hero-angular-building-Photoroom.png"
+                alt="White angular office building seen from below"
+                fetchPriority="high"
+                className="w-full h-full object-cover object-bottom brightness-[0.96] contrast-[1.06] dark:brightness-[0.88] dark:contrast-[1.12] drop-shadow-[-14px_24px_46px_rgba(0,0,0,0.45)] dark:drop-shadow-[-14px_24px_46px_rgba(0,0,0,0.88)]"
+              />
+            </div>
+          </div>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-[var(--surface-canvas)]/45 via-transparent to-transparent"
           />
         </motion.div>
-      )}
 
-      {/* PART 1: Full-Screen Edge-to-Edge Opening Scene on Continuous Smoky Background */}
-      <div
-        ref={heroRef}
-        className="relative w-full min-h-[100svh] bg-transparent text-[var(--ink-primary)] overflow-x-clip flex flex-col justify-between"
-        style={
-          shouldReduceMotion
-            ? undefined
-            : {
-                transform: introPhase === 'waiting' ? 'scale(1.04)' : 'scale(1)',
-                transition: 'transform 900ms cubic-bezier(0.65, 0, 0.35, 1)',
-                transformOrigin: 'center center',
-              }
-        }
-      >
-        {/* Full-Width Edge-to-Edge Hero Mosaic Content */}
-        <div className="relative z-40 w-full min-h-[100svh] px-6 sm:px-10 lg:px-12 pt-14 pb-6 sm:pb-8 flex flex-col justify-between gap-2">
-          {/* Top Edge Metadata */}
+        {/* Layer 4: Old-version Caveat (#FF5A1F) + Inter Editorial Marking on Bottom-Left + Frosted Controls */}
+        <div className="relative z-30 w-full px-6 sm:px-10 lg:px-12 pb-24 sm:pb-12 pt-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6">
           <motion.div
-            {...arrival(0.46, 12)}
-            className="flex items-start justify-between gap-6 pt-3"
+            {...arrival(0.45, 16)}
+            className="relative overflow-hidden w-full max-w-[440px] rounded-2xl bg-[var(--surface-elevated)]/78 backdrop-blur-xl border border-[var(--rule-hairline)] p-6 shadow-2xl space-y-3"
           >
-            <span className="font-mono text-[10.5px] tracking-[0.2em] uppercase text-[#334155] dark:text-[var(--ink-secondary)]">
-              {HERO_EDITORIAL.corners.topLeft}
-            </span>
-
-            <div className="text-right space-y-1">
-              <span className="inline-flex items-center gap-2 font-mono text-[10.5px] tracking-[0.2em] uppercase text-[var(--accent-primary)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]" />
-                {HERO_EDITORIAL.corners.topRight}
-              </span>
-              <p className="hidden sm:block text-[12px] text-[#334155] dark:text-[var(--ink-secondary)]">
-                {HERO_EDITORIAL.spotsDetail}
-              </p>
-            </div>
-          </motion.div>
-
-          {/* Responsive Hero Grid:
-              Mobile (<768px): Headline -> Laptop -> Buttons -> Stats
-              Desktop (md+): Centered WORKHUB + Laptop Stage above, Headline (left) + Stats/Buttons (right) below */}
-          <div className="my-auto flex flex-col md:grid md:grid-cols-12 gap-x-8 gap-y-10 md:gap-y-12 md:items-end">
-            {/* Laptop + UNIO behind/above it (Order 2 on mobile, Row 1 full width on md+) */}
-            <div
-              className="order-2 md:order-1 md:col-span-12 relative flex flex-col items-center justify-center pt-1"
-              style={
-                shouldReduceMotion
-                  ? undefined
-                  : {
-                      opacity: introPhase === 'waiting' ? 0 : 1,
-                      transform: introPhase === 'waiting' ? 'translateY(24px)' : 'translateY(0px)',
-                      transition:
-                        'opacity 650ms cubic-bezier(0.22, 1, 0.36, 1) 100ms, transform 650ms cubic-bezier(0.22, 1, 0.36, 1) 100ms',
-                    }
-              }
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 axinix-metallic-sweep opacity-20" />
+            <span
+              className="relative block text-[var(--accent-script)] font-normal text-[clamp(2.1rem,3.6vw,3.1rem)] leading-[0.88] tracking-[0.01em]"
+              style={{ fontFamily: "'Caveat', cursive", fontWeight: 400 }}
             >
-              {/* UNIO watermark above laptop: 56px clear gap to visible bezel top (2.9% of laptop height) & card top */}
-              <motion.div
-                aria-hidden="true"
-                style={shouldReduceMotion ? undefined : { y: wordY, opacity: wordOpacity }}
-                className="pointer-events-none relative z-0 mb-8 md:mb-[calc(56px-0.0198*min(38vw,640px,calc((100svh-460px)*3000/2050)))] flex justify-center px-2"
-              >
-                <span
-                  className="font-bold uppercase tracking-[0.18em] leading-none text-[clamp(2.8rem,8.5vw,8.5rem)] text-[#1E293B]/65 dark:text-[var(--ink-primary)]/45 whitespace-nowrap flex"
-                  style={{ fontFamily: "'Cinzel', Georgia, serif", fontWeight: 700 }}
-                >
-                  {BEHIND_CHARS.map((char, idx) =>
-                    shouldReduceMotion ? (
-                      <span key={`${char}-${idx}`}>{char}</span>
-                    ) : (
-                      <motion.span
-                        key={`${char}-${idx}`}
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                          duration: 0.24,
-                          delay: 0.26 + idx * 0.045,
-                          ease: EASE_OUT,
-                        }}
-                      >
-                        {char}
-                      </motion.span>
-                    )
-                  )}
-                </span>
-              </motion.div>
-
-              <div className="relative z-10 w-full flex justify-center">
-                <LaptopHeroStage reducedMotion={shouldReduceMotion} />
-              </div>
-            </div>
-
-            {/* Headline + Description (Order 1 on mobile, Row 2 Left on md+) */}
-            <div className="order-1 md:order-2 md:col-span-6 space-y-1.5">
-              <span
-                className="block text-[var(--accent-script)] font-normal text-[clamp(2.7rem,5vw,4.8rem)] leading-[0.88] tracking-[0.01em]"
-                style={{ fontFamily: "'Caveat', cursive", fontWeight: 400 }}
-              >
-                <WordAssemblyText
-                  text={HERO_EDITORIAL.scriptAccent}
-                  words={LINE1_WORDS}
-                  active={introPhase === 'done'}
-                  reducedMotion={shouldReduceMotion}
-                />
-              </span>
-
-              <h1
-                id="hero-primary-heading"
-                style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
-                className="font-sans font-semibold text-balance tracking-[-0.03em] leading-[1.06] text-[clamp(1.7rem,2.7vw,2.5rem)] text-[var(--ink-primary)]"
-              >
-                <WordAssemblyText
-                  text={HERO_EDITORIAL.headline}
-                  words={LINE2_WORDS}
-                  active={introPhase === 'done'}
-                  reducedMotion={shouldReduceMotion}
-                />
-              </h1>
-
-              <p className="pt-1 text-pretty text-[15px] sm:text-[16px] leading-[1.55] text-[#334155] dark:text-[var(--ink-secondary)] max-w-[44ch]">
-                <WordAssemblyText
-                  text={HERO_EDITORIAL.subcopy}
-                  words={LINE3_WORDS}
-                  active={introPhase === 'done'}
-                  reducedMotion={shouldReduceMotion}
-                />
-              </p>
-            </div>
-
-            {/* Stats + Buttons (Order 3/4 on mobile, Row 2 Right on md+) */}
-            <div
-              className="order-3 md:order-3 md:col-span-6 flex flex-col md:items-end gap-4"
-              style={
-                shouldReduceMotion
-                  ? undefined
-                  : {
-                      opacity: introPhase === 'waiting' ? 0 : 1,
-                      transform: introPhase === 'waiting' ? 'translateY(24px)' : 'translateY(0px)',
-                      transition:
-                        'opacity 650ms cubic-bezier(0.22, 1, 0.36, 1) 200ms, transform 650ms cubic-bezier(0.22, 1, 0.36, 1) 200ms',
-                    }
-              }
-            >
-              {/* Buttons: Order 3 on mobile (before stats), bottom on desktop */}
-              <motion.div
-                {...arrival(0.85, 14)}
-                className="order-1 md:order-2 flex flex-wrap items-center gap-2.5 md:justify-end"
-              >
-                <Link
-                  to={HERO_EDITORIAL.cta.to}
-                  className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] active:scale-[0.98] text-[var(--accent-contrast-ink)] text-[13.5px] font-semibold tracking-wide transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-primary)]"
-                >
-                  <span>{HERO_EDITORIAL.cta.label}</span>
-                  <ArrowUpRight size={15} strokeWidth={2.4} />
-                </Link>
-
-                <a
-                  href="https://wa.me/917904736342"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-full border border-[var(--ink-primary)]/25 bg-[var(--surface-elevated)]/70 hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] text-[var(--ink-primary)] text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-primary)]"
-                >
-                  <MessageCircle size={14} aria-hidden="true" />
-                  <span>WhatsApp us</span>
-                </a>
-
-                <a
-                  href="tel:+917904736342"
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-full border border-[var(--ink-primary)]/25 bg-[var(--surface-elevated)]/70 hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] text-[var(--ink-primary)] text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-primary)]"
-                >
-                  <Phone size={14} aria-hidden="true" />
-                  <span>Call</span>
-                </a>
-              </motion.div>
-
-              {/* Four Stats: Order 2 on mobile (after buttons), above buttons on desktop */}
-              <motion.div
-                {...arrival(0.78, 16)}
-                aria-label="Verified company numbers"
-                className="order-2 md:order-1 w-full max-w-[460px] grid grid-cols-2 gap-x-6 gap-y-3 md:text-right"
-              >
-                {REAL_NUMBERS.map((item) => (
-                  <div key={item.unit} className="space-y-0.5">
-                    <div className="flex items-baseline gap-2 md:justify-end">
-                      <span
-                        className="text-2xl font-semibold tabular-nums text-[var(--accent-primary)]"
-                        style={{ fontFamily: "'Cinzel', Georgia, serif", fontWeight: 600 }}
-                      >
-                        {item.value}
-                      </span>
-                      <span className="text-[13px] font-semibold text-[var(--ink-primary)]">
-                        {item.unit}
-                      </span>
-                    </div>
-                    <p className="text-[12.5px] leading-[1.4] text-[#334155] dark:text-[var(--ink-secondary)]">
-                      {item.detail}
-                    </p>
-                  </div>
-                ))}
-              </motion.div>
-            </div>
-          </div>
-
-          {/* Bottom Edge Scroll Cue (no place name line) */}
-          <motion.div
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.32, delay: 0.92, ease: EASE_OUT }}
-            className="flex items-center justify-end gap-4 pt-2 font-mono text-[10.5px] tracking-[0.18em] uppercase"
-          >
-            <button
-              type="button"
-              onClick={scrollToProof}
-              className="group inline-flex items-center gap-1.5 min-h-[44px] -my-2.5 text-[var(--ink-primary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer"
-            >
-              <span>Read the live story</span>
-              <ArrowDown
-                size={13}
-                className="transition-transform duration-200 group-hover:translate-y-0.5 text-[var(--accent-primary)]"
+              <WordAssemblyText
+                text={HERO_EDITORIAL.scriptAccent}
+                words={LINE1_WORDS}
+                active={introPhase === 'done'}
+                reducedMotion={shouldReduceMotion}
               />
-            </button>
-          </motion.div>
-        </div>
-      </div>
-
-      {/* PART 2: Live Production Outcome — Floating on the Continuous Smoky Background */}
-      <SlideUpSection>
-        <div
-          id="proof"
-          className="relative z-40 w-full bg-transparent text-[var(--ink-primary)] pt-16 sm:pt-20 pb-20 sm:pb-24"
-        >
-        <div className="w-full px-6 sm:px-10 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          {/* Left Narrative Column: Continuous Thread from Hero -> Live Outcome */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="flex items-center gap-3 text-[12px] font-mono tracking-[0.16em] uppercase text-[var(--accent-primary)]">
-              <span className="h-px w-8 bg-[var(--accent-primary)]" aria-hidden="true" />
-              <span>Already live in production</span>
-            </div>
-            <h2
-              style={{
-                fontFamily: "'Instrument Serif', Georgia, serif",
-                fontWeight: 400,
-                lineHeight: 1.05,
-                letterSpacing: '-0.01em',
-              }}
-              className="font-normal text-balance text-[clamp(2rem,3.2vw,3rem)] text-[var(--ink-primary)]"
+            </span>
+            <p
+              style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+              className="relative font-semibold text-balance tracking-[-0.02em] leading-[1.15] text-[clamp(1.25rem,1.9vw,1.65rem)] text-[var(--ink-primary)]"
             >
-              {SOCIAL_PROOF_RESULTS.heading}
-            </h2>
-            <p className="text-pretty text-[15.5px] leading-[1.65] text-[var(--ink-secondary)] max-w-[54ch]">
-              {SOCIAL_PROOF_RESULTS.summary}
+              <WordAssemblyText
+                text={HERO_EDITORIAL.headline}
+                words={LINE2_WORDS}
+                active={introPhase === 'done'}
+                reducedMotion={shouldReduceMotion}
+              />
+            </p>
+            <p className="relative text-[14px] leading-[1.55] font-normal text-[var(--ink-secondary)]">
+              <WordAssemblyText
+                text={HERO_EDITORIAL.subcopy}
+                words={LINE3_WORDS}
+                active={introPhase === 'done'}
+                reducedMotion={shouldReduceMotion}
+              />
             </p>
 
-            {/* Pure Hairline Editorial Outcomes — Zero Cards */}
-            <div className="divide-y divide-[var(--rule-hairline)] border-t border-b border-[var(--rule-hairline)]">
-              {SOCIAL_PROOF_RESULTS.outcomes.map((item) => (
-                <div
-                  key={item.metric}
-                  className="py-5 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 items-baseline"
-                >
-                  <div className="sm:col-span-4 font-mono text-lg font-semibold tabular-nums text-[var(--accent-primary)]">
-                    {item.metric}
-                  </div>
-                  <div className="sm:col-span-8 space-y-1">
-                    <p className="text-[12.5px] text-[var(--ink-tertiary)] line-through">{item.before}</p>
-                    <p className="text-pretty text-[14.5px] leading-[1.52] text-[var(--ink-primary)]">
-                      {item.after}
-                    </p>
-                  </div>
-                </div>
-              ))}
+            <div className="relative flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById('cta');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] active:scale-[0.98] text-[var(--accent-contrast-ink)] text-[13.5px] font-semibold tracking-wide transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] cursor-pointer"
+              >
+                {HERO_EDITORIAL.cta.label}
+              </button>
+
+              <a
+                href="https://wa.me/917904736342"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--rule-hairline)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] text-[var(--ink-primary)] text-[13px] font-medium transition-colors duration-200"
+              >
+                <MessageCircle size={14} aria-hidden="true" />
+                <span>WhatsApp</span>
+              </a>
+
+              <a
+                href="tel:+917904736342"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--rule-hairline)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] text-[var(--ink-primary)] text-[13px] font-medium transition-colors duration-200"
+              >
+                <Phone size={14} aria-hidden="true" />
+                <span>Call</span>
+              </a>
             </div>
+          </motion.div>
+
+          <button
+            type="button"
+            onClick={scrollToProblem}
+            className="inline-flex items-center self-start sm:self-auto min-h-[44px] px-4 py-2 rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] font-mono text-[10.5px] tracking-[0.18em] uppercase text-[var(--ink-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer"
+          >
+            Explore problems
+          </button>
+        </div>
+      </motion.div>
+    </section>
+  );
+}
+
+/**
+ * FinancialClaritySection — Solutions we provide (Spend Tracking & Profit Clarity), placed after ProblemCostSection.
+ */
+export function FinancialClaritySection() {
+  return (
+    <section
+      id="proof"
+      aria-labelledby="solutions-clarity-heading"
+      className="relative z-20 w-full bg-[var(--surface-canvas)]/92 backdrop-blur-md text-[var(--ink-primary)] pt-16 sm:pt-20 pb-20 sm:pb-24"
+    >
+      <div className="w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+        {/* Left Narrative Column */}
+        <div className="lg:col-span-5 space-y-6">
+          <div className="flex items-center gap-3 text-[12px] font-mono tracking-[0.16em] uppercase text-[var(--accent-primary)]">
+            tim<span className="h-px w-8 bg-[var(--accent-primary)]" aria-hidden="true" />
+            <span>{SOCIAL_PROOF_RESULTS.eyebrow}</span>
+          </div>
+          <h2
+            id="solutions-clarity-heading"
+            style={{
+              fontFamily: "'Anton', Impact, sans-serif",
+              fontWeight: 400,
+              lineHeight: 1.02,
+              letterSpacing: '0.01em',
+            }}
+            className="uppercase text-balance text-[clamp(2rem,3.4vw,3.1rem)] text-[var(--ink-primary)]"
+          >
+            {SOCIAL_PROOF_RESULTS.heading}
+          </h2>
+          <p className="text-pretty text-[15.5px] leading-[1.65] text-[var(--ink-secondary)] max-w-[54ch]">
+            {SOCIAL_PROOF_RESULTS.summary}
+          </p>
+
+          {/* Pure Hairline Solutions — Zero Cards, Zero Strikethroughs */}
+          <div className="divide-y divide-[var(--rule-hairline)] border-t border-b border-[var(--rule-hairline)]">
+            {SOCIAL_PROOF_RESULTS.outcomes.map((item) => (
+              <div
+                key={item.metric}
+                className="py-5 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 items-baseline"
+              >
+                <div className="sm:col-span-4 font-mono text-base font-semibold text-[var(--accent-primary)]">
+                  {item.metric}
+                </div>
+                <div className="sm:col-span-8">
+                  <p className="text-pretty text-[14.5px] leading-[1.55] text-[var(--ink-primary)]">
+                    {item.after}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Right Wide Unframed Photograph + Clean 2-Pillar Caption */}
+        <div className="lg:col-span-7 space-y-4">
+          <div className="relative w-full aspect-[16/10] overflow-hidden rounded-xl border border-[var(--rule-hairline)]">
+            <img
+              src={SOCIAL_PROOF_RESULTS.image}
+              alt="Business operations and inventory ledger overview"
+              loading="lazy"
+              className="w-full h-full object-cover object-center"
+            />
           </div>
 
-          {/* Right Wide Unframed Photograph + Flat Pipeline Line */}
-          <div className="lg:col-span-7 space-y-4">
-            <div className="relative w-full aspect-[16/10] overflow-hidden rounded-xl border border-[var(--rule-hairline)]">
-              <img
-                src={SOCIAL_PROOF_RESULTS.image}
-                alt="Retail counter POS terminal and garment shelves running unified stock and billing"
-                loading="lazy"
-                className="w-full h-full object-cover object-center"
-              />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[var(--rule-hairline)] text-[13px]">
+            <div className="space-y-0.5">
+              <div className="font-semibold text-[var(--accent-primary)]">Counter Stock Visibility</div>
+              <div className="text-[var(--ink-secondary)]">See which vendor supplied each batch and what stock is still unsold before you reorder.</div>
             </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-[var(--rule-hairline)] text-[12.5px]">
-              {[
-                { stage: 'Counter Scan', state: 'SKU-408 billed' },
-                { stage: 'Stock Ledger', state: '−1 unit committed' },
-                { stage: 'Web Store', state: 'Qty synced live' },
-                { stage: 'GST Journal', state: 'Invoice posted' },
-              ].map((node) => (
-                <div key={node.stage} className="space-y-0.5">
-                  <div className="font-semibold text-[var(--accent-primary)]">{node.stage}</div>
-                  <div className="text-[var(--ink-secondary)]">{node.state}</div>
-                </div>
-              ))}
+            <div className="space-y-0.5">
+              <div className="font-semibold text-[var(--accent-primary)]">Spend vs. Profit</div>
+              <div className="text-[var(--ink-secondary)]">Spot high-spend, low-profit stock early so you can decide where to cut or restock.</div>
             </div>
           </div>
         </div>
-        </div>
-      </SlideUpSection>
+      </div>
     </section>
   );
 }

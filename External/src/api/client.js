@@ -89,6 +89,7 @@ const API_BASE = (import.meta.env.VITE_API_URL || '')
   .replace(/\/+$/, '')
   .replace(/\/api$/i, '');
 const INTEGRATION_KEY = (import.meta.env.VITE_WORKHUB_INTEGRATION_KEY || '').trim();
+const DEFAULT_TENANT_SLUG = (import.meta.env.VITE_WORKHUB_TENANT_SLUG || 'axinix').trim();
 
 async function request(endpoint, options = {}) {
   const requestId = generateCorrelationId();
@@ -97,7 +98,7 @@ async function request(endpoint, options = {}) {
   const headers = {
     'Content-Type': 'application/json',
     'x-request-id': requestId,
-    ...(INTEGRATION_KEY ? { 'X-Integration-Key': INTEGRATION_KEY } : {}),
+    ...(INTEGRATION_KEY ? { 'X-Integration-Key': INTEGRATION_KEY } : { 'x-tenant-slug': DEFAULT_TENANT_SLUG }),
     ...(options.headers || {}),
   };
 
@@ -154,15 +155,18 @@ async function request(endpoint, options = {}) {
 
 export const apiClient = {
   get(endpoint, params = {}) {
+    const { signal, headers, ...queryParams } = params || {};
     let url = endpoint;
     const query = new URLSearchParams();
-    for (const [k, v] of Object.entries(params)) {
-      if (v !== undefined && v !== null) query.append(k, v);
+    for (const [k, v] of Object.entries(queryParams)) {
+      if (v !== undefined && v !== null) {
+        query.append(k, typeof v === 'object' ? JSON.stringify(v) : v);
+      }
     }
     const qStr = query.toString();
     if (qStr) url += (url.includes('?') ? '&' : '?') + qStr;
 
-    return request(url, { method: 'GET' });
+    return request(url, { method: 'GET', signal, headers });
   },
 
   post(endpoint, payload = {}) {

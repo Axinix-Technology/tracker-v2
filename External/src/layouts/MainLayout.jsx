@@ -45,9 +45,9 @@ export function MainLayout() {
         <OpeningIntroOverlay />
         <SeoHead />
         <LiquidShaderBackground />
-        <div className="relative z-10 flex flex-col min-h-screen">
+        <div className="relative z-10 flex flex-col min-h-screen w-full min-w-0 overflow-x-clip">
           <Navbar />
-          <main className="flex-1 w-full">
+          <main className="flex-1 w-full min-w-0">
             <PageTransition>
               <Outlet />
             </PageTransition>
@@ -65,11 +65,11 @@ export function MainLayout() {
       <PagePreloader />
       <LiquidShaderBackground />
 
-      <div className="relative z-10 flex flex-col min-h-screen">
+      <div className="relative z-10 flex flex-col min-h-screen w-full min-w-0 overflow-x-clip">
         <AnnouncementBar />
         <Navbar />
 
-        <main className="flex-1 w-full">
+        <main className="flex-1 w-full min-w-0">
           <PageTransition>
             <Outlet />
           </PageTransition>

@@ -171,7 +171,7 @@ export function WorkhubModuleCalculator() {
   }, [selectedIds, userCount, billingCycle]);
 
   return (
-    <section className="w-full py-12 lg:py-20 relative">
+    <section className="w-full py-12 lg:py-20 relative overflow-x-clip">
       <div className="max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto space-y-4 mb-12">
@@ -207,7 +207,7 @@ export function WorkhubModuleCalculator() {
           <>
             {/* Filter Bar */}
             <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-8">
-              <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0 scrollbar-none">
+              <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
                 {categories.map(cat => (
                   <button
                     key={cat}
@@ -237,7 +237,7 @@ export function WorkhubModuleCalculator() {
             {/* Modules Grid + Sticky Order Summary */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               {/* Modules List */}
-              <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div className="lg:col-span-8 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-5">
                 {filteredModules.map(mod => {
                   const mId = mod.module_id;
                   const isSelected = selectedIds.includes(mId);
@@ -349,7 +349,7 @@ export function WorkhubModuleCalculator() {
               </div>
 
               {/* Order Summary & Pricing Estimator */}
-              <div className="lg:col-span-4 sticky top-24 space-y-6">
+              <div className="lg:col-span-4 min-w-0 sticky top-24 space-y-6">
                 <div className="rounded-3xl p-6 sm:p-7 bg-white dark:bg-[#071329] border border-slate-200 dark:border-white/10 shadow-2xl space-y-6">
                   {/* Header */}
                   <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-4">

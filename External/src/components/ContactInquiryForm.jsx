@@ -390,7 +390,7 @@ export function ContactInquiryForm({ defaultService, defaultIndustry }) {
               </div>
               <div>
                 <span className="text-[10px] text-muted uppercase font-semibold">Direct Phone</span>
-                <a href={`tel:${settings.phone}`} className="text-xs font-semibold text-foreground block hover:text-gold transition-colors">
+                <a href={`tel:${String(settings.phone || '').replace(/\s+/g, '')}`} className="text-xs font-semibold text-foreground block hover:text-gold transition-colors">
                   {settings.phone}
                 </a>
               </div>
