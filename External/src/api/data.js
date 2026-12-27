@@ -1168,64 +1168,6 @@ export const PRODUCTS = [
   },
 ];
 
-export const SAMPLE_DELIVERY_TRACKING = {
-  trackingNumber: 'AX-DEL-2026-89412',
-  carrier: 'BlueDart Express Logistics',
-  serviceType: 'Surface High-Value Secure Freight',
-  estimatedDelivery: 'Tomorrow by 5:00 PM',
-  status: 'In Transit',
-  origin: 'AXINIX Logistics Hub, Chennai, Tamil Nadu',
-  destination: 'Bangalore Tech Zone, Karnataka 560066',
-  items: [
-    {
-      name: 'AXINIX Heavy-Duty Dual-Screen POS Terminal & 80mm Printer Kit',
-      sku: 'AX-POS-TRM-80X',
-      quantity: 1,
-      weight: '4.8 kg',
-    },
-    {
-      name: 'AXINIX 2D Omnidirectional Desktop Barcode Scanner',
-      sku: 'AX-SCN-2D-OMNI',
-      quantity: 2,
-      weight: '1.2 kg',
-    },
-  ],
-  milestones: [
-    {
-      time: 'Today, 11:30 AM',
-      location: 'Bangalore Regional Sort Hub',
-      title: 'Arrived at Sort Hub',
-      description: 'Shipment has been scanned into local fulfillment center. Ready for outbound delivery run.',
-      completed: true,
-      current: true,
-    },
-    {
-      time: 'Yesterday, 07:15 PM',
-      location: 'Chennai Transit Air/Surface Center',
-      title: 'Departed Facility in Transit',
-      description: 'Vehicle en route with sealed GPS-tracked container.',
-      completed: true,
-      current: false,
-    },
-    {
-      time: 'Yesterday, 02:40 PM',
-      location: 'AXINIX Central Warehouse, Chennai',
-      title: 'Order Packed & Handed to Carrier',
-      description: 'Multi-layer bubble cushioning applied with tamper-evident seal.',
-      completed: true,
-      current: false,
-    },
-    {
-      time: 'Yesterday, 10:00 AM',
-      location: 'AXINIX Systems Portal',
-      title: 'Order Approved & Invoice Generated',
-      description: 'GST invoice AX-INV-4921 issued and serial numbers linked to client license.',
-      completed: true,
-      current: false,
-    },
-  ],
-};
-
 export const SAMPLE_CUSTOMER_ACCOUNT = {
   user: {
     id: 'CUST-8819',

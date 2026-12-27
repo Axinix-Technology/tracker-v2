@@ -121,6 +121,36 @@ export default function ServiceDetailPage() {
           </div>
         </Card>
 
+        {/* Delivery & Engagement Model */}
+        <Card className="p-6 sm:p-8 bg-card/50 border border-border/80 space-y-4">
+          <h2 className="text-xl sm:text-2xl font-serif font-bold text-foreground">
+            3-Stage Engineering &amp; Handover Process
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="border-l-2 border-gold pl-3.5 space-y-1">
+              <span className="text-[11px] font-semibold text-gold uppercase tracking-wider">Stage 01 · Discovery</span>
+              <h3 className="text-sm font-semibold text-foreground">Architecture &amp; Scope Blueprint</h3>
+              <p className="text-xs text-muted leading-relaxed">
+                We map your business workflows, data models, API integrations, and milestone schedule before writing production code.
+              </p>
+            </div>
+            <div className="border-l-2 border-gold pl-3.5 space-y-1">
+              <span className="text-[11px] font-semibold text-gold uppercase tracking-wider">Stage 02 · Execution</span>
+              <h3 className="text-sm font-semibold text-foreground">Iterative Build &amp; QA Testing</h3>
+              <p className="text-xs text-muted leading-relaxed">
+                Weekly staging previews let your team verify UI flows, performance, mobile responsiveness, and security controls early.
+              </p>
+            </div>
+            <div className="border-l-2 border-gold pl-3.5 space-y-1">
+              <span className="text-[11px] font-semibold text-gold uppercase tracking-wider">Stage 03 · Launch</span>
+              <h3 className="text-sm font-semibold text-foreground">Deployment &amp; Full IP Ownership</h3>
+              <p className="text-xs text-muted leading-relaxed">
+                Includes production rollout, team training, documentation, post-launch warranty support, and complete repository ownership.
+              </p>
+            </div>
+          </div>
+        </Card>
+
         {/* FAQs */}
         <div className="pt-2">
           <FaqAccordion items={serviceFaqs} title={`Service FAQs for ${service.title}`} />

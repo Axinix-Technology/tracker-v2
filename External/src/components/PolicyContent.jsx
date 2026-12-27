@@ -14,8 +14,7 @@ export function PolicyContent({
   relatedLinks = [
     { label: 'Privacy Policy', to: '/help-policies/privacy-policy' },
     { label: 'Terms of Service', to: '/help-policies/terms' },
-    { label: 'Return Policy', to: '/help-policies/return-policy' },
-    { label: 'Shipping Policy', to: '/help-policies/shipping-policy' },
+    { label: 'Cookie Policy', to: '/help-policies/cookie-policy' },
     { label: 'FAQ', to: '/help-policies/faq' },
   ],
 }) {

@@ -52,7 +52,7 @@ export function TestimonialsSection({ testimonials = TESTIMONIALS }) {
                 </span>
               </div>
               <p className="text-pretty text-[13.5px] text-[#F3EFEA]/78 leading-[1.55]">
-                Walk through a live Workhub or ERP environment in 20 minutes and see how it fits your current&nbsp;workflow.
+                Walk through a live UNIO or ERP environment in 20 minutes and see how it fits your current&nbsp;workflow.
               </p>
               <div>
                 <Link

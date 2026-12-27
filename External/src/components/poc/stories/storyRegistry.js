@@ -1,13 +1,13 @@
 /**
  * Multi-Story Registry & Continuous In-Place Timeline Orchestrator.
- * Connects Workhub (01), Omnichannel Retail ERP (02), and Chai Point POS (03)
+ * Connects UNIO (01), Omnichannel Retail ERP (02), and Chai Point POS (03)
  * inside a single continuous [0, 1] scroll timeline with smooth transition bridges.
  */
 
 import {
-  ACT_RANGES as WORKHUB_SCENES,
+  ACT_RANGES as UNIO_SCENES,
   clamp01,
-  evaluateTimeline as evaluateWorkhubTimeline,
+  evaluateTimeline as evaluateUNIOTimeline,
   lerp,
   smoothstep,
 } from '../timelineEvaluator.js';
@@ -24,9 +24,9 @@ import {
   TEA_SHOP_SCENES,
 } from './teaShopStory.js';
 
-export const WORKHUB_POINT_OUTS = [
+export const UNIO_POINT_OUTS = [
   {
-    id: 'workhub-po-core',
+    id: 'UNIO-po-core',
     title: 'Daily Team Hub',
     detail: 'Connects Attendance, Tasks, Payroll, and CRM into one shared workspace.',
     anchor: [0.0, 1.4, 0.0],
@@ -34,7 +34,7 @@ export const WORKHUB_POINT_OUTS = [
     end: 0.25,
   },
   {
-    id: 'workhub-po-expansion',
+    id: 'UNIO-po-expansion',
     title: 'Multi-Branch Visibility',
     detail: 'Head office, branch teams, and owner reports stay updated in real time.',
     anchor: [3.8, 1.5, -1.6],
@@ -45,19 +45,19 @@ export const WORKHUB_POINT_OUTS = [
 
 export const STORIES = [
   {
-    id: 'workhub',
-    industryId: 'workhub',
+    id: 'UNIO',
+    industryId: 'UNIO',
     number: '01',
-    shortLabel: 'Teams & Workhub',
-    fullName: 'Teams & Organizations · Workhub',
+    shortLabel: 'Teams & UNIO',
+    fullName: 'Teams & Organizations · UNIO',
     hook: '5 Separate Apps Unified Into One Business System.',
     accentHex: '#1CC7F4',
     secondaryHex: '#E5C378',
     start: 0.0,
     end: 0.28,
-    scenes: WORKHUB_SCENES,
-    pointOuts: WORKHUB_POINT_OUTS,
-    ctaPrimary: { label: 'Explore Workhub', to: '/workhub' },
+    scenes: UNIO_SCENES,
+    pointOuts: UNIO_POINT_OUTS,
+    ctaPrimary: { label: 'Explore UNIO', to: '/UNIO' },
     ctaSecondary: { label: 'Talk to Our Team', to: '/contact' },
   },
   {
@@ -102,7 +102,7 @@ export const TRANSITIONS = [
 ];
 
 function evaluateStoryByIndex(index, localP, opts) {
-  if (index === 0) return evaluateWorkhubTimeline(localP, opts);
+  if (index === 0) return evaluateUNIOTimeline(localP, opts);
   if (index === 1) return evaluateRetailErpTimeline(localP, opts);
   return evaluateTeaShopTimeline(localP, opts);
 }
@@ -182,7 +182,7 @@ export function evaluateMultiStoryTimeline(rawGlobalP, { isMobile = false } = {}
           [fromStory.id]: fromState,
           [toStory.id]: toState,
         },
-        workhubState: tr.fromIndex === 0 ? fromState : null,
+        UNIOState: tr.fromIndex === 0 ? fromState : null,
         pointOuts: [],
         entityTags: [],
         camera: {
@@ -252,7 +252,7 @@ export function evaluateMultiStoryTimeline(rawGlobalP, { isMobile = false } = {}
     storyStates: {
       [activeStory.id]: state,
     },
-    workhubState: activeStoryIndex === 0 ? state : null,
+    UNIOState: activeStoryIndex === 0 ? state : null,
     pointOuts: computeActiveWindowItems(activeStory.pointOuts, localProgress),
     entityTags: computeActiveWindowItems(activeStory.entityTags, localProgress),
     camera: state.camera,

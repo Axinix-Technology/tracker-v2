@@ -334,7 +334,10 @@ export function HeroDecisionsSection() {
               <img
                 src="/images/hero-angular-building-Photoroom.png"
                 alt="White angular office building seen from below"
+                width={900}
+                height={1100}
                 fetchPriority="high"
+                decoding="async"
                 className="w-full h-full object-cover object-bottom brightness-[0.96] contrast-[1.06] dark:brightness-[0.88] dark:contrast-[1.12] drop-shadow-[-14px_24px_46px_rgba(0,0,0,0.45)] dark:drop-shadow-[-14px_24px_46px_rgba(0,0,0,0.88)]"
               />
             </div>
@@ -493,7 +496,10 @@ export function FinancialClaritySection() {
             <img
               src={SOCIAL_PROOF_RESULTS.image}
               alt="Business operations and inventory ledger overview"
+              width={1200}
+              height={750}
               loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover object-center"
             />
           </div>

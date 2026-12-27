@@ -9,7 +9,7 @@ import { motion, useInView, useReducedMotion } from 'motion/react';
  * - Separated Company Data (dedicated database cylinders + boundary)
  * - Role-Based Permissions (hierarchy tree)
  * - Designed for Change (modular growth blocks)
- * Forking cleanly into Path 01 (Use Workhub Ready-Made) and Path 02 (Build Custom Software).
+ * Forking cleanly into Path 01 (Use UNIO Ready-Made) and Path 02 (Build Custom Software).
  */
 export function FullScreenTrustSection() {
   const sectionRef = useRef(null);
@@ -33,15 +33,15 @@ export function FullScreenTrustSection() {
 
   const pillars = isDesktop
     ? [
-        { id: 'trust-data', x: 60, y: 24, title: 'Separated Company Data', sub: 'Dedicated database per business' },
-        { id: 'trust-permissions', x: 420, y: 24, title: 'Role-Based Permissions', sub: 'Admin · Manager · Branch · Staff' },
-        { id: 'trust-change', x: 780, y: 24, title: 'Designed for Change', sub: '+ Team · + Branch · + Feature' },
-      ]
+      { id: 'trust-data', x: 60, y: 24, title: 'Separated Company Data', sub: 'Dedicated database per business' },
+      { id: 'trust-permissions', x: 420, y: 24, title: 'Role-Based Permissions', sub: 'Admin · Manager · Branch · Staff' },
+      { id: 'trust-change', x: 780, y: 24, title: 'Designed for Change', sub: '+ Team · + Branch · + Feature' },
+    ]
     : [
-        { id: 'trust-data', x: 24, y: 20, title: 'Separated Company Data', sub: 'Dedicated database per business' },
-        { id: 'trust-permissions', x: 24, y: 126, title: 'Role-Based Permissions', sub: 'Admin · Manager · Branch · Staff' },
-        { id: 'trust-change', x: 24, y: 232, title: 'Designed for Change', sub: '+ Team · + Branch · + Feature' },
-      ];
+      { id: 'trust-data', x: 24, y: 20, title: 'Separated Company Data', sub: 'Dedicated database per business' },
+      { id: 'trust-permissions', x: 24, y: 126, title: 'Role-Based Permissions', sub: 'Admin · Manager · Branch · Staff' },
+      { id: 'trust-change', x: 24, y: 232, title: 'Designed for Change', sub: '+ Team · + Branch · + Feature' },
+    ];
 
   const renderPillarIcon = (id) => {
     switch (id) {
@@ -97,15 +97,15 @@ export function FullScreenTrustSection() {
               id="trust-stage-heading"
               className="font-serif font-bold text-xl sm:text-3xl text-foreground tracking-[-0.02em] leading-[1.1]"
             >
-              Start With Workhub, or Build Custom.
+              Start With UNIO, or Build Custom.
             </h2>
           </div>
           <div className="flex items-center gap-6">
             <Link
-              to="/workhub"
+              to="/UNIO"
               className="inline-flex items-center gap-1.5 text-sm font-medium text-royal dark:text-cyan hover:underline"
             >
-              <span>Configure Workhub</span>
+              <span>Configure UNIO</span>
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
             <Link
@@ -124,12 +124,12 @@ export function FullScreenTrustSection() {
               viewBox="0 0 1140 390"
               fill="none"
               role="img"
-              aria-label="Vector architecture showing Separated Company Data, Role-Based Permissions, and Designed for Change converging into Path 01 Use Workhub Ready-Made and Path 02 Build Custom Software"
+              aria-label="Vector architecture showing Separated Company Data, Role-Based Permissions, and Designed for Change converging into Path 01 Use UNIO Ready-Made and Path 02 Build Custom Software"
               className="w-full h-auto"
             >
               <title>Why choose Axinix and how to start</title>
               <desc>
-                Three foundation pillars—Separated Company Data, Role-Based Permissions, and Designed for Change—feed into two clear starting paths: Use Workhub Ready-Made or Build Custom Software.
+                Three foundation pillars—Separated Company Data, Role-Based Permissions, and Designed for Change—feed into two clear starting paths: Use UNIO Ready-Made or Build Custom Software.
               </desc>
 
               {/* 3 Top Foundation Pillars with Custom Vector Icons */}
@@ -249,9 +249,9 @@ export function FullScreenTrustSection() {
               />
               <circle cx="570" cy="188" r="5" fill="#0E77C6" />
 
-              {/* Path 01: Use Workhub Ready-Made */}
+              {/* Path 01: Use UNIO Ready-Made */}
               <motion.g
-                id="path-workhub"
+                id="path-UNIO"
                 initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
                 animate={active ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
                 transition={{ duration: 0.45, delay: 0.65 }}
@@ -267,7 +267,7 @@ export function FullScreenTrustSection() {
                   PATH 01 · READY-MADE PLATFORM
                 </text>
                 <text x="206" y="322" fill="var(--fg)" fontSize="18" fontWeight="700" fontFamily="Playfair Display, Georgia, serif">
-                  Use Workhub Ready-Made
+                  Use UNIO Ready-Made
                 </text>
               </motion.g>
 
@@ -305,7 +305,7 @@ export function FullScreenTrustSection() {
             >
               <title>Why choose Axinix and how to start</title>
               <desc>
-                Three foundation pillars connecting downward to Workhub Ready-Made and Custom Software paths.
+                Three foundation pillars connecting downward to UNIO Ready-Made and Custom Software paths.
               </desc>
 
               {/* Vertical spine connecting the 3 pillars */}
@@ -363,7 +363,7 @@ export function FullScreenTrustSection() {
                 PATH 01 · READY-MADE
               </text>
               <text x="44" y="446" fill="var(--fg)" fontSize="17" fontWeight="700" fontFamily="Playfair Display, Georgia, serif">
-                Use Workhub Ready-Made
+                Use UNIO Ready-Made
               </text>
 
               <rect x="24" y="486" width="372" height="80" rx="12" fill="var(--card)" stroke="#05B292" strokeWidth="1.75" />

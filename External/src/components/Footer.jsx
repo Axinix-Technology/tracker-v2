@@ -21,7 +21,7 @@ export function Footer() {
               </span>
             </Link>
             <p className="text-pretty text-sm text-[var(--ink-secondary)] max-w-sm leading-relaxed">
-              ERP software, modular Workhub operations platform, POS billing, and custom web &amp; mobile applications built for growing&nbsp;businesses.
+              ERP software, modular UNIO operations platform, POS billing, and custom web &amp; mobile applications built for growing&nbsp;businesses.
             </p>
             <div className="pt-2 flex items-center gap-3">
               {settings.fb && (
@@ -111,8 +111,8 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/workhub" className="hover:text-[var(--accent-primary)] transition-colors">
-                  Workhub Platform
+                <Link to="/UNIO" className="hover:text-[var(--accent-primary)] transition-colors">
+                  UNIO Platform
                 </Link>
               </li>
               <li>

@@ -143,7 +143,7 @@ export function ModularGrowthSvg() {
 }
 
 /**
- * TwoPathsSvg: Visual fork between Ready-Made Workhub and Custom Build
+ * TwoPathsSvg: Visual fork between Ready-Made UNIO and Custom Build
  */
 export function TwoPathsSvg() {
   return (
@@ -155,7 +155,7 @@ export function TwoPathsSvg() {
       <path d="M 136 38 C 190 38, 200 58, 250 58" stroke="var(--teal)" strokeWidth="1.75" />
 
       <rect x="250" y="4" width="180" height="28" rx="7" fill="var(--card)" stroke="var(--royal)" strokeWidth="1.5" />
-      <text x="340" y="22" textAnchor="middle" fill="var(--fg)" fontSize="11" fontWeight="600" fontFamily="Inter, sans-serif">Path 01 · Workhub Ready-Made</text>
+      <text x="340" y="22" textAnchor="middle" fill="var(--fg)" fontSize="11" fontWeight="600" fontFamily="Inter, sans-serif">Path 01 · UNIO Ready-Made</text>
 
       <rect x="250" y="44" width="180" height="28" rx="7" fill="var(--card)" stroke="var(--teal)" strokeWidth="1.5" />
       <text x="340" y="62" textAnchor="middle" fill="var(--fg)" fontSize="11" fontWeight="600" fontFamily="Inter, sans-serif">Path 02 · Custom Build</text>

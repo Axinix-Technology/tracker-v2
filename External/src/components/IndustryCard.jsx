@@ -19,9 +19,9 @@ export function IndustryCard({ industry, showFeatures = true }) {
             {industry.category && <Badge variant="neutral" size="sm">{industry.category}</Badge>}
           </div>
 
-          <h3 className="text-lg font-serif font-semibold text-foreground group-hover:text-gold transition-colors mb-2">
+          <h2 className="text-lg font-serif font-semibold text-foreground group-hover:text-gold transition-colors mb-2">
             {industry.name}
-          </h3>
+          </h2>
           <p className="text-xs text-muted leading-relaxed line-clamp-2 mb-4">
             {industry.subtitle}
           </p>

@@ -98,7 +98,7 @@ export const EXPANSION_CLUSTERS = [
 export const FOUNDATION_NODES = [
   { id: 'employee-management', tag: '01', label: 'Employee Management', isCore: false },
   { id: 'asset-management', tag: '02', label: 'Asset Management', isCore: false },
-  { id: 'workhub', tag: 'CORE', label: 'Workhub', isCore: true },
+  { id: 'UNIO', tag: 'CORE', label: 'UNIO', isCore: true },
   { id: 'project-management', tag: '03', label: 'Project Management', isCore: false },
   { id: 'crm', tag: '04', label: 'CRM', isCore: false },
 ];
@@ -180,7 +180,7 @@ const THETA_KEYS = [
   [1.0, 0.0],
 ];
 
-// Zoom-in from wide overview (5 separate laptops) -> closer Workhub unified system with safe margins
+// Zoom-in from wide overview (5 separate laptops) -> closer UNIO unified system with safe margins
 const RADIUS_KEYS_DESKTOP = [
   [0.0, 15.5],
   [0.12, 14.8],

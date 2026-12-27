@@ -3,54 +3,71 @@ import { SOLUTIONS, INDUSTRIES, SERVICES, CATEGORIES } from '../api/data';
 export const SITE_URL = 'https://www.axinixtechnologies.com';
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/axinix-brand-mark.jpg`;
 
+function clampDescription(text, maxLen = 155) {
+  if (!text) return '';
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen - 1);
+  const lastSpace = sliced.lastIndexOf(' ');
+  return `${(lastSpace > 90 ? sliced.slice(0, lastSpace) : sliced).replace(/[,.;:\-–—]+$/, '')}.`;
+}
+
+function formatTitle(prefix, brand = 'AXINIX', maxLen = 60) {
+  const full = `${prefix} | ${brand}`;
+  if (full.length <= maxLen) return full;
+  const avail = maxLen - brand.length - 3;
+  const trimmed = prefix.slice(0, avail).replace(/[\s,&\-–—]+$/, '');
+  return `${trimmed} | ${brand}`;
+}
+
 const STATIC_ROUTE_META = {
   '/': {
-    title: 'AXINIX TECHNOLOGIES — UNIO ERP, POS, Cloud & Digital Solutions',
+    title: 'AXINIX TECHNOLOGIES — ERP, UNIO, POS & Cloud',
     description:
-      'Powering every industry with intelligent ERP software, UNIO business operating platform, retail POS, custom web and mobile apps, and cloud engineering.',
+      'Powering growing businesses with intelligent ERP software, UNIO operations platform, retail POS, custom web and mobile apps, and cloud engineering.',
   },
   '/about': {
     title: 'About Us | AXINIX TECHNOLOGIES',
     description:
-      'Learn about AXINIX TECHNOLOGIES—our vision, engineering ethos, multi-tenant architecture standards, and enterprise technology partnerships.',
+      'Learn about AXINIX TECHNOLOGIES—our Coimbatore headquarters, engineering ethos, multi-tenant architecture standards, and enterprise technology roadmap.',
   },
-  '/workhub': {
-    title: 'Workhub Business Operating Platform | AXINIX TECHNOLOGIES',
+  '/UNIO': {
+    title: 'UNIO Business Operating Platform | AXINIX',
     description:
-      'Unify HRMS, attendance, payroll, tasks, tickets, CRM, billing, and assets in Workhub with physical database-per-tenant isolation.',
+      'Unify HRMS, attendance, payroll, tasks, tickets, CRM, billing, and assets in UNIO with physical database-per-tenant isolation.',
   },
   '/solutions': {
-    title: 'Enterprise Software Solutions (ERP, CRM, POS, HRMS) | AXINIX TECHNOLOGIES',
+    title: 'Enterprise ERP, CRM, POS & HRMS Suites | AXINIX',
     description:
       'Explore modular enterprise software suites including ERP, CRM, Retail POS, HRMS, Inventory, Accounting, School Management, and Business Intelligence.',
   },
   '/industries': {
-    title: 'Industry Vertical Solutions | AXINIX TECHNOLOGIES',
+    title: 'Industry Vertical Software Solutions | AXINIX',
     description:
       'Domain-tailored software for textile, jewellery, restaurant, education, retail, manufacturing, healthcare, logistics, and e-commerce businesses.',
   },
   '/services': {
-    title: 'Technology & Digital Engineering Services | AXINIX TECHNOLOGIES',
+    title: 'Technology & Digital Engineering Services | AXINIX',
     description:
       'Custom web development, e-commerce engineering, retail systems, mobile applications, digital marketing, and bespoke software consulting.',
   },
   '/products': {
-    title: 'Enterprise Products & POS Hardware Catalog | AXINIX TECHNOLOGIES',
+    title: 'Enterprise Software & POS Hardware Catalog | AXINIX',
     description:
       'Commercial software suites, dual-screen retail POS terminals, thermal printers, barcode scanners, and managed cloud infrastructure packages.',
   },
   '/careers': {
-    title: 'Careers & Engineering Openings | AXINIX TECHNOLOGIES',
+    title: 'Careers & Engineering Openings | AXINIX',
     description:
       'Join AXINIX TECHNOLOGIES—open roles for full-stack engineers, cloud DevOps architects, UI/UX designers, and enterprise solutions consultants.',
   },
   '/contact': {
-    title: 'Contact & Request a Proposal | AXINIX TECHNOLOGIES',
+    title: 'Contact & Request a Demo | AXINIX TECHNOLOGIES',
     description:
-      'Schedule a technical consultation, request a Workhub or ERP demo, or contact the AXINIX TECHNOLOGIES team in Bengaluru and Chennai.',
+      'Schedule a technical consultation, request a UNIO or ERP demo, or contact AXINIX TECHNOLOGIES in Coimbatore, Tamil Nadu.',
   },
   '/contact/create': {
-    title: 'Contact & Request a Proposal | AXINIX TECHNOLOGIES',
+    title: 'Contact & Request a Demo | AXINIX TECHNOLOGIES',
     description:
       'Submit your project requirements to receive an architectural review and quotation from AXINIX TECHNOLOGIES.',
     canonicalPath: '/contact',
@@ -61,39 +78,19 @@ const STATIC_ROUTE_META = {
       'Answers on AXINIX ERP rollout timelines, offline POS support, security compliance, hardware compatibility, and license renewals.',
   },
   '/help-policies/privacy-policy': {
-    title: 'Privacy & Data Governance Policy | AXINIX TECHNOLOGIES',
+    title: 'Privacy & Data Governance Policy | AXINIX',
     description:
       'How AXINIX TECHNOLOGIES protects enterprise data, multi-tenant database isolation, encryption standards, and GDPR/DPDP compliance.',
   },
   '/help-policies/terms': {
-    title: 'Terms of Service & Master Agreement | AXINIX TECHNOLOGIES',
+    title: 'Terms of Service & Master Agreement | AXINIX',
     description:
       'Software licensing terms, seat governance, hardware warranty, SLA commitments, and GST invoicing policies for AXINIX TECHNOLOGIES.',
   },
   '/help-policies/cookie-policy': {
-    title: 'Cookie & Local Storage Policy | AXINIX TECHNOLOGIES',
+    title: 'Cookie & Local Storage Policy | AXINIX',
     description:
       'Transparent disclosure of essential session tokens and preference storage used by AXINIX TECHNOLOGIES web portals.',
-  },
-  '/help-policies/shipping-policy': {
-    title: 'Hardware Shipping & Logistics Policy | AXINIX TECHNOLOGIES',
-    description:
-      'Dispatch timelines, insured enterprise freight logistics, and transit standards for AXINIX POS hardware orders.',
-  },
-  '/help-policies/return-policy': {
-    title: 'Return & Refund Policy | AXINIX TECHNOLOGIES',
-    description:
-      '30-day software satisfaction guarantee and 14-day hardware return and RMA exchange criteria from AXINIX TECHNOLOGIES.',
-  },
-  '/help-policies/shipping': {
-    title: 'Hardware Shipping & Logistics Policy | AXINIX TECHNOLOGIES',
-    description: 'Dispatch timelines and insured freight logistics for AXINIX hardware orders.',
-    canonicalPath: '/help-policies/shipping-policy',
-  },
-  '/help-policies/returns': {
-    title: 'Return & Refund Policy | AXINIX TECHNOLOGIES',
-    description: 'Hardware return and software guarantee guidelines from AXINIX TECHNOLOGIES.',
-    canonicalPath: '/help-policies/return-policy',
   },
   '/help-policies/contact': {
     title: 'Contact & Support Desk | AXINIX TECHNOLOGIES',
@@ -154,8 +151,8 @@ export function resolveRouteMeta(rawPathname) {
     const sol = SOLUTIONS.find((s) => s.id === id);
     if (sol) {
       return {
-        title: `${sol.title} — Enterprise Solution | AXINIX TECHNOLOGIES`,
-        description: sol.description || sol.subtitle,
+        title: formatTitle(`${sol.title} — Enterprise Solution`, 'AXINIX'),
+        description: clampDescription(sol.description || sol.subtitle),
         canonicalUrl: `${SITE_URL}/solutions/${sol.id}`,
         noindex: false,
       };
@@ -167,8 +164,8 @@ export function resolveRouteMeta(rawPathname) {
     const ind = INDUSTRIES.find((i) => i.id === slug);
     if (ind) {
       return {
-        title: `${ind.name} Software Solutions | AXINIX TECHNOLOGIES`,
-        description: ind.description || ind.subtitle,
+        title: formatTitle(`${ind.name} Software`, 'AXINIX'),
+        description: clampDescription(ind.description || ind.subtitle),
         canonicalUrl: `${SITE_URL}/industries/${ind.id}`,
         noindex: false,
       };
@@ -180,8 +177,8 @@ export function resolveRouteMeta(rawPathname) {
     const srv = SERVICES.find((s) => s.id === id);
     if (srv) {
       return {
-        title: `${srv.title} Services | AXINIX TECHNOLOGIES`,
-        description: srv.description || srv.subtitle,
+        title: formatTitle(`${srv.title} Services`, 'AXINIX'),
+        description: clampDescription(srv.description || srv.subtitle),
         canonicalUrl: `${SITE_URL}/services/${srv.id}`,
         noindex: false,
       };
@@ -193,8 +190,8 @@ export function resolveRouteMeta(rawPathname) {
     const cat = CATEGORIES.find((c) => c.slug === slug || c.id === slug);
     if (cat) {
       return {
-        title: `${cat.name} Products | AXINIX TECHNOLOGIES`,
-        description: cat.description,
+        title: formatTitle(`${cat.name} Products`, 'AXINIX'),
+        description: clampDescription(cat.description),
         canonicalUrl: `${SITE_URL}/category/${cat.slug}`,
         noindex: false,
       };

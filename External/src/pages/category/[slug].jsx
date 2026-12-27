@@ -44,8 +44,35 @@ export default function CategoryDetailPage() {
         badge={currentCategory.badge || 'Product Category'}
       />
 
-      <ContentSection>
+      <ContentSection className="space-y-10">
         <CategoryShowcase activeCategorySlug={currentCategory.slug} />
+
+        <div className="border-t border-border/70 pt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="space-y-1.5">
+            <h2 className="text-base font-serif font-bold text-foreground">
+              GST Invoicing &amp; Enterprise Procurement
+            </h2>
+            <p className="text-xs text-muted leading-relaxed">
+              All {currentCategory.name.toLowerCase()} orders include compliant GST tax invoices, corporate purchase order support, and transparent annual renewal or warranty terms.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-base font-serif font-bold text-foreground">
+              Pre-Tested Software &amp; Hardware Compatibility
+            </h2>
+            <p className="text-xs text-muted leading-relaxed">
+              Every software module, POS terminal, thermal printer, and scanner is validated for plug-and-play compatibility with AXINIX ERP and UNIO workflows.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-base font-serif font-bold text-foreground">
+              Cloud Provisioning &amp; Guided Onboarding
+            </h2>
+            <p className="text-xs text-muted leading-relaxed">
+              Dedicated cloud tenant provisioning, role-based access configuration, and remote staff training delivered directly by our engineering team.
+            </p>
+          </div>
+        </div>
       </ContentSection>
 
       <CtaBanner

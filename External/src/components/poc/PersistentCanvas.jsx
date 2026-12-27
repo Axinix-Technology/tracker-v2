@@ -138,42 +138,42 @@ export default function PersistentCanvas({
 
       // Project HUD callout anchor coordinates (DOM-only, zero React setState)
       if (onSyncHud) {
-        const workhubState = state.workhubState;
+        const UNIOState = state.UNIOState;
         const projected =
-          workhubState && state.activeStoryIndex === 0
+          UNIOState && state.activeStoryIndex === 0
             ? rig.capabilityGroups.map((cap, idx) => {
-                cap.group.getWorldPosition(projVec);
-                projVec.add(cap.calloutOffset);
-                projVec.project(camera);
-                return {
-                  id: CAPABILITY_MODULES[idx].id,
-                  x: (projVec.x * 0.5 + 0.5) * width,
-                  y: (-projVec.y * 0.5 + 0.5) * height,
-                  visible: projVec.z < 1 && workhubState.geometry.capabilityFocus[idx] > 0.25,
-                  focus: workhubState.geometry.capabilityFocus[idx],
-                };
-              })
+              cap.group.getWorldPosition(projVec);
+              projVec.add(cap.calloutOffset);
+              projVec.project(camera);
+              return {
+                id: CAPABILITY_MODULES[idx].id,
+                x: (projVec.x * 0.5 + 0.5) * width,
+                y: (-projVec.y * 0.5 + 0.5) * height,
+                visible: projVec.z < 1 && UNIOState.geometry.capabilityFocus[idx] > 0.25,
+                focus: UNIOState.geometry.capabilityFocus[idx],
+              };
+            })
             : [];
 
         const foundationProjected =
-          workhubState &&
-          state.activeStoryIndex === 0 &&
-          workhubState.geometry.foundationLabelOpacity > 0.02
+          UNIOState &&
+            state.activeStoryIndex === 0 &&
+            UNIOState.geometry.foundationLabelOpacity > 0.02
             ? rig.foundationItems.map((item, idx) => {
-                item.mesh.getWorldPosition(projVec);
-                projVec.add(item.labelOffset);
-                projVec.project(camera);
-                return {
-                  id: FOUNDATION_NODES[idx].id,
-                  x: (projVec.x * 0.5 + 0.5) * width,
-                  y: (-projVec.y * 0.5 + 0.5) * height,
-                  visible:
-                    projVec.z > -1 &&
-                    projVec.z < 1 &&
-                    Math.abs(projVec.x) <= 1.02 &&
-                    Math.abs(projVec.y) <= 1.02,
-                };
-              })
+              item.mesh.getWorldPosition(projVec);
+              projVec.add(item.labelOffset);
+              projVec.project(camera);
+              return {
+                id: FOUNDATION_NODES[idx].id,
+                x: (projVec.x * 0.5 + 0.5) * width,
+                y: (-projVec.y * 0.5 + 0.5) * height,
+                visible:
+                  projVec.z > -1 &&
+                  projVec.z < 1 &&
+                  Math.abs(projVec.x) <= 1.02 &&
+                  Math.abs(projVec.y) <= 1.02,
+              };
+            })
             : [];
 
         const pointOutProjected = (state.pointOuts || []).map((po) => {

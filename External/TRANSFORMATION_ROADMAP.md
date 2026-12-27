@@ -3,7 +3,7 @@
 > **Document Reference:** `AXN-WEB-TRANSFORMATION-2026`  
 > **Status:** ACTIVE EXECUTION — PHASE-BY-PHASE  
 > **Target Application:** `External/` (Axinix Technologies Client-Facing Portal)  
-> **Primary Product Spotlight:** **Workhub** (v4.1.1 Modular Business Operating Platform)  
+> **Primary Product Spotlight:** **UNIO** (v4.1.1 Modular Business Operating Platform)  
 > **Repository:** `d:\Tracer-V2\tracker-v2\External`
 
 ---
@@ -20,8 +20,8 @@ This project is governed by strict truth-in-advertising and legal de-risking pri
   * **3-Year Milestone:** High-precision Custom ERP & CRM deployments tailored to vertical workflows across manufacturing, retail, and service industries.
   * **15-Year Milestone:** An integrated technology enterprise delivering foundational enterprise platforms, infrastructure, and hardware systems.
 
-### 1.2 Flagship Product: Workhub (v4.1.1)
-Axinix Technologies' current primary product is **Workhub**, a modular business operating platform unifying:
+### 1.2 Flagship Product: UNIO (v4.1.1)
+Axinix Technologies' current primary product is **UNIO**, a modular business operating platform unifying:
 1. **Users & Identity:** RBAC, ABAC, granular permission versioning.
 2. **HRMS:** Lifecycle history, statutory compliance, employee dossiers.
 3. **Attendance:** Live punch tracking, leaves, comp-off, holiday calendars.
@@ -43,7 +43,7 @@ To avoid the generic, flat "AI-generated template" aesthetic, we benchmark again
 
 | Benchmark | Key Visual & Motion Mechanism | How We Adapt It for Axinix |
 | :--- | :--- | :--- |
-| **Linear.app** (`linear.app`) | Obsidian dark canvas, razor-sharp typography, layered glass surfaces (`backdrop-blur-xl`), and sticky interactive product demos that evolve on scroll. | **Workhub Interactive Canvas:** The hero preview transforms as the user scrolls, highlighting HRMS -> Tasks -> CRM -> Billing with live UI state tabs. |
+| **Linear.app** (`linear.app`) | Obsidian dark canvas, razor-sharp typography, layered glass surfaces (`backdrop-blur-xl`), and sticky interactive product demos that evolve on scroll. | **UNIO Interactive Canvas:** The hero preview transforms as the user scrolls, highlighting HRMS -> Tasks -> CRM -> Billing with live UI state tabs. |
 | **Raycast** (`raycast.com`) | Command-grade feel, subtle luminous border glows, magnetic micro-interactions, zero fluff copy. | **Axinix Brand Glows & Badges:** Gold and electric cyan luminous highlights, keyboard-ready search, dense metric indicators without empty containers. |
 | **Stripe** (`stripe.com`) | Enterprise gravitas, multi-layer ambient mesh gradients, animated tab transitions with `layoutId`, rock-solid trust indicators. | **Ecosystem Showcase:** Smooth animated transitions between Solutions, Industries, and Platform Architecture. |
 | **Ramp** (`ramp.com`) | Story-driven scroll comparison (Problem vs. Solution) showing real financial clarity instead of exaggerated promises. | **Operational Comparison Section:** Visual interactive comparison of "Traditional Fragmented Toolchain" vs. "Axinix Unified Portal Architecture". |
@@ -98,13 +98,13 @@ flowchart TD
 
 ---
 
-### ⬜ Phase 3: Copy Truth Audit & Legal De-Risking (Workhub & Axinix Truth)
+### ⬜ Phase 3: Copy Truth Audit & Legal De-Risking (UNIO & Axinix Truth)
 * **Status:** QUEUED
-* **Scope:** Eradicate all AI-generated placeholder copy and replace with authentic Axinix identity and Workhub capabilities.
+* **Scope:** Eradicate all AI-generated placeholder copy and replace with authentic Axinix identity and UNIO capabilities.
 * **Tasks:**
   * [ ] Scrub `HeroBanner.jsx`: Remove `"99.99% Enterprise SLA"`, replace with verified architectural attributes.
   * [ ] Scrub `StatsSection.jsx` and `RoiCalculator.jsx`: Ground metrics in real operational efficiency (elimination of tab sprawl, centralized databases).
-  * [ ] Align all product messaging with **Workhub v4.1.1** modules: HRMS, Attendance, Payroll, CRM, Tasks, Support Tickets, Billing, and Assets.
+  * [ ] Align all product messaging with **UNIO v4.1.1** modules: HRMS, Attendance, Payroll, CRM, Tasks, Support Tickets, Billing, and Assets.
   * [ ] Ensure all legal and policy links reflect Axinix Technologies' registered standards.
 * **Acceptance Criteria:**
   - Zero unverified claims or contractual liabilities.
@@ -117,7 +117,7 @@ flowchart TD
 * **Scope:** Re-engineer the homepage into a cohesive scroll-driven product storyboard.
 * **Tasks:**
   * [ ] Choreograph Hero with `ScrollReveal` and multi-layer entrance motion.
-  * [ ] Rebuild `DashboardPreview` as an interactive Workhub module explorer (HRMS, CRM, Tasks, Billing) with smooth layout animations.
+  * [ ] Rebuild `DashboardPreview` as an interactive UNIO module explorer (HRMS, CRM, Tasks, Billing) with smooth layout animations.
   * [ ] Implement the **"CEO / Leadership Vision & Heading"** component:
     - Editorial serif heading: *"Why Axinix Exists: Engineering Solutions for Real-World Industry."*
     - Direct executive narrative detailing the fight against Application Sprawl.

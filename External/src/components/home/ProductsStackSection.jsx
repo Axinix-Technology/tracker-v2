@@ -94,11 +94,10 @@ export function ProductsStackSection() {
                     />
                   )}
                   <span
-                    className={`relative z-10 text-[16px] sm:text-[17px] font-medium transition-colors ${
-                      isActive
+                    className={`relative z-10 text-[16px] sm:text-[17px] font-medium transition-colors ${isActive
                         ? 'text-[var(--accent-contrast-ink)] font-semibold'
                         : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                    }`}
+                      }`}
                   >
                     {product.name}
                   </span>
@@ -202,7 +201,7 @@ export function ProductsStackSection() {
                 >
                   <img
                     src={
-                      activeProduct.id === 'workhub'
+                      activeProduct.id === 'UNIO'
                         ? '/images/unio-task-workspace.png'
                         : activeProduct.image
                     }

@@ -36,6 +36,31 @@ export default function FaqPage() {
       answer:
         'Annual cloud subscriptions include automatic rolling minor version updates, regulatory tax and GST compliance patches, and 24/7 SLA infrastructure monitoring. Renewal invoices are generated 30 days prior to expiry in the Client Portal.',
     },
+    {
+      question: 'How does UNIO isolate data between different organizations?',
+      answer:
+        'UNIO enforces physical database-per-tenant isolation. Each organization operates on its own dedicated database schema rather than sharing tables with other tenants, eliminating cross-tenant data leakage risks and enabling clean backup and archival.',
+    },
+    {
+      question: 'Can AXINIX Textile ERP sync directly with our e-commerce website?',
+      answer:
+        'Yes. Our Textile ERP connects directly to your branded e-commerce storefront so warehouse stock, barcode lots, branch sales, and online orders stay synchronized in real time—as deployed in production for Sri Kaliguhan Clothings (SKG).',
+    },
+    {
+      question: 'Does AXINIX support GST invoicing, HSN codes, and multi-branch accounting?',
+      answer:
+        'Yes. Our ERP and Accounting modules support GST-compliant tax invoicing, HSN/SAC classification, branch-wise profit and loss tracking, supplier purchase ledgers, and exportable audit reports.',
+    },
+    {
+      question: 'Can we migrate existing inventory, customer lists, and opening balances?',
+      answer:
+        'Yes. During onboarding, our engineering team assists with importing product catalogs, SKU barcodes, customer and vendor ledgers, and verified opening stock balances from Excel, CSV, or legacy accounting exports.',
+    },
+    {
+      question: 'Which platforms are supported for custom mobile and web applications?',
+      answer:
+        'We build responsive web applications for desktop and tablet browsers alongside native-grade mobile apps for Android (Google Play Store) and iOS (Apple App Store) connected to your central ERP or UNIO backend.',
+    },
   ];
 
   return (

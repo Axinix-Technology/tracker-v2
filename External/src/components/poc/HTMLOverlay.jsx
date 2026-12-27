@@ -47,9 +47,8 @@ export function HTMLOverlay({
                   role="tab"
                   aria-selected={isCur}
                   onClick={() => onJumpToStory && onJumpToStory(story)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal ${
-                    isCur ? 'text-slate-950 font-semibold shadow-sm' : 'hover:bg-slate-500/15'
-                  }`}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal ${isCur ? 'text-slate-950 font-semibold shadow-sm' : 'hover:bg-slate-500/15'
+                    }`}
                   style={isCur ? { backgroundColor: story.accentHex } : undefined}
                 >
                   {story.number} · {story.shortLabel}
@@ -70,11 +69,10 @@ export function HTMLOverlay({
               type="button"
               onClick={() => onJumpToAct(act)}
               aria-current={activeAct.id === act.id ? 'step' : undefined}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal ${
-                activeAct.id === act.id
+              className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal ${activeAct.id === act.id
                   ? 'bg-royal text-white'
                   : 'hover:bg-slate-500/15'
-              }`}
+                }`}
             >
               {act.number} · {act.label}
             </button>
@@ -84,9 +82,8 @@ export function HTMLOverlay({
 
       {/* Story-Change Notification Banner */}
       <div
-        className={`pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 z-30 transition-all duration-500 max-w-md w-[90%] ${
-          storyToast ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-3'
-        }`}
+        className={`pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 z-30 transition-all duration-500 max-w-md w-[90%] ${storyToast ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-3'
+          }`}
         aria-live="polite"
       >
         {storyToast && (
@@ -121,17 +118,15 @@ export function HTMLOverlay({
                 hudRefs.foundationTagRefs.current[idx] = el;
               }
             }}
-            className={`absolute top-0 left-0 z-20 inline-flex items-center gap-1.5 rounded-full border backdrop-blur-md px-3 py-1 shadow-sm opacity-0 ${
-              node.isCore
+            className={`absolute top-0 left-0 z-20 inline-flex items-center gap-1.5 rounded-full border backdrop-blur-md px-3 py-1 shadow-sm opacity-0 ${node.isCore
                 ? 'border-[#1CC7F4]/60 bg-[#0B1A36]/92 text-white shadow-md'
                 : 'border-slate-900/15 bg-white/90 text-slate-900'
-            }`}
+              }`}
             style={{ willChange: 'transform, opacity' }}
           >
             <span
-              className={`text-[10px] font-mono uppercase tracking-[0.16em] font-semibold ${
-                node.isCore ? 'text-[#1CC7F4]' : 'text-[#0E77C6]'
-              }`}
+              className={`text-[10px] font-mono uppercase tracking-[0.16em] font-semibold ${node.isCore ? 'text-[#1CC7F4]' : 'text-[#0E77C6]'
+                }`}
             >
               {node.tag}
             </span>
@@ -280,7 +275,7 @@ export function HTMLOverlay({
 
           {/* Compact Industry Workflow Diagram */}
           <IndustryWorkflowDiagram
-            industryId={activeStory?.industryId || 'workhub'}
+            industryId={activeStory?.industryId || 'UNIO'}
             variant="compact"
             dark={true}
             className="mt-3 hidden md:block"
@@ -292,11 +287,10 @@ export function HTMLOverlay({
               {FOUNDATION_NODES.map((node) => (
                 <span
                   key={node.id}
-                  className={`text-[11px] px-2.5 py-0.5 rounded-full border ${
-                    node.isCore
+                  className={`text-[11px] px-2.5 py-0.5 rounded-full border ${node.isCore
                       ? 'border-[#0E77C6]/45 bg-[#0E77C6]/12 font-semibold'
                       : 'border-slate-900/15 bg-slate-900/5'
-                  }`}
+                    }`}
                 >
                   {node.label}
                 </span>
@@ -415,15 +409,14 @@ export function StaticArchitecturalFallback({ reason }) {
             />
             <ol className="space-y-4">
               {story.scenes.map((act, idx) => {
-                const isDarkCard = story.id !== 'workhub' || idx >= 2;
+                const isDarkCard = story.id !== 'UNIO' || idx >= 2;
                 return (
                   <li
                     key={act.id}
-                    className={`rounded-xl border p-6 transition-colors ${
-                      isDarkCard
+                    className={`rounded-xl border p-6 transition-colors ${isDarkCard
                         ? 'bg-[#0A1938]/90 border-white/15 text-white'
                         : 'bg-white/90 border-slate-900/10 text-slate-900'
-                    }`}
+                      }`}
                   >
                     <div className="text-[11px] font-mono uppercase tracking-[0.2em]" style={{ color: story.accentHex }}>
                       {act.number} · {act.label}

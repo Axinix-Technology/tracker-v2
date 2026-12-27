@@ -6,7 +6,7 @@ const textureLoader = new THREE.TextureLoader();
  * Generates a crisp 2D UI screenshot texture for 3D monitors, laptops, phones, and POS terminals.
  */
 export function createScreenTexture({
-  header = 'AXINIX WORKHUB',
+  header = 'AXINIX UNIO',
   badge = 'LIVE',
   accent = '#1CC7F4',
   headline = 'Daily Operations',
@@ -582,10 +582,10 @@ export function create3DPerson(accentHex = 0x1cc7f4, scale = 1) {
 }
 
 /**
- * Generates a high-res 1280x720 Workhub Unified Screen texture featuring
- * the Workhub Logo + 5 clear cards communicating what Workhub does.
+ * Generates a high-res 1280x720 UNIO Unified Screen texture featuring
+ * the UNIO Logo + 5 clear cards communicating what UNIO does.
  */
-export function createWorkhubFiveCardsTexture() {
+export function createUNIOFiveCardsTexture() {
   if (typeof document === 'undefined') {
     return new THREE.Texture();
   }
@@ -605,14 +605,14 @@ export function createWorkhubFiveCardsTexture() {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, canvas.width, 10);
 
-  // Header with Workhub 3-bar Logo + Title
+  // Header with UNIO 3-bar Logo + Title
   ctx.fillStyle = '#0C1827';
   ctx.fillRect(36, 32, canvas.width - 72, 92);
   ctx.strokeStyle = '#263444';
   ctx.lineWidth = 2;
   ctx.strokeRect(36, 32, canvas.width - 72, 92);
 
-  // 3-bar Workhub Logo Mark
+  // 3-bar UNIO Logo Mark
   const bars = [
     { x: 64, y: 84, h: 20, color: '#1677FF' },
     { x: 80, y: 72, h: 32, color: '#1CC7F4' },
@@ -627,7 +627,7 @@ export function createWorkhubFiveCardsTexture() {
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 30px Inter, system-ui, sans-serif';
-  ctx.fillText('WORKHUB', 124, 82);
+  ctx.fillText('UNIO', 124, 82);
 
   ctx.fillStyle = '#91A0B2';
   ctx.font = '500 18px Inter, system-ui, sans-serif';
@@ -644,7 +644,7 @@ export function createWorkhubFiveCardsTexture() {
   ctx.fillText('5 APPS IN 1', canvas.width - 155, 83);
   ctx.textAlign = 'left';
 
-  // 5 Clear Workhub App Cards (3 on top row, 2 wide on bottom row)
+  // 5 Clear UNIO App Cards (3 on top row, 2 wide on bottom row)
   const cards = [
     {
       num: 'APP 01',
@@ -692,7 +692,7 @@ export function createWorkhubFiveCardsTexture() {
   cards.slice(0, 3).forEach((c, idx) => {
     const x = padX + idx * (topW + gap);
     const y = 152;
-    drawWorkhubCard(ctx, x, y, topW, cardH, c);
+    drawUNIOCard(ctx, x, y, topW, cardH, c);
   });
 
   // Bottom row: 2 wider cards
@@ -700,7 +700,7 @@ export function createWorkhubFiveCardsTexture() {
   cards.slice(3, 5).forEach((c, idx) => {
     const x = padX + idx * (botW + gap);
     const y = 152 + cardH + gap;
-    drawWorkhubCard(ctx, x, y, botW, cardH, c);
+    drawUNIOCard(ctx, x, y, botW, cardH, c);
   });
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -710,7 +710,7 @@ export function createWorkhubFiveCardsTexture() {
   return tex;
 }
 
-function drawWorkhubCard(ctx, x, y, w, h, card) {
+function drawUNIOCard(ctx, x, y, w, h, card) {
   ctx.fillStyle = '#0C1827';
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 14);
@@ -746,9 +746,9 @@ function drawWorkhubCard(ctx, x, y, w, h, card) {
 }
 
 /**
- * 3D Workhub Logo Plaque that slides up when the 5 laptops unify into Workhub.
+ * 3D UNIO Logo Plaque that slides up when the 5 laptops unify into UNIO.
  */
-export function createWorkhubLogoPlaque(scale = 1) {
+export function createUNIOLogoPlaque(scale = 1) {
   const group = new THREE.Group();
   if (typeof document === 'undefined') return group;
 
@@ -765,7 +765,7 @@ export function createWorkhubLogoPlaque(scale = 1) {
   ctx.lineWidth = 4;
   ctx.stroke();
 
-  // 3-bar Workhub Emblem
+  // 3-bar UNIO Emblem
   ctx.fillStyle = '#1677FF';
   ctx.fillRect(54, 78, 18, 42);
   ctx.fillStyle = '#1CC7F4';
@@ -775,7 +775,7 @@ export function createWorkhubLogoPlaque(scale = 1) {
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '800 54px Inter, system-ui, sans-serif';
-  ctx.fillText('WORKHUB', 150, 92);
+  ctx.fillText('UNIO', 150, 92);
 
   ctx.fillStyle = '#1CC7F4';
   ctx.font = '600 20px Inter, system-ui, sans-serif';

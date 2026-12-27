@@ -19,11 +19,11 @@ export const HERO_CONTENT = {
       href: '/industries/textile',
     },
     {
-      key: 'workhub',
-      title: 'Teams & Organizations: Workhub',
+      key: 'UNIO',
+      title: 'Teams & Organizations: UNIO',
       body: 'HRMS, attendance, tasks, tickets, CRM and asset management. Start with the modules you need.',
       status: 'Available now',
-      href: '/workhub',
+      href: '/UNIO',
     },
     {
       key: 'schools',
@@ -47,8 +47,8 @@ export const HERO_CONTENT = {
     caption: 'Placeholder frame for verified SKG textile ERP & e-commerce storefront screenshot.',
   },
   previewCaption: 'Illustrative Interface Preview',
-  workhubCard: {
-    badge: 'Workhub Platform',
+  UNIOCard: {
+    badge: 'UNIO Platform',
     title: 'Daily Operations Workspace',
     items: [
       { label: 'Team Attendance', status: 'Active', tone: 'teal' },
@@ -117,12 +117,12 @@ export const CAPABILITIES_CONTENT = {
   previewCaption: 'Illustrative Interface Preview',
   tabs: [
     {
-      id: 'workhub',
-      label: 'Workhub',
+      id: 'UNIO',
+      label: 'UNIO',
       eyebrow: 'Ready-to-Use Business Platform',
       headline: 'Run core team operations in one connected workspace.',
       description:
-        'Workhub brings your everyday departments together so teams can track attendance, manage tasks, follow up with clients, and keep accounts organized without switching between separate tools.',
+        'UNIO brings your everyday departments together so teams can track attendance, manage tasks, follow up with clients, and keep accounts organized without switching between separate tools.',
       outcomes: [
         {
           title: 'People & Payroll',
@@ -141,9 +141,9 @@ export const CAPABILITIES_CONTENT = {
           detail: 'Invoicing, payment tracking, asset records, and role-based summary views.',
         },
       ],
-      cta: { label: 'Explore Workhub Modules', to: '/workhub' },
+      cta: { label: 'Explore UNIO Modules', to: '/UNIO' },
       preview: {
-        header: 'Workhub · Connected Workspace',
+        header: 'UNIO · Connected Workspace',
         steps: [
           { stage: 'Attendance', detail: 'Shift check-in recorded' },
           { stage: 'Task Board', detail: 'Assigned work in progress' },
@@ -226,14 +226,14 @@ export const CAPABILITIES_CONTENT = {
 
 export const ENGAGEMENT_CONTENT = {
   eyebrow: 'Working With Axinix',
-  title: 'Start With Workhub, or Build Something Custom.',
+  title: 'Start With UNIO, or Build Something Custom.',
   paths: [
     {
       badge: 'Path 01 · Ready-Made Platform',
-      title: 'Use Workhub Ready-Made',
+      title: 'Use UNIO Ready-Made',
       description:
         'Start quickly with our modular platform for HR, sales & client tracking, projects, support, and accounts—turning on only the areas your team needs.',
-      cta: { label: 'Configure Workhub', to: '/workhub' },
+      cta: { label: 'Configure UNIO', to: '/UNIO' },
     },
     {
       badge: 'Path 02 · Tailored Engineering',
@@ -264,9 +264,9 @@ export const CLOSING_CTA_CONTENT = {
   eyebrow: 'Start a Conversation',
   title: "Tell Us What's Slowing Your Team Down.",
   subtitle:
-    'Whether you want a walkthrough of Workhub or need custom software built for your operations, our team is ready to help.',
+    'Whether you want a walkthrough of UNIO or need custom software built for your operations, our team is ready to help.',
   primaryCta: { label: 'Talk to Our Team', to: '/contact' },
-  secondaryCta: { label: 'Explore Workhub', to: '/workhub' },
+  secondaryCta: { label: 'Explore UNIO', to: '/UNIO' },
 };
 
 export const HERO_EDITORIAL = {
@@ -340,7 +340,7 @@ export const PROBLEM_COST_LEDGER = {
 export const SOLUTION_FEATURES = {
   heading: 'One engineering partner. Six capabilities built around real daily\u00A0work.',
   lead:
-    'Start with a single Workhub module or deploy a complete industry ERP—every capability pairs clean daily controls with your own isolated\u00A0database.',
+    'Start with a single UNIO module or deploy a complete industry ERP—every capability pairs clean daily controls with your own isolated\u00A0database.',
   items: [
     {
       id: 'attendance-payroll',
@@ -408,12 +408,12 @@ export const LANDING_FAQS = [
   {
     question: 'How long does setup and data migration actually take?',
     answer:
-      'A Workhub workspace or single-location POS/ERP deployment goes live in 7 to 14 days. Multi-branch or custom workflow builds typically complete in 3 to 5 weeks, with our engineers importing your existing spreadsheet or item masters.',
+      'A UNIO workspace or single-location POS/ERP deployment goes live in 7 to 14 days. Multi-branch or custom workflow builds typically complete in 3 to 5 weeks, with our engineers importing your existing spreadsheet or item masters.',
   },
   {
     question: 'Do we have to buy the full ERP if we only need attendance or tasks right now?',
     answer:
-      'No. Workhub is modular—you can start with Attendance Hub alone and turn on Payroll, Tasks, Tickets, CRM, Billing, or Assets later on the same database.',
+      'No. UNIO is modular—you can start with Attendance Hub alone and turn on Payroll, Tasks, Tickets, CRM, Billing, or Assets later on the same database.',
   },
   {
     question: 'Where is our company data stored, and can we export everything if we leave?',
@@ -440,7 +440,7 @@ export const LANDING_FAQS = [
 export const FINAL_FENCE_CTA = {
   heading: 'Replace scattered spreadsheets with one system built around your team—in under two\u00A0weeks.',
   subcopy:
-    'See a working ERP or Workhub environment tailored to your workflow in a calm 20-minute session directly with our\u00A0engineers.',
+    'See a working ERP or UNIO environment tailored to your workflow in a calm 20-minute session directly with our\u00A0engineers.',
   spotsNote: '7–14 day guided setup · Zero obligation walkthrough',
   cta: {
     label: 'Book a 20-minute demo',
@@ -473,12 +473,12 @@ export const REAL_NUMBERS = [
 
 export const HERO_SLIDES = [
   {
-    id: 'workhub',
+    id: 'UNIO',
     index: '01 / 03',
-    label: 'Modular Workhub\noperations\u00A0platform',
+    label: 'Modular UNIO\noperations\u00A0platform',
     ctaLabel: 'Book a 20-minute demo',
     to: '/contact',
-    callout: 'Workhub',
+    callout: 'UNIO',
   },
   {
     id: 'erp',
@@ -500,18 +500,18 @@ export const HERO_SLIDES = [
 
 export const PRODUCTS_SHOWCASE = [
   {
-    id: 'workhub',
+    id: 'UNIO',
     code: '01',
-    name: 'Workhub Platform',
+    name: 'UNIO Platform',
     category: 'Team & Operations Suite',
     metric: '10 modular suites · Dedicated company schema',
     description:
       'One connected workspace to run employee attendance, payroll, tasks, support tickets, assets, and client billing on a dedicated company\u00A0database.',
-    exploreTo: '/workhub',
-    demoTo: '/contact?product=workhub',
-    image: '/images/industries/workhub-org.jpg',
+    exploreTo: '/UNIO',
+    demoTo: '/contact?product=UNIO',
+    image: '/images/industries/UNIO-org.jpg',
     layerTints: ['#D29771', '#B68060', '#734629'],
-    previewHeader: 'Workhub · Task & Attendance Workspace',
+    previewHeader: 'UNIO · Task & Attendance Workspace',
     modules: ['Attendance & Payroll', 'Tasks & Helpdesk', 'CRM, Billing & Assets'],
   },
   {

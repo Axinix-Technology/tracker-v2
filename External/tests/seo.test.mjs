@@ -22,7 +22,7 @@ test("robots.txt and sitemap.xml exist and are valid", () => {
 
   const sitemap = fs.readFileSync(path.join(publicDir, "sitemap.xml"), "utf-8");
   const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
-  assert.ok(urls.length >= 50, `Expected >= 50 canonical URLs in sitemap.xml, found ${urls.length}`);
+  assert.ok(urls.length >= 45, `Expected >= 45 canonical URLs in sitemap.xml, found ${urls.length}`);
   for (const url of urls) {
     assert.ok(url.startsWith("https://www.axinixtechnologies.com"), `Non-canonical URL in sitemap: ${url}`);
     assert.ok(!url.includes("/admin"), `Admin URL leaked into sitemap: ${url}`);

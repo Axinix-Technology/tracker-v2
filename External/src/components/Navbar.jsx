@@ -6,13 +6,13 @@ import { useTheme } from '../context/ThemeContext';
 
 const NAV_LINKS = [
   { label: 'Solutions', to: '/solutions' },
-  { label: 'Workhub', to: '/workhub' },
+  { label: 'UNIO', to: '/UNIO' },
   { label: 'Products', to: '/products' },
   { label: 'Industries', to: '/industries' },
   { label: 'Services', to: '/services' },
   { label: 'About', to: '/about' },
   { label: 'Careers', to: '/careers' },
-  { label: 'Contact', to: '/#cta', hash: 'cta' },
+  { label: 'Contact', to: '/contact' },
 ];
 
 const EASE_OUT = [0.22, 1, 0.36, 1];
@@ -133,9 +133,8 @@ export function Navbar() {
             : { opacity: 0, y: -8 }
         }
         transition={{ duration: 0.24, ease: EASE_OUT }}
-        className={`${
-          isHome ? 'fixed top-0 inset-x-0 pt-5' : 'sticky top-0 pt-4 pb-2'
-        } z-40 px-6 sm:px-10 lg:px-12 pointer-events-none bg-transparent`}
+        className={`${isHome ? 'fixed top-0 inset-x-0 pt-5' : 'sticky top-0 pt-4 pb-2'
+          } z-40 px-6 sm:px-10 lg:px-12 pointer-events-none bg-transparent`}
       >
         <div className="flex items-center">
           <Link
@@ -143,11 +142,9 @@ export function Navbar() {
             data-intro-navbar-brand={isHome ? 'true' : undefined}
             tabIndex={scrolledPastTop ? -1 : undefined}
             aria-hidden={scrolledPastTop ? 'true' : undefined}
-            className={`${
-              scrolledPastTop ? 'pointer-events-none' : 'pointer-events-auto'
-            } inline-flex items-center gap-3 min-h-[44px] shrink-0 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] transition-opacity duration-200 ${
-              isHome && introBrandHidden ? 'opacity-0' : 'opacity-100'
-            }`}
+            className={`${scrolledPastTop ? 'pointer-events-none' : 'pointer-events-auto'
+              } inline-flex items-center gap-3 min-h-[44px] shrink-0 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] transition-opacity duration-200 ${isHome && introBrandHidden ? 'opacity-0' : 'opacity-100'
+              }`}
             aria-label="AXINIX Home"
           >
             <img
@@ -221,11 +218,10 @@ export function Navbar() {
                         }
                         setDockExpanded(false);
                       }}
-                      className={`flex items-center justify-center min-h-[42px] px-3.5 py-2 rounded-xl text-[12.5px] font-medium transition-colors whitespace-nowrap ${
-                        isActive
+                      className={`flex items-center justify-center min-h-[42px] px-3.5 py-2 rounded-xl text-[12.5px] font-medium transition-colors whitespace-nowrap ${isActive
                           ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast-ink)] font-semibold'
                           : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-                      }`}
+                        }`}
                     >
                       {item.label}
                     </Link>

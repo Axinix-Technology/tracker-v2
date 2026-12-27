@@ -124,6 +124,42 @@ export default function SolutionDetailPage() {
           </div>
         </Card>
 
+        {/* Deployment & Security Architecture */}
+        <Card className="p-6 sm:p-8 bg-card/50 border border-border/80 space-y-4">
+          <h2 className="text-xl sm:text-2xl font-serif font-bold text-foreground">
+            Deployment, Security &amp; Compliance Architecture
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <ShieldCheck size={16} className="text-gold shrink-0" />
+                <span>Role-Based Access &amp; Audit Trails</span>
+              </div>
+              <p className="text-xs text-muted leading-relaxed">
+                Every action in {solution.title} is governed by granular role permissions and logged with correlation IDs for branch accountability.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Zap size={16} className="text-gold shrink-0" />
+                <span>Cloud SaaS or Hybrid Edge</span>
+              </div>
+              <p className="text-xs text-muted leading-relaxed">
+                Deploy on isolated managed cloud infrastructure or combine cloud synchronization with local offline-capable counter nodes.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <CheckCircle2 size={16} className="text-gold shrink-0" />
+                <span>Guided Migration &amp; Training</span>
+              </div>
+              <p className="text-xs text-muted leading-relaxed">
+                Our onboarding engineers handle spreadsheet/legacy data import, barcode label setup, and hands-on staff training before go-live.
+              </p>
+            </div>
+          </div>
+        </Card>
+
         {/* Industries Supported */}
         <div className="space-y-3">
           <h2 className="text-xl sm:text-2xl font-serif font-bold text-foreground">

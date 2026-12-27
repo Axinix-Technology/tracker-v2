@@ -15,11 +15,11 @@ const INDUSTRY_SCENES = {
       { step: '04', title: 'Online Storefront', detail: 'Live stock & doorstep orders' },
     ],
   },
-  workhub: {
-    title: 'Teams & Organizations — Daily Workhub Flow',
+  UNIO: {
+    title: 'Teams & Organizations — Daily UNIO Flow',
     subtitle: 'One shared workspace connecting daily attendance, team approvals, payroll, and client billing.',
     accent: '#1CC7F4',
-    image: '/images/industries/workhub-org.jpg',
+    image: '/images/industries/UNIO-org.jpg',
     imageAlt: 'Modern enterprise office floor with team workstations and glass meeting room',
     stages: [
       { step: '01', title: 'Attendance', detail: 'Daily check-in & shift roster' },
@@ -65,13 +65,13 @@ const ALIAS_MAP = {
   'chai-pos': 'restaurant',
   hospitality: 'restaurant',
   school: 'education',
-  'services-biz': 'workhub',
-  healthcare: 'workhub',
-  construction: 'workhub',
+  'services-biz': 'UNIO',
+  healthcare: 'UNIO',
+  construction: 'UNIO',
   logistics: 'textile',
   automobile: 'textile',
   'beauty-salon': 'restaurant',
-  'real-estate': 'workhub',
+  'real-estate': 'UNIO',
 };
 
 export function resolveIndustryFlow(industryId, industry = null) {
@@ -80,9 +80,9 @@ export function resolveIndustryFlow(industryId, industry = null) {
     return INDUSTRY_SCENES[key];
   }
 
-  const baseScene = INDUSTRY_SCENES[key] || INDUSTRY_SCENES.workhub;
+  const baseScene = INDUSTRY_SCENES[key] || INDUSTRY_SCENES.UNIO;
   if (!industry) {
-    return INDUSTRY_SCENES[key] || INDUSTRY_SCENES.workhub;
+    return INDUSTRY_SCENES[key] || INDUSTRY_SCENES.UNIO;
   }
 
   const features = industry.features || [];
@@ -145,11 +145,10 @@ export function IndustryWorkflowDiagram({
   return (
     <section
       aria-label={flow.title}
-      className={`w-full overflow-hidden rounded-xl border ${
-        dark
+      className={`w-full overflow-hidden rounded-xl border ${dark
           ? 'bg-[#07111F] border-white/15 text-white'
           : 'bg-[#F7F8F9] border-[#DCE2E8] text-[#0C1726]'
-      } ${className}`}
+        } ${className}`}
     >
       <div className="grid grid-cols-1 lg:grid-cols-12">
         {/* Realistic Business Scene Photograph */}
@@ -157,7 +156,10 @@ export function IndustryWorkflowDiagram({
           <img
             src={flow.image}
             alt={flow.imageAlt}
+            width={1200}
+            height={800}
             loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover"
           />
           <div
@@ -171,9 +173,9 @@ export function IndustryWorkflowDiagram({
             >
               Real-World Operations
             </span>
-            <h3 className="mt-2 text-lg sm:text-xl font-serif font-semibold text-white">
+            <h2 className="mt-2 text-lg sm:text-xl font-serif font-semibold text-white">
               {flow.title}
-            </h3>
+            </h2>
           </div>
         </div>
 

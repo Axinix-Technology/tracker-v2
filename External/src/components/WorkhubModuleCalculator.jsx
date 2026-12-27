@@ -42,7 +42,7 @@ const ICON_LOOKUP = {
   Layers,
 };
 
-export function WorkhubModuleCalculator() {
+export function UNIOModuleCalculator() {
   const [modules, setModules] = useState([]);
   const [selectedIds, setSelectedIds] = useState(['attendance', 'payroll', 'tasks']);
   const [userCount, setUserCount] = useState(25);
@@ -82,7 +82,7 @@ export function WorkhubModuleCalculator() {
         }
       } catch (err) {
         if (isMounted) {
-          console.error('Failed to load Workhub module catalog from Populate API:', err);
+          console.error('Failed to load UNIO module catalog from Populate API:', err);
           setLoadError('Unable to load live catalog. Please refresh or contact sales.');
         }
       } finally {
@@ -162,7 +162,7 @@ export function WorkhubModuleCalculator() {
   // Query parameter link for trial requests
   const trialLink = useMemo(() => {
     const params = new URLSearchParams({
-      subject: 'Workhub Modular Platform Trial',
+      subject: 'UNIO Modular Platform Trial',
       modules: selectedIds.join(','),
       users: userCount.toString(),
       billing: billingCycle,
@@ -180,7 +180,7 @@ export function WorkhubModuleCalculator() {
             <span>MODULAR ENTERPRISE ARCHITECTURE</span>
           </div>
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-bold text-slate-900 dark:text-white tracking-tight">
-            Workhub Modular ERP Platform
+            UNIO Modular ERP Platform
           </h2>
           <p className="text-slate-600 dark:text-slate-300 text-base sm:text-lg">
             Purchase strictly what your enterprise needs. Add or downgrade modules seamlessly with physical database isolation, automated snapshot preservation, and zero data leakage.
@@ -191,7 +191,7 @@ export function WorkhubModuleCalculator() {
         {isLoading && (
           <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
             <Loader2 size={32} className="animate-spin text-gold" />
-            <span className="text-sm">Connecting to Workhub Control Plane catalog...</span>
+            <span className="text-sm">Connecting to UNIO Control Plane catalog...</span>
           </div>
         )}
 
@@ -212,11 +212,10 @@ export function WorkhubModuleCalculator() {
                   <button
                     key={cat}
                     onClick={() => setActiveCategory(cat)}
-                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all shrink-0 ${
-                      activeCategory === cat
+                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all shrink-0 ${activeCategory === cat
                         ? 'bg-gold text-slate-950 font-semibold shadow-md shadow-gold/20'
                         : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10'
-                    }`}
+                      }`}
                   >
                     {cat}
                   </button>
@@ -251,22 +250,20 @@ export function WorkhubModuleCalculator() {
                     <div
                       key={mId}
                       onClick={() => handleToggle(mId)}
-                      className={`group relative rounded-2xl p-5 border transition-all cursor-pointer flex flex-col justify-between ${
-                        isSelected
+                      className={`group relative rounded-2xl p-5 border transition-all cursor-pointer flex flex-col justify-between ${isSelected
                           ? 'bg-gradient-to-br from-gold/10 via-gold/5 to-transparent border-gold/60 shadow-lg shadow-gold/5 ring-1 ring-gold/40'
                           : 'bg-white/60 dark:bg-white/[0.03] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 hover:shadow-md'
-                      }`}
+                        }`}
                     >
                       {/* Top Header */}
                       <div>
                         <div className="flex items-start justify-between gap-3 mb-3">
                           <div className="flex items-center gap-3">
                             <div
-                              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${
-                                isSelected
+                              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${isSelected
                                   ? 'bg-gold text-slate-950 font-bold'
                                   : 'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 group-hover:text-gold'
-                              }`}
+                                }`}
                             >
                               <IconComp size={20} />
                             </div>
@@ -282,11 +279,10 @@ export function WorkhubModuleCalculator() {
 
                           {/* Checkbox Pill */}
                           <div
-                            className={`w-6 h-6 rounded-lg flex items-center justify-center border transition-all ${
-                              isSelected
+                            className={`w-6 h-6 rounded-lg flex items-center justify-center border transition-all ${isSelected
                                 ? 'bg-gold border-gold text-slate-950'
                                 : 'border-slate-300 dark:border-white/20 bg-transparent group-hover:border-gold'
-                            }`}
+                              }`}
                           >
                             {isSelected && <Check size={14} strokeWidth={3} />}
                           </div>
@@ -375,11 +371,10 @@ export function WorkhubModuleCalculator() {
                       <button
                         type="button"
                         onClick={() => setBillingCycle('annual')}
-                        className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                          billingCycle === 'annual'
+                        className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${billingCycle === 'annual'
                             ? 'bg-gold text-slate-950 shadow-sm'
                             : 'text-slate-600 dark:text-slate-300 hover:text-gold'
-                        }`}
+                          }`}
                       >
                         <span>Annual</span>
                         <span className="text-[10px] bg-slate-950 text-gold px-1.5 py-0.5 rounded-full font-black">
@@ -389,11 +384,10 @@ export function WorkhubModuleCalculator() {
                       <button
                         type="button"
                         onClick={() => setBillingCycle('monthly')}
-                        className={`py-2 px-3 rounded-xl text-xs font-bold transition-all ${
-                          billingCycle === 'monthly'
+                        className={`py-2 px-3 rounded-xl text-xs font-bold transition-all ${billingCycle === 'monthly'
                             ? 'bg-gold text-slate-950 shadow-sm'
                             : 'text-slate-600 dark:text-slate-300 hover:text-gold'
-                        }`}
+                          }`}
                       >
                         Monthly
                       </button>

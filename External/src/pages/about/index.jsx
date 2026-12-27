@@ -55,6 +55,36 @@ export default function AboutPage() {
           <WhyChooseUsGrid />
         </Card>
 
+        {/* Engineering & Architecture Standards */}
+        <Card className="p-6 sm:p-8 bg-card border border-border/80 space-y-4">
+          <h2 className="text-xl sm:text-2xl font-serif font-bold text-foreground">
+            Engineering &amp; Production Standards
+          </h2>
+          <p className="text-xs sm:text-sm text-muted/90 leading-relaxed">
+            Headquartered in Coimbatore, Tamil Nadu, AXINIX TECHNOLOGIES builds and supports cloud applications and enterprise software end-to-end with one unified team.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
+            <div className="border-l-2 border-gold pl-3.5 space-y-1">
+              <h3 className="text-sm font-semibold text-foreground">Physical Tenant Isolation</h3>
+              <p className="text-xs text-muted leading-relaxed">
+                UNIO provisions isolated per-tenant database schemas so customer records, payroll, and operational logs remain strictly separated.
+              </p>
+            </div>
+            <div className="border-l-2 border-gold pl-3.5 space-y-1">
+              <h3 className="text-sm font-semibold text-foreground">Offline-Resilient Retail</h3>
+              <p className="text-xs text-muted leading-relaxed">
+                Counter POS systems continue scanning barcodes and printing receipts even during internet interruptions, syncing automatically when online.
+              </p>
+            </div>
+            <div className="border-l-2 border-gold pl-3.5 space-y-1">
+              <h3 className="text-sm font-semibold text-foreground">Verified Production Rollouts</h3>
+              <p className="text-xs text-muted leading-relaxed">
+                Every system is tested in live commercial environments—from Sri Kaliguhan Clothings (SKG) textile ERP and e-commerce to school and cafe deployments.
+              </p>
+            </div>
+          </div>
+        </Card>
+
         {/* Careers & Join Us */}
         <Card className="p-6 sm:p-10 bg-deep border border-border/80 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl">

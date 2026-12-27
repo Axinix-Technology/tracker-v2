@@ -1,0 +1,17 @@
+# AXINIX TECHNOLOGIES
+
+> Enterprise ERP software, the modular UNIO business operating platform, retail POS systems, and custom web and mobile engineering. Headquartered in Coimbatore, Tamil Nadu, India, with logistics and consulting operations across Chennai and Bengaluru.
+
+## Core Platform & Solutions
+- [Home](https://www.axinixtechnologies.com/): Overview of AXINIX ERP, UNIO, retail POS, and production deployments including Sri Kaliguhan Clothings (SKG).
+- [UNIO Platform](https://www.axinixtechnologies.com/UNIO): Modular business operating platform unifying HRMS, attendance, payroll, tasks, tickets, CRM, billing, and assets with physical database-per-tenant isolation.
+- [Enterprise Solutions](https://www.axinixtechnologies.com/solutions): ERP, CRM, Retail POS, HRMS & Payroll, Inventory, Accounting, School Management, and Business Intelligence.
+- [Industry Verticals](https://www.axinixtechnologies.com/industries): Tailored software for textiles, jewellery, restaurants, schools, retail, manufacturing, healthcare, logistics, and e-commerce.
+- [Engineering Services](https://www.axinixtechnologies.com/services): Custom web development, e-commerce engineering, mobile apps, retail systems, and digital growth.
+- [Products & Hardware](https://www.axinixtechnologies.com/products): Software suites, dual-screen POS terminals, thermal receipt printers, barcode scanners, and managed cloud hosting.
+
+## Company & Support
+- [About AXINIX](https://www.axinixtechnologies.com/about): Vision, mission, engineering standards, and company overview.
+- [Careers](https://www.axinixtechnologies.com/careers): Engineering and product roles.
+- [Contact & Demo](https://www.axinixtechnologies.com/contact): Schedule a 20-minute demo or technical consultation (+91 79047 363420, axinixtechnologies@gmail.com).
+- [FAQ](https://www.axinixtechnologies.com/help-policies/faq): Answers on ERP rollout timelines, offline POS, security, and hardware compatibility.

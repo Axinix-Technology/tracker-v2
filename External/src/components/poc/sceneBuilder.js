@@ -8,8 +8,8 @@ import {
   create3DPerson,
   createScreenTexture,
   createSmoothDataArc,
-  createWorkhubFiveCardsTexture,
-  createWorkhubLogoPlaque,
+  createUNIOFiveCardsTexture,
+  createUNIOLogoPlaque,
 } from './scenes/realisticProps';
 
 export function buildAxinixScene() {
@@ -72,30 +72,30 @@ export function buildAxinixScene() {
 
   // ==========================================================
   // STORY 01: 5 SEPARATE LAPTOPS CONNECTED TO 1 PERSON ->
-  //           CONVERGE INTO 1 WORKHUB SYSTEM + LOGO + 5 CARDS
+  //           CONVERGE INTO 1 UNIO SYSTEM + LOGO + 5 CARDS
   // ==========================================================
-  const workhubRootGroup = new THREE.Group();
-  scene.add(workhubRootGroup);
+  const UNIORootGroup = new THREE.Group();
+  scene.add(UNIORootGroup);
 
   // Central Person (initially juggling 5 separate laptops)
   const person = create3DPerson(0x1cc7f4, 1.15);
   person.position.set(0, 0, 0.2);
-  workhubRootGroup.add(person);
+  UNIORootGroup.add(person);
 
-  // Central Workhub Unified Display (slides up on scroll, showing Workhub Logo + 5 Cards)
-  const workhubScreenTex = createWorkhubFiveCardsTexture();
-  const mainMonitor = create3DMonitor(workhubScreenTex, 1.65);
+  // Central UNIO Unified Display (slides up on scroll, showing UNIO Logo + 5 Cards)
+  const UNIOScreenTex = createUNIOFiveCardsTexture();
+  const mainMonitor = create3DMonitor(UNIOScreenTex, 1.65);
   mainMonitor.position.set(0, -2.5, -0.8);
   mainMonitor.scale.setScalar(0.001);
-  workhubRootGroup.add(mainMonitor);
+  UNIORootGroup.add(mainMonitor);
 
-  // 3D Workhub Logo Plaque (slides up above the unified system)
-  const workhubLogo = createWorkhubLogoPlaque(1.0);
-  workhubLogo.position.set(0, 3.65, -0.75);
-  workhubLogo.scale.setScalar(0.001);
-  workhubRootGroup.add(workhubLogo);
+  // 3D UNIO Logo Plaque (slides up above the unified system)
+  const UNIOLogo = createUNIOLogoPlaque(1.0);
+  UNIOLogo.position.set(0, 3.65, -0.75);
+  UNIOLogo.scale.setScalar(0.001);
+  UNIORootGroup.add(UNIOLogo);
 
-  // 5 Separate Standalone App Laptops (spread wide initially -> merge into 1 Workhub system)
+  // 5 Separate Standalone App Laptops (spread wide initially -> merge into 1 UNIO system)
   const laptopModules = [
     {
       header: 'APP 01 · ATTENDANCE & HR',
@@ -184,7 +184,7 @@ export function buildAxinixScene() {
     const laptop = create3DLaptop(tex, 1.08);
     laptop.position.set(...mod.spreadPos);
     laptop.rotation.y = mod.spreadRotY;
-    workhubRootGroup.add(laptop);
+    UNIORootGroup.add(laptop);
 
     foundationItems.push({
       mesh: laptop,
@@ -207,7 +207,7 @@ export function buildAxinixScene() {
       0x1cc7f4,
       0.65
     );
-    workhubRootGroup.add(arc.group);
+    UNIORootGroup.add(arc.group);
     personArcs.push(arc);
   });
 
@@ -222,10 +222,10 @@ export function buildAxinixScene() {
 
   return {
     scene,
-    workhubRootGroup,
+    UNIORootGroup,
     person,
     mainMonitor,
-    workhubLogo,
+    UNIOLogo,
     foundationItems,
     capabilityGroups,
     personArcs,
@@ -242,16 +242,16 @@ export function buildAxinixScene() {
   };
 }
 
-function applyWorkhubToScene(rig, state) {
+function applyUNIOToScene(rig, state) {
   const { progress, geometry } = state;
 
   // 0.0 -> 0.18: 5 separate laptops connected to 1 person
-  // 0.18 -> 0.52: laptops converge into 1 Workhub system; Workhub monitor & logo slide up
+  // 0.18 -> 0.52: laptops converge into 1 UNIO system; UNIO monitor & logo slide up
   const unify = smoothstep(0.16, 0.52, progress);
   const monitorReveal = smoothstep(0.28, 0.58, progress);
   const logoReveal = smoothstep(0.36, 0.65, progress);
 
-  // Person scales down / fades out as Workhub unifies the 5 tools
+  // Person scales down / fades out as UNIO unifies the 5 tools
   const personScale = Math.max(0.001, 1 - unify * 0.99);
   rig.person.visible = personScale > 0.02;
   rig.person.scale.setScalar(personScale * 1.15);
@@ -266,7 +266,7 @@ function applyWorkhubToScene(rig, state) {
     arc.pulseMesh.visible = unify < 0.75;
   });
 
-  // 5 Laptops slide inward and merge into the single Workhub system, leaving Workhub alone at the end
+  // 5 Laptops slide inward and merge into the single UNIO system, leaving UNIO alone at the end
   const mergeOut = smoothstep(0.32, 0.56, progress);
   const laptopScale = Math.max(0.001, (1 - mergeOut) * 1.08);
   rig.foundationItems.forEach((item, idx) => {
@@ -282,15 +282,15 @@ function applyWorkhubToScene(rig, state) {
     item.mesh.rotation.y = rotY;
   });
 
-  // Central Workhub Monitor (showing 5 Apps in 1) slides up & zooms into focus alone
+  // Central UNIO Monitor (showing 5 Apps in 1) slides up & zooms into focus alone
   rig.mainMonitor.visible = monitorReveal > 0.02;
   rig.mainMonitor.scale.setScalar(Math.max(0.001, monitorReveal * 1.55));
   rig.mainMonitor.position.y = lerp(-1.5, -0.1, monitorReveal);
 
-  // Workhub Logo Plaque slides up cleanly above the monitor without clipping top bar
-  rig.workhubLogo.visible = logoReveal > 0.02;
-  rig.workhubLogo.scale.setScalar(Math.max(0.001, logoReveal * 0.92));
-  rig.workhubLogo.position.y = lerp(2.2, 3.15, logoReveal);
+  // UNIO Logo Plaque slides up cleanly above the monitor without clipping top bar
+  rig.UNIOLogo.visible = logoReveal > 0.02;
+  rig.UNIOLogo.scale.setScalar(Math.max(0.001, logoReveal * 0.92));
+  rig.UNIOLogo.position.y = lerp(2.2, 3.15, logoReveal);
 }
 
 function applySharedEnvironment(rig, environment, { isMobile = false } = {}) {
@@ -349,7 +349,7 @@ export function applyMultiStoryToScene(rig, multiState, { isMobile = false } = {
   const { activeStoryIndex, transition, storyStates, progress } = multiState;
 
   const getStoryRoot = (idx) => {
-    if (idx === 0) return rig.workhubRootGroup;
+    if (idx === 0) return rig.UNIORootGroup;
     if (idx === 1) return rig.retailErpRig.root;
     return rig.teaShopRig.root;
   };
@@ -363,7 +363,7 @@ export function applyMultiStoryToScene(rig, multiState, { isMobile = false } = {
 
   const applyStoryByIndex = (idx, st) => {
     if (!st) return;
-    if (idx === 0) applyWorkhubToScene(rig, st);
+    if (idx === 0) applyUNIOToScene(rig, st);
     else if (idx === 1) applyRetailErpToGroup(rig.retailErpRig, st, progress);
     else applyTeaShopToGroup(rig.teaShopRig, st, progress);
   };

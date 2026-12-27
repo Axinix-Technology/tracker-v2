@@ -1,4 +1,4 @@
-# Workhub — Product Overview
+# UNIO — Product Overview
 
 > **Document Reference:** AXN-DOCS-03-WH-001  
 > **Last Updated:** 2026-11-11  
@@ -11,9 +11,9 @@
 
 ## 1. Overview
 
-**Workhub** (product name: `workhub-tracker-v2`) is Axinix Technologies' flagship modular business operating platform. It provides organizations with a unified environment to manage human resources, attendance, payroll, projects, tasks, client relationships, support tickets, assets, billing, and internal communications.
+**UNIO** (product name: `UNIO-tracker-v2`) is Axinix Technologies' flagship modular business operating platform. It provides organizations with a unified environment to manage human resources, attendance, payroll, projects, tasks, client relationships, support tickets, assets, billing, and internal communications.
 
-Workhub is designed to replace multi-vendor tool fragmentation with a single cohesive portal where every department's workflows connect.
+UNIO is designed to replace multi-vendor tool fragmentation with a single cohesive portal where every department's workflows connect.
 
 ---
 
@@ -60,7 +60,7 @@ All verified modules from backend directory structure and knowledge_brain INDEX.
 
 ## 4. Multi-Tenant Architecture
 
-Workhub uses **physical database-per-tenant isolation**:
+UNIO uses **physical database-per-tenant isolation**:
 
 ```mermaid
 flowchart TD

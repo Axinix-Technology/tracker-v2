@@ -34,10 +34,10 @@ test('camera path stays front-facing (no 360° spin) and zooms in safely without
   }
 });
 
-test('camera zooms in smoothly from 5 separated laptops to unified Workhub system', () => {
+test('camera zooms in smoothly from 5 separated laptops to unified UNIO system', () => {
   const start = evaluateTimeline(0.0);
   const end = evaluateTimeline(1.0);
-  assert.ok(end.camera.radius < start.camera.radius, 'Final camera radius must zoom in toward Workhub');
+  assert.ok(end.camera.radius < start.camera.radius, 'Final camera radius must zoom in toward UNIO');
 });
 
 test('environment luminance transitions smoothly from light (>0.8) to dark (<0.05)', () => {
@@ -57,7 +57,7 @@ test('dampProgress converges toward target with zero permanent drift', () => {
   assert.equal(cur, 0.72);
 });
 
-test('camera story zooms in toward unified Workhub and holds Act 05 reveal (0.94..1.00)', () => {
+test('camera story zooms in toward unified UNIO and holds Act 05 reveal (0.94..1.00)', () => {
   const act1 = evaluateTimeline(0.0);
   const act2 = evaluateTimeline(0.32);
   const act3 = evaluateTimeline(0.47);
@@ -65,7 +65,7 @@ test('camera story zooms in toward unified Workhub and holds Act 05 reveal (0.94
   const holdEnd = evaluateTimeline(1.0);
 
   assert.ok(act2.camera.radius < act1.camera.radius, 'Act 02 must zoom in from Act 01 separated laptops');
-  assert.ok(act3.camera.radius < act2.camera.radius, 'Act 03 must zoom closer to Workhub');
+  assert.ok(act3.camera.radius < act2.camera.radius, 'Act 03 must zoom closer to UNIO');
   assert.deepEqual(holdEnd.camera, holdStart.camera, 'Act 05 camera must hold steady from 0.94 to 1.00');
   assert.equal(holdStart.geometry.keystoneReveal, 1);
   assert.equal(holdEnd.geometry.keystoneReveal, 1);
@@ -91,11 +91,11 @@ test('evaluateMultiStoryTimeline transitions cleanly across all 3 stories and br
   const t23 = evaluateMultiStoryTimeline(0.677);
   const s3 = evaluateMultiStoryTimeline(0.85);
 
-  assert.equal(s1.activeStory.id, 'workhub');
+  assert.equal(s1.activeStory.id, 'UNIO');
   assert.equal(s1.transition.isTransitioning, false);
 
   assert.equal(t12.transition.isTransitioning, true);
-  assert.equal(t12.transition.fromStory.id, 'workhub');
+  assert.equal(t12.transition.fromStory.id, 'UNIO');
   assert.equal(t12.transition.toStory.id, 'retail-erp');
 
   assert.equal(s2.activeStory.id, 'retail-erp');

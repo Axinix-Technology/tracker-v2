@@ -14,11 +14,11 @@ const ICON_BY_INDEX = [CheckCircle2, Clock, FileText];
 /**
  * HeroOperationsSnapshot
  * Beat 1 Dual-Capability Illustrative Preview on #061126 obsidian.
- * Visually separates Workhub Platform from Custom Engineering with structural-only states.
+ * Visually separates UNIO Platform from Custom Engineering with structural-only states.
  */
 export function HeroOperationsSnapshot() {
   const shouldReduceMotion = useReducedMotion();
-  const { previewCaption, workhubCard, customCard } = HERO_CONTENT;
+  const { previewCaption, UNIOCard, customCard } = HERO_CONTENT;
 
   return (
     <motion.div
@@ -34,7 +34,7 @@ export function HeroOperationsSnapshot() {
         <span className="text-slate-400">2 Core Offerings</span>
       </div>
 
-      {/* Card 1: Workhub Platform (Visually Distinct) */}
+      {/* Card 1: UNIO Platform (Visually Distinct) */}
       <div className="rounded-xl border border-white/15 bg-[#0A1938]/90 backdrop-blur-md p-4 shadow-xl shadow-black/30">
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/10">
           <div className="flex items-center gap-2">
@@ -43,10 +43,10 @@ export function HeroOperationsSnapshot() {
             </span>
             <div>
               <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#1CC7F4]">
-                {workhubCard.badge}
+                {UNIOCard.badge}
               </span>
               <span className="block text-sm font-semibold text-white">
-                {workhubCard.title}
+                {UNIOCard.title}
               </span>
             </div>
           </div>
@@ -56,7 +56,7 @@ export function HeroOperationsSnapshot() {
         </div>
 
         <ul className="mt-3 space-y-2">
-          {workhubCard.items.map((item, idx) => {
+          {UNIOCard.items.map((item, idx) => {
             const Icon = ICON_BY_INDEX[idx] || CheckCircle2;
             return (
               <li
@@ -68,9 +68,8 @@ export function HeroOperationsSnapshot() {
                   <span>{item.label}</span>
                 </div>
                 <span
-                  className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
-                    TONE_CLASSES[item.tone] || TONE_CLASSES.cyan
-                  }`}
+                  className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${TONE_CLASSES[item.tone] || TONE_CLASSES.cyan
+                    }`}
                 >
                   {item.status}
                 </span>

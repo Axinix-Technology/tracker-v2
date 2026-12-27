@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from 'motion/react';
 
 const ITEMS = [
   {
-    name: 'Workhub',
+    name: 'UNIO',
     pain: 'Attendance, tasks, tickets, CRM and payroll scattered across separate apps and spreadsheets.',
     answer: 'Modular platform for running an organisation.',
   },

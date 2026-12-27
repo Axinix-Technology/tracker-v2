@@ -11,9 +11,9 @@ export function OrgRoadmapSvg({ activeId }) {
 
   const layers = [
     {
-      id: 'workhub',
+      id: 'UNIO',
       y: 28,
-      title: '01 · WORKHUB PLATFORM',
+      title: '01 · UNIO PLATFORM',
       nodes: ['People & Payroll', 'Sales & Clients', 'Projects & Support', 'Accounts'],
     },
     {
@@ -35,7 +35,7 @@ export function OrgRoadmapSvg({ activeId }) {
       viewBox="0 0 680 410"
       fill="none"
       role="img"
-      aria-label="Organizational vector roadmap connecting Workhub Platform, Custom Business Systems, and Web & Mobile Apps"
+      aria-label="Organizational vector roadmap connecting UNIO Platform, Custom Business Systems, and Web & Mobile Apps"
       className="w-full h-auto"
     >
       <title>Axinix Organizational Systems Roadmap</title>

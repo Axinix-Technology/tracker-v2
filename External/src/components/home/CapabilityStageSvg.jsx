@@ -4,18 +4,18 @@ import { motion, useReducedMotion } from 'motion/react';
 /**
  * CapabilityStageSvg
  * Animated SVG workflow schematic for Beat 4's sticky stage.
- * Adapts its visual flow to the active chapter: workhub | custom-systems | web-mobile.
+ * Adapts its visual flow to the active chapter: UNIO | custom-systems | web-mobile.
  */
 export function CapabilityStageSvg({ activeId }) {
   const shouldReduceMotion = useReducedMotion();
 
   const labelsByTab = {
-    workhub: ['Attendance', 'Task Board', 'Billing'],
+    UNIO: ['Attendance', 'Task Board', 'Billing'],
     'custom-systems': ['Branch Request', 'Manager Sign-Off', 'Central Report'],
     'web-mobile': ['Web Portal', 'Mobile App', 'Shared Records'],
   };
 
-  const labels = labelsByTab[activeId] || labelsByTab.workhub;
+  const labels = labelsByTab[activeId] || labelsByTab.UNIO;
 
   return (
     <div className="rounded-xl border border-border bg-grey/70 px-4 py-3">

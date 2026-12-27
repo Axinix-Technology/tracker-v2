@@ -27,8 +27,44 @@ export default function ContactCreatePage() {
         }
       />
 
-      <ContentSection containerClassName="max-w-6xl">
+      <ContentSection containerClassName="max-w-6xl space-y-12">
         <ContactInquiryForm />
+
+        <div className="border-t border-border/70 pt-10 grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="space-y-2">
+            <span className="text-xs font-mono font-semibold uppercase tracking-wider text-gold">
+              01. Requirement Review
+            </span>
+            <h2 className="text-lg font-serif font-bold text-foreground">
+              Workflow &amp; Scope Discovery
+            </h2>
+            <p className="text-xs sm:text-sm text-muted leading-relaxed">
+              Once you submit your inquiry, an AXINIX systems engineer reviews your industry vertical, branch count, hardware setup, and integration requirements before our first call.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <span className="text-xs font-mono font-semibold uppercase tracking-wider text-gold">
+              02. Live Product Demo
+            </span>
+            <h2 className="text-lg font-serif font-bold text-foreground">
+              20-Minute Tailored Walkthrough
+            </h2>
+            <p className="text-xs sm:text-sm text-muted leading-relaxed">
+              We walk through live ERP, UNIO, or POS modules mapped to your exact daily operations—including billing speed, stock reconciliation, attendance, and GST reporting.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <span className="text-xs font-mono font-semibold uppercase tracking-wider text-gold">
+              03. Rollout &amp; Proposal
+            </span>
+            <h2 className="text-lg font-serif font-bold text-foreground">
+              Clear Timeline &amp; Architecture Plan
+            </h2>
+            <p className="text-xs sm:text-sm text-muted leading-relaxed">
+              You receive a structured implementation schedule, data migration plan, and transparent pricing. Headquartered in Coimbatore, Tamil Nadu, supporting businesses with cloud software and custom engineering.
+            </p>
+          </div>
+        </div>
       </ContentSection>
     </div>
   );

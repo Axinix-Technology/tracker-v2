@@ -16,7 +16,7 @@ export default function CookiePolicyPage() {
         'We categorize our browser storage mechanisms into strictly essential operational tokens and functional preference states:',
       bullets: [
         'Strictly Essential Cookies: Session authentication tokens, CSRF protection nonces, and correlation headers required for API security.',
-        'Functional Preference Tokens: Theme preferences (dark/light mode), cart configurations, and regional currency settings.',
+        'Functional Preference Tokens: Theme preferences (dark/light mode), and regional currency settings.',
         'Zero Invasive Tracking: AXINIX does NOT deploy behavioral ad-tracking pixels, cross-site trackers, or third-party marketing beacons.',
       ],
     },
