@@ -1,9 +1,12 @@
 export { StoryProgressBar } from './StoryProgressBar';
 export { HeroOperationsSection } from './HeroOperationsSection';
 export { HeroDecisionsSection } from './HeroDecisionsSection';
+export { FinancialClaritySection } from './FinancialClaritySection';
 export { SocialProofResultsSection } from './SocialProofResultsSection';
 export { ProblemCostSection } from './ProblemCostSection';
 export { ProductsStackSection } from './ProductsStackSection';
+export { MoreBuildingSection } from './MoreBuildingSection';
+export { TextileCaseStudySection } from './TextileCaseStudySection';
 export { SolutionFeaturesSection } from './SolutionFeaturesSection';
 export { HowItWorksSection } from './HowItWorksSection';
 export { LandingFaqSection } from './LandingFaqSection';

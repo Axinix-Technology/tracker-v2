@@ -270,46 +270,41 @@ export const CLOSING_CTA_CONTENT = {
 };
 
 export const HERO_EDITORIAL = {
-  behindWord: 'UNIO',
-  headline: 'UNIO ERP, POS & Team\u00A0Software.',
-  scriptAccent: 'Built to run daily',
+  behindWord1: 'LESS GUESSING',
+  behindWord2: 'Clearer Decision',
+  headline: 'Run billing, stock, orders on one ledger.',
+  scriptAccent: 'Built to run today',
   subcopy:
-    'One modular system for attendance, payroll, retail stock, cafe billing, and school\u00A0ops.',
+    'Axinix builds business software that tracks where your money is spent and how much profit you actually\u00A0earn.',
   spotsLeft: '7–14 day guided\u00A0rollout',
   spotsDetail: 'Dedicated database per\u00A0company',
   cta: {
-    label: 'Book a 20-minute demo',
+    label: 'Book a demo',
     to: '/contact',
   },
   corners: {
-    topLeft: 'UNIO · UNIFIED BUSINESS ERP',
-    topRight: 'MODULAR SUITE · FROM ₹2,199/MO',
+    topLeft: 'AXINIX · UNIO BUSINESS ERP',
+    topRight: 'MODULAR SUITE · DEDICATED SCHEMA',
     bottomLeft: 'TAMIL NADU, IN · ISOLATED TENANT DB',
     bottomRight: 'SCROLL',
   },
 };
 
 export const SOCIAL_PROOF_RESULTS = {
-  heading: 'What happened when a live retail business replaced disconnected billing and manual web\u00A0stock.',
+  eyebrow: 'Purchase & Profit Clarity',
+  heading: 'Know which stock sits on the counter—and which vendor earns you\u00A0profit.',
   summary:
-    'Our first production textile and garment deployment runs counter billing, lot inventory, and its e-commerce storefront on one isolated Axinix\u00A0database.',
+    'Instead of guessing what to reorder, see which vendor you bought from, what stock is still sitting unsold, and where you spend a lot for less profit—so you can make the right\u00A0call.',
   image: '/images/industries/textile-retail.jpg',
-  imageCaption: 'Production architecture: Counter POS, barcode stock ledger, and live online storefront running on one dedicated database.',
+  imageCaption: 'Vendor purchase tracking, unsold counter stock visibility, and profit-per-spend clarity.',
   outcomes: [
     {
-      metric: '1 Ledger',
-      before: 'Separate counter billing and manual website stock edits',
-      after: 'Every counter sale deducts online inventory automatically—no oversold web\u00A0orders.',
+      metric: 'Vendor & Stock Visibility',
+      after: 'See which vendor you bought stock from and how much of it is still sitting on the counter before placing your next\u00A0order.',
     },
     {
-      metric: '0 Re-entry',
-      before: 'Re-typing daily sales into spreadsheets for tax and stock checks',
-      after: 'Walk-in GST invoices, returns, and online dispatches post straight to one\u00A0ledger.',
-    },
-    {
-      metric: '100% Isolated',
-      before: 'Customer and pricing data mixed inside shared third-party SaaS tables',
-      after: 'Runs inside a dedicated company database schema with full export\u00A0ownership.',
+      metric: 'Spend vs. Profit',
+      after: 'Spot where you spend heavily but earn low profit, so you can stop over-buying slow stock and back what actually\u00A0sells.',
     },
   ],
 };
@@ -374,7 +369,7 @@ export const SOLUTION_FEATURES = {
     {
       id: 'modular-pricing',
       feature: 'Modular Activation—Turn On One Suite or All Ten',
-      benefit: 'Pay only for the departments you run today (from ₹2,199/mo) and unlock more modules without migrating\u00A0data.',
+      benefit: 'Start with the departments you run today and unlock more modules without migrating\u00A0data.',
       visualType: 'modular',
     },
     {
@@ -418,7 +413,7 @@ export const LANDING_FAQS = [
   {
     question: 'Do we have to buy the full ERP if we only need attendance or tasks right now?',
     answer:
-      'No. Workhub is modular—you can start with Attendance Hub alone (from ₹2,199/month for up to 25 staff, ₹0 setup on 6-month and annual plans) and turn on Payroll, Tasks, Tickets, CRM, Billing, or Assets later on the same database.',
+      'No. Workhub is modular—you can start with Attendance Hub alone and turn on Payroll, Tasks, Tickets, CRM, Billing, or Assets later on the same database.',
   },
   {
     question: 'Where is our company data stored, and can we export everything if we leave?',
@@ -509,7 +504,7 @@ export const PRODUCTS_SHOWCASE = [
     code: '01',
     name: 'Workhub Platform',
     category: 'Team & Operations Suite',
-    metric: '10 modular suites · ₹2,199/mo Attendance Hub entry',
+    metric: '10 modular suites · Dedicated company schema',
     description:
       'One connected workspace to run employee attendance, payroll, tasks, support tickets, assets, and client billing on a dedicated company\u00A0database.',
     exploreTo: '/workhub',

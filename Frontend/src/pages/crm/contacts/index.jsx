@@ -244,8 +244,10 @@ const CRMContacts = () => {
 
   const handleHistorySubmit = async (formData) => {
     try {
-      const updatedHistory = [...(selectedContact.contactHistory || []), formData];
-      const updatePayload = { contactHistory: updatedHistory };
+      const contactId = selectedContact.id ?? selectedContact._id;
+      const existingHistory = selectedContact.contact_history || selectedContact.contactHistory || [];
+      const updatedHistory = [...existingHistory, formData];
+      const updatePayload = { contact_history: updatedHistory };
 
       // Auto update status to Converted if outcome is Converted
       if (formData.outcome === "Converted") {
@@ -254,7 +256,7 @@ const CRMContacts = () => {
         updatePayload.status = "Contacted";
       }
 
-      await axiosInstance.put(`/populate/update/contacts/${selectedContact._id}`, updatePayload);
+      await axiosInstance.put(`/populate/update/contacts/${contactId}`, updatePayload);
       toast.success("Interaction logged successfully");
       setHistoryFormOpen(false);
       setSelectedContact(null);
@@ -266,34 +268,36 @@ const CRMContacts = () => {
 
   const handleConvert = async (contact) => {
     try {
+      const contactId = contact.id ?? contact._id;
+      const firstName = contact.first_name ?? contact.firstName ?? "";
+      const lastName = contact.last_name ?? contact.lastName ?? "";
+      const companyName = contact.company_name ?? contact.companyName ?? "";
       // 1. Create client account
       const clientPayload = {
-        name: contact.companyName || `${contact.firstName} ${contact.lastName || ''}`.trim() || 'New Client Prospect',
+        name: companyName || `${firstName} ${lastName}`.trim() || 'New Client Prospect',
         email: contact.email || undefined,
         phone: contact.phone || undefined,
-        leadStatus: 'Qualified',
-        Status: 'Inactive',
-        leadType: contact.leadType || 'Normal',
-        referenceType: contact.referenceType || 'Direct'
+        lead_status: 'Qualified',
+        status: 'Inactive',
       };
 
       const clientRes = await axiosInstance.post('/populate/create/clients', clientPayload);
       const createdClient = clientRes.data?.data;
-      const createdClientId = createdClient?._id;
+      const createdClientId = createdClient?.id ?? createdClient?._id;
 
       // 2. Update contact with converted status and linked client
-      await axiosInstance.put(`/populate/update/contacts/${contact._id}`, {
+      await axiosInstance.put(`/populate/update/contacts/${contactId}`, {
         status: "Converted",
-        convertedClientId: createdClientId || undefined
+        converted_client_id: createdClientId || undefined
       });
 
       // 3. Log CRM activity if client was created
       if (createdClientId) {
         try {
           await axiosInstance.post('/populate/create/crm_activities', {
-            clientId: createdClientId,
+            client_id: createdClientId,
             type: 'System',
-            content: `Contact ${contact.firstName} ${contact.lastName || ''} converted into Client Account.`
+            content: `Contact ${firstName} ${lastName}`.trim() + ` converted into Client Account.`
           });
         } catch (actErr) {
           console.warn('Could not log conversion activity:', actErr.message);
@@ -308,17 +312,23 @@ const CRMContacts = () => {
     }
   };
 
-  const tableData = contacts.map(c => ({
-    _id: c._id,
-    name: `${c.firstName} ${c.lastName || ""}`.trim(),
-    companyName: c.companyName || "N/A",
-    email: c.email || "N/A",
-    phone: c.phone || "N/A",
-    designation: c.designation || "N/A",
-    status: c.status,
-    interactions: c.contactHistory?.length || 0,
-    contactData: c
-  }));
+  const tableData = contacts.map(c => {
+    const firstName = c.first_name ?? c.firstName ?? "";
+    const lastName = c.last_name ?? c.lastName ?? "";
+    const companyName = c.company_name ?? c.companyName ?? "";
+    const history = c.contact_history ?? c.contactHistory ?? [];
+    return {
+      _id: c.id ?? c._id,
+      name: `${firstName} ${lastName}`.trim() || "N/A",
+      companyName: companyName || "N/A",
+      email: c.email || "N/A",
+      phone: c.phone || "N/A",
+      source: c.source || "N/A",
+      status: c.status,
+      interactions: history.length,
+      contactData: c
+    };
+  });
 
   const filtered = query.trim()
     ? tableData.filter((r) => [r.name, r.companyName, r.email, r.phone].some(
@@ -412,7 +422,7 @@ const CRMContacts = () => {
 
       {historyFormOpen && (
         <FloatingCard
-          title={`Log Interaction: ${selectedContact?.firstName}`}
+          title={`Log Interaction: ${selectedContact?.first_name ?? selectedContact?.firstName ?? ""}`}
           onClose={() => {
             setHistoryFormOpen(false);
             setSelectedContact(null);

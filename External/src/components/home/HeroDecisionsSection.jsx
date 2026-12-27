@@ -295,7 +295,8 @@ export function HeroDecisionsSection() {
             className="relative overflow-hidden w-full max-w-[440px] rounded-none bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] p-6 space-y-3"
           >
             <span
-              className="relative block text-[var(--accent-primary)] font-mono font-medium text-xs tracking-[0.14em] uppercase"
+              className="relative block text-[var(--accent-script)] font-normal text-[clamp(2.1rem,3.6vw,3.1rem)] leading-[0.88] tracking-[0.01em]"
+              style={{ fontFamily: "'Caveat', cursive", fontWeight: 400 }}
             >
               <WordAssemblyText
                 text={HERO_EDITORIAL.scriptAccent}

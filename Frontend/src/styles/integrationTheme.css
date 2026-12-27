@@ -1,0 +1,84 @@
+/**
+ * External Integration — Attendance-Aligned Royal Blue Colour System (Light & Dark)
+ * Mirrors attendanceTheme.css token structure with Royal Blue (#2563EB) as primary accent.
+ */
+
+[data-integration-theme] {
+  --int-primary-50: #EEF2FF;
+  --int-primary-100: #DBEAFE;
+  --int-primary-200: #BFDBFE;
+  --int-primary-300: #93C5FD;
+  --int-primary-400: #3B82F6;
+  --int-primary-500: #2563EB;
+  --int-primary-600: #1D4ED8;
+  --int-primary-700: #1E3A8A;
+
+  --int-canvas: #F4F7FC;
+  --int-surface: #FFFFFF;
+  --int-elevated: #F8FAFF;
+
+  --int-ink: #0F172A;
+  --int-ink-muted: #475569;
+  --int-border: #DCE4F2;
+  --int-border-interactive: #93B4E8;
+
+  --int-success: #0F766E;
+  --int-success-bg: #CCFBF1;
+  --int-warning: #B45309;
+  --int-warning-bg: #FEF3C7;
+  --int-error: #BE123C;
+  --int-error-bg: #FFE4E6;
+  --int-info: #2563EB;
+  --int-info-bg: #DBEAFE;
+
+  --brand-solid: var(--int-primary-500);
+  --brand-from: var(--int-primary-500);
+  --brand-mid: var(--int-primary-400);
+  --brand-to: var(--int-primary-600);
+  --tracker-accent: var(--int-primary-500);
+  --module-accent: var(--int-primary-500);
+  --module-accent-light: var(--int-primary-50);
+  --tracker-canvas: var(--int-canvas);
+  --tracker-surface: var(--int-surface);
+  --tracker-surface-1: var(--int-elevated);
+  --tracker-ink: var(--int-ink);
+  --tracker-ink-muted: var(--int-ink-muted);
+  --tracker-ink-subtle: var(--int-ink-muted);
+  --tracker-border: var(--int-border);
+  --tracker-border-soft: var(--int-border);
+  --tracker-success: var(--int-success);
+  --tracker-success-light: var(--int-success-bg);
+  --tracker-warning: var(--int-warning);
+  --tracker-warning-light: var(--int-warning-bg);
+  --tracker-danger: var(--int-error);
+  --tracker-danger-light: var(--int-error-bg);
+  --tracker-info: var(--int-info);
+  --tracker-info-light: var(--int-info-bg);
+}
+
+.dark [data-integration-theme] {
+  --int-primary-50: rgba(59, 130, 246, 0.16);
+  --int-primary-100: rgba(59, 130, 246, 0.24);
+  --int-primary-400: #60A5FA;
+  --int-primary-500: #3B82F6;
+  --int-primary-600: #2563EB;
+  --int-primary-700: #1D4ED8;
+
+  --int-canvas: #0B1120;
+  --int-surface: #111827;
+  --int-elevated: #1E293B;
+
+  --int-ink: #F8FAFC;
+  --int-ink-muted: #94A3B8;
+  --int-border: #26334D;
+  --int-border-interactive: #3B82F6;
+
+  --int-success: #2DD4BF;
+  --int-success-bg: rgba(45, 212, 191, 0.14);
+  --int-warning: #FBBF24;
+  --int-warning-bg: rgba(251, 191, 36, 0.14);
+  --int-error: #FB7185;
+  --int-error-bg: rgba(251, 113, 133, 0.14);
+  --int-info: #60A5FA;
+  --int-info-bg: rgba(96, 165, 250, 0.16);
+}

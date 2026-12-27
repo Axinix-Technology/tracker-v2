@@ -38,9 +38,9 @@ const HERO_WORD_BANK = [
 const RUNNER_IN_START = 0.8;
 const RUNNER_IN_END = 1.4;
 const RUNNER_HOLD_END = 1.9;
-const SCATTER_FADE_DUR = 0.7; // 700ms shrink & fade while moving outward
-const SCATTER_MAX_DELAY = 0.15; // 0-150ms per-word delay
-const CANVAS_END = RUNNER_HOLD_END + SCATTER_MAX_DELAY + SCATTER_FADE_DUR; // 2.75s
+const SCATTER_FADE_DUR = 0.65; // unified smooth explode fade
+const SCATTER_MAX_DELAY = 0; // unified explode with zero staggered frame lag
+const CANVAS_END = RUNNER_HOLD_END + SCATTER_MAX_DELAY + SCATTER_FADE_DUR; // 2.55s
 const REVEAL_START = 2.5; // ~80% words faded -> start 900ms home transition
 const REVEAL_DUR_MS = 900;
 const REVEAL_END = REVEAL_START + REVEAL_DUR_MS / 1000; // 3.4s
@@ -373,32 +373,16 @@ export function OpeningIntroOverlay() {
             bgRef.current.style.opacity = '0';
           }
 
-          if (brandGroupRef.current && brandPath) {
-            const midX = 0.5 * brandPath.ctrlX + 0.25 * brandPath.dx;
-            const midY = 0.5 * brandPath.ctrlY + 0.25 * brandPath.dy;
-            const midScale = 1 + (brandPath.scale - 1) * 0.5;
+          if (brandGroupRef.current) {
             brandGroupRef.current.animate(
               [
-                { transform: 'translate3d(0px, 0px, 0) scale(1)', opacity: 1, offset: 0 },
-                {
-                  transform: `translate3d(${midX}px, ${midY}px, 0) scale(${midScale})`,
-                  opacity: 1,
-                  offset: 0.5,
-                },
-                {
-                  transform: `translate3d(${brandPath.dx}px, ${brandPath.dy}px, 0) scale(${brandPath.scale})`,
-                  opacity: 1,
-                  offset: 0.85,
-                },
-                {
-                  transform: `translate3d(${brandPath.dx}px, ${brandPath.dy}px, 0) scale(${brandPath.scale})`,
-                  opacity: 0,
-                  offset: 1,
-                },
+                { transform: 'scale(1)', opacity: 1, offset: 0 },
+                { transform: 'scale(0.62)', opacity: 0.75, offset: 0.65 },
+                { transform: 'scale(0.42)', opacity: 0, offset: 1 },
               ],
               {
                 duration: REVEAL_DUR_MS,
-                easing: 'cubic-bezier(0.65, 0, 0.35, 1)',
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
                 fill: 'forwards',
               }
             );

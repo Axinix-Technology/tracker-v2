@@ -1,50 +1,39 @@
 import React from 'react';
 import {
   HeroDecisionsSection,
+  FinancialClaritySection,
   ProblemCostSection,
-  ProductsStackSection,
-  SolutionFeaturesSection,
-  HowItWorksSection,
+  // ProductsStackSection,
+  MoreBuildingSection,
+  TextileCaseStudySection,
   LandingFaqSection,
   FinalCtaSection,
 } from '../components/home';
-import { SlideUpSection } from '../components/motion';
 
 export default function HomePage() {
   return (
     <div className="w-full bg-transparent text-[var(--ink-primary)]">
-      {/* 1. Unified Monolithic Hero + Production Results Story */}
-      <HeroDecisionsSection />
-
-      {/* 2. Problem Statement & Real Cost (Pure Hairlines, Zero Cards) */}
-      <SlideUpSection>
+      {/* 1 & 2. Sticky Hero + Full-Screen Problem Stacked Reveal (Hero stops once Problem fills screen) */}
+      <div className="relative">
+        <HeroDecisionsSection />
         <ProblemCostSection />
-      </SlideUpSection>
+      </div>
 
-      {/* 3. 2:6 Full-Viewport 3D Stacked Product Deck (Tap/Swipe to Peel) */}
-      <SlideUpSection>
-        <ProductsStackSection />
-      </SlideUpSection>
+      {/* 3. Second: Solutions We Provide (Counter Stock Visibility & Spend vs. Profit) */}
+      <FinancialClaritySection />
 
-      {/* 4. Solution Value: 6 Features + Benefits + Live Evidence (Zero Cards) */}
-      <SlideUpSection>
-        <SolutionFeaturesSection />
-      </SlideUpSection>
+      {/* 4. More of what we're building (Commented out ProductsStackSection per request) */}
+      {/* <ProductsStackSection /> */}
+      <MoreBuildingSection />
 
-      {/* 5. How It Works: 3 Clear Steps (Zero Cards) */}
-      <SlideUpSection>
-        <HowItWorksSection />
-      </SlideUpSection>
+      {/* 5. Case study: What we're building with a textiles retailer */}
+      <TextileCaseStudySection />
 
       {/* 6. FAQs: Straight Answers Before Committing */}
-      <SlideUpSection>
-        <LandingFaqSection />
-      </SlideUpSection>
+      <LandingFaqSection />
 
       {/* 7. Final Benefit-Driven CTA (Followed by Footer) */}
-      <SlideUpSection>
-        <FinalCtaSection />
-      </SlideUpSection>
+      <FinalCtaSection />
     </div>
   );
 }

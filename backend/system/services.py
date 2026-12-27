@@ -330,8 +330,10 @@ class WebsiteInquiryService(BaseService):
             raise ValueError("full_name is required for website_inquiry.")
         if not data.get("email"):
             raise ValueError("email is required for website_inquiry.")
+        if not data.get("message") and not data.get("phone"):
+            raise ValueError("message or phone is required for website_inquiry.")
         if not data.get("message"):
-            raise ValueError("message is required for website_inquiry.")
+            data["message"] = "Demo request from website."
 
         req = getattr(context, "request", None)
         integration = getattr(req, "external_integration", None) if req else None

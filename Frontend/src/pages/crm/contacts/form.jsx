@@ -10,28 +10,28 @@ import { buildDirtyPatch } from "@utils/formPatch";
 import { getUserFriendlyError } from "@utils/formatters";
 
 const contactFields = [
-  { name: "firstName", label: "First Name", type: "text", required: true },
-  { name: "lastName", label: "Last Name", type: "text" },
-  { name: "companyName", label: "Company Name", type: "text" },
+  { name: "first_name", label: "First Name", type: "text", required: true },
+  { name: "last_name", label: "Last Name", type: "text" },
+  { name: "company_name", label: "Company Name", type: "text" },
   { name: "email", label: "Email", type: "text" },
   { name: "phone", label: "Phone", type: "text" },
   { name: "designation", label: "Designation", type: "text" },
   { name: "source", label: "Source", type: "text" },
   {
-    name: "leadTypeId",
+    name: "lead_type_id",
     label: "Lead Type",
     type: "AutoComplete",
     source: "/populate/read/lead_types"
   },
   {
-    name: "referenceTypeId",
+    name: "reference_type_id",
     label: "Reference Type",
     type: "AutoComplete",
     source: "/populate/read/reference_types"
   },
   { name: "notes", label: "Notes", type: "textarea" },
   {
-    name: "assignedTo",
+    name: "assigned_to_id",
     label: "Assigned Sales Rep",
     type: "AutoComplete",
     source: "/populate/read/employees"
@@ -69,7 +69,7 @@ const CRMContactFormPage = () => {
       setError(null);
       const res = await axiosInstance.post("/populate/read/contacts", {
         limit: 1,
-        filter: { _id: editId }
+        filter: { id: editId }
       });
       const record = res.data?.data?.[0] || null;
       if (!record) {
@@ -123,14 +123,15 @@ const CRMContactFormPage = () => {
 
   return (
     <FormPageLayout
-      title={editId ? `Edit Contact: ${contact?.firstName || ""}` : "Add New Contact"}
+      title={editId ? `Edit Contact: ${contact?.first_name || contact?.firstName || ""}` : "Add New Contact"}
       subtitle="Manage CRM lead profile, assignment, and qualification details."
       backTo={backTo}
       maxWidth="max-w-3xl"
     >
       <FormRenderer
+        key={contact?.id || "new"}
         fields={contactFields}
-        defaultValue={contact}
+        data={contact || {}}
         onSubmit={handleSubmit}
         onCancel={() => navigate(backTo)}
       />
