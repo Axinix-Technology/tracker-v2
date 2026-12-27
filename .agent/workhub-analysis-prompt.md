@@ -1,4 +1,4 @@
-# Workhub Analysis — Reusable Prompt
+# UNIO Analysis — Reusable Prompt
 
 Fill in the brackets, paste into your coding agent. Choose one role, two roles, or all roles depending on your token budget.
 
@@ -7,14 +7,14 @@ Fill in the brackets, paste into your coding agent. Choose one role, two roles, 
 ## 1. The Prompt
 
 ```
-Use the workhub-product-intelligence skill.
+Use the UNIO-product-intelligence skill.
 
 Module: Attendance
 Roles for this run: ALL
-Output folder: workhub-analysis/modules/attendance/
+Output folder: UNIO-analysis/modules/attendance/
 
 Rules for this run:
-1. Read workhub-analysis/ledger/ first. Skip anything already verified.
+1. Read UNIO-analysis/ledger/ first. Skip anything already verified.
 2. Do the access check for this module only. Tell me any missing evidence (screenshots, DB access, docs) before you start.
 3. Identify this module's dependencies in both directions:
    - what it needs from other modules or platform services
@@ -88,33 +88,33 @@ Output: `06-module-report.md`
 
 ### One role
 ```
-Use the workhub-product-intelligence skill.
+Use the UNIO-product-intelligence skill.
 
 Module: Payroll
 Roles for this run: Dependency
-Output folder: workhub-analysis/modules/payroll/
+Output folder: UNIO-analysis/modules/payroll/
 
 [paste the rules 1–9 from the prompt above]
 ```
 
 ### Two roles
 ```
-Use the workhub-product-intelligence skill.
+Use the UNIO-product-intelligence skill.
 
 Module: Attendance
 Roles for this run: Business, Architect
-Output folder: workhub-analysis/modules/attendance/
+Output folder: UNIO-analysis/modules/attendance/
 
 [paste the rules 1–9 from the prompt above]
 ```
 
 ### All roles
 ```
-Use the workhub-product-intelligence skill.
+Use the UNIO-product-intelligence skill.
 
 Module: Leave Management
 Roles for this run: ALL
-Output folder: workhub-analysis/modules/leave-management/
+Output folder: UNIO-analysis/modules/leave-management/
 
 [paste the rules 1–9 from the prompt above]
 ```
@@ -135,7 +135,7 @@ Market and Reviewer work best after the others exist, so run them last.
 ## 5. Platform-Level Run (after all modules are done)
 
 ```
-Use the workhub-product-intelligence skill.
+Use the UNIO-product-intelligence skill.
 
 Scope: Whole platform
 Phase: 7 (platform-wide evaluation), then 8 (strategy)

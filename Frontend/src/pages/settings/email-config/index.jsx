@@ -210,7 +210,7 @@ const email_config = () => {
                 type="text"
                 value={config.fromName}
                 onChange={(e) => handleChange('fromName', e.target.value)}
-                placeholder="WorkHub HR System"
+                placeholder="UNIO HR System"
                 className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 required
               />

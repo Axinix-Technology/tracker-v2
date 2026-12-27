@@ -1,12 +1,12 @@
-# WorkHub Attendance — Biometric Device API Integration Guide
+# UNIO Attendance — Biometric Device API Integration Guide
 
-Connect **any** biometric machine, RFID reader, or local attendance sync script to WorkHub using a single webhook endpoint and your organization's integration token. No vendor-specific SDKs or plugins are required.
+Connect **any** biometric machine, RFID reader, or local attendance sync script to UNIO using a single webhook endpoint and your organization's integration token. No vendor-specific SDKs or plugins are required.
 
 ---
 
 ## How Breaks Are Handled Automatically (IN / OUT Only)
 
-Biometric devices only know **Check In** and **Check Out** — they do not have a "Break" button. WorkHub handles this automatically:
+Biometric devices only know **Check In** and **Check Out** — they do not have a "Break" button. UNIO handles this automatically:
 
 ```
 09:02 AM  IN   (work session #1 starts)
@@ -27,7 +27,7 @@ Biometric devices only know **Check In** and **Check Out** — they do not have 
 ## 1. Endpoint & Authentication
 
 - **Method:** `POST`
-- **URL:** `https://<your-workhub-domain>/api/attendance/biometric/punch/`
+- **URL:** `https://<your-UNIO-domain>/api/attendance/biometric/punch/`
 - **Header:**
   ```http
   Content-Type: application/json
@@ -51,8 +51,8 @@ Biometric devices only know **Check In** and **Check Out** — they do not have 
 
 | Field | Required | Description |
 |---|---|---|
-| `employee_email` | Yes *(or `employee_id`)* | Employee's email registered in WorkHub. |
-| `employee_id` | Yes *(or `employee_email`)* | WorkHub numeric user ID. |
+| `employee_email` | Yes *(or `employee_id`)* | Employee's email registered in UNIO. |
+| `employee_id` | Yes *(or `employee_email`)* | UNIO numeric user ID. |
 | `action` | Optional | `check_in`, `check_out`, or `toggle` *(default)*. Use `toggle` if your reader only sends a raw scan without direction. |
 | `timestamp` | Optional | ISO-8601 timestamp with timezone. Defaults to server time. |
 | `device_id` | Optional | Short identifier for your device/gate (stored in audit metadata). |
@@ -62,7 +62,7 @@ Biometric devices only know **Check In** and **Check Out** — they do not have 
 ## 3. Quick Test (`curl`)
 
 ```bash
-curl -X POST https://<your-workhub-domain>/api/attendance/biometric/punch/ \
+curl -X POST https://<your-UNIO-domain>/api/attendance/biometric/punch/ \
   -H "Content-Type: application/json" \
   -H "X-Integration-Key: YOUR_TOKEN_HERE" \
   -d '{

@@ -112,7 +112,7 @@ await Comment.deleteOne({ _id: ObjectId("${deleteId}") });`;
               title: "Fix session refresh leak",
               status: readFilter === "assigned_me" ? "Open" : "Open",
               assignedTo: "user_123",
-              createdBy: populateAuthor ? { name: "Arunbharathi", email: "arunbharathi@Workhubindia.com" } : "user_123"
+              createdBy: populateAuthor ? { name: "Arunbharathi", email: "arunbharathi@UNIOindia.com" } : "user_123"
             }
           ]
         };

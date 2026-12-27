@@ -98,7 +98,7 @@ class _LoginPageState extends State<LoginPage> {
         'https://login.microsoftonline.com/$tenant/oauth2/v2.0/authorize'
         '?client_id=$clientId'
         '&response_type=token'
-        '&redirect_uri=${Uri.encodeComponent("workhub://auth/microsoft")}'
+        '&redirect_uri=${Uri.encodeComponent("UNIO://auth/microsoft")}'
         '&scope=${Uri.encodeComponent("User.Read openid profile email")}',
       );
       if (await canLaunchUrl(uri)) {
@@ -340,7 +340,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'Log in to WorkHub',
+                      'Log in to UNIO',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: ink,
@@ -650,7 +650,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      'WorkHub Enterprise Workspace',
+                      'UNIO Enterprise Workspace',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: muted.withValues(alpha: 0.7),

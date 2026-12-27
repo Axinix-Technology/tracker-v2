@@ -113,7 +113,7 @@ export default function Documentations() {
             Developer Hub & API Reference
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            WorkHub Unified System Documentation — API endpoints, database schemas, access policies, and state transitions.
+            UNIO Unified System Documentation — API endpoints, database schemas, access policies, and state transitions.
           </p>
         </div>
         <div className="flex items-center gap-2.5 bg-white/70 dark:bg-slate-900/60 backdrop-blur-md border border-slate-200 dark:border-slate-800/80 px-4 py-2 rounded-2xl font-mono text-[11px] text-slate-600 dark:text-slate-300 shadow-sm">
@@ -154,7 +154,7 @@ export default function Documentations() {
                 Introduction & Dynamic Status Engine
               </h2>
               <p className="text-slate-600 dark:text-slate-400 text-sm leading-6">
-                Welcome to the WorkHub Developer reference. This hub provides all documentation needed to consume backend resources securely and format payload queries accurately.
+                Welcome to the UNIO Developer reference. This hub provides all documentation needed to consume backend resources securely and format payload queries accurately.
               </p>
             </div>
 
@@ -256,7 +256,7 @@ export default function Documentations() {
               Core API Mappings
             </h2>
             <p className="text-slate-600 dark:text-slate-400 text-sm leading-6">
-              WorkHub's backend implements an optimized, dynamic CRUD controller schema. Rather than maintaining custom endpoints for every database action, a single controller handles resource access, model checking, default schemas, and recursive population.
+              UNIO's backend implements an optimized, dynamic CRUD controller schema. Rather than maintaining custom endpoints for every database action, a single controller handles resource access, model checking, default schemas, and recursive population.
             </p>
 
             <div className="bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 p-4 rounded-xl text-xs leading-5 flex items-start gap-2.5">

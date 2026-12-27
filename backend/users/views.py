@@ -172,9 +172,9 @@ class ForgotPasswordView(APIView):
         if user:
             try:
                 send_mail(
-                    subject="WorkHub Password Reset",
-                    message="A password reset was requested for your WorkHub account. Contact your workspace administrator or follow your organization reset policy.",
-                    from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@workhub.local"),
+                    subject="UNIO Password Reset",
+                    message="A password reset was requested for your UNIO account. Contact your workspace administrator or follow your organization reset policy.",
+                    from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@UNIO.local"),
                     recipient_list=[user.email],
                     fail_silently=True,
                 )
@@ -206,7 +206,7 @@ class GoogleLoginView(APIView):
         from .models import User
         user = User.objects.filter(email__iexact=email, is_active=True).first()
         if not user:
-            return Response({"success": False, "message": "No active WorkHub account matches this Google email."}, status=status.HTTP_403_FORBIDDEN)
+            return Response({"success": False, "message": "No active UNIO account matches this Google email."}, status=status.HTTP_403_FORBIDDEN)
         return _issue_auth_response(user)
 
 
@@ -233,7 +233,7 @@ class MicrosoftLoginView(APIView):
         from .models import User
         user = User.objects.filter(email__iexact=email, is_active=True).first()
         if not user:
-            return Response({"success": False, "message": "No active WorkHub account matches this Microsoft email."}, status=status.HTTP_403_FORBIDDEN)
+            return Response({"success": False, "message": "No active UNIO account matches this Microsoft email."}, status=status.HTTP_403_FORBIDDEN)
         return _issue_auth_response(user)
 
 

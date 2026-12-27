@@ -337,7 +337,7 @@ def render_payslip_pdf_bytes(payroll: Any) -> bytes:
     emp = getattr(payroll, "employee", None)
     emp_name = getattr(emp, "username", None) or getattr(emp, "email", None) or f"Employee #{payroll.employee_id}"
     lines = [
-        f"WORKHUB PAYSLIP - {payroll.month:02d}/{payroll.year}",
+        f"UNIO PAYSLIP - {payroll.month:02d}/{payroll.year}",
         f"Employee: {emp_name}",
         f"Status: {payroll.payroll_status}",
         f"Days: Working {payroll.working_days} | Present {payroll.present_days} | Leave {payroll.leave_days} | LOP {payroll.lop_days}",

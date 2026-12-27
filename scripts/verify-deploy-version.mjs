@@ -24,7 +24,7 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 
 const DEFAULT_ENDPOINTS = {
   backend: process.env.BACKEND_LIVE_URL || 'https://tracker-1k2l.onrender.com/api/version',
-  frontend: process.env.FRONTEND_LIVE_URL || 'https://workhub-teal-gamma.vercel.app/version.json'
+  frontend: process.env.FRONTEND_LIVE_URL || 'https://UNIO-teal-gamma.vercel.app/version.json'
 };
 
 // ─── Semantic Version Parser & Comparator ─────────────────────────────────────
@@ -121,13 +121,13 @@ async function runGate() {
   if (fs.existsSync(rootVersionPath)) {
     try {
       rootConfig = JSON.parse(fs.readFileSync(rootVersionPath, 'utf8'));
-    } catch {}
+    } catch { }
   }
 
-  let bypass = process.env.FORCE_DEPLOY === 'true' || 
-               process.env.BYPASS_VERSION_GATE === 'true' ||
-               rootConfig.forceDeploy === true ||
-               rootConfig.FORCE_DEPLOY === true;
+  let bypass = process.env.FORCE_DEPLOY === 'true' ||
+    process.env.BYPASS_VERSION_GATE === 'true' ||
+    rootConfig.forceDeploy === true ||
+    rootConfig.FORCE_DEPLOY === true;
 
   for (const arg of args) {
     if (arg.startsWith('--target=')) target = arg.split('=')[1].toLowerCase();

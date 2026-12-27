@@ -593,11 +593,10 @@ export default function Messages() {
                   <button
                     key={emp._id}
                     onClick={() => setSelectedMember(emp)}
-                    className={`w-full p-2 px-2.5 flex items-center gap-2.5 text-left transition-all cursor-pointer ${
-                      isSelected
+                    className={`w-full p-2 px-2.5 flex items-center gap-2.5 text-left transition-all cursor-pointer ${isSelected
                         ? "bg-indigo-50/90 dark:bg-indigo-950/40 border-l-3 border-indigo-500"
                         : "hover:bg-surface-1"
-                    }`}
+                      }`}
                   >
                     <div className="relative flex-shrink-0">
                       <ProfileImage
@@ -672,7 +671,7 @@ export default function Messages() {
               </div>
             </div>
 
-            {/* Hidden for now: No J.A.R.V.I.S inside WorkHub
+            {/* Hidden for now: No J.A.R.V.I.S inside UNIO
             <JarvisChatCatchup conversationId={[user?.id, selectedMember?._id].sort().join('_')} />
             */}
 
@@ -694,188 +693,185 @@ export default function Messages() {
                     const isMe = msg.sender === "me";
                     const isHovered = hoveredMessageId === msg._id;
 
-                  return (
-                    <div
-                      key={msg._id || msg.time}
-                      id={`msg-${msg._id}`}
-                      onMouseEnter={() => setHoveredMessageId(msg._id)}
-                      onMouseLeave={() => setHoveredMessageId(null)}
-                      onDoubleClick={() => handleStartReply(msg)}
-                      className={`group relative flex flex-col transition-all ${isMe ? "items-end" : "items-start"}`}
-                    >
-                      {/* Quoted Reply Snippet inside Message Bubble */}
-                      <div className="relative max-w-[72%]">
+                    return (
+                      <div
+                        key={msg._id || msg.time}
+                        id={`msg-${msg._id}`}
+                        onMouseEnter={() => setHoveredMessageId(msg._id)}
+                        onMouseLeave={() => setHoveredMessageId(null)}
+                        onDoubleClick={() => handleStartReply(msg)}
+                        className={`group relative flex flex-col transition-all ${isMe ? "items-end" : "items-start"}`}
+                      >
+                        {/* Quoted Reply Snippet inside Message Bubble */}
+                        <div className="relative max-w-[72%]">
 
-                        {/* Floating Quick Action Bar (Google Chat Style) */}
-                        {isHovered && (
-                          <div className={`absolute -top-6 ${isMe ? "right-1" : "left-1"} z-20 flex items-center gap-0.5 bg-surface/95 backdrop-blur-md border border-hairline rounded-full px-1.5 py-0.5 shadow-sm animate-fade-in`}>
-                            {/* Quick Reactions */}
-                            {EMOJI_REACTIONS.map(emoji => (
+                          {/* Floating Quick Action Bar (Google Chat Style) */}
+                          {isHovered && (
+                            <div className={`absolute -top-6 ${isMe ? "right-1" : "left-1"} z-20 flex items-center gap-0.5 bg-surface/95 backdrop-blur-md border border-hairline rounded-full px-1.5 py-0.5 shadow-sm animate-fade-in`}>
+                              {/* Quick Reactions */}
+                              {EMOJI_REACTIONS.map(emoji => (
+                                <button
+                                  key={emoji}
+                                  type="button"
+                                  onClick={() => handleToggleReaction(msg, emoji)}
+                                  className="p-0.5 hover:scale-125 text-[11px] transition-transform cursor-pointer"
+                                  title={`React with ${emoji}`}
+                                >
+                                  {emoji}
+                                </button>
+                              ))}
+                              <div className="h-2.5 w-px bg-hairline mx-0.5" />
+                              {/* Reply Action */}
                               <button
-                                key={emoji}
                                 type="button"
-                                onClick={() => handleToggleReaction(msg, emoji)}
-                                className="p-0.5 hover:scale-125 text-[11px] transition-transform cursor-pointer"
-                                title={`React with ${emoji}`}
+                                onClick={() => handleStartReply(msg)}
+                                className="p-0.5 hover:bg-surface-2 text-ink-muted hover:text-indigo-600 rounded-full transition-colors cursor-pointer"
+                                title="Reply (Double click)"
                               >
-                                {emoji}
+                                <CornerUpLeft size={11} />
                               </button>
+                              {/* Copy Action */}
+                              <button
+                                type="button"
+                                onClick={() => handleCopyText(msg)}
+                                className="p-0.5 hover:bg-surface-2 text-ink-muted hover:text-indigo-600 rounded-full transition-colors cursor-pointer"
+                                title="Copy text"
+                              >
+                                {copiedMessageId === msg._id ? <Check size={11} className="text-emerald-500 stroke-[3]" /> : <Copy size={11} />}
+                              </button>
+                              {/* Forward Action */}
+                              <button
+                                type="button"
+                                onClick={() => setForwardingMessage(msg)}
+                                className="p-0.5 hover:bg-surface-2 text-ink-muted hover:text-indigo-600 rounded-full transition-colors cursor-pointer"
+                                title="Forward message"
+                              >
+                                <Forward size={11} />
+                              </button>
+                            </div>
+                          )}
+
+                          <div className={`px-3 py-1.5 rounded-xl text-[11.5px] leading-snug transition-shadow ${isMe
+                              ? "bg-indigo-600 text-white rounded-br-none shadow-2xs"
+                              : "bg-surface border border-hairline text-ink rounded-bl-none shadow-2xs"
+                            }`}>
+
+                            {/* Quoted Message Reference */}
+                            {msg.replyTo && (
+                              <div
+                                onClick={() => scrollToMessage(msg.replyTo._id || msg.replyTo)}
+                                className={`mb-1.5 p-1.5 rounded-md border-l-2 text-[10px] cursor-pointer transition-opacity hover:opacity-90 ${isMe
+                                    ? "bg-indigo-700/50 border-white/60 text-white/90"
+                                    : "bg-surface-2 border-indigo-500 text-ink-muted"
+                                  }`}
+                              >
+                                <span className="font-bold text-[9px] block opacity-90">
+                                  {msg.replyTo.sender?.basicInfo?.firstName || 'Colleague'}
+                                </span>
+                                <p className="truncate line-clamp-1 italic">
+                                  {msg.replyTo.message || '[Attachment]'}
+                                </p>
+                              </div>
+                            )}
+
+                            {/* Render Voice Note Player */}
+                            {msg.type === 'voice' && msg.attachments?.[0] ? (
+                              <AudioMessagePlayer
+                                src={msg.attachments[0].url}
+                                duration={msg.attachments[0].duration || 0}
+                                isMe={isMe}
+                              />
+                            ) : null}
+
+                            {/* Render Image Attachments */}
+                            {msg.attachments && msg.attachments.length > 0 && msg.type !== 'voice' && (
+                              <div className="space-y-1.5 mb-1">
+                                {msg.attachments.map((att, attIdx) => {
+                                  const isImg = att.type === 'image' || att.url?.match(/\.(jpg|jpeg|png|gif|webp)$/i);
+                                  if (isImg) {
+                                    return (
+                                      <div
+                                        key={attIdx}
+                                        onClick={() => setLightboxImage(att.url)}
+                                        className="relative rounded-lg overflow-hidden cursor-pointer group/img max-w-[220px]"
+                                      >
+                                        <img
+                                          src={att.url}
+                                          alt={att.name || "Attachment"}
+                                          className="w-full h-auto max-h-48 object-cover rounded-lg transition-transform group-hover/img:scale-102"
+                                        />
+                                        <div className="absolute inset-0 bg-black/25 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center text-white text-[10px] font-semibold">
+                                          Click to expand
+                                        </div>
+                                      </div>
+                                    );
+                                  }
+                                  return (
+                                    <a
+                                      key={attIdx}
+                                      href={att.url}
+                                      download={att.name}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className={`flex items-center gap-2 p-1.5 rounded-lg border transition-colors ${isMe
+                                          ? "bg-indigo-700/60 border-white/20 text-white hover:bg-indigo-700/80"
+                                          : "bg-surface-1 border-hairline text-ink hover:bg-surface-2"
+                                        }`}
+                                    >
+                                      <FileText size={14} className="flex-shrink-0" />
+                                      <div className="flex-1 min-w-0 text-left">
+                                        <p className="font-semibold truncate text-[10px]">{att.name || "Document"}</p>
+                                        {att.size && (
+                                          <p className="text-[8px] opacity-75">{formatBytes(att.size)}</p>
+                                        )}
+                                      </div>
+                                      <Download size={12} className="flex-shrink-0 opacity-80 hover:opacity-100" />
+                                    </a>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            {/* Message Text */}
+                            {msg.text && (
+                              <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Reaction Badges */}
+                        {msg.reactions && msg.reactions.length > 0 && (
+                          <div className="flex flex-wrap gap-0.5 mt-0.5 px-0.5">
+                            {Object.entries(
+                              msg.reactions.reduce((acc, r) => {
+                                acc[r.emoji] = (acc[r.emoji] || 0) + 1;
+                                return acc;
+                              }, {})
+                            ).map(([emoji, count]) => (
+                              <span
+                                key={emoji}
+                                onClick={() => handleToggleReaction(msg, emoji)}
+                                className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded-full text-[9px] bg-surface border border-hairline cursor-pointer hover:bg-surface-2 shadow-2xs"
+                              >
+                                <span>{emoji}</span>
+                                <span className="font-bold text-ink-muted">{count}</span>
+                              </span>
                             ))}
-                            <div className="h-2.5 w-px bg-hairline mx-0.5" />
-                            {/* Reply Action */}
-                            <button
-                              type="button"
-                              onClick={() => handleStartReply(msg)}
-                              className="p-0.5 hover:bg-surface-2 text-ink-muted hover:text-indigo-600 rounded-full transition-colors cursor-pointer"
-                              title="Reply (Double click)"
-                            >
-                              <CornerUpLeft size={11} />
-                            </button>
-                            {/* Copy Action */}
-                            <button
-                              type="button"
-                              onClick={() => handleCopyText(msg)}
-                              className="p-0.5 hover:bg-surface-2 text-ink-muted hover:text-indigo-600 rounded-full transition-colors cursor-pointer"
-                              title="Copy text"
-                            >
-                              {copiedMessageId === msg._id ? <Check size={11} className="text-emerald-500 stroke-[3]" /> : <Copy size={11} />}
-                            </button>
-                            {/* Forward Action */}
-                            <button
-                              type="button"
-                              onClick={() => setForwardingMessage(msg)}
-                              className="p-0.5 hover:bg-surface-2 text-ink-muted hover:text-indigo-600 rounded-full transition-colors cursor-pointer"
-                              title="Forward message"
-                            >
-                              <Forward size={11} />
-                            </button>
                           </div>
                         )}
 
-                        <div className={`px-3 py-1.5 rounded-xl text-[11.5px] leading-snug transition-shadow ${
-                          isMe
-                            ? "bg-indigo-600 text-white rounded-br-none shadow-2xs"
-                            : "bg-surface border border-hairline text-ink rounded-bl-none shadow-2xs"
-                        }`}>
-
-                          {/* Quoted Message Reference */}
-                          {msg.replyTo && (
-                            <div
-                              onClick={() => scrollToMessage(msg.replyTo._id || msg.replyTo)}
-                              className={`mb-1.5 p-1.5 rounded-md border-l-2 text-[10px] cursor-pointer transition-opacity hover:opacity-90 ${
-                                isMe
-                                  ? "bg-indigo-700/50 border-white/60 text-white/90"
-                                  : "bg-surface-2 border-indigo-500 text-ink-muted"
-                              }`}
-                            >
-                              <span className="font-bold text-[9px] block opacity-90">
-                                {msg.replyTo.sender?.basicInfo?.firstName || 'Colleague'}
-                              </span>
-                              <p className="truncate line-clamp-1 italic">
-                                {msg.replyTo.message || '[Attachment]'}
-                              </p>
-                            </div>
-                          )}
-
-                          {/* Render Voice Note Player */}
-                          {msg.type === 'voice' && msg.attachments?.[0] ? (
-                            <AudioMessagePlayer
-                              src={msg.attachments[0].url}
-                              duration={msg.attachments[0].duration || 0}
-                              isMe={isMe}
-                            />
-                          ) : null}
-
-                          {/* Render Image Attachments */}
-                          {msg.attachments && msg.attachments.length > 0 && msg.type !== 'voice' && (
-                            <div className="space-y-1.5 mb-1">
-                              {msg.attachments.map((att, attIdx) => {
-                                const isImg = att.type === 'image' || att.url?.match(/\.(jpg|jpeg|png|gif|webp)$/i);
-                                if (isImg) {
-                                  return (
-                                    <div
-                                      key={attIdx}
-                                      onClick={() => setLightboxImage(att.url)}
-                                      className="relative rounded-lg overflow-hidden cursor-pointer group/img max-w-[220px]"
-                                    >
-                                      <img
-                                        src={att.url}
-                                        alt={att.name || "Attachment"}
-                                        className="w-full h-auto max-h-48 object-cover rounded-lg transition-transform group-hover/img:scale-102"
-                                      />
-                                      <div className="absolute inset-0 bg-black/25 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center text-white text-[10px] font-semibold">
-                                        Click to expand
-                                      </div>
-                                    </div>
-                                  );
-                                }
-                                return (
-                                  <a
-                                    key={attIdx}
-                                    href={att.url}
-                                    download={att.name}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={`flex items-center gap-2 p-1.5 rounded-lg border transition-colors ${
-                                      isMe
-                                        ? "bg-indigo-700/60 border-white/20 text-white hover:bg-indigo-700/80"
-                                        : "bg-surface-1 border-hairline text-ink hover:bg-surface-2"
-                                    }`}
-                                  >
-                                    <FileText size={14} className="flex-shrink-0" />
-                                    <div className="flex-1 min-w-0 text-left">
-                                      <p className="font-semibold truncate text-[10px]">{att.name || "Document"}</p>
-                                      {att.size && (
-                                        <p className="text-[8px] opacity-75">{formatBytes(att.size)}</p>
-                                      )}
-                                    </div>
-                                    <Download size={12} className="flex-shrink-0 opacity-80 hover:opacity-100" />
-                                  </a>
-                                );
-                              })}
-                            </div>
-                          )}
-
-                          {/* Message Text */}
-                          {msg.text && (
-                            <p className="whitespace-pre-wrap break-words">{msg.text}</p>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Reaction Badges */}
-                      {msg.reactions && msg.reactions.length > 0 && (
-                        <div className="flex flex-wrap gap-0.5 mt-0.5 px-0.5">
-                          {Object.entries(
-                            msg.reactions.reduce((acc, r) => {
-                              acc[r.emoji] = (acc[r.emoji] || 0) + 1;
-                              return acc;
-                            }, {})
-                          ).map(([emoji, count]) => (
-                            <span
-                              key={emoji}
-                              onClick={() => handleToggleReaction(msg, emoji)}
-                              className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded-full text-[9px] bg-surface border border-hairline cursor-pointer hover:bg-surface-2 shadow-2xs"
-                            >
-                              <span>{emoji}</span>
-                              <span className="font-bold text-ink-muted">{count}</span>
+                        {/* Time and Delivery Status */}
+                        <div className="flex items-center gap-1 text-[8px] text-ink-subtle mt-0.2 px-0.5">
+                          <span>{msg.time}</span>
+                          {isMe && (
+                            <span>
+                              {msg.status === "sending" ? "· sending..." : msg.status === "failed" ? "· failed" : "✓"}
                             </span>
-                          ))}
+                          )}
                         </div>
-                      )}
-
-                      {/* Time and Delivery Status */}
-                      <div className="flex items-center gap-1 text-[8px] text-ink-subtle mt-0.2 px-0.5">
-                        <span>{msg.time}</span>
-                        {isMe && (
-                          <span>
-                            {msg.status === "sending" ? "· sending..." : msg.status === "failed" ? "· failed" : "✓"}
-                          </span>
-                        )}
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
                 </div>
               )}
               <div ref={messagesEndRef} />

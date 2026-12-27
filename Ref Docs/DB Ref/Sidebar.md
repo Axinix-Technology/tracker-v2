@@ -1,7 +1,7 @@
 # Master Application Sidebar & Navigation Matrix (18 Root Domains)
 
 ## Overview
-This document specifies the finalized Master Sidebar and Navigation Architecture across the entire Workhub ERP Tracker platform. It acts as the single source of truth for:
+This document specifies the finalized Master Sidebar and Navigation Architecture across the entire UNIO ERP Tracker platform. It acts as the single source of truth for:
 1. **Database Seeders**: `sidebars` collection in global and tenant DBs (`SideBar.js` schema).
 2. **Module Key Mapping**: Multi-tenant SaaS module activation (`Backend/src/utils/moduleMapping.js` & `Backend/src/models/tenantRegistry.js`).
 3. **Frontend Router Pages**: Pure page-only route structure (`Frontend/src/pages`).

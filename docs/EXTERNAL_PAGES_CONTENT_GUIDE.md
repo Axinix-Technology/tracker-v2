@@ -24,7 +24,7 @@ This document describes what each page in `External/src/pages/` renders, based o
 | Products & Categories | 2 | [Products & Categories](#7-products--categories) |
 | Services | 2 | [Services](#8-services) |
 | Solutions | 2 | [Solutions](#9-solutions) |
-| Workhub Platform | 1 | [Workhub Platform](#10-workhub-platform) |
+| UNIO Platform | 1 | [UNIO Platform](#10-UNIO-platform) |
 
 ---
 
@@ -33,8 +33,8 @@ This document describes what each page in `External/src/pages/` renders, based o
 ### 1.1 `index.jsx`
 - **Route:** `/`
 - **Content:** Three stacked full-width blocks on `bg-[#061126]`:
-  1. **`HeroOperationsSection`:** Full-viewport (`100dvh`) centered hero with `HeroBrandStageSvg`, `/axinix-wordmark.svg`, H1 (`"Software that runs your business, built and supported by one team."`), lead copy, two CTAs (`"Book a 20-minute demo"` → `/contact`, `"WhatsApp us"` → external WhatsApp link), plus below-the-fold 2-column segment list (`/industries/textile`, `/workhub`, `/solutions/school`, `/industries/restaurant`) and Sri Kaliguhan Clothings (SKG) proof line.
-  2. **`AxinixExperience`:** Scroll-driven 3D WebGL storytelling runway (`PersistentCanvas` + `HTMLOverlay`) with story rail (`01 Workhub`, `02 Retail ERP`, `03 Chai Point POS`), act rail, projected micro-tags/callouts, narrative slab with progress bar, and final-scene CTAs. Falls back to `StaticArchitecturalFallback` when `prefers-reduced-motion` is enabled or WebGL is unsupported.
+  1. **`HeroOperationsSection`:** Full-viewport (`100dvh`) centered hero with `HeroBrandStageSvg`, `/axinix-wordmark.svg`, H1 (`"Software that runs your business, built and supported by one team."`), lead copy, two CTAs (`"Book a 20-minute demo"` → `/contact`, `"WhatsApp us"` → external WhatsApp link), plus below-the-fold 2-column segment list (`/industries/textile`, `/UNIO`, `/solutions/school`, `/industries/restaurant`) and Sri Kaliguhan Clothings (SKG) proof line.
+  2. **`AxinixExperience`:** Scroll-driven 3D WebGL storytelling runway (`PersistentCanvas` + `HTMLOverlay`) with story rail (`01 UNIO`, `02 Retail ERP`, `03 Chai Point POS`), act rail, projected micro-tags/callouts, narrative slab with progress bar, and final-scene CTAs. Falls back to `StaticArchitecturalFallback` when `prefers-reduced-motion` is enabled or WebGL is unsupported.
   3. **`TestimonialsSection`:** `"Client Stories & Testimonials"` rendering `TestimonialSlider` when `TESTIMONIALS` has items, or the empty placeholder card with `"Start a Conversation"` link (`/contact`).
 
 ### 1.2 `home/index.jsx`
@@ -191,13 +191,13 @@ This document describes what each page in `External/src/pages/` renders, based o
 
 ---
 
-## 10. Workhub Platform
+## 10. UNIO Platform
 
-### 10.1 `workhub/index.jsx`
-- **Route:** `/workhub`
+### 10.1 `UNIO/index.jsx`
+- **Route:** `/UNIO`
 - **Content:**
-  - `PageBanner` (`"Workhub Modular Business Operating Platform"`, badge `"Enterprise SaaS Monolith (v4.3.0)"`).
-  - **`WorkhubModuleCalculator`:** Fetches active `module` records; provides category filter tabs, search input, dependency-aware selectable module cards (expandable feature drawers + per-user monthly price), and sticky **Modular Estimation** sidebar (Annual `-20%` vs Monthly toggle, `5–250` user slider, selected chips, INR total, `"Deploy 14-Day Free Trial"` CTA to `/contact`).
+  - `PageBanner` (`"UNIO Modular Business Operating Platform"`, badge `"Enterprise SaaS Monolith (v4.3.0)"`).
+  - **`UNIOModuleCalculator`:** Fetches active `module` records; provides category filter tabs, search input, dependency-aware selectable module cards (expandable feature drawers + per-user monthly price), and sticky **Modular Estimation** sidebar (Annual `-20%` vs Monthly toggle, `5–250` user slider, selected chips, INR total, `"Deploy 14-Day Free Trial"` CTA to `/contact`).
   - **`ComparisonSection`:** Interactive 2-way toggle (`Traditional Setup (Without AXINIX)` vs `Unified AXINIX Ecosystem`) comparing 4 pillars.
   - **Platform Governance:** 3-column architecture cards (`Physical Database-Per-Tenant`, `Graceful Modular Downgrades`, `Automated 30-Day Storage Purge`).
-  - **`CtaBanner`:** `"Deploy a Dedicated Workhub Sandbox for Your Team"` (`"Start 14-Day Free Trial"` and `"Schedule Architecture Walkthrough"`).
+  - **`CtaBanner`:** `"Deploy a Dedicated UNIO Sandbox for Your Team"` (`"Start 14-Day Free Trial"` and `"Schedule Architecture Walkthrough"`).

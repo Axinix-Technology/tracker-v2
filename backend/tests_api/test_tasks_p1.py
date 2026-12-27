@@ -183,7 +183,7 @@ class TasksIntegrityP1TestCase(TestCase):
             res = c.post(f"/api/populate/read/{endpoint}", {"limit": 10}, format="json", HTTP_X_TENANT_ID="tasks-only-co")
             self.assertEqual(res.status_code, 200, f"Expected 200 for {endpoint} on tasks-only tenant, got {res.status_code}: {res.data}")
 
-    def test_seed_workhub_modules_preserves_custom_tasks_price_currency_and_is_active(self):
+    def test_seed_UNIO_modules_preserves_custom_tasks_price_currency_and_is_active(self):
         from django.core.management import call_command
         from control_plane.models import Module
 
@@ -198,7 +198,7 @@ class TasksIntegrityP1TestCase(TestCase):
                 "lifecycle_status": 1,
             },
         )
-        call_command("seed_workhub_modules")
+        call_command("seed_UNIO_modules")
         mod = Module.objects.get(module_id="tasks")
         self.assertEqual(mod.price_per_user_monthly, Decimal("75.00"))
         self.assertEqual(mod.currency, "USD")

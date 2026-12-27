@@ -26,7 +26,7 @@ if not DEBUG and ('test' not in sys.argv):
             "Production mode (DEBUG=False) requires LICENSE_SIGNING_PRIVATE_KEY and LICENSE_PUBLIC_KEY in environment."
         )
 
-_default_hosts = '*' if DEBUG else 'workhub.axinixtechnologies.com,www.axinixtechnologies.com,axinixtechnologies.com'
+_default_hosts = '*' if DEBUG else 'UNIO.axinixtechnologies.com,www.axinixtechnologies.com,axinixtechnologies.com'
 ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', _default_hosts).split(',') if h.strip()]
 
 INSTALLED_APPS = [
@@ -106,7 +106,7 @@ else:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.mysql',
-            'NAME': os.getenv('MYSQL_DATABASE', 'workhub_db'),
+            'NAME': os.getenv('MYSQL_DATABASE', 'UNIO_db'),
             'USER': os.getenv('MYSQL_USER', 'root'),
             'PASSWORD': os.getenv('MYSQL_PASSWORD', 'root@123'),
             'HOST': os.getenv('MYSQL_HOST', '127.0.0.1'),
@@ -193,7 +193,7 @@ from corsheaders.defaults import default_headers
 _prod_origins = [
     "https://www.axinixtechnologies.com",
     "https://axinixtechnologies.com",
-    "https://workhub.axinixtechnologies.com",
+    "https://UNIO.axinixtechnologies.com",
 ]
 _env_cors = [o.strip() for o in os.getenv('CORS_ALLOWED_ORIGINS', '').split(',') if o.strip()]
 if DEBUG:

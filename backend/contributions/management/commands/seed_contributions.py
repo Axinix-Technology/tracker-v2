@@ -266,7 +266,7 @@ class Command(BaseCommand):
             # Siva Anna sample items
             {
                 "user": user_map.get("Siva Anna"),
-                "activity": "Met a manufacturing prospect, explained Workhub and gathered manufacturing requirements; opportunity remained on hold.",
+                "activity": "Met a manufacturing prospect, explained UNIO and gathered manufacturing requirements; opportunity remained on hold.",
                 "project_name": "Manufacturing prospect",
                 "scope": "Company Contribution",
                 "category": "Business Development",

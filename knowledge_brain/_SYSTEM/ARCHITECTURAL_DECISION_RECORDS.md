@@ -197,7 +197,7 @@ Core Infrastructure & Engine Migration
 `PLANNED` / `IN_PROGRESS`
 
 ### Context
-Workhub Tracker currently utilizes Node.js/Express with MongoDB. To achieve unified relational integrity, ACID compliance, enterprise audit logging, and cross-platform architectural synergy with the enterprise standard established in `D:\Axinix Projects\E-commerce`, the backend foundation is transitioning to Python Django 6.x + MySQL.
+UNIO Tracker currently utilizes Node.js/Express with MongoDB. To achieve unified relational integrity, ACID compliance, enterprise audit logging, and cross-platform architectural synergy with the enterprise standard established in `D:\Axinix Projects\E-commerce`, the backend foundation is transitioning to Python Django 6.x + MySQL.
 
 ### Decision
 Port and adopt the battle-tested, 10-stage Populate Pipeline (`Ingress -> Validation -> Sanitization -> Authorization -> Parsing -> Planning -> Compilation -> Execution -> Serialization -> Finalization`) directly from `D:\Axinix Projects\E-commerce\backend\core`:

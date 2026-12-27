@@ -1,6 +1,6 @@
 # Intent-Aware Verified Security Audit & Runtime POC Validation Report
 
-**Target Platform**: Workhub ERP Multi-Tenant SaaS Engine (`tracker-v2`)  
+**Target Platform**: UNIO ERP Multi-Tenant SaaS Engine (`tracker-v2`)  
 **Auditor**: Independent Principal Software Architect, Application Security Engineer & Red-Team Reviewer  
 **Audit Stage**: Second Validation Pass (Static AST Analysis vs. Controlled Runtime POC Execution)  
 **Document Version**: 3.0 (Runtime Validated)  
@@ -10,7 +10,7 @@
 
 ## Executive Summary & Validation Standards
 
-This authoritative report details the second-pass validation of all 11 security findings across the Workhub ERP platform. Every finding has been evaluated using a two-tier verification methodology:
+This authoritative report details the second-pass validation of all 11 security findings across the UNIO ERP platform. Every finding has been evaluated using a two-tier verification methodology:
 1. **Static AST Analysis**: End-to-end tracing of code paths, middleware sequences, and database calls.
 2. **Controlled Runtime / POC Execution**: Direct execution of functional harnesses against the active backend modules to verify whether an attacker can achieve unauthorized behavior through the real execution path.
 

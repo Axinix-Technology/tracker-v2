@@ -1,7 +1,7 @@
 {
-  "name": "workhub-tracker-v2",
+  "name": "UNIO-tracker-v2",
   "version": "4.12.0",
-  "description": "Workhub ERP Tracker Platform",
+  "description": "UNIO ERP Tracker Platform",
   "updatedAt": "2026-12-26T12:48:22.087Z",
   "minSupportedClientVersion": "3.0.0",
   "forceDeploy": true

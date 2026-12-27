@@ -1,12 +1,12 @@
-# WorkHub ERP (`tracker-v2`) — MiroFish Commercial, Pricing & Readiness Simulation Seed
+# UNIO ERP (`tracker-v2`) — MiroFish Commercial, Pricing & Readiness Simulation Seed
 
 > **Geography:** India-First (INR, excl. 18% GST) | **Architecture:** Multi-Tenant Isolated DB (`tracker_<subdomain>`) + S3 Prefix (`tenants/<tenant_id>/`)  
-> **Sources:** `licensing_strategy_market_research.md` (Blueprint v3), `modular_saas_implementation_plan.md`, `workhub_modular_saas_readiness_audit.md`
+> **Sources:** `licensing_strategy_market_research.md` (Blueprint v3), `modular_saas_implementation_plan.md`, `UNIO_modular_saas_readiness_audit.md`
 
 ---
 
 ## 1. Product & Strategic Positioning
-**WorkHub** (by Axinix Technologies) is an event-driven, multi-tenant modular Business Operating Platform built over ~1,095 engineering hours across:
+**UNIO** (by Axinix Technologies) is an event-driven, multi-tenant modular Business Operating Platform built over ~1,095 engineering hours across:
 - **Web App (React)**, **Mobile App (Flutter)**, and **Backend API (Django + Axinix Core Populate Engine)**.
 - **Tenant Isolation:** Each paying organization gets a dedicated MySQL schema (`tracker_<subdomain>`) and isolated S3 prefix (`tenants/<tenant_id>/`), creating a **₹1,200–₹1,800/month per-tenant infrastructure & support cost floor**.
 - **Cross-Product Ecosystem Hub:** Designed to integrate directly as an Attendance Hub for Axinix vertical ERPs (**Textile ERP**, **Cafe ERP**, **One School Teacher ERP**).
@@ -63,4 +63,4 @@
 1. **Price & Slab Acceptance:** Will Indian SMBs (20–100 employees) accept a **25-employee minimum slab (₹2,799–₹5,099/mo) + ₹4,999 one-time setup fee** when competitors like Zoho People/Payroll and greytHR offer lower entry points or ₹0 setup fees?
 2. **Phased Wedge vs. Full Suite:** Does launching Phase 1 (**People Core: `attendance` + `hr_recruitment`** + Cross-Product Hub) outperform pitching the full 10-module ERP upfront?
 3. **Feature-Gate & Trust Risks:** How severely do missing Growth features (`biometric_sync`, `geo_fencing`, statutory PF/ESI/TDS automation) or no Tally-style accounting hurt conversion and churn?
-4. **Competitive Response:** Where does WorkHub genuinely beat **Zoho One, Keka, greytHR, Odoo, and ClickUp**, and where does it lose?
+4. **Competitive Response:** Where does UNIO genuinely beat **Zoho One, Keka, greytHR, Odoo, and ClickUp**, and where does it lose?

@@ -1,18 +1,18 @@
-# Workhub ERP (Tracker-v2) — Commercial Licensing & Pricing Blueprint (v3)
+# UNIO ERP (Tracker-v2) — Commercial Licensing & Pricing Blueprint (v3)
 
 > **Prepared:** December 2026 | **Geography:** India-First (INR, excl. 18% GST) | **Corporate Alignment:** `AXN-CORP-PORTFOLIO-2026` (8 Founding Partners, 50/50 Two-Pool Profit Model)  
-> **Repo Reference:** `backend/control_plane/registry.py`, `backend/control_plane/management/commands/seed_workhub_modules.py`, `backend/billing/models.py`
+> **Repo Reference:** `backend/control_plane/registry.py`, `backend/control_plane/management/commands/seed_UNIO_modules.py`, `backend/billing/models.py`
 
 ---
 
 ## 1. Executive Summary & Architectural Rules
 
-1. **Workhub's Strategic Role `[Fact]`:** Workhub is Axinix Technologies' **primary profit-engine SaaS**, built over **1 year (~1,095 hours @ 3+ hrs/day)** by Arunbharathi and licensed perpetually to Axinix with zero separate IP royalty (`AXN-CORP-PORTFOLIO-2026 §8.2`).
+1. **UNIO's Strategic Role `[Fact]`:** UNIO is Axinix Technologies' **primary profit-engine SaaS**, built over **1 year (~1,095 hours @ 3+ hrs/day)** by Arunbharathi and licensed perpetually to Axinix with zero separate IP royalty (`AXN-CORP-PORTFOLIO-2026 §8.2`).
 2. **Why 25-Employee Base Slab (No 1-User Licensing) `[Fact/Estimate]`:** Because `tracker-v2` provisions an **isolated MySQL database (`tracker_<subdomain>`)** and **isolated S3 storage (`tenants/<tenant_id>/`)** per tenant, every active tenant carries a **~₹1,200/month** infrastructure + maintenance floor. Setting **25 employees as the minimum base slab** (+ per-extra-employee rate) guarantees **50%–80%+ net profit margins** across tiers.
 3. **Per-Module Feature Tiers `[Fact]`:** Rather than forcing one tier across all modules, **every module has its own tier table** (`Standard → Professional → Scale → Growth → Customization`). Clients can subscribe to **1 module**, **2-module combos**, or **3+ module combos** at the exact tier depth they need. *(Note: `hr` + `recruitment` are merged into `hr_recruitment`; `crm` + `billing` are merged into `crm_billing`; and ticketing is offered as `tickets_internal`, `tickets_external`, or `tickets_combined`.)*
-4. **No Standalone Accounting Module `[Fact]`:** Workhub does **not** market a general Accounting / Tally-replacement module. `crm_billing` covers **Quote-to-Cash & Client Receivables** (`Quotation`, `QuotationRevision`, `OrderAcknowledgement`, `Invoice`, `Payment`, `PaymentJournal`, `ClientLedger`, `PeriodClosure`) — not statutory GSTR-1/2B/3B filing or general ledger accounting.
+4. **No Standalone Accounting Module `[Fact]`:** UNIO does **not** market a general Accounting / Tally-replacement module. `crm_billing` covers **Quote-to-Cash & Client Receivables** (`Quotation`, `QuotationRevision`, `OrderAcknowledgement`, `Invoice`, `Payment`, `PaymentJournal`, `ClientLedger`, `PeriodClosure`) — not statutory GSTR-1/2B/3B filing or general ledger accounting.
 5. **AI Token Isolation `[Fact]`:** AI-driven `contributions` ingress (WhatsApp/Slack extraction) is **restricted to Axinix's internal default tenant** (`₹0` external LLM token cost on commercial client tenants).
-6. **Cross-Product Attendance Hub `[Fact]`:** Workhub `attendance` integrates directly with **Textile ERP**, **Cafe ERP**, and **One School Teacher ERP**.
+6. **Cross-Product Attendance Hub `[Fact]`:** UNIO `attendance` integrates directly with **Textile ERP**, **Cafe ERP**, and **One School Teacher ERP**.
 
 ---
 
@@ -149,7 +149,7 @@
 ---
 
 ### 3.10 `feed` — Internal Feed & Team Channels *(Included Core Module)*
-*Included automatically in every active Workhub subscription (`₹0` separate module fee; shares tenant S3 quota — 25 GB on Professional).*
+*Included automatically in every active UNIO subscription (`₹0` separate module fee; shares tenant S3 quota — 25 GB on Professional).*
 
 ---
 
@@ -184,13 +184,13 @@
 | **3-Module HRMS Core** | `hr_recruitment` + `attendance` + `payroll` | **18% off** | **₹8,099/mo** | **₹43,699** | **₹73,099** | **80% – 84%** | ₹61,198 *(₹7,650/partner)* |
 | **Revenue & Support** | `crm_billing` + `tickets_external` + `tasks` | **18% off** | **₹12,699/mo** | **₹68,599** | **₹1,21,999** | **88% – 90%** | ₹1,10,098 *(₹13,762/partner)* |
 | **Service Ops** | `tasks` + `tickets_combined` + `contributions` *(+ Core `feed`)* | **20% off** | **₹12,899/mo** | **₹69,799** | **₹1,23,999** | **88% – 90%** | ₹1,12,098 *(₹14,012/partner)* |
-| **Full Suite (All Modules)** | All Workhub Modules *(Standard)* | **28% off** | **₹25,399/mo** | **₹1,37,299** | **₹2,43,999** | **90%+** | ₹2,29,098+ *(₹28,637+/partner)* |
+| **Full Suite (All Modules)** | All UNIO Modules *(Standard)* | **28% off** | **₹25,399/mo** | **₹1,37,299** | **₹2,43,999** | **90%+** | ₹2,29,098+ *(₹28,637+/partner)* |
 
 ---
 
 ## 5. Cross-Product Attendance Hub Integration Pricing
 
-- **Textile ERP / Cafe ERP / One School Teacher ERP Connector:** Existing Axinix tenants adding Workhub `attendance` (25-staff base) receive a **20% Cross-Product Connector Discount** → **₹2,199/mo** (Monthly) or **₹21,499/yr** (Yearly), with **₹0 extra Setup Fee**.
+- **Textile ERP / Cafe ERP / One School Teacher ERP Connector:** Existing Axinix tenants adding UNIO `attendance` (25-staff base) receive a **20% Cross-Product Connector Discount** → **₹2,199/mo** (Monthly) or **₹21,499/yr** (Yearly), with **₹0 extra Setup Fee**.
 
 ---
 

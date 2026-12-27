@@ -5,7 +5,7 @@ from contributions.models import ContributionCategory
 class WorkStatusAIParser:
     """
     Deterministic Work Status Parser (local heuristic engine).
-    External third-party LLM providers are disabled until Workhub's in-house model ships.
+    External third-party LLM providers are disabled until UNIO's in-house model ships.
     Extracts individual activity items from raw, unstructured work updates,
     maps them to Project vs Company scopes, classifies Primary & Secondary Categories,
     and evaluates the 6 Quality Factors with rationale.
@@ -40,7 +40,7 @@ class WorkStatusAIParser:
         require_ai_access(tenant, feature_key="ai_parser")
 
         # External third-party LLM providers (OpenAI / OpenRouter / Bedrock) are disabled.
-        # Uses deterministic local heuristic parsing until Workhub's in-house model ships.
+        # Uses deterministic local heuristic parsing until UNIO's in-house model ships.
         return cls._parse_with_heuristics(raw_text, default_member, target_date)
 
     @classmethod

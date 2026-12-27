@@ -49,7 +49,7 @@
 
 | Scenario | Backend Behavior `[V]` | Verdict |
 |---|---|---|
-| **(a) `tasks` alone** | `seed_workhub_modules.py:65` declares `prerequisites: []`. Core 9 models work, but `"comments_thread"` is missing from `CLIENT_BUSINESS_MODULES["tasks"]` and `"task_board"` is a dead entry (`F-TASK-002`). | **Degraded** (registry mismatch + `F-TASK-001` auth bypass) |
+| **(a) `tasks` alone** | `seed_UNIO_modules.py:65` declares `prerequisites: []`. Core 9 models work, but `"comments_thread"` is missing from `CLIENT_BUSINESS_MODULES["tasks"]` and `"task_board"` is a dead entry (`F-TASK-002`). | **Degraded** (registry mismatch + `F-TASK-001` auth bypass) |
 | **(b) `tasks` + `tickets`** | `TaskService` auto-updates `Ticket.ticket_status` (`In Progress` / `Resolved`) and preserves `ticket_snapshot`. | **Partial** (mutates `Ticket` directly without checking `tickets` entitlement) |
 | **(c) Full platform, then `tasks` expires** | `policy_patch.py` blocks the 9 mapped `tasks` models; `comments_thread` is unmapped in `CLIENT_BUSINESS_MODULES["tasks"]`. | **Gap** (`F-TASK-002`) |
 

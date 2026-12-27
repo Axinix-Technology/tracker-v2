@@ -20,7 +20,7 @@ function makeFakeJwt(payload) {
   return `${header}.${body}.sig`;
 }
 
-async function mockWorkhubApi(page, { licenseStatus = "Active", isReadOnly = false } = {}) {
+async function mockUNIOApi(page, { licenseStatus = "Active", isReadOnly = false } = {}) {
   const jwtToken = makeFakeJwt(MOCK_USER);
 
   await page.route("**/api/**", async (route) => {
@@ -94,9 +94,9 @@ async function mockWorkhubApi(page, { licenseStatus = "Active", isReadOnly = fal
   });
 }
 
-test.describe("Workhub E2E: Auth, RBAC, CRUD/PATCH, Licensing & A11y", () => {
+test.describe("UNIO E2E: Auth, RBAC, CRUD/PATCH, Licensing & A11y", () => {
   test("login, role-based access, create/PATCH record, logout & axe check on desktop and mobile", async ({ page }) => {
-    await mockWorkhubApi(page, { licenseStatus: "Active", isReadOnly: false });
+    await mockUNIOApi(page, { licenseStatus: "Active", isReadOnly: false });
 
     // Desktop viewport smoke + login page axe check
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -159,7 +159,7 @@ test.describe("Workhub E2E: Auth, RBAC, CRUD/PATCH, Licensing & A11y", () => {
   });
 
   test("renders Grace read-only banner when license is in Grace period", async ({ page }) => {
-    await mockWorkhubApi(page, { licenseStatus: "Grace", isReadOnly: true });
+    await mockUNIOApi(page, { licenseStatus: "Grace", isReadOnly: true });
     await page.goto("/login");
     await page.locator('input[type="text"], input[type="email"], input[name="username"]').first().fill("e2e_admin");
     await page.locator('input[type="password"]').first().fill("Pass@2026!");
@@ -168,7 +168,7 @@ test.describe("Workhub E2E: Auth, RBAC, CRUD/PATCH, Licensing & A11y", () => {
   });
 
   test("renders fullscreen License Lock screen when license is Expired", async ({ page }) => {
-    await mockWorkhubApi(page, { licenseStatus: "Expired", isReadOnly: true });
+    await mockUNIOApi(page, { licenseStatus: "Expired", isReadOnly: true });
     await page.goto("/login");
     await page.locator('input[type="text"], input[type="email"], input[name="username"]').first().fill("e2e_admin");
     await page.locator('input[type="password"]').first().fill("Pass@2026!");

@@ -1,7 +1,7 @@
 # Tickets & Client Support Module — Module Brain
 
 ## Overview
-The **Tickets & Client Support Module** manages customer issue logging, public and internal support discussions, attachment management, watcher/participant subscriptions, and bi-directional status synchronization with development `Task`s. It runs on Django and MySQL (`workhub_db`), executed seamlessly through the declarative `django-populate-core` pipeline.
+The **Tickets & Client Support Module** manages customer issue logging, public and internal support discussions, attachment management, watcher/participant subscriptions, and bi-directional status synchronization with development `Task`s. It runs on Django and MySQL (`UNIO_db`), executed seamlessly through the declarative `django-populate-core` pipeline.
 
 ---
 

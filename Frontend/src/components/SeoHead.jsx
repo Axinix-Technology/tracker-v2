@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
 /**
- * Dynamic SEO Head & OpenGraph Engine for WorkHub ERP
+ * Dynamic SEO Head & OpenGraph Engine for UNIO ERP
  *
  * Automatically updates:
  * - document.title with branded title
@@ -13,20 +13,20 @@ import { useLocation } from 'react-router-dom';
  */
 export default function SeoHead({
   title,
-  description = 'WorkHub is an enterprise multi-tenant ERP platform consolidating HRMS, agile task tracking, tickets, billing, and assets.',
+  description = 'UNIO is an enterprise multi-tenant ERP platform consolidating HRMS, agile task tracking, tickets, billing, and assets.',
   image = '/vite.svg',
   type = 'website',
 }) {
   const location = useLocation();
-  const defaultBrand = 'WorkHub ERP';
-  const fullTitle = title ? `${title} | ${defaultBrand}` : `WorkHub — Enterprise Resource Planning & Project Management`;
+  const defaultBrand = 'UNIO ERP';
+  const fullTitle = title ? `${title} | ${defaultBrand}` : `UNIO — Enterprise Resource Planning & Project Management`;
   const canonicalUrl = `${window.location.origin}${location.pathname}`;
 
   useEffect(() => {
     // 1. Dynamic Title
     document.title = fullTitle;
 
-    // 1b. Enforce non-indexable policy on private WorkHub SaaS host
+    // 1b. Enforce non-indexable policy on private UNIO SaaS host
     let robotsMeta = document.querySelector('meta[name="robots"]');
     if (!robotsMeta) {
       robotsMeta = document.createElement('meta');

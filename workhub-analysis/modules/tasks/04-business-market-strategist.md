@@ -9,7 +9,7 @@
 ## 1. ICP & 4-Population Sizing
 
 ### Facts
-- `seed_workhub_modules.py:55, 65` prices `tasks` at `30.00` per user/month (currency unconfirmed) with `prerequisites: []` `[D]`.
+- `seed_UNIO_modules.py:55, 65` prices `tasks` at `30.00` per user/month (currency unconfirmed) with `prerequisites: []` `[D]`.
 
 ### Interpretation (4-Population Split)
 1. **Target ICP:** Indian SMB software agencies, IT consultancies, and service teams (10–150 seats) needing sprint boards, client/project-tagged worklogs, and ticket-to-task handoffs in one affordable suite.
@@ -28,14 +28,14 @@
 | **Jira Software** | Free (up to 10 users); Standard **~$8.50–$9.70/user/mo**; Premium **~$17.00–$19.60/user/mo** | Scrum/Kanban, workflows, roadmaps, Atlassian Rovo AI, granular permissions; **marketplace add-ons for time tracking** | `[W]` `search_web` 2026-12-01 (atlassian, najar.ai, breeze.pm) |
 | **Linear** | Free (250 active issues); Basic **$10/user/mo** (annual); Business **$16/user/mo** (annual) | Cycles (sprints), roadmaps, triage, GitHub/Slack integrations, AI triage (Business) | `[W]` `search_web` 2026-12-01 (linear.app) |
 | **ClickUp** | Free Forever; Unlimited **~$9/user/mo**; Business **~$12–$17/user/mo** | Tasks, docs, whiteboards, dashboards; **unlimited native time tracking & billable tags on Business+** | `[W]` `search_web` 2026-12-01 (clickup, pyrelo.in) |
-| **WorkHub Tasks** | `30.00`/user/mo (`seed_workhub_modules.py:55`, currency unconfirmed) | Kanban, Gantt, Sprints, Milestones, Employee Queue, Live Timer + `productionCost`, Daily Activity, Ticket Snapshots; **auth/scope bypass (`F-TASK-001`)** | `[C][D]` 2026-12-01 |
+| **UNIO Tasks** | `30.00`/user/mo (`seed_UNIO_modules.py:55`, currency unconfirmed) | Kanban, Gantt, Sprints, Milestones, Employee Queue, Live Timer + `productionCost`, Daily Activity, Ticket Snapshots; **auth/scope bypass (`F-TASK-001`)** | `[C][D]` 2026-12-01 |
 
 ---
 
 ## 3. Differentiation Test
 
 ### Interpretation
-- **Price advantage:** If `30.00` is `₹30/user/month`, WorkHub Tasks undercuts **Zoho Sprints Starter (`₹70/user/mo`)** by >50% and is a fraction of USD-priced tools (Linear `$10`, Jira `~$8.50+`, ClickUp `~$9–$12`) `[D][W]`.
+- **Price advantage:** If `30.00` is `₹30/user/month`, UNIO Tasks undercuts **Zoho Sprints Starter (`₹70/user/mo`)** by >50% and is a fraction of USD-priced tools (Linear `$10`, Jira `~$8.50+`, ClickUp `~$9–$12`) `[D][W]`.
 - **Differentiation classification:**
   - **Table Stakes (Broken today):** Role-based permissions & record isolation (`F-TASK-001` — Jira Standard explicitly sells granular permissions), server-persisted checklists (`F-TASK-005`), race-free issue keys (`F-TASK-003`).
   - **Differentiators (Already built in code):** Built-in **live Job Session Timer with `productionCost` derivation**, **Daily Activity Tracker with AI summary**, **Employee Task Queue**, and **Ticket-to-Task immutable snapshots** — features that Jira requires paid marketplace apps for `[C][W]`.

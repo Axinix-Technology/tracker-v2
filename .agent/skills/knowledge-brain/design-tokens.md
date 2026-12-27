@@ -1,8 +1,8 @@
-# UI Design Tokens (Workhub ERP)
+# UI Design Tokens (UNIO ERP)
 
 | Layer | Path |
 |-------|------|
-| Canonical spec | `backend/DESIGN.md` v2.0 (Workhub-ERP-design-system) |
+| Canonical spec | `backend/DESIGN.md` v2.0 (UNIO-ERP-design-system) |
 | CSS + Tailwind | `frontend/src/styles/tokens.css` |
 | JS module map | `frontend/src/constants/uiTokens.js` |
 | Agent skill | `.agent/skills/frontend-ui-tokens/SKILL.md` |

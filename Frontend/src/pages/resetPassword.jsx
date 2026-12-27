@@ -72,7 +72,7 @@ const ResetPassword = () => {
             <div className="h-10 w-10 rounded-tracker-md bg-white/15 backdrop-blur flex items-center justify-center border border-white/25">
               <ShieldCheck className="h-5 w-5" />
             </div>
-            <h1 className="text-xl font-semibold tracking-tight">WorkHub</h1>
+            <h1 className="text-xl font-semibold tracking-tight">UNIO</h1>
           </div>
           <h2 className="text-4xl xl:text-5xl font-bold leading-tight tracking-tight mb-4">
             Choose a new password
@@ -87,7 +87,7 @@ const ResetPassword = () => {
         <div className="w-full max-w-md tracker-card-plain !border-l-0 p-8 sm:p-10">
           <div className="lg:hidden flex items-center gap-3 mb-8 justify-center">
             <div className="lmx-icon-tile"><ShieldCheck className="h-5 w-5" /></div>
-            <h1 className="text-xl font-semibold text-ink">WorkHub</h1>
+            <h1 className="text-xl font-semibold text-ink">UNIO</h1>
           </div>
 
           {done ? (

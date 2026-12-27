@@ -3,7 +3,7 @@
 ## Overview
 The Assets module handles organizational asset tracking, dynamic category short codes, lifecycle status state machines, employee allocations/transfers/returns, damage reporting (incidents), external vendor repairs, and an append-only stock audit ledger.
 
-All operations flow strictly through the 10-stage Populate Core Pipeline (`/api/populate/:action/:model/`) on MySQL (`workhub_db`), utilizing domain services in `assets/services.py` with zero custom controllers.
+All operations flow strictly through the 10-stage Populate Core Pipeline (`/api/populate/:action/:model/`) on MySQL (`UNIO_db`), utilizing domain services in `assets/services.py` with zero custom controllers.
 
 ---
 

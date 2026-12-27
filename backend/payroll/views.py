@@ -86,7 +86,7 @@ class PayslipEmailView(APIView):
         email = EmailMessage(
             subject=f"Payslip for {payslip.month:02d}/{payslip.year}",
             body=f"Please find attached your payslip for {payslip.month:02d}/{payslip.year}. Net Salary: INR {payslip.net_salary}",
-            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@workhub.local"),
+            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@UNIO.local"),
             to=[recipient],
         )
         email.attach(f"payslip_{payslip.year}_{payslip.month:02d}.pdf", pdf_bytes, "application/pdf")

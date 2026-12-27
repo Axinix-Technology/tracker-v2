@@ -57,7 +57,7 @@ function createTasksApiHandler() {
   ];
 
   const projectTypes = [
-    { _id: "pt-1", name: "WorkHub ERP", isActive: true },
+    { _id: "pt-1", name: "UNIO ERP", isActive: true },
   ];
 
   const clients = [

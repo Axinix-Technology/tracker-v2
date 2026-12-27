@@ -84,7 +84,7 @@ class Command(BaseCommand):
             defaults={
                 "name": "Axinix Technologies",
                 "subdomain": "axinix",
-                "database_name": "workhub_db",
+                "database_name": "UNIO_db",
                 "plan": "Enterprise",
                 "status": "Active",
                 "enabled_modules": ALL_MODULE_IDS,

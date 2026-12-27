@@ -1,6 +1,6 @@
-# 📘 Workhub ERP Platform — Master Module-by-Module Enterprise User Manual
+# 📘 UNIO ERP Platform — Master Module-by-Module Enterprise User Manual
 
-> **Workhub ERP Tracker Platform v3.2**  
+> **UNIO ERP Tracker Platform v3.2**  
 > **Enterprise Edition:** Complete Cross-Functional Operating Guide & Analytics Playbook  
 > **Target Audience:** CXOs, Operations Directors, Department Heads, HR Managers, Finance Leads, Project Managers, Sales Leads & Employees.
 
@@ -27,10 +27,10 @@
 
 ## 1. Platform Architecture & Cross-Module Synergies
 
-Unlike fragmented point solutions where CRM, HRMS, and Project Management operate in isolated silos, **Workhub ERP is an interconnected event-driven platform**. Every business transaction triggers cascading updates across operations, delivery, and finance:
+Unlike fragmented point solutions where CRM, HRMS, and Project Management operate in isolated silos, **UNIO ERP is an interconnected event-driven platform**. Every business transaction triggers cascading updates across operations, delivery, and finance:
 
 ```text
-                                  WORKHUB ERP PLATFORM
+                                  UNIO ERP PLATFORM
                                            │
   ┌────────────────────────────────────────┼────────────────────────────────────────┐
   ▼                                        ▼                                        ▼
@@ -314,4 +314,4 @@ The core analytical brain of the platform. Synthesizes data across all 12 module
 
 ---
 
-*© 2026 Workhub ERP Platform. All Rights Reserved. Enterprise Edition.*
+*© 2026 UNIO ERP Platform. All Rights Reserved. Enterprise Edition.*

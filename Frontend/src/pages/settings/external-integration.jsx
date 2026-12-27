@@ -176,13 +176,13 @@ export default function ExternalIntegrationSettingsPage() {
   })
 });`,
     react: `// .env (Vite / Next.js)
-// VITE_WORKHUB_INTEGRATION_KEY=${activeKeyPlaceholder}
+// VITE_UNIO_INTEGRATION_KEY=${activeKeyPlaceholder}
 
 const res = await fetch("${displayEndpointBase}/api/populate/create/website_inquiry", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
-    "X-Integration-Key": import.meta.env.VITE_WORKHUB_INTEGRATION_KEY
+    "X-Integration-Key": import.meta.env.VITE_UNIO_INTEGRATION_KEY
   },
   body: JSON.stringify({
     full_name: formData.name,
@@ -209,318 +209,317 @@ const res = await fetch("${displayEndpointBase}/api/populate/create/website_inqu
 
   return (
     <div data-integration-theme className="min-h-full bg-[var(--tracker-canvas)] text-[var(--tracker-ink)]">
-    <FormPageLayout
-      title="External Website Integration"
-      subtitle="Connect any client-owned external website to sync HRMS Job Openings & Applications and CRM Customer Inquiries."
-      backTo="/settings/general"
-      loading={loading}
-      onSubmit={handleSave}
-      submitLabel={saving ? 'Saving...' : 'Save Integration'}
-      isSubmitting={saving}
-    >
-      <div className="space-y-4">
-        {/* Sync Telemetry Strip */}
-        {integration && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="bg-[var(--tracker-surface)] border border-[var(--tracker-border)] rounded-[10px] px-3.5 py-2.5 flex items-center justify-between shadow-sm">
-              <div>
-                <p className="text-[11px] font-medium text-[var(--tracker-ink-muted)] uppercase">Website Inquiries</p>
-                <p className="text-lg font-bold text-[var(--tracker-ink)]">{integration.total_inquiries_received ?? 0}</p>
-              </div>
-              <Users className="h-5 w-5 text-[var(--tracker-accent)]" />
-            </div>
-            <div className="bg-[var(--tracker-surface)] border border-[var(--tracker-border)] rounded-[10px] px-3.5 py-2.5 flex items-center justify-between shadow-sm">
-              <div>
-                <p className="text-[11px] font-medium text-[var(--tracker-ink-muted)] uppercase">HRMS Applications</p>
-                <p className="text-lg font-bold text-[var(--tracker-ink)]">{integration.total_applications_received ?? 0}</p>
-              </div>
-              <Briefcase className="h-5 w-5 text-[var(--tracker-success)]" />
-            </div>
-            <div className="bg-[var(--tracker-surface)] border border-[var(--tracker-border)] rounded-[10px] px-3.5 py-2.5 flex items-center justify-between shadow-sm">
-              <div>
-                <p className="text-[11px] font-medium text-[var(--tracker-ink-muted)] uppercase">Status</p>
-                <p className="text-sm font-semibold text-[var(--tracker-ink)] flex items-center gap-1.5 mt-0.5">
-                  <CheckCircle2 className={`h-4 w-4 ${integration.is_active ? 'text-[var(--tracker-success)]' : 'text-[var(--tracker-ink-muted)]'}`} />
-                  {integration.is_active ? 'Active & Listening' : 'Paused'}
-                </p>
-              </div>
-              <Link2 className="h-5 w-5 text-[var(--tracker-ink-muted)]" />
-            </div>
-          </div>
-        )}
-
-        {/* Website & Origin Configuration */}
-        <div className="tracker-card-plain p-4 space-y-3">
-          <div className="flex items-center gap-2 pb-2 border-b border-[var(--tracker-border)]">
-            <Globe className="h-4 w-4 text-[var(--tracker-accent)]" />
-            <h3 className="text-sm font-semibold text-[var(--tracker-ink)]">Client Website Endpoint & CORS</h3>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[var(--tracker-ink-muted)] mb-1 uppercase tracking-wide">
-                Website Name <span className="text-[var(--tracker-danger)]">*</span>
-              </label>
-              <input
-                type="text"
-                className="lmx-input"
-                value={form.website_name}
-                onChange={(e) => setForm((p) => ({ ...p, website_name: e.target.value }))}
-                placeholder="Enter website name"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[var(--tracker-ink-muted)] mb-1 uppercase tracking-wide">
-                Website Base URL <span className="text-[var(--tracker-danger)]">*</span>
-              </label>
-              <input
-                type="url"
-                className="lmx-input"
-                value={form.website_base_url}
-                onChange={(e) => setForm((p) => ({ ...p, website_base_url: e.target.value }))}
-                placeholder="https://your-company-website.com"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[var(--tracker-ink-muted)] mb-1 uppercase tracking-wide">
-                Allowed CORS Origins (comma-separated)
-              </label>
-              <input
-                type="text"
-                className="lmx-input"
-                value={form.allowed_origins_text}
-                onChange={(e) => setForm((p) => ({ ...p, allowed_origins_text: e.target.value }))}
-                placeholder="https://your-company-website.com, https://www.your-company-website.com"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[var(--tracker-ink-muted)] mb-1 uppercase tracking-wide">
-                Default Lead / Applicant Source Label
-              </label>
-              <input
-                type="text"
-                className="lmx-input"
-                value={form.default_lead_source}
-                onChange={(e) => setForm((p) => ({ ...p, default_lead_source: e.target.value }))}
-                placeholder="External Website"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-            <label className="flex items-center gap-2 text-xs font-medium text-[var(--tracker-ink)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.careers_enabled}
-                onChange={(e) => setForm((p) => ({ ...p, careers_enabled: e.target.checked }))}
-              />
-              Enable HRMS Careers Sync
-            </label>
-            <label className="flex items-center gap-2 text-xs font-medium text-[var(--tracker-ink)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.crm_inquiries_enabled}
-                onChange={(e) => setForm((p) => ({ ...p, crm_inquiries_enabled: e.target.checked }))}
-              />
-              Enable CRM Lead Intake
-            </label>
-            <label className="flex items-center gap-2 text-xs font-medium text-[var(--tracker-ink)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.is_active}
-                onChange={(e) => setForm((p) => ({ ...p, is_active: e.target.checked }))}
-              />
-              Integration Active
-            </label>
-          </div>
-        </div>
-
-        {/* One-Time Key Reveal (Only Shown Immediately After Create or Rotate) */}
-        {revealedKey && (
-          <div className="rounded-[10px] border-2 border-[var(--tracker-warning)] bg-[var(--tracker-warning-light)] p-4 space-y-2.5">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-start gap-2">
-                <ShieldAlert className="h-4 w-4 text-[var(--tracker-warning)] mt-0.5 shrink-0" />
+      <FormPageLayout
+        title="External Website Integration"
+        subtitle="Connect any client-owned external website to sync HRMS Job Openings & Applications and CRM Customer Inquiries."
+        backTo="/settings/general"
+        loading={loading}
+        onSubmit={handleSave}
+        submitLabel={saving ? 'Saving...' : 'Save Integration'}
+        isSubmitting={saving}
+      >
+        <div className="space-y-4">
+          {/* Sync Telemetry Strip */}
+          {integration && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="bg-[var(--tracker-surface)] border border-[var(--tracker-border)] rounded-[10px] px-3.5 py-2.5 flex items-center justify-between shadow-sm">
                 <div>
-                  <h3 className="text-sm font-semibold text-[var(--tracker-ink)]">Copy your Integration Key now</h3>
-                  <p className="text-xs text-[var(--tracker-ink-muted)]">
-                    For security, this key is stored hashed and will never be displayed again after you dismiss this panel.
+                  <p className="text-[11px] font-medium text-[var(--tracker-ink-muted)] uppercase">Website Inquiries</p>
+                  <p className="text-lg font-bold text-[var(--tracker-ink)]">{integration.total_inquiries_received ?? 0}</p>
+                </div>
+                <Users className="h-5 w-5 text-[var(--tracker-accent)]" />
+              </div>
+              <div className="bg-[var(--tracker-surface)] border border-[var(--tracker-border)] rounded-[10px] px-3.5 py-2.5 flex items-center justify-between shadow-sm">
+                <div>
+                  <p className="text-[11px] font-medium text-[var(--tracker-ink-muted)] uppercase">HRMS Applications</p>
+                  <p className="text-lg font-bold text-[var(--tracker-ink)]">{integration.total_applications_received ?? 0}</p>
+                </div>
+                <Briefcase className="h-5 w-5 text-[var(--tracker-success)]" />
+              </div>
+              <div className="bg-[var(--tracker-surface)] border border-[var(--tracker-border)] rounded-[10px] px-3.5 py-2.5 flex items-center justify-between shadow-sm">
+                <div>
+                  <p className="text-[11px] font-medium text-[var(--tracker-ink-muted)] uppercase">Status</p>
+                  <p className="text-sm font-semibold text-[var(--tracker-ink)] flex items-center gap-1.5 mt-0.5">
+                    <CheckCircle2 className={`h-4 w-4 ${integration.is_active ? 'text-[var(--tracker-success)]' : 'text-[var(--tracker-ink-muted)]'}`} />
+                    {integration.is_active ? 'Active & Listening' : 'Paused'}
                   </p>
                 </div>
+                <Link2 className="h-5 w-5 text-[var(--tracker-ink-muted)]" />
               </div>
-              <button
-                type="button"
-                aria-label="Dismiss new key"
-                onClick={() => setRevealedKey(null)}
-                className="p-1 text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
             </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                readOnly
-                value={revealedKey}
-                className="lmx-input font-mono text-xs flex-1"
-              />
-              <button
-                type="button"
-                onClick={() => copyText(revealedKey, 'Integration Key')}
-                className="tracker-btn-brand px-3 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Copy className="h-3.5 w-3.5" /> Copy Key
-              </button>
+          )}
+
+          {/* Website & Origin Configuration */}
+          <div className="tracker-card-plain p-4 space-y-3">
+            <div className="flex items-center gap-2 pb-2 border-b border-[var(--tracker-border)]">
+              <Globe className="h-4 w-4 text-[var(--tracker-accent)]" />
+              <h3 className="text-sm font-semibold text-[var(--tracker-ink)]">Client Website Endpoint & CORS</h3>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--tracker-ink-muted)] mb-1 uppercase tracking-wide">
+                  Website Name <span className="text-[var(--tracker-danger)]">*</span>
+                </label>
+                <input
+                  type="text"
+                  className="lmx-input"
+                  value={form.website_name}
+                  onChange={(e) => setForm((p) => ({ ...p, website_name: e.target.value }))}
+                  placeholder="Enter website name"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--tracker-ink-muted)] mb-1 uppercase tracking-wide">
+                  Website Base URL <span className="text-[var(--tracker-danger)]">*</span>
+                </label>
+                <input
+                  type="url"
+                  className="lmx-input"
+                  value={form.website_base_url}
+                  onChange={(e) => setForm((p) => ({ ...p, website_base_url: e.target.value }))}
+                  placeholder="https://your-company-website.com"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--tracker-ink-muted)] mb-1 uppercase tracking-wide">
+                  Allowed CORS Origins (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  className="lmx-input"
+                  value={form.allowed_origins_text}
+                  onChange={(e) => setForm((p) => ({ ...p, allowed_origins_text: e.target.value }))}
+                  placeholder="https://your-company-website.com, https://www.your-company-website.com"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--tracker-ink-muted)] mb-1 uppercase tracking-wide">
+                  Default Lead / Applicant Source Label
+                </label>
+                <input
+                  type="text"
+                  className="lmx-input"
+                  value={form.default_lead_source}
+                  onChange={(e) => setForm((p) => ({ ...p, default_lead_source: e.target.value }))}
+                  placeholder="External Website"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+              <label className="flex items-center gap-2 text-xs font-medium text-[var(--tracker-ink)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.careers_enabled}
+                  onChange={(e) => setForm((p) => ({ ...p, careers_enabled: e.target.checked }))}
+                />
+                Enable HRMS Careers Sync
+              </label>
+              <label className="flex items-center gap-2 text-xs font-medium text-[var(--tracker-ink)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.crm_inquiries_enabled}
+                  onChange={(e) => setForm((p) => ({ ...p, crm_inquiries_enabled: e.target.checked }))}
+                />
+                Enable CRM Lead Intake
+              </label>
+              <label className="flex items-center gap-2 text-xs font-medium text-[var(--tracker-ink)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.is_active}
+                  onChange={(e) => setForm((p) => ({ ...p, is_active: e.target.checked }))}
+                />
+                Integration Active
+              </label>
             </div>
           </div>
-        )}
 
-        {/* Integration Key & API Endpoints (Masked Prefix Only) */}
-        {integration && (
-          <div className="tracker-card-plain p-4 space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-[var(--tracker-border)]">
-              <div className="flex items-center gap-2">
-                <Key className="h-4 w-4 text-[var(--tracker-accent)]" />
-                <h3 className="text-sm font-semibold text-[var(--tracker-ink)]">Tenant Integration Credentials & Endpoints</h3>
-              </div>
-              {confirmRotate ? (
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-[var(--tracker-ink-muted)]">Revokes active key immediately.</span>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={handleRegenerateKey}
-                    className="text-xs px-2.5 py-1 rounded bg-[var(--tracker-danger)] text-white font-semibold cursor-pointer disabled:opacity-50"
-                  >
-                    Confirm Rotate
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => setConfirmRotate(false)}
-                    className="text-xs px-2 py-1 rounded border border-[var(--tracker-border)] text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] cursor-pointer"
-                  >
-                    Cancel
-                  </button>
+          {/* One-Time Key Reveal (Only Shown Immediately After Create or Rotate) */}
+          {revealedKey && (
+            <div className="rounded-[10px] border-2 border-[var(--tracker-warning)] bg-[var(--tracker-warning-light)] p-4 space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start gap-2">
+                  <ShieldAlert className="h-4 w-4 text-[var(--tracker-warning)] mt-0.5 shrink-0" />
+                  <div>
+                    <h3 className="text-sm font-semibold text-[var(--tracker-ink)]">Copy your Integration Key now</h3>
+                    <p className="text-xs text-[var(--tracker-ink-muted)]">
+                      For security, this key is stored hashed and will never be displayed again after you dismiss this panel.
+                    </p>
+                  </div>
                 </div>
-              ) : (
                 <button
                   type="button"
-                  disabled={saving}
-                  onClick={() => setConfirmRotate(true)}
-                  className="text-xs px-2.5 py-1 rounded border border-[var(--tracker-border)] hover:bg-[var(--tracker-surface-1)] text-[var(--tracker-ink)] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  aria-label="Dismiss new key"
+                  onClick={() => setRevealedKey(null)}
+                  className="p-1 text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] cursor-pointer"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" /> Rotate Key
+                  <X className="h-4 w-4" />
                 </button>
-              )}
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={revealedKey}
+                  className="lmx-input font-mono text-xs flex-1"
+                />
+                <button
+                  type="button"
+                  onClick={() => copyText(revealedKey, 'Integration Key')}
+                  className="tracker-btn-brand px-3 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Copy className="h-3.5 w-3.5" /> Copy Key
+                </button>
+              </div>
             </div>
+          )}
 
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <input
-                type="text"
-                readOnly
-                value={keyMask}
-                aria-label="Masked integration key prefix"
-                className="lmx-input font-mono text-xs flex-1"
-              />
-              <span className="text-[11px] text-[var(--tracker-ink-muted)] whitespace-nowrap">
-                Last used: <b className="text-[var(--tracker-ink)]">{lastUsedLabel}</b>
+          {/* Integration Key & API Endpoints (Masked Prefix Only) */}
+          {integration && (
+            <div className="tracker-card-plain p-4 space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-[var(--tracker-border)]">
+                <div className="flex items-center gap-2">
+                  <Key className="h-4 w-4 text-[var(--tracker-accent)]" />
+                  <h3 className="text-sm font-semibold text-[var(--tracker-ink)]">Tenant Integration Credentials & Endpoints</h3>
+                </div>
+                {confirmRotate ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-[var(--tracker-ink-muted)]">Revokes active key immediately.</span>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={handleRegenerateKey}
+                      className="text-xs px-2.5 py-1 rounded bg-[var(--tracker-danger)] text-white font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      Confirm Rotate
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => setConfirmRotate(false)}
+                      className="text-xs px-2 py-1 rounded border border-[var(--tracker-border)] text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setConfirmRotate(true)}
+                    className="text-xs px-2.5 py-1 rounded border border-[var(--tracker-border)] hover:bg-[var(--tracker-surface-1)] text-[var(--tracker-ink)] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" /> Rotate Key
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={keyMask}
+                  aria-label="Masked integration key prefix"
+                  className="lmx-input font-mono text-xs flex-1"
+                />
+                <span className="text-[11px] text-[var(--tracker-ink-muted)] whitespace-nowrap">
+                  Last used: <b className="text-[var(--tracker-ink)]">{lastUsedLabel}</b>
+                </span>
+              </div>
+
+              <p className="text-[11px] text-[var(--tracker-ink-muted)]">
+                Only the masked key prefix is stored for display. Use <b>Rotate Key</b> to generate a new secret if lost or compromised.
+              </p>
+            </div>
+          )}
+
+          {/* Step-by-Step Tutorial for Linking Any External Website */}
+          <div className="tracker-card-plain p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--tracker-border)]">
+              <div className="flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-[var(--tracker-accent)]" />
+                <h3 className="text-sm font-semibold text-[var(--tracker-ink)]">How to Link Any External Website</h3>
+              </div>
+              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-[var(--tracker-info-light)] text-[var(--tracker-accent)]">
+                Works with any stack
               </span>
             </div>
 
-            <p className="text-[11px] text-[var(--tracker-ink-muted)]">
-              Only the masked key prefix is stored for display. Use <b>Rotate Key</b> to generate a new secret if lost or compromised.
-            </p>
-          </div>
-        )}
+            <ol className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+              <li className="rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] p-3 space-y-1">
+                <span className="font-semibold text-[var(--tracker-accent)]">1. Register Domain &amp; Origins</span>
+                <p className="text-[var(--tracker-ink-muted)]">
+                  Enter your external website URL and exact Allowed CORS Origins above, then click <b>Save Integration</b> to generate your key.
+                </p>
+              </li>
+              <li className="rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] p-3 space-y-1">
+                <span className="font-semibold text-[var(--tracker-accent)]">2. Send X-Integration-Key</span>
+                <p className="text-[var(--tracker-ink-muted)]">
+                  Pass the generated <code className="text-[var(--tracker-ink)]">axn_ext_...</code> key in the <code className="text-[var(--tracker-ink)]">X-Integration-Key</code> header on every request.
+                </p>
+              </li>
+              <li className="rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] p-3 space-y-1">
+                <span className="font-semibold text-[var(--tracker-accent)]">3. View Leads in CRM</span>
+                <p className="text-[var(--tracker-ink-muted)]">
+                  Every inquiry posted to <code className="text-[var(--tracker-ink)]">website_inquiry</code> automatically creates a Contact in <b>CRM &rarr; Contacts</b>.
+                </p>
+              </li>
+            </ol>
 
-        {/* Step-by-Step Tutorial for Linking Any External Website */}
-        <div className="tracker-card-plain p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--tracker-border)]">
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-[var(--tracker-accent)]" />
-              <h3 className="text-sm font-semibold text-[var(--tracker-ink)]">How to Link Any External Website</h3>
-            </div>
-            <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-[var(--tracker-info-light)] text-[var(--tracker-accent)]">
-              Works with any stack
-            </span>
-          </div>
-
-          <ol className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
-            <li className="rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] p-3 space-y-1">
-              <span className="font-semibold text-[var(--tracker-accent)]">1. Register Domain &amp; Origins</span>
-              <p className="text-[var(--tracker-ink-muted)]">
-                Enter your external website URL and exact Allowed CORS Origins above, then click <b>Save Integration</b> to generate your key.
-              </p>
-            </li>
-            <li className="rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] p-3 space-y-1">
-              <span className="font-semibold text-[var(--tracker-accent)]">2. Send X-Integration-Key</span>
-              <p className="text-[var(--tracker-ink-muted)]">
-                Pass the generated <code className="text-[var(--tracker-ink)]">axn_ext_...</code> key in the <code className="text-[var(--tracker-ink)]">X-Integration-Key</code> header on every request.
-              </p>
-            </li>
-            <li className="rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] p-3 space-y-1">
-              <span className="font-semibold text-[var(--tracker-accent)]">3. View Leads in CRM</span>
-              <p className="text-[var(--tracker-ink-muted)]">
-                Every inquiry posted to <code className="text-[var(--tracker-ink)]">website_inquiry</code> automatically creates a Contact in <b>CRM &rarr; Contacts</b>.
-              </p>
-            </li>
-          </ol>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5">
-                <Code2 className="h-3.5 w-3.5 text-[var(--tracker-accent)]" />
-                <span className="text-xs font-semibold text-[var(--tracker-ink)]">Sample Integration Code</span>
-                <div className="inline-flex rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] p-0.5 ml-2">
-                  {[
-                    { id: 'fetch', label: 'JavaScript' },
-                    { id: 'react', label: 'React / Vite' },
-                    { id: 'curl', label: 'cURL' },
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setSnippetTab(tab.id)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition ${
-                        snippetTab === tab.id
-                          ? 'bg-[var(--tracker-accent)] text-white'
-                          : 'text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)]'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <Code2 className="h-3.5 w-3.5 text-[var(--tracker-accent)]" />
+                  <span className="text-xs font-semibold text-[var(--tracker-ink)]">Sample Integration Code</span>
+                  <div className="inline-flex rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] p-0.5 ml-2">
+                    {[
+                      { id: 'fetch', label: 'JavaScript' },
+                      { id: 'react', label: 'React / Vite' },
+                      { id: 'curl', label: 'cURL' },
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setSnippetTab(tab.id)}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition ${snippetTab === tab.id
+                            ? 'bg-[var(--tracker-accent)] text-white'
+                            : 'text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)]'
+                          }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => copyText(snippets[snippetTab], 'Code snippet')}
+                  className="text-xs px-2.5 py-1 rounded border border-[var(--tracker-border)] hover:bg-[var(--tracker-surface-1)] text-[var(--tracker-ink)] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Copy className="h-3.5 w-3.5" /> Copy Snippet
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => copyText(snippets[snippetTab], 'Code snippet')}
-                className="text-xs px-2.5 py-1 rounded border border-[var(--tracker-border)] hover:bg-[var(--tracker-surface-1)] text-[var(--tracker-ink)] inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Copy className="h-3.5 w-3.5" /> Copy Snippet
-              </button>
+
+              <pre className="bg-[var(--tracker-surface-1)] border border-[var(--tracker-border)] rounded-lg p-3 text-[11.5px] font-mono text-[var(--tracker-ink)] overflow-x-auto leading-relaxed">
+                {snippets[snippetTab]}
+              </pre>
             </div>
 
-            <pre className="bg-[var(--tracker-surface-1)] border border-[var(--tracker-border)] rounded-lg p-3 text-[11.5px] font-mono text-[var(--tracker-ink)] overflow-x-auto leading-relaxed">
-              {snippets[snippetTab]}
-            </pre>
-          </div>
-
-          <div className="bg-[var(--tracker-surface-1)] border border-[var(--tracker-border)] rounded-lg p-3 text-xs font-mono space-y-1 text-[var(--tracker-ink-muted)] overflow-x-auto">
-            <div><b className="text-[var(--tracker-ink)]">Submit Customer Inquiry (CRM):</b> POST {displayEndpointBase}/api/populate/create/website_inquiry</div>
-            <div><b className="text-[var(--tracker-ink)]">Fetch Open Vacancies (HRMS):</b> GET {displayEndpointBase}/api/populate/read/job_openings</div>
-            <div><b className="text-[var(--tracker-ink)]">Submit Job Application (HRMS):</b> POST {displayEndpointBase}/api/populate/create/candidate</div>
-            <div><b className="text-[var(--tracker-ink)]">Biometric IN/OUT Punch (Attendance):</b> POST {displayEndpointBase}/api/attendance/biometric/punch/</div>
+            <div className="bg-[var(--tracker-surface-1)] border border-[var(--tracker-border)] rounded-lg p-3 text-xs font-mono space-y-1 text-[var(--tracker-ink-muted)] overflow-x-auto">
+              <div><b className="text-[var(--tracker-ink)]">Submit Customer Inquiry (CRM):</b> POST {displayEndpointBase}/api/populate/create/website_inquiry</div>
+              <div><b className="text-[var(--tracker-ink)]">Fetch Open Vacancies (HRMS):</b> GET {displayEndpointBase}/api/populate/read/job_openings</div>
+              <div><b className="text-[var(--tracker-ink)]">Submit Job Application (HRMS):</b> POST {displayEndpointBase}/api/populate/create/candidate</div>
+              <div><b className="text-[var(--tracker-ink)]">Biometric IN/OUT Punch (Attendance):</b> POST {displayEndpointBase}/api/attendance/biometric/punch/</div>
+            </div>
           </div>
         </div>
-      </div>
-    </FormPageLayout>
+      </FormPageLayout>
     </div>
   );
 }

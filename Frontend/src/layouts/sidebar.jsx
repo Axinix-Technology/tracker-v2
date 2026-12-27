@@ -273,7 +273,7 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
             className={`font-bold text-[22px] text-white tracking-tight whitespace-nowrap transition-opacity duration-300 ${isExpandedView ? "opacity-100" : "opacity-0 hidden"
               }`}
           >
-            Workhub
+            UNIO
           </span>
         </div>
 
@@ -329,7 +329,7 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
           className={`text-[11px] text-white/50 whitespace-nowrap transition-opacity duration-300 ${isExpandedView ? "opacity-100" : "opacity-0 hidden"
             }`}
         >
-          © {new Date().getFullYear()} WorkHub
+          © {new Date().getFullYear()} UNIO
         </span>
 
         {/* Release Version Trigger */}
@@ -337,9 +337,8 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
           type="button"
           onClick={() => triggerReleaseNotesModal()}
           title="View What's New / Release Notes"
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[10px] font-semibold bg-[#0C4448] text-white/80 hover:text-white border border-white/10 transition-colors cursor-pointer ${
-            isExpandedView ? "opacity-100" : "px-1.5 py-0.5 text-[9px]"
-          }`}
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[10px] font-semibold bg-[#0C4448] text-white/80 hover:text-white border border-white/10 transition-colors cursor-pointer ${isExpandedView ? "opacity-100" : "px-1.5 py-0.5 text-[9px]"
+            }`}
         >
           <Sparkles className="h-2.5 w-2.5 text-[#5CC8CF]" />
           <span>v{getLatestRelease()?.version || '3.1.8'}</span>

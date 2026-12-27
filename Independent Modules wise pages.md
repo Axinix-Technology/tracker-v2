@@ -1,9 +1,9 @@
-# Workhub — Product Page Specification
+# UNIO — Product Page Specification
 
 | Attribute | Details |
 | :--- | :--- |
 | **Document Type** | Functional Page Specification |
-| **Product** | Workhub |
+| **Product** | UNIO |
 | **Scope** | Project & Task Management, Attendance, CRM, HRMS, Support / Helpdesk |
 | **Audience** | Product Owners, UX/UI Designers, Frontend & Backend Developers, QA Engineers, Implementation Teams |
 
@@ -11,7 +11,7 @@
 
 ## 1. Purpose & Terminology
 
-This specification defines the purpose, key content, interactions, and business rules for all **166 pages** across the five Workhub modules. It serves as the shared functional baseline for design, implementation, and QA verification.
+This specification defines the purpose, key content, interactions, and business rules for all **166 pages** across the five UNIO modules. It serves as the shared functional baseline for design, implementation, and QA verification.
 
 ### 1.1 Ownership Roles
 
@@ -79,7 +79,7 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 
 | ID | Page | Purpose | Key Content & Actions | Rules & Outcome |
 | :--- | :--- | :--- | :--- | :--- |
-| 2.3.1 | **Login / Invite** | Securely access Workhub or activate an invited account. | Login, password reset, invite acceptance; show target organisation; configured auth method; first-time setup guidance. | Invites expire per policy and are single-use. Never reveal whether an unrelated email exists or expose security details in errors. |
+| 2.3.1 | **Login / Invite** | Securely access UNIO or activate an invited account. | Login, password reset, invite acceptance; show target organisation; configured auth method; first-time setup guidance. | Invites expire per policy and are single-use. Never reveal whether an unrelated email exists or expose security details in errors. |
 | 2.3.2 | **Dashboard (My Home)** | Practical daily starting point for employee work. | Tasks due today, overdue, upcoming, recent projects; mentions, notifications, project updates; quick shortcuts to create/open work; personal workload summary. | Show only authorised info. Prioritise actionable items with clear empty states. |
 | 2.3.3 | **My Tasks** | Manage tasks connected to the employee. | Tabs/filters for assigned to me, assigned by me, followed, completed; search, filter, sort, list/board views; permitted status updates and detail navigation. | Users can only edit workflow/permission-allowed fields. Following a task never grants access to otherwise restricted records. |
 | 2.3.4 | **Create Task** | Consistent form for creating project work. | Project, type, title, description, assignee, priority, sprint, due date, attachments, custom fields; field-level validation and submission result. | Show only accessible projects/assignees. Validate mandatory fields, sprint-to-project match, and due date. Prevent duplicate clicks/submissions. |
@@ -90,7 +90,7 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 | 2.3.9 | **Daily Status Update** | Capture structured daily updates for team visibility. | Completed today, planned tomorrow, blockers; link tasks/projects; submission history & pending/submitted state; incomplete-field prompts. | Use org reporting day and time zone. Status updates do not replace or auto-complete official task status. |
 | 2.3.10 | **Feed** | Share organisation/project announcements and team updates. | Chronological announcements & team/project posts (author, time, content, attachments); reactions/comments if enabled; pinned posts. | Restrict audience by org/team/project visibility. Only authorised publishers can post official announcements. |
 | 2.3.11 | **Team Chat** | Direct and group work communication. | Direct & group chats; message history, participants, timestamps, unread counts; file sharing, message actions, in-chat search. | Enforce membership and file-access controls. Group changes follow policy. Chat does not replace formal task history or approvals. |
-| 2.3.12 | **Tutorial** | Help employees learn Workhub workflows. | Searchable how-to guides & onboarding instructions by module/task; images, short videos, step-by-step guides; recommended/updated guides. | Match user permissions and current UI. Retire or update outdated guides when workflows change. |
+| 2.3.12 | **Tutorial** | Help employees learn UNIO workflows. | Searchable how-to guides & onboarding instructions by module/task; images, short videos, step-by-step guides; recommended/updated guides. | Match user permissions and current UI. Retire or update outdated guides when workflows change. |
 
 ---
 
@@ -318,7 +318,7 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 
 ### 7.1 Shared Identity & Master Data
 
-Workhub maintains a single consistent identity and navigation model across modules. Shared master data should not be duplicated across modules:
+UNIO maintains a single consistent identity and navigation model across modules. Shared master data should not be duplicated across modules:
 
 | Shared Entity | Modules Consuming | Architecture Rule |
 | :--- | :--- | :--- |

@@ -25,10 +25,10 @@ class CrossOriginAuthAndCorsTestCase(TestCase):
         self.client = APIClient()
 
     def test_cross_origin_preflight_and_login_flow(self):
-        # 1. Allowed Workhub origin preflight
+        # 1. Allowed UNIO origin preflight
         res_opt = self.client.options(
             "/api/auth/login/",
-            HTTP_ORIGIN="https://workhub.axinixtechnologies.com",
+            HTTP_ORIGIN="https://UNIO.axinixtechnologies.com",
             HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
             HTTP_ACCESS_CONTROL_REQUEST_HEADERS="authorization,content-type,x-tenant-id",
             HTTP_HOST="api.axinixtechnologies.com",
@@ -36,7 +36,7 @@ class CrossOriginAuthAndCorsTestCase(TestCase):
         self.assertEqual(res_opt.status_code, 200)
         self.assertEqual(
             res_opt.get("Access-Control-Allow-Origin"),
-            "https://workhub.axinixtechnologies.com",
+            "https://UNIO.axinixtechnologies.com",
         )
         self.assertEqual(res_opt.get("Access-Control-Allow-Credentials"), "true")
 
@@ -53,13 +53,13 @@ class CrossOriginAuthAndCorsTestCase(TestCase):
             "/api/auth/login/",
             {"username": "cors_admin", "password": "CorsPass@2026!"},
             format="json",
-            HTTP_ORIGIN="https://workhub.axinixtechnologies.com",
+            HTTP_ORIGIN="https://UNIO.axinixtechnologies.com",
             HTTP_HOST="api.axinixtechnologies.com",
         )
         self.assertEqual(res_login.status_code, 200)
         self.assertEqual(
             res_login.get("Access-Control-Allow-Origin"),
-            "https://workhub.axinixtechnologies.com",
+            "https://UNIO.axinixtechnologies.com",
         )
         token = res_login.data["accessToken"]
 
@@ -67,7 +67,7 @@ class CrossOriginAuthAndCorsTestCase(TestCase):
         res_ctx = self.client.get(
             "/api/auth/me/context/",
             HTTP_AUTHORIZATION=f"Bearer {token}",
-            HTTP_ORIGIN="https://workhub.axinixtechnologies.com",
+            HTTP_ORIGIN="https://UNIO.axinixtechnologies.com",
             HTTP_HOST="api.axinixtechnologies.com",
         )
         self.assertEqual(res_ctx.status_code, 200)

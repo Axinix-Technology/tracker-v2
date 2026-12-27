@@ -31,7 +31,7 @@
 4. **Priority & Status Drift (`F-TASK-004`):** `reports.jsx:24` styles `'Critical'`, while `index.jsx:37` and `my-tasks.jsx:32` offer `'Weekly Priority'` instead of `'Critical'` `[C]`.
 
 ### Interpretation
-- **Checklist data loss risk (`F-TASK-005`):** Despite `seed_workhub_modules.py:62` advertising `"Subtasks, checklist items, and file attachments"`, checklists created in `TaskDetailPage` vanish across browsers, devices, and mobile `tasks_page.dart` `[C][D]`.
+- **Checklist data loss risk (`F-TASK-005`):** Despite `seed_UNIO_modules.py:62` advertising `"Subtasks, checklist items, and file attachments"`, checklists created in `TaskDetailPage` vanish across browsers, devices, and mobile `tasks_page.dart` `[C][D]`.
 
 ---
 

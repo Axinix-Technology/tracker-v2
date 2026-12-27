@@ -115,7 +115,7 @@ class Phase1SecurityEntitlementsTests(TestCase):
             mock_reg.assert_called_once_with("tracker_nonexistent_worker_db")
 
     def test_c2_default_physical_db_name_resolves_to_default_alias(self):
-        default_name = str((connections.databases.get("default") or {}).get("NAME") or "workhub_db")
+        default_name = str((connections.databases.get("default") or {}).get("NAME") or "UNIO_db")
         t_def = Tenant.objects.using("default").create(
             tenant_id=f"t_def_{uuid.uuid4().hex[:6]}",
             name="Default Physical DB Org",

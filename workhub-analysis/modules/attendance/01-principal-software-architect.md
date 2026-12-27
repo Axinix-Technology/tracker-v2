@@ -24,10 +24,10 @@
 ### 1.2 Outbound Dependencies (What Other Modules Need From Attendance)
 | Consumer Module | Data / Contract Referenced | Evidence |
 |---|---|---|
-| `payroll` | Declared `"prerequisites": ["attendance"]` in module catalog; `Payroll.leave_days` field exists (no direct ORM import/query on `attendance` observed in `backend/payroll/*.py`) | `[V] backend/control_plane/management/commands/seed_workhub_modules.py:48`, `[V] backend/payroll/models.py:241` |
+| `payroll` | Declared `"prerequisites": ["attendance"]` in module catalog; `Payroll.leave_days` field exists (no direct ORM import/query on `attendance` observed in `backend/payroll/*.py`) | `[V] backend/control_plane/management/commands/seed_UNIO_modules.py:48`, `[V] backend/payroll/models.py:241` |
 | `billing` | `PeriodClosure.modules` help text lists `"attendance"` as a lockable module | `[V] backend/billing/models.py:388` |
 | `hr` | Module/entity choice enum includes `"Attendance"` | `[V] backend/hr/models.py:193` |
-| `system` / `control_plane` | Navigation mapping (`"attendance": "attendance"`) and catalog seeding (`module_id: "attendance"`) | `[V] backend/control_plane/management/commands/seed_workhub_modules.py:16-31` |
+| `system` / `control_plane` | Navigation mapping (`"attendance": "attendance"`) and catalog seeding (`module_id: "attendance"`) | `[V] backend/control_plane/management/commands/seed_UNIO_modules.py:16-31` |
 
 ---
 
@@ -37,7 +37,7 @@
 - **Unified Populate Pipeline**: All 15 Attendance models are registered via `@register_model` and served exclusively through `/api/populate/:action/:model` (`backend/config/urls.py:17-18`). Zero custom Django views or URL routes exist in `backend/attendance/`. `[V] backend/attendance/models.py`, `[V] backend/config/urls.py`
 - **Service Hook Coverage**: 8 of 15 models have `@register_service` classes (`AttendanceService`, `LeaveService`, `RegularizationService`, `CompOffService`, `WFHService`, `PermissionTransactionService`, `PermissionBalanceService`, `HolidayOverrideService`). The other 7 models (`Shift`, `ShiftAssignment`, `AttendancePolicy`, `Holiday`, `LeaveType`, `LeavePolicy`, `LeaveTransaction`) have no custom service hooks in `backend/attendance/services.py`. `[V] backend/attendance/services.py`
 - **Documentation vs. Code Contradiction**: `knowledge_brain/Attendance/MODULE_BRAIN.md:7-12` states a "Core Architectural Invariant: Strict Policy-Driven Execution" with resolution precedence `AttendancePolicy -> Shift -> GeneralSettings -> REJECT` and zero hardcoded thresholds. In `backend/attendance/services.py`, `AttendancePolicy` and `Shift` are never imported or queried, and `PermissionTransactionService.after_create` hardcodes `"granted_hours": 2.0` (`services.py:235`). `[D] knowledge_brain/Attendance/MODULE_BRAIN.md#L7-L12` vs `[V] backend/attendance/services.py:235`
-- **Catalog Claims vs. Code**: `seed_workhub_modules.py:17-29` and `seed_website_data.py:286-300` advertise `"Biometric hardware & cloud fingerprint sync"` and `"Geofenced mobile punch with live selfie verification"`. Neither biometric sync, geofence radius validation, nor selfie storage exists in `backend/attendance/models.py` or `services.py`. `[V] backend/attendance/models.py`, `[V] backend/control_plane/management/commands/seed_workhub_modules.py:23-24`
+- **Catalog Claims vs. Code**: `seed_UNIO_modules.py:17-29` and `seed_website_data.py:286-300` advertise `"Biometric hardware & cloud fingerprint sync"` and `"Geofenced mobile punch with live selfie verification"`. Neither biometric sync, geofence radius validation, nor selfie storage exists in `backend/attendance/models.py` or `services.py`. `[V] backend/attendance/models.py`, `[V] backend/control_plane/management/commands/seed_UNIO_modules.py:23-24`
 
 ### Interpretations `[I]`
 - `[I]` Reasonable reading: `backend/attendance/` was migrated from an earlier Node.js/MongoDB codebase (evidenced by camelCase model fields like `employeeId`, `startDate`, `endDate`, `requestedCheckIn`, frontend references to `_id`, `punches[]`, and `operational_events` which still appear in `Frontend/src/pages/attendance/` and `tracker_mobile/lib/pages/attendance/attendance_page.dart`).
@@ -196,12 +196,12 @@ Status: open
 
 ### F-ATT-005: Unimplemented Marketing Claims (Biometric Sync, Geofencing, Selfie Verification)
 Category: Functional issue        Priority: P1
-1. Discovered: `seed_workhub_modules.py:17-29` and `seed_website_data.py:286-300` advertise biometric hardware sync, geofenced mobile punch, and live selfie verification. None exist in `backend/attendance/`.
+1. Discovered: `seed_UNIO_modules.py:17-29` and `seed_website_data.py:286-300` advertise biometric hardware sync, geofenced mobile punch, and live selfie verification. None exist in `backend/attendance/`.
 2. Why it is a problem: Commercial misrepresentation / immediate buyer disappointment upon onboarding.
 3. Who is affected: Sales, buyers, and implementation teams.
 4. If unresolved: Failed POCs and customer churn.
-5. Evidence: `[V] backend/control_plane/management/commands/seed_workhub_modules.py:21-24`, `[V] backend/attendance/models.py`
-6. Recommended solution: Either implement geofence radius + selfie upload + biometric webhook ingestion, or remove those claims from `seed_workhub_modules.py` and `seed_website_data.py`.
+5. Evidence: `[V] backend/control_plane/management/commands/seed_UNIO_modules.py:21-24`, `[V] backend/attendance/models.py`
+6. Recommended solution: Either implement geofence radius + selfie upload + biometric webhook ingestion, or remove those claims from `seed_UNIO_modules.py` and `seed_website_data.py`.
 7. Expected impact: Aligns product reality with commercial promises.
 8. Implementation complexity: S (if copy fix) / L (if feature build).
 9. Priority rationale: P1 — blocks honest sales & onboarding.

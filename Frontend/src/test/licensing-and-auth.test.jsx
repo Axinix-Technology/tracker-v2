@@ -5,7 +5,7 @@ import ModuleGuard from "../components/ModuleGuard.jsx";
 import { PermissionContext } from "../context/permissionProvider.jsx";
 import { TenantContext } from "../context/TenantContext.jsx";
 
-describe("Workhub Licensing & RBAC Component Tests", () => {
+describe("UNIO Licensing & RBAC Component Tests", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -102,7 +102,7 @@ describe("Workhub Licensing & RBAC Component Tests", () => {
       default: { post: postSpy },
     }));
     const createObjectURLSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mock-url");
-    const revokeSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const revokeSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => { });
 
     const { downloadBackendExcel } = await import("../utils/excelExport.js");
     await downloadBackendExcel({

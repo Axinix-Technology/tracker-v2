@@ -99,7 +99,7 @@ Bad approach:
 
 Correct approach:
 
-"I understand that this page belongs to the employee attendance experience. Before designing it, I need to clarify whether employees can independently check in through Workhub or whether their organization exclusively uses physical punch machines. This changes the actions and information the page should expose."
+"I understand that this page belongs to the employee attendance experience. Before designing it, I need to clarify whether employees can independently check in through UNIO or whether their organization exclusively uses physical punch machines. This changes the actions and information the page should expose."
 
 You must be comfortable saying:
 

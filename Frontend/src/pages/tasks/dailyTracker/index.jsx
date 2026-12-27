@@ -306,7 +306,7 @@ const DailyTracker = () => {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold tracking-wider uppercase text-[var(--brand-solid)]">
-                Workhub Productivity
+                UNIO Productivity
               </span>
               <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-[var(--brand-solid)]/10 text-[var(--brand-solid)]">
                 2026 Hub
@@ -412,11 +412,10 @@ const DailyTracker = () => {
                 <button
                   key={i}
                   onClick={() => setSelectedDate(d)}
-                  className={`flex flex-col items-center justify-center py-2 px-3 sm:px-4 rounded-[var(--tracker-radius-md)] border text-center transition-all cursor-pointer min-w-[64px] ${
-                    isSelected
+                  className={`flex flex-col items-center justify-center py-2 px-3 sm:px-4 rounded-[var(--tracker-radius-md)] border text-center transition-all cursor-pointer min-w-[64px] ${isSelected
                       ? "bg-[var(--brand-solid)] text-white border-[var(--brand-solid)] shadow-xs"
                       : "bg-[var(--tracker-surface-1)]/40 border-[var(--tracker-border)] hover:bg-[var(--tracker-surface-2)]/60 text-[var(--tracker-ink)]"
-                  }`}
+                    }`}
                 >
                   <span className={`text-[10px] font-bold uppercase tracking-wider ${isSelected ? "text-white/80" : "text-[var(--tracker-ink-muted)]"}`}>
                     {d.toLocaleDateString("en-US", { weekday: "short" })}
@@ -424,13 +423,12 @@ const DailyTracker = () => {
                   <span className="text-[14px] font-bold mt-0.5">
                     {d.getDate()}
                   </span>
-                  <span className={`text-[10px] font-mono mt-0.5 px-1.5 py-0.2 rounded-full ${
-                    isSelected
+                  <span className={`text-[10px] font-mono mt-0.5 px-1.5 py-0.2 rounded-full ${isSelected
                       ? "bg-white/20 text-white font-bold"
                       : dayHours > 0
-                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold"
-                      : "text-[var(--tracker-ink-muted)]"
-                  }`}>
+                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold"
+                        : "text-[var(--tracker-ink-muted)]"
+                    }`}>
                     {dayHours > 0 ? `${dayHours}h` : "—"}
                   </span>
                 </button>

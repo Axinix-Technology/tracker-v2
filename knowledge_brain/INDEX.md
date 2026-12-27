@@ -218,12 +218,12 @@
 
 ### 5. Static Discovery Assets & Directives (`Frontend/public/`)
 - **`robots.txt`**: Explicit directives for search crawlers, dedicated allowances for AI bots (`GPTBot`, `ClaudeBot`, `PerplexityBot`, etc.), protected private ERP paths (`/settings/`, `/payroll/`, `/api/`), and explicit allowances for public discovery endpoints.
-- **`llms.txt`**: LLM context specification detailing WorkHub modules, Populate API pipeline, and platform documentation routes.
+- **`llms.txt`**: LLM context specification detailing UNIO modules, Populate API pipeline, and platform documentation routes.
 - **`sitemap.xml`**: Compliant XML sitemap indexing all canonical public platform routes.
 
 ### 6. Branded 404 Recovery Page (`Frontend/src/pages/[...all].jsx`)
 - **Catch-All Routing**: Registered under `vite-plugin-pages` to catch all unmapped routes.
-- **Design Tokens & Recovery**: Uses WorkHub ERP design tokens (`--brand-solid`, `--surface-1`) providing clear navigation back to the Dashboard (`/dashboard`) or previous screen.
+- **Design Tokens & Recovery**: Uses UNIO ERP design tokens (`--brand-solid`, `--surface-1`) providing clear navigation back to the Dashboard (`/dashboard`) or previous screen.
 
 ---
 

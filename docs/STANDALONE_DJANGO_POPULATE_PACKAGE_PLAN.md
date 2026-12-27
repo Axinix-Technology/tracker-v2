@@ -13,7 +13,7 @@
 
 In Node.js ecosystems, developers easily install modular packages via `npm install` and initialize a functional backend server in minutes. The goal of `django-populate-core` is to deliver the exact same developer velocity for Python/Django:
 
-1. **One-Line Install**: Any current or future project (E-commerce, Workhub Tracker, CRM, HRMS, Logistics) installs the engine via Git:
+1. **One-Line Install**: Any current or future project (E-commerce, UNIO Tracker, CRM, HRMS, Logistics) installs the engine via Git:
    ```bash
    pip install git+https://github.com/<org>/django-populate-core.git@v1.0.0
    ```
@@ -189,7 +189,7 @@ Every project without exception needs:
 *E-commerce uses this Tier alone. It runs with zero extra tables, zero unused background workers, and zero performance overhead.*
 
 ### Tier 2: Pluggable Extension Modules (Opt-In Feature Flags)
-Certain enterprise projects (such as Workhub Tracker, HRMS, CRM) require workflow approvals or notification queues. These live as optional modules under `populate_core.modules`:
+Certain enterprise projects (such as UNIO Tracker, HRMS, CRM) require workflow approvals or notification queues. These live as optional modules under `populate_core.modules`:
 
 1. **Workflow & Approval Engine (`modules/workflows`)**:
    - **Zero Hardcoded Enums**: Does NOT hardcode model names like `leaves` or `tickets`. Any registered model can participate in approval workflows declaratively via `@register_model(has_workflow=True)`.
@@ -273,7 +273,7 @@ POPULATE_CONFIG = {
 }
 ```
 
-#### Scenario B: Advanced Workhub Tracker Configuration (Kernel + Workflows + Notifications)
+#### Scenario B: Advanced UNIO Tracker Configuration (Kernel + Workflows + Notifications)
 ```python
 INSTALLED_APPS = [
     # Standard Django apps ...
@@ -589,7 +589,7 @@ POPULATE_CONFIG = {
 
 ## 5. Master Production Edge-Case & Hardening Matrix (The 27 Core Defenses)
 
-Because `django-populate-core` is the central engine powering multiple production applications (Workhub Tracker, E-commerce, CRM, and future platforms) for 6+ months without maintenance churn, it is hardened against all 27 known production edge cases, security vulnerabilities, and database failure modes:
+Because `django-populate-core` is the central engine powering multiple production applications (UNIO Tracker, E-commerce, CRM, and future platforms) for 6+ months without maintenance churn, it is hardened against all 27 known production edge cases, security vulnerabilities, and database failure modes:
 
 ### Master Production Edge-Case & Defense Matrix
 

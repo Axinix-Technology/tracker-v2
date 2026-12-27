@@ -94,14 +94,14 @@ We established a strict physical and logical decoupling:
 ### 5. `backend/control_plane/auth_views.py` & `urls.py`
 - Dedicated endpoint: `POST /api/platform/auth/login`.
 
-### 6. Dynamic Public Catalog & Interactive Workhub Calculator
+### 6. Dynamic Public Catalog & Interactive UNIO Calculator
 - **Storefront & Client Public Read**: `module` is included in `POPULATE_CONFIG['PUBLIC_READ_MODELS']`. Any visitor or client tenant can read `/api/populate/read/module` to inspect pricing, feature lists, categories, and icon configurations.
 - **Strict Mutation Guard**: Any attempt by client or unauthorized users to create, update, or delete a module raises HTTP 403 `PLATFORM_ACCESS_FORBIDDEN` / `READ_ONLY_ROLE`.
 - **Frontend / Storefront Integration**:
-  - `External/src/components/WorkhubModuleCalculator.jsx`: Interactive live pricing calculator dynamically querying `/api/populate/read/module` via `populateHelper`.
-  - `External/src/pages/workhub/index.jsx`: Workhub Modular Platform showcase page (`/workhub`).
+  - `External/src/components/UNIOModuleCalculator.jsx`: Interactive live pricing calculator dynamically querying `/api/populate/read/module` via `populateHelper`.
+  - `External/src/pages/UNIO/index.jsx`: UNIO Modular Platform showcase page (`/UNIO`).
   - `backend/users/views.py`: `UserContextView` includes `enabled_modules` and resolves `isEntitled` for client users.
-- **Seeding**: `backend/control_plane/management/commands/seed_workhub_modules.py` populates the 10 canonical modules into MySQL.
+- **Seeding**: `backend/control_plane/management/commands/seed_UNIO_modules.py` populates the 10 canonical modules into MySQL.
 
 ---
 

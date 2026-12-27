@@ -215,8 +215,8 @@ class AttendancePolicyAndLeaveP1TestCase(TestCase):
         self.assertEqual(tx.quantity, 0.5)
 
     def test_seed_catalog_has_no_unbuilt_biometric_or_geofence_claims(self):
-        from control_plane.management.commands.seed_workhub_modules import WORKHUB_MODULES
-        att_mod = next(m for m in WORKHUB_MODULES if m["module_id"] == "attendance")
+        from control_plane.management.commands.seed_UNIO_modules import UNIO_MODULES
+        att_mod = next(m for m in UNIO_MODULES if m["module_id"] == "attendance")
         blob = " ".join([att_mod["name"], att_mod["description"], *att_mod["features"]]).lower()
         for banned in ("biometric", "geofenc", "selfie", "fingerprint"):
             self.assertNotIn(banned, blob)
@@ -578,7 +578,7 @@ class LeaveConcurrencyMySQLTestCase(TransactionTestCase):
         self.assertEqual(LeaveTransaction.objects.filter(employeeId=self.emp).count(), 0)
         self.assertEqual(Notification.objects.filter(recipient=self.emp).count(), 0)
 
-    def test_seed_workhub_modules_preserves_custom_price_and_currency(self):
+    def test_seed_UNIO_modules_preserves_custom_price_and_currency(self):
         from decimal import Decimal
         from django.core.management import call_command
         from control_plane.models import Module
@@ -592,7 +592,7 @@ class LeaveConcurrencyMySQLTestCase(TransactionTestCase):
                 "is_active": False,
             },
         )
-        call_command("seed_workhub_modules")
+        call_command("seed_UNIO_modules")
         mod = Module.objects.get(module_id="attendance")
         self.assertEqual(mod.price_per_user_monthly, Decimal("99.00"))
         self.assertEqual(mod.currency, "USD")

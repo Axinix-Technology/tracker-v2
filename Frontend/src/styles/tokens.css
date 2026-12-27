@@ -1,5 +1,5 @@
 /**
- * Workhub ERP design tokens — source: backend/DESIGN.md v2.0
+ * UNIO ERP design tokens — source: backend/DESIGN.md v2.0
  * Use semantic utilities: bg-canvas, text-ink, border-default, tracker-btn-brand, etc.
  * Theme: .dark on html (ThemeProvider). Module: data-module="hr|project|ticket|payroll"
  */

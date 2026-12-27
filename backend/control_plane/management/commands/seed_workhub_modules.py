@@ -1,5 +1,5 @@
 """
-Seed Canonical Workhub ERP Modules into Control Plane
+Seed Canonical UNIO ERP Modules into Control Plane
 =====================================================
 Single source of truth: populates the 10 core modules with their model collections,
 human-readable descriptions, categories, icons, pricing, features, and prerequisites.
@@ -11,7 +11,7 @@ from django.core.management.base import BaseCommand
 from control_plane.models import Module
 from control_plane.registry import CLIENT_BUSINESS_MODULES
 
-WORKHUB_MODULES = [
+UNIO_MODULES = [
     {
         "module_id": "attendance",
         "name": "Attendance & Leave Management",
@@ -211,11 +211,11 @@ WORKHUB_MODULES = [
 
 
 class Command(BaseCommand):
-    help = "Seeds the 10 canonical Workhub ERP modules into control_plane_modules with single-source-of-truth metadata"
+    help = "Seeds the 10 canonical UNIO ERP modules into control_plane_modules with single-source-of-truth metadata"
 
     def handle(self, *args, **options):
-        self.stdout.write("Seeding canonical Workhub ERP modules into MySQL...")
-        for item in WORKHUB_MODULES:
+        self.stdout.write("Seeding canonical UNIO ERP modules into MySQL...")
+        for item in UNIO_MODULES:
             mod, created = Module.objects.get_or_create(
                 module_id=item["module_id"],
                 defaults={

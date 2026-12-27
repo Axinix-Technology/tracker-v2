@@ -1,7 +1,7 @@
 ---
 name: frontend-design
 description: |
-  Mandatory design system for all UI work in the Workhub ERP Tracker. Governs information-first density, 2026-grade visual standards, semantic color tokens, and anti-spacious-container laws. MUST be applied without exception on every new page, component, or UI modification.
+  Mandatory design system for all UI work in the UNIO ERP Tracker. Governs information-first density, 2026-grade visual standards, semantic color tokens, and anti-spacious-container laws. MUST be applied without exception on every new page, component, or UI modification.
 ---
 
 # Frontend Design

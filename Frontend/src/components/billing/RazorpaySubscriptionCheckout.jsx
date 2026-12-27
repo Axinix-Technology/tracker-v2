@@ -135,7 +135,7 @@ export default function RazorpaySubscriptionCheckout() {
         key: checkout.key_id,
         amount: checkout.amount_paise,
         currency: checkout.currency || "INR",
-        name: "Workhub ERP",
+        name: "UNIO ERP",
         description: `${order.module_id} (${order.tier}) — ${order.invoice_number}`,
         order_id: checkout.gateway_order_id,
         prefill: upiVpa.trim() ? { vpa: upiVpa.trim() } : undefined,
@@ -280,11 +280,10 @@ export default function RazorpaySubscriptionCheckout() {
                 <button
                   type="button"
                   onClick={() => setPaymentMethod("UPI")}
-                  className={`flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition ${
-                    paymentMethod === "UPI"
+                  className={`flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition ${paymentMethod === "UPI"
                       ? "border-[var(--brand-solid)] bg-[var(--tracker-surface-chip)] text-[var(--brand-solid)]"
                       : "border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] text-[var(--tracker-ink-muted)]"
-                  }`}
+                    }`}
                 >
                   <Smartphone className="h-3.5 w-3.5" />
                   UPI Instant
@@ -292,11 +291,10 @@ export default function RazorpaySubscriptionCheckout() {
                 <button
                   type="button"
                   onClick={() => setPaymentMethod("RAZORPAY")}
-                  className={`flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition ${
-                    paymentMethod === "RAZORPAY"
+                  className={`flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition ${paymentMethod === "RAZORPAY"
                       ? "border-[var(--brand-solid)] bg-[var(--tracker-surface-chip)] text-[var(--brand-solid)]"
                       : "border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] text-[var(--tracker-ink-muted)]"
-                  }`}
+                    }`}
                 >
                   <CreditCard className="h-3.5 w-3.5" />
                   Cards / Netbanking
@@ -429,11 +427,10 @@ export default function RazorpaySubscriptionCheckout() {
                     <td className="py-1.5 pr-3 font-medium">₹{ord.total_inr}</td>
                     <td className="py-1.5">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                          ord.status === "Confirmed"
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${ord.status === "Confirmed"
                             ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
                             : "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
-                        }`}
+                          }`}
                       >
                         {ord.status === "Confirmed" && <CheckCircle2 className="h-3 w-3" />}
                         {ord.status}

@@ -271,7 +271,7 @@ const NotificationDrawer = ({ isOpen, setIsOpen }) => {
         </button>
       </div>
 
-      {/* Hidden for now: No J.A.R.V.I.S inside WorkHub
+      {/* Hidden for now: No J.A.R.V.I.S inside UNIO
       <div className="pt-2">
         <JarvisNotificationDigest />
       </div>

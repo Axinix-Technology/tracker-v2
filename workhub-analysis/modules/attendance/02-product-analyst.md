@@ -10,15 +10,15 @@
 ## 1. Purpose and Business Problem (§3.1)
 
 ### Facts `[D]` `[V]`
-- **Stated Purpose**: `docs/WORKHUB_ERP_MASTER_USER_MANUAL.md:107-112` defines Attendance as providing automated time and attendance tracking, flexible shift scheduling, regularization workflows, WFH approvals, holiday calendar enforcement, automated leave balance deduction, and inputs to Payroll.
-- **Target Problem**: Replacing manual spreadsheets, paper registers, or disconnected punch/leave emails for SMBs and mid-market teams that need daily presence visibility, leave tracking, and payroll-ready attendance summaries. `[D] docs/WORKHUB_ERP_MASTER_USER_MANUAL.md:107-121`
+- **Stated Purpose**: `docs/UNIO_ERP_MASTER_USER_MANUAL.md:107-112` defines Attendance as providing automated time and attendance tracking, flexible shift scheduling, regularization workflows, WFH approvals, holiday calendar enforcement, automated leave balance deduction, and inputs to Payroll.
+- **Target Problem**: Replacing manual spreadsheets, paper registers, or disconnected punch/leave emails for SMBs and mid-market teams that need daily presence visibility, leave tracking, and payroll-ready attendance summaries. `[D] docs/UNIO_ERP_MASTER_USER_MANUAL.md:107-121`
 
 ### Interpretations `[I]`
 - `[I]` **Cost of Leaving Unsolved**: Without a centralized attendance & leave ledger, HR/operations spend manual hours reconciling check-in logs, email/chat leave approvals, and LOP (Loss of Pay) days before monthly payroll, creating payroll errors and compliance disputes.
-- `[I]` **Willingness to Pay**: Time, attendance, and leave management is a high-frequency (daily) operational need across nearly every organization with salaried or shift-based staff, making it a viable standalone wedge or HR suite anchor (`seed_workhub_modules.py:20` lists it at `$25.00/user/month`).
+- `[I]` **Willingness to Pay**: Time, attendance, and leave management is a high-frequency (daily) operational need across nearly every organization with salaried or shift-based staff, making it a viable standalone wedge or HR suite anchor (`seed_UNIO_modules.py:20` lists it at `$25.00/user/month`).
 
 ### Hypotheses `[H]`
-- `[H]` **Hypothesis**: Customers evaluating Workhub Attendance at `$25/user/month` expect out-of-the-box shift/late rules, leave balance enforcement, and geofence/biometric verification (per `seed_workhub_modules.py:21-24`), and will churn during onboarding if those rules are not actually enforced server-side.
+- `[H]` **Hypothesis**: Customers evaluating UNIO Attendance at `$25/user/month` expect out-of-the-box shift/late rules, leave balance enforcement, and geofence/biometric verification (per `seed_UNIO_modules.py:21-24`), and will churn during onboarding if those rules are not actually enforced server-side.
   - *How to test*: Run 5–10 onboarding walkthroughs or pilot deployments with target SMB buyers and track drop-off at shift/leave policy setup and check-in verification.
 
 ---
@@ -79,7 +79,7 @@ stateDiagram-v2
 
 ## 3. The Museum Test
 
-> *If this feature is removed, will a meaningful number of potential customers lose a reason to purchase or keep using Workhub?*
+> *If this feature is removed, will a meaningful number of potential customers lose a reason to purchase or keep using UNIO?*
 
 | Capability | Frequency of Need | Problem Importance | Customer Demand / Willingness to Pay | Verdict | Evidence / Notes |
 |---|---|---|---|---|---|
@@ -92,7 +92,7 @@ stateDiagram-v2
 | **Short Permissions (`PermissionBalance`/`Transaction`)** | Occasional | Low-Medium (regional/India SMB practice) | Niche; adds value for strict-shift offices | **Borderline / Keep if policy-driven** (remove hardcoded `2.0`h) | `[V] models.py:553-643` |
 | **`HolidayOverride` (5-scope polymorphic table)** | Rare (a few days/year) | Low | Rarely drives purchase; **zero runtime evaluation in `services.py`** | **Museum Piece (currently)** — high schema complexity with no execution engine | `[V] models.py:506-550`, `services.py:270-282` |
 | **`operational-events` UI Page** | Unknown | Unknown | Broken (no backend model) | **Dead / Remove or Rebuild** | `[V] Frontend/src/pages/attendance/operational-events/[id].jsx` |
-| **Biometric Sync / Geofence Selfie (Catalog Claims)** | Daily (for field/factory) | High for target segment | Major purchase driver if real; **currently unbuilt** | **Unbuilt Promise** — either build or remove from catalog | `[V] seed_workhub_modules.py:21-24` |
+| **Biometric Sync / Geofence Selfie (Catalog Claims)** | Daily (for field/factory) | High for target segment | Major purchase driver if real; **currently unbuilt** | **Unbuilt Promise** — either build or remove from catalog | `[V] seed_UNIO_modules.py:21-24` |
 
 *Note: Customer demand & retention impact ratings above are `[I]` interpretations pending customer feedback/telemetry (`Not verified — additional investigation required`).*
 

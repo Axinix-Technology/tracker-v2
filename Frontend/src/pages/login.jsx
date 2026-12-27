@@ -63,10 +63,10 @@ const Login = () => {
     requestFirebaseToken()
       .then((fcmToken) => {
         if (fcmToken && resData?.sessionId) {
-          axiosInstance.post("/auth/store-push-token", { sessionId: resData.sessionId, fcmToken }).catch(() => {});
+          axiosInstance.post("/auth/store-push-token", { sessionId: resData.sessionId, fcmToken }).catch(() => { });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     const isGlobalAdmin = decoded?.userType === "global_admin" || decoded?.isGlobalAdmin;
     const targetTenant = decoded?.tenantSlug || localStorage.getItem("x-tenant-slug") || "admin";
@@ -196,7 +196,7 @@ const Login = () => {
           <div className="h-7 w-7 rounded-md bg-[#191919] dark:bg-[#EDEDED] text-white dark:text-[#191919] flex items-center justify-center text-sm font-bold tracking-tight">
             W
           </div>
-          <span className="text-[15px] font-semibold tracking-tight">WorkHub</span>
+          <span className="text-[15px] font-semibold tracking-tight">UNIO</span>
         </div>
 
         <button
@@ -213,7 +213,7 @@ const Login = () => {
       <section className="w-full max-w-[360px] mx-auto my-auto py-8">
         <div className="mb-6 text-center">
           <h1 className="text-[22px] font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F5F5F5]">
-            Log in to WorkHub
+            Log in to UNIO
           </h1>
           <p className="text-[13px] text-[#737373] dark:text-[#9B9B9B] mt-1">
             Use your corporate account to continue
@@ -337,7 +337,7 @@ const Login = () => {
       </section>
 
       <footer className="text-center text-[11.5px] text-[#8C8C8C]">
-        WorkHub Enterprise Workspace
+        UNIO Enterprise Workspace
       </footer>
     </main>
   );

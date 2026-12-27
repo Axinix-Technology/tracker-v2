@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * scripts/version-tool.mjs
- * Centralized Version Management & Sync Tool for Workhub Tracker
+ * Centralized Version Management & Sync Tool for UNIO Tracker
  *
  * Usage:
  *   node scripts/version-tool.mjs get

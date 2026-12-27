@@ -296,7 +296,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     ),
                   ),
                   child: const Text(
-                    'WorkHub ERP',
+                    'UNIO ERP',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 11,

@@ -17,14 +17,14 @@ const STATUS_META = {
     badge: "License Missing",
     title: "Access Denied — Workspace License Required",
     description:
-      "Your organization does not have an active Workhub license. All organization data remains safely preserved, but workspace access is disabled until a license is provisioned by your administrator.",
+      "Your organization does not have an active UNIO license. All organization data remains safely preserved, but workspace access is disabled until a license is provisioned by your administrator.",
     tone: "warning",
   },
   expired: {
     badge: "License Expired",
     title: "Access Denied — Organization License Expired",
     description:
-      "Your organization's Workhub license and grace period have ended. All records remain safely preserved, but workspace access is disabled until renewed by your administrator.",
+      "Your organization's UNIO license and grace period have ended. All records remain safely preserved, but workspace access is disabled until renewed by your administrator.",
     tone: "danger",
   },
   suspended: {
@@ -160,7 +160,7 @@ export default function LicenseLockedScreen({
               className="text-sm font-semibold tracking-tight truncate"
               style={{ color: "var(--tracker-ink)" }}
             >
-              Workhub
+              UNIO
             </span>
             <span
               className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-mono font-medium"
@@ -349,7 +349,7 @@ export default function LicenseLockedScreen({
           className="max-w-5xl mx-auto px-4 sm:px-8 h-11 flex items-center justify-between text-xs"
           style={{ color: "var(--tracker-ink-subtle)" }}
         >
-          <span>Workhub Access Control</span>
+          <span>UNIO Access Control</span>
           <span>Contact your administrator to provision or renew access</span>
         </div>
       </footer>

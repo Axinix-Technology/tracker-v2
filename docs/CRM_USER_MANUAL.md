@@ -1,6 +1,6 @@
 # 📖 Tracker CRM v3 — Unified Sales & Revenue Operations User Manual
 
-> **Workhub ERP Tracker Platform**  
+> **UNIO ERP Tracker Platform**  
 > **Target Audience:** Sales Representatives, Account Managers, Finance Teams, Delivery Leads & Executive Leadership.  
 > **Version:** 3.2.0 (Revenue Operations Edition)
 
@@ -267,4 +267,4 @@ $$\text{Gross Margin \%} = \frac{\text{Total Invoiced} - (\text{Delivery Hours} 
 
 ---
 
-*© 2026 Workhub ERP Platform. All Rights Reserved.*
+*© 2026 UNIO ERP Platform. All Rights Reserved.*

@@ -20,7 +20,7 @@ Use this as a factual context layer, not as a rigid visual template. Confirm cur
 ## Product context
 
 Known product areas discussed:
-- Workhub: business platform covering HRMS, attendance, help desk, project management, CRM, accounts, reports, feeds and dashboards.
+- UNIO: business platform covering HRMS, attendance, help desk, project management, CRM, accounts, reports, feeds and dashboards.
 - AR.I.S: an internal AI intelligence initiative intended to support engineering, operations and personal-assistant workflows.
 - Custom software and ERP solutions are part of the company's service work.
 

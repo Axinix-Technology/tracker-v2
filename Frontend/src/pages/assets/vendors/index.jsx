@@ -59,7 +59,7 @@ const Vendors = () => {
       <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-[28px] font-semibold text-ink tracking-tight">Vendor Directory</h1>
-          <p className="text-sm text-ink-muted mt-1">Manage corporate hardware and service vendors for WorkHub.</p>
+          <p className="text-sm text-ink-muted mt-1">Manage corporate hardware and service vendors for UNIO.</p>
         </div>
         <button
           onClick={() => navigate("/assets/vendors/form")}

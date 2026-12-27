@@ -85,7 +85,7 @@ The following **27 non-hook utility files** pollute `/src/services/` and must be
 | :--- | :--- | :--- |
 | `RouteCapabilityGuard.jsx` | `/src/components/` | Intercepts manual page URL entry in `BaseLayout.jsx` and checks route capabilities dynamically against DB context. |
 | `PolicyGuard.jsx` | `/src/components/` | Declarative container component evaluating capability gates. |
-| `ActionButton.jsx` | `/src/components/` | Drop-in action button for pages (`create`, `edit`, `delete`), enforcing capability checks and Workhub ERP design system tokens. |
+| `ActionButton.jsx` | `/src/components/` | Drop-in action button for pages (`create`, `edit`, `delete`), enforcing capability checks and UNIO ERP design system tokens. |
 
 ---
 

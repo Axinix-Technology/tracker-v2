@@ -1,4 +1,4 @@
-# Workhub — Page-by-Page UX Definition
+# UNIO — Page-by-Page UX Definition
 
 > **Global UX Rules:**
 > 1. **Unsaved Edits & Offline Drafts:** Never let touched forms or editors discard changes silently on tab/row switch, modal close, or network failure. Guard navigation with an **Unsaved Changes** prompt and auto-save drafts to `localStorage` (showing a `Draft restored` banner with `Discard`).
@@ -109,7 +109,7 @@ Onboarding a new hire, updating reporting lines/shifts, or clearing unassigned s
   - **Table columns:**
     - *Always:* **Employee** (name + ID), **Dept / Designation**, **Reporting Manager**, **Status** (Active/Inactive).
     - *1–2 modules licensed:* Show active module's summary badge (e.g., **Shift & Policy** when Attendance is active).
-    - *3+ modules licensed (Full Workhub):* Collapse into **1 unified `Setup` badge** (`Complete` / `1 gap`) so the table never overflows horizontally.
+    - *3+ modules licensed (Full UNIO):* Collapse into **1 unified `Setup` badge** (`Complete` / `1 gap`) so the table never overflows horizontally.
 - **Hidden until needed:** Module-specific tabs inside the Edit Drawer (render **only** tabs for licensed modules: `Basic`, `Work & Reporting`, `[Attendance & Leave]`, `[HRMS Docs]`, etc.).
 - **Never shown:** Unlicensed module tabs/badges, raw database IDs, or JSON payloads.
 
@@ -414,7 +414,7 @@ Before the start of a new calendar year, or when adding an ad-hoc public holiday
 > **Shared-Component Rule:** Shared across all 5 sellable modules (`2.1.4`, `3.1.4`, `4.1.4`, `5.1.14`, `6.1.5`). Render **only** the permission accordions for modules licensed to the tenant (`useModuleAccess`).
 
 ### 1. Purpose
-Let organisation admins configure what each role can view, create, edit, approve, and lock across their licensed Workhub modules in plain business language.
+Let organisation admins configure what each role can view, create, edit, approve, and lock across their licensed UNIO modules in plain business language.
 
 ### 2. User
 Organisation Admin / HR Admin.
@@ -595,7 +595,7 @@ Investigating daily punch discrepancies, fixing missed punches before payroll lo
 ## 3.1.12 Attendance Lock & Payroll Export (Attendance — Organisation Owned)
 
 > **Current Code Status:** **Exists (Partial)** — `AttendanceLocksPanel.jsx` currently lives inside `attendance/policies/index.jsx` (basic date-range + department lock/unlock only). **No pre-lock readiness checklist, period totals table, or versioned payroll export UI exists yet.** (`PeriodClosuresTab.jsx` handles broader financial closures on the Payroll/Accounts side.)
-> **Module Independence Rule:** Must work standalone for Attendance-only buyers (exporting clean CSV/XLSX for external payroll) and integrate seamlessly when Workhub Payroll is also licensed (`Sync to Payroll` split-button option).
+> **Module Independence Rule:** Must work standalone for Attendance-only buyers (exporting clean CSV/XLSX for external payroll) and integrate seamlessly when UNIO Payroll is also licensed (`Sync to Payroll` split-button option).
 
 ### 1. Purpose
 Finalise an attendance period (freeze edits) and export verified, versioned payable-day totals for payroll.
@@ -625,7 +625,7 @@ End of payroll cycle (monthly/bi-weekly) when closing attendance and handing off
 - **Pending Approvals** → `attendance/pending-approvals.jsx`
 - **Attendance Register** → `3.1.10`
 - **Leave Balances** → `3.1.9`
-- **Workhub Payroll** → `payroll/index.jsx` *(shown only if Payroll module is licensed)*
+- **UNIO Payroll** → `payroll/index.jsx` *(shown only if Payroll module is licensed)*
 
 ### 7. Surfaced for them
 - **Blocker counts & stale-export warning:** Surface unresolved exceptions before locking, and flag `Export Outdated` if a period was unlocked, edited, and re-locked after the last export.
@@ -722,7 +722,7 @@ Weekly/monthly attendance reviews, leadership reporting, or investigating repeat
 > **Shared-Component Rule:** Build **ONE shared Import / Export wizard shell** across licensed modules (`2.1.6` Project, `3.1.14` Attendance, `4.1.8` CRM, `6.1.10` Support). Show Attendance data types (`Employees`, `Attendance Punches`, `Leave Balances`, `Holidays`) **only** when Attendance is licensed.
 
 ### 1. Purpose
-Make bringing existing Attendance data *into* Workhub effortless during onboarding and ongoing ops, while keeping bulk data backup/export accessible without turning onboarding into a 50/50 "data in / data out" exit door.
+Make bringing existing Attendance data *into* UNIO effortless during onboarding and ongoing ops, while keeping bulk data backup/export accessible without turning onboarding into a 50/50 "data in / data out" exit door.
 
 ### 2. User
 HR Admin / Payroll Operations.
@@ -1342,7 +1342,7 @@ Checking tomorrow's shift start time, verifying a recent roster change, or plann
 
 ## 3.3.8 – 3.3.12 Core Platform Touchpoints (Shared Across All Modules)
 
-> **Architecture Rule:** These are **Core Platform experiences** present in every standalone or multi-module Workhub deployment—never duplicate them per module. Attendance only plugs in light contextual triggers/widgets when licensed:
+> **Architecture Rule:** These are **Core Platform experiences** present in every standalone or multi-module UNIO deployment—never duplicate them per module. Attendance only plugs in light contextual triggers/widgets when licensed:
 
 | ID | Core Experience | Code Status | Lightweight Attendance Contribution |
 | :--- | :--- | :--- | :--- |

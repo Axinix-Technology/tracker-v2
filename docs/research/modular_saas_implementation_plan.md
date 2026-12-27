@@ -1,4 +1,4 @@
-# Workhub (`tracker-v2`) Modular SaaS Implementation Plan
+# UNIO (`tracker-v2`) Modular SaaS Implementation Plan
 
 > **Mode:** Read-only architectural & delivery plan (no code edited, no migrations run).  
 > **Evidence Tags:** `[Fact]` = directly verified in repo files/commands; `[Inferred]` = derived from verified code/docs; `[Unknown]` / `UNVERIFIED` = not yet verified in runtime DB, missing blueprint, or uninspected files.  
@@ -12,13 +12,13 @@
 
 | Module | Coupling to Other Modules | Existing Test Coverage | Blueprint Tier Features Implemented | Risk | Commercial Value |
 |---|---|---|---|---|---|
-| **`attendance`** | **Lowest (Zero backend coupling).** `backend/attendance/*.py` has 0 imports from other business modules `[Fact]`. Misplaced UI routes (`travel-expenses` → `payroll`, `dailyTracker` → `tasks`) were relocated (`test_attendance_p1.py:287`) `[Fact]`. | **Tests exist, never executed.** 25 tests across `test_attendance_p0.py` (11) and `test_attendance_p1.py` (14) `[Fact]`, currently blocked from running by `S0-01` `ImportError` `[Fact]`. | 16 models in `registry.py:67-84` + policy/shift resolution (`attendance/services.py:37-80`) `[Fact]`. Tier-to-feature assignment is `[Unknown]` pending founder's attendance tier table. | **Low.** No statutory financial payout or double-entry accounting risk. | **High.** Daily-use SMB wedge; `prerequisites: []` (`seed_workhub_modules.py:30`) `[Fact]`; natural prerequisite for `payroll`. |
-| **`payroll`** | **Medium-High.** Catalog declares `prerequisites: ["attendance"]` (`seed_workhub_modules.py:47`); `Payroll.leave_days` is intended to consume `attendance`, though not yet wired in ORM (`payroll/01-principal-software-architect.md:20`) `[Fact]`. | **Tests exist, never executed.** `test_payroll_p0.py` & `test_payroll_p1.py` exist `[Fact]`, blocked by `S0-01`. | **Low-Medium.** Missing server-side gross/net/PF/ESI/PT/TDS calculation engine, PDF payslip generation, bank export, and email payslip route (`F-PAY-002` `[Fact]`). | **Critical.** Financial/statutory compliance liability. | **High**, but blocked by calculation engine + `attendance` integration. |
+| **`attendance`** | **Lowest (Zero backend coupling).** `backend/attendance/*.py` has 0 imports from other business modules `[Fact]`. Misplaced UI routes (`travel-expenses` → `payroll`, `dailyTracker` → `tasks`) were relocated (`test_attendance_p1.py:287`) `[Fact]`. | **Tests exist, never executed.** 25 tests across `test_attendance_p0.py` (11) and `test_attendance_p1.py` (14) `[Fact]`, currently blocked from running by `S0-01` `ImportError` `[Fact]`. | 16 models in `registry.py:67-84` + policy/shift resolution (`attendance/services.py:37-80`) `[Fact]`. Tier-to-feature assignment is `[Unknown]` pending founder's attendance tier table. | **Low.** No statutory financial payout or double-entry accounting risk. | **High.** Daily-use SMB wedge; `prerequisites: []` (`seed_UNIO_modules.py:30`) `[Fact]`; natural prerequisite for `payroll`. |
+| **`payroll`** | **Medium-High.** Catalog declares `prerequisites: ["attendance"]` (`seed_UNIO_modules.py:47`); `Payroll.leave_days` is intended to consume `attendance`, though not yet wired in ORM (`payroll/01-principal-software-architect.md:20`) `[Fact]`. | **Tests exist, never executed.** `test_payroll_p0.py` & `test_payroll_p1.py` exist `[Fact]`, blocked by `S0-01`. | **Low-Medium.** Missing server-side gross/net/PF/ESI/PT/TDS calculation engine, PDF payslip generation, bank export, and email payslip route (`F-PAY-002` `[Fact]`). | **Critical.** Financial/statutory compliance liability. | **High**, but blocked by calculation engine + `attendance` integration. |
 | **`tasks`** | **Coupled to `tickets`.** `TaskService` syncs `Ticket.ticket_status` (`tasks/01-principal-software-architect.md:19`) `[Fact]`; `tickets/services.py:54-55` imports `Task` and `TaskService` `[Fact]`. | **Tests exist, never executed.** `test_tasks_p0.py` & `test_tasks_p1.py` exist `[Fact]`. | 10 models; `TaskDetailPage` checklists are `localStorage`-only (`F-TASK-005` `[Fact]`). | **Medium.** Registry drift (`comments_thread` duplicated in `tasks` and `feed`, `registry.py:111,162` `[Fact]`). | **High**, but pairing/decoupling with `tickets` adds Stage 0 scope. |
-| **`tickets` / `crm_billing` / `hr_recruitment`** | `tickets` imports `tasks.models.Task` (`tickets/services.py:54`) `[Fact]`; `crm` converts to `users_clients` and links to `billing`; `recruitment` has `prerequisites: ["hr"]` (`seed_workhub_modules.py:155`) `[Fact]`. | `tickets/tests.py` exists `[Fact]`; others `UNVERIFIED`. | Varies `[Inferred]`. | **Medium-High**. | Better suited for Stage 1..N after foundation stabilizes. |
+| **`tickets` / `crm_billing` / `hr_recruitment`** | `tickets` imports `tasks.models.Task` (`tickets/services.py:54`) `[Fact]`; `crm` converts to `users_clients` and links to `billing`; `recruitment` has `prerequisites: ["hr"]` (`seed_UNIO_modules.py:155`) `[Fact]`. | `tickets/tests.py` exists `[Fact]`; others `UNVERIFIED`. | Varies `[Inferred]`. | **Medium-High**. | Better suited for Stage 1..N after foundation stabilizes. |
 
 ### Decision: **`attendance`** (Standalone, No Pairing Required)
-- **Why `attendance` alone:** Zero backend imports from other commercial modules `[Fact]`, `prerequisites: []` (`seed_workhub_modules.py:30`) `[Fact]`, 25 existing tests ready to run once `S0-01` lands `[Fact]`, and zero financial-ledger liability.
+- **Why `attendance` alone:** Zero backend imports from other commercial modules `[Fact]`, `prerequisites: []` (`seed_UNIO_modules.py:30`) `[Fact]`, 25 existing tests ready to run once `S0-01` lands `[Fact]`, and zero financial-ledger liability.
 - **Why pairing with `payroll` is NOT required:** `payroll` has no runtime ORM dependency on `attendance` yet `[Fact]` and is blocked by `F-PAY-002` `[Fact]`.
 
 ---
@@ -134,16 +134,16 @@
 - **Rollback Plan:** Lower `CONTEXT_CACHE_TTL_SECONDS` to 5s.
 
 ### Step 9 — Pricing-as-Code Stage 0 PR `[BLOCKER — Before Commercial Quotes]`
-- **Links to:** `seed_workhub_modules.py` has flat `price_per_user_monthly` with `currency=None` (`F-ATT-010`, `F-PAY-007` `[Fact]`); Blueprint v3 is verified in `docs/research/licensing_strategy_market_research.md` `[Fact]`.
+- **Links to:** `seed_UNIO_modules.py` has flat `price_per_user_monthly` with `currency=None` (`F-ATT-010`, `F-PAY-007` `[Fact]`); Blueprint v3 is verified in `docs/research/licensing_strategy_market_research.md` `[Fact]`.
 - **Goal:**
   1. Create a single declarative pricing-as-code registry (`backend/control_plane/pricing.py`) matching Blueprint v3 (`docs/research/licensing_strategy_market_research.md`):
      - **Currency:** `INR` (excl. 18% GST), **25-employee base slab** + per-extra-employee rate (`>25`), **₹4,999** one-time setup fee (`₹0` for Hub connector).
      - **5 Tiers:** `standard`, `professional`, `scale`, `growth`, `custom` (noting `assets` omits `growth` and `feed` omits `scale`/`growth` in Blueprint v3).
      - **3 Cycles (`-99` charm pricing):** `30` days (`1.00x`), `180` days (`~10% off`), `365` days (`~20% off`).
      - **Bundles:** 2-module combos (`~12% off`: People Core, Pay & Time, Delivery & Support, Tickets Combined), 3+ module combos (`18%–28% off`), and Hub connector (`20% off`: `₹2,199/mo`, `₹21,499/yr`).
-  2. Drive `seed_workhub_modules.py` and `WorkhubModuleCalculator` API directly from `pricing.py`.
-  3. Add CI **golden tests** + a **Blueprint v3 mismatch report** comparing `pricing.py` against `docs/research/licensing_strategy_market_research.md` (and flagging `seed_workhub_modules.py` legacy flat rates).
-- **Files/Modules:** `backend/control_plane/pricing.py` (new), `backend/control_plane/management/commands/seed_workhub_modules.py`, `backend/tests_api/test_pricing_golden.py` (new).
+  2. Drive `seed_UNIO_modules.py` and `UNIOModuleCalculator` API directly from `pricing.py`.
+  3. Add CI **golden tests** + a **Blueprint v3 mismatch report** comparing `pricing.py` against `docs/research/licensing_strategy_market_research.md` (and flagging `seed_UNIO_modules.py` legacy flat rates).
+- **Files/Modules:** `backend/control_plane/pricing.py` (new), `backend/control_plane/management/commands/seed_UNIO_modules.py`, `backend/tests_api/test_pricing_golden.py` (new).
 - **Dependencies:** `S0-06`.
 - **Effort & Risk:** **M** (2–3 days) | **Low**.
 - **Definition of Done:** Golden tests pass in CI; zero hardcoded prices in views/calculators; 0 mismatches vs Blueprint v3.
@@ -241,7 +241,7 @@
 
 ### 5. Stage 0 Non-Blocking Design Constraints for the Future Attendance Hub
 To ensure the Stage 0 pilot does not block **Stage 0.5 (Attendance Hub)**:
-1. **External Identity Mapping:** Design `ExternalIdentityMap` (`tenant`, `source_app`, `external_employee_id`, `workhub_employee_id`) cleanly so `User`/`Employee` does not hardcode external ERP IDs.
+1. **External Identity Mapping:** Design `ExternalIdentityMap` (`tenant`, `source_app`, `external_employee_id`, `UNIO_employee_id`) cleanly so `User`/`Employee` does not hardcode external ERP IDs.
 2. **Pluggable M2M Auth:** Keep `DualTokenAndBearerAuthentication` extensible for signed service-to-service tokens (`ExternalAppLink` per linked tenant).
 3. **Idempotent, Out-of-Order-Safe Punch Ingestion:** Ensure `AttendancePunch` can accept an `idempotency_key` (unique per tenant) and `source` field (`web`, `mobile`, `hub:<app>`) without assuming real-time server clock order.
 
@@ -249,16 +249,16 @@ To ensure the Stage 0 pilot does not block **Stage 0.5 (Attendance Hub)**:
 
 ## D. Stage 0.5: Attendance Hub (Cross-Product Integration Layer)
 
-> **Purpose:** The **Attendance Hub** is the cross-product integration layer through which **Textile, Cafe, School**, and future ERPs consume Workhub modules (starting with `attendance`). It is **not** a UI punch/leave screen.
+> **Purpose:** The **Attendance Hub** is the cross-product integration layer through which **Textile, Cafe, School**, and future ERPs consume UNIO modules (starting with `attendance`). It is **not** a UI punch/leave screen.
 
 - **Data & Master Ownership (Confirmed — "Duplicable but Synced"):**
-  - Employee master (`ExternalIdentityMap`) and historical punch/leave records are **duplicable and kept in sync** between the client ERP (Textile/Cafe/School) and Workhub. On unlink or cancellation, both systems retain their own synced copy with zero lock-in.
+  - Employee master (`ExternalIdentityMap`) and historical punch/leave records are **duplicable and kept in sync** between the client ERP (Textile/Cafe/School) and UNIO. On unlink or cancellation, both systems retain their own synced copy with zero lock-in.
 - **Generic Tenant-to-Tenant Link Model:**
-  - `ExternalAppLink` (in `control_plane`): links `(client_app_tenant_id, client_app_type)` ↔ `(workhub_tenant_id, enabled_hub_modules, signing_secret_hash, status)`, gated by `require_feature("attendance", "hub_connector")`.
+  - `ExternalAppLink` (in `control_plane`): links `(client_app_tenant_id, client_app_type)` ↔ `(UNIO_tenant_id, enabled_hub_modules, signing_secret_hash, status)`, gated by `require_feature("attendance", "hub_connector")`.
   - Per-module contract starting with `attendance`.
 - **Versioned Hub API (`/api/hub/v1/...`):**
   - `POST /api/hub/v1/attendance/punches` — idempotent (`Idempotency-Key` + `external_punch_id`), out-of-order-safe (recomputes `Attendance` summary for that date), `source` tagged, photo attachments stored under `tenants/<tenant_id>/hub/attendance/...` (`S0-08`).
-  - `POST /api/hub/v1/attendance/employees/sync` — upserts `ExternalIdentityMap` (`external_employee_id ↔ workhub_employee_id`).
+  - `POST /api/hub/v1/attendance/employees/sync` — upserts `ExternalIdentityMap` (`external_employee_id ↔ UNIO_employee_id`).
   - `GET /api/hub/v1/attendance/summary` — returns processed attendance/leave/LOP summaries back to the client ERP.
 - **Failure Modes & Mitigations:**
   - **Client ERP offline:** Queue/batch replay with `Idempotency-Key`; out-of-order punch recomputation prevents corrupt daily totals.
@@ -271,7 +271,7 @@ To ensure the Stage 0 pilot does not block **Stage 0.5 (Attendance Hub)**:
 ## E. Per-Module Playbook for Stage 1..N (10 Commercial Modules)
 
 > **10 Commercial Modules Alignment:**
-> `seed_workhub_modules.py` currently defines **11** entries (`attendance`, `payroll`, `tasks`, `tickets`, `crm`, `billing`, `assets`, `recruitment`, `hr`, `feed`, `contributions` `[Fact]`). We align entitlements, stages, and the CI matrix to the **10 commercial modules**:
+> `seed_UNIO_modules.py` currently defines **11** entries (`attendance`, `payroll`, `tasks`, `tickets`, `crm`, `billing`, `assets`, `recruitment`, `hr`, `feed`, `contributions` `[Fact]`). We align entitlements, stages, and the CI matrix to the **10 commercial modules**:
 > 1. `attendance` (Stage 0)
 > 2. `tasks` (Stage 1)
 > 3. `tickets` — splits into `internal` / `external` / `combined` modes (Stage 2)
@@ -283,13 +283,13 @@ To ensure the Stage 0 pilot does not block **Stage 0.5 (Attendance Hub)**:
 > 9. `contributions` (Stage 8)
 > *(Note: With `tickets` sub-modes or `hr_recruitment` + `crm_billing` combined, confirm whether the 10th commercial module slot is `attendance_hub` or `hr`+`recruitment` counted separately in catalog — logged in Founder Decisions.)*
 >
-> **How `registry.py` and `seed_workhub_modules.py` represent each:**
+> **How `registry.py` and `seed_UNIO_modules.py` represent each:**
 > - `control_plane/registry.py`: Maps technical model sets (`CLIENT_BUSINESS_MODULES["hr"]`, `["recruitment"]`, `["crm"]`, `["billing"]`, `["tickets_internal"]` / `["tickets_external"]` or `tickets` feature-gated modes) to commercial module keys via a parent commercial module map.
-> - `seed_workhub_modules.py`: Seeds the **10 commercial modules** (merging `hr`+`recruitment` → `hr_recruitment` and `crm`+`billing` → `crm_billing`, and configuring `tickets` modes `internal`/`external`/`combined`), driven from `pricing.py`.
+> - `seed_UNIO_modules.py`: Seeds the **10 commercial modules** (merging `hr`+`recruitment` → `hr_recruitment` and `crm`+`billing` → `crm_billing`, and configuring `tickets` modes `internal`/`external`/`combined`), driven from `pricing.py`.
 
 ### Reusable 8-Point Module Readiness Checklist
 1. **Coupling Removal & Bridges** (check `is_model_entitled` before cross-module side effects).
-2. **Registry & Catalog Parity** (0 unmapped, 0 duplicates; `seed_workhub_modules.py` matches shipped code).
+2. **Registry & Catalog Parity** (0 unmapped, 0 duplicates; `seed_UNIO_modules.py` matches shipped code).
 3. **Security & ABAC** (`get_policy_scope` on every service, `check_permission` defers `None`, strip derived/privileged fields).
 4. **5-Tier Flags (`module_entitlements`)** via `MODULE_TIER_CATALOG` + `require_feature`.
 5. **Automated Tests** (P0/P1 + 5-tier & adjacent-downgrade CI matrix).
@@ -366,7 +366,7 @@ Parameterized CI matrix running on every PR touching `control_plane`, `populate_
 2. **Seat Definition:** Count only active employees belonging to that particular organization (`tracker_<subdomain>`); external/other-org users are excluded.
 3. **Downgrade & Cancel Policy:** Show pre-expiry warning before plan expiration; enforce downgrade/expiry **immediately** (`403`) with historical data preserved.
 4. **Customization Cherry-Picking (`§6.2`):** **Not allowed.** `Customization` (`custom`) = full `Growth` + custom add-ons/SLAs.
-5. **Attendance Hub Ownership & Cancellation:** **Duplicable but Synced** — both client ERP and Workhub maintain synced copies.
+5. **Attendance Hub Ownership & Cancellation:** **Duplicable but Synced** — both client ERP and UNIO maintain synced copies.
 
 ### One Minor Clarification Before Stage 0.5
 - **Hub Connector Tier Placement:** Blueprint v3 lists the Hub connector under `Customization` (`§3.1`) and as a `20% Cross-Product Connector Discount` (`₹2,199/mo`, `₹0` setup, `§5`). We will gate it behind `require_feature("attendance", "hub_connector")` so changing its `min_tier` (`custom` vs `standard` add-on) is a 1-line `MODULE_TIER_CATALOG` config change.

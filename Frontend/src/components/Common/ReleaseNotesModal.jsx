@@ -179,7 +179,7 @@ export default function ReleaseNotesModal() {
                     id="release-notes-title"
                     className="text-base sm:text-lg font-bold text-[var(--tracker-ink)] tracking-tight leading-tight truncate"
                   >
-                    What&apos;s New in Workhub
+                    What&apos;s New in UNIO
                   </h2>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-ping" />
@@ -216,11 +216,10 @@ export default function ReleaseNotesModal() {
                     key={rel.version}
                     type="button"
                     onClick={() => setSelectedVersion(rel.version)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                      isSelected
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${isSelected
                         ? 'bg-[var(--brand-solid)] text-white shadow-sm shadow-purple-500/25'
                         : 'bg-[var(--tracker-surface-2)] text-[var(--tracker-ink-muted)] hover:bg-[var(--tracker-surface-chip)] hover:text-[var(--tracker-ink)]'
-                    }`}
+                      }`}
                   >
                     v{rel.version}
                     {rel.isLatest && <span className="ml-1 text-[9px] opacity-80">(Latest)</span>}
@@ -277,11 +276,10 @@ export default function ReleaseNotesModal() {
                   key={cat}
                   type="button"
                   onClick={() => setActiveCategoryFilter(cat)}
-                  className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize transition-colors cursor-pointer ${
-                    activeCategoryFilter === cat
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize transition-colors cursor-pointer ${activeCategoryFilter === cat
                       ? 'bg-[var(--tracker-ink)] text-[var(--tracker-surface)]'
                       : 'text-[var(--tracker-ink-subtle)] hover:text-[var(--tracker-ink)] hover:bg-[var(--tracker-surface-2)]'
-                  }`}
+                    }`}
                 >
                   {cat}
                 </button>
@@ -409,7 +407,7 @@ export default function ReleaseNotesModal() {
               onClick={handleClose}
               className="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-md shadow-purple-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <span>Got it, Explore Workhub</span>
+              <span>Got it, Explore UNIO</span>
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </div>

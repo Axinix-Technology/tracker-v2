@@ -33,7 +33,7 @@ const ForgotPasswordPage = () => {
           <div className="h-7 w-7 rounded-md bg-[#191919] dark:bg-[#EDEDED] text-white dark:text-[#191919] flex items-center justify-center text-sm font-bold tracking-tight">
             W
           </div>
-          <span className="text-[15px] font-semibold tracking-tight">WorkHub</span>
+          <span className="text-[15px] font-semibold tracking-tight">UNIO</span>
         </div>
       </header>
 
@@ -99,7 +99,7 @@ const ForgotPasswordPage = () => {
       </section>
 
       <footer className="text-center text-[11.5px] text-[#8C8C8C]">
-        WorkHub Enterprise Workspace
+        UNIO Enterprise Workspace
       </footer>
     </main>
   );

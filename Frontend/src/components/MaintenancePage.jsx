@@ -120,7 +120,7 @@ const MaintenancePage = ({ message, scheduledEnd, onRetry }) => {
 
         {/* Subtitle */}
         <p className="text-sm text-ink-muted leading-relaxed max-w-xs mb-6">
-          {message || "Workhub Tracker is undergoing scheduled maintenance. We're working hard to restore service."}
+          {message || "UNIO Tracker is undergoing scheduled maintenance. We're working hard to restore service."}
         </p>
 
         {/* Countdown */}
@@ -166,7 +166,7 @@ const MaintenancePage = ({ message, scheduledEnd, onRetry }) => {
 
       {/* Footer */}
       <p className="absolute bottom-6 text-[11px] text-ink-tertiary">
-        Workhub ERP · Tracker
+        UNIO ERP · Tracker
       </p>
     </div>
   );

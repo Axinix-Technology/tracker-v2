@@ -46,7 +46,7 @@ def print_banner(text: str, ch: str = "="):
 def run_two_plane_entitlements_audit():
     print_banner("TRACKER V2 - TWO-PLANE DECOUPLED MODULAR ENTITLEMENTS AUDIT")
     print("  Standards: Enterprise SaaS Decoupling, is_root_admin vs is_super_admin, Zero Leakage")
-    print("  Date: 2026-11-13 | Workhub ERP Architecture")
+    print("  Date: 2026-11-13 | UNIO ERP Architecture")
 
     audit_records: List[Dict[str, Any]] = []
 

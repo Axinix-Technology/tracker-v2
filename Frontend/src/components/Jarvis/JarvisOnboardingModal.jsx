@@ -40,7 +40,7 @@ export const JarvisOnboardingModal = ({ isOpen, onClose, onSelectSamplePrompt })
     {
       step: 3,
       title: 'Universal Shortcuts & Security',
-      subtitle: 'Accessible anywhere in Workhub at your fingertips.',
+      subtitle: 'Accessible anywhere in UNIO at your fingertips.',
       icon: Sparkles,
       color: 'linear-gradient(135deg, #6c3de8 0%, #0ea5e9 100%)',
       description:
@@ -146,9 +146,8 @@ export const JarvisOnboardingModal = ({ isOpen, onClose, onSelectSamplePrompt })
             {[1, 2, 3].map((s) => (
               <span
                 key={s}
-                className={`h-1.5 rounded-full transition-all ${
-                  s === step ? 'w-6 bg-[var(--brand-solid)]' : 'w-2 bg-[var(--tracker-border)]'
-                }`}
+                className={`h-1.5 rounded-full transition-all ${s === step ? 'w-6 bg-[var(--brand-solid)]' : 'w-2 bg-[var(--tracker-border)]'
+                  }`}
               />
             ))}
           </div>

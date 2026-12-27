@@ -1,7 +1,7 @@
 # Tasks & Agile Collaboration Suite — Module Brain
 
 ## Overview
-The **Project & Agile Collaboration Suite** is a Jira-rival platform built on Django and powered by `django-populate-core` on MySQL (`workhub_db`). It provides full agile sprint lifecycle management, nested task hierarchies (Epics, Stories, Subtasks), DAG dependencies, precision live job tracking (`TimeTrackerSession`), personal work queues (`EmployeeTaskQueue`), project milestones, and ticket synchronization.
+The **Project & Agile Collaboration Suite** is a Jira-rival platform built on Django and powered by `django-populate-core` on MySQL (`UNIO_db`). It provides full agile sprint lifecycle management, nested task hierarchies (Epics, Stories, Subtasks), DAG dependencies, precision live job tracking (`TimeTrackerSession`), personal work queues (`EmployeeTaskQueue`), project milestones, and ticket synchronization.
 
 ---
 

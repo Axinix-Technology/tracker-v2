@@ -1,5 +1,5 @@
 """
-Declarative Module Tier & Pricing Catalog (Workhub ERP)
+Declarative Module Tier & Pricing Catalog (UNIO ERP)
 =======================================================
 Single source of truth for per-module tiers, feature keys, S3 quotas, and
 25-employee base-slab INR pricing (per docs/research/licensing_strategy_market_research.md).

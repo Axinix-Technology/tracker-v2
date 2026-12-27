@@ -99,7 +99,7 @@ const Reports = () => {
       <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-[28px] font-semibold text-ink tracking-tight">Asset Reports & Analytics</h1>
-          <p className="text-sm text-ink-muted mt-1">Audit trail stock ledgers and overall inventory metrics for WorkHub.</p>
+          <p className="text-sm text-ink-muted mt-1">Audit trail stock ledgers and overall inventory metrics for UNIO.</p>
         </div>
         <button
           onClick={fetchReportData}
@@ -186,8 +186,8 @@ const Reports = () => {
               customRender={{
                 type: (row) => (
                   <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold ${row.type === "IN"
-                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                      : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                    : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
                     }`}>
                     {row.type}
                   </span>

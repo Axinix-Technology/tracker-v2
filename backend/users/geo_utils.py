@@ -101,7 +101,7 @@ def lookup_and_sync_pincode(pincode):
     if len(pin) == 6 and pin.isdigit():
         try:
             url = f"https://api.postalpincode.in/pincode/{pin}"
-            req = urllib.request.Request(url, headers={"User-Agent": "WorkHub-ERP/1.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "UNIO-ERP/1.0"})
             with urllib.request.urlopen(req, timeout=4) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
 

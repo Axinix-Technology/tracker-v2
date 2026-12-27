@@ -1,9 +1,9 @@
-# WorkHub ERP & Platform Intelligence
+# UNIO ERP & Platform Intelligence
 
 > Enterprise Multi-Tenant Resource Planning, HRMS, Agile Task Tracking, CRM & Client Invoicing Platform powered by Axinix Populate Engine.
 
 ## Overview
-WorkHub is an enterprise-grade ERP designed for unified organizational operations. It consolidates human resources, project tracking, ticket dispatching, CRM lead management, double-entry financial billing, and hardware asset lifecycle management into an ABAC-secured, policy-driven architecture.
+UNIO is an enterprise-grade ERP designed for unified organizational operations. It consolidates human resources, project tracking, ticket dispatching, CRM lead management, double-entry financial billing, and hardware asset lifecycle management into an ABAC-secured, policy-driven architecture.
 
 ## Platform Capabilities & Modules
 - **Identity & Access Management (Users & Roles)**: Multi-tenant RBAC/ABAC dynamic policy engine, PBKDF2 password encryption, privilege escalation guards, and department/designation hierarchies.

@@ -236,7 +236,7 @@ class PayrollScopeP0TestCase(TestCase):
         self.assertEqual(created.earned_breakdown, {})
         self.assertEqual(created.deduction_breakdown, {})
 
-    def test_seed_workhub_modules_preserves_custom_price_and_removes_unbuilt_payroll_claims(self):
+    def test_seed_UNIO_modules_preserves_custom_price_and_removes_unbuilt_payroll_claims(self):
         from django.core.management import call_command
         from control_plane.models import Module
 
@@ -251,7 +251,7 @@ class PayrollScopeP0TestCase(TestCase):
                 "lifecycle_status": 1,
             },
         )
-        call_command("seed_workhub_modules")
+        call_command("seed_UNIO_modules")
         mod = Module.objects.get(module_id="payroll")
         self.assertEqual(mod.price_per_user_monthly, Decimal("99.00"))
         self.assertEqual(mod.currency, "USD")

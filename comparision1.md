@@ -1,4 +1,4 @@
-| Capability | WorkHub (Today) | Keka | greytHR | Zoho People | BambooHR | Rippling | Darwinbox |
+| Capability | UNIO (Today) | Keka | greytHR | Zoho People | BambooHR | Rippling | Darwinbox |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Web Punch In/Out, Breaks, Overnight Shifts (18h lookback) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Geo-Fencing + Strict Safe Block + WFH Exemption | ✅ | ✅ | Growth+ | ✅ | Basic | ✅ | ✅ |

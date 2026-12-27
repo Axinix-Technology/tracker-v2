@@ -37,7 +37,7 @@ function ContributionsReportsPage() {
 
   return (
     <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
-      <SeoHead title="Work Contribution Reports & Audit Ledger | WorkHub ERP" />
+      <SeoHead title="Work Contribution Reports & Audit Ledger | UNIO ERP" />
       <ContributionSubNav openFollowUpsCount={openFollowUpsCount} />
 
       {loading ? (

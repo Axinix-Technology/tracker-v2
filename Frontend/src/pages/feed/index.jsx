@@ -829,7 +829,7 @@ function Feeds() {
           <div className="flex p-3 md:p-4 gap-4">
             {/* Main Feed Column */}
             <div className="flex-1 min-w-0 space-y-3">
-              {/* Hidden for now: No J.A.R.V.I.S inside WorkHub
+              {/* Hidden for now: No J.A.R.V.I.S inside UNIO
               <JarvisFeedSummarizer posts={posts} />
               */}
 

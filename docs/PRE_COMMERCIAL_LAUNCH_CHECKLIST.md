@@ -1,8 +1,8 @@
-# WorkHub ERP (`tracker-v2`) — Pre-Commercial Launch Master Checklist (Day-by-Day)
+# UNIO ERP (`tracker-v2`) — Pre-Commercial Launch Master Checklist (Day-by-Day)
 
-> **Goal:** Turn WorkHub from conditional readiness into a commercially safe, multi-tenant SaaS product — working day by day without shortcuts or hard patches.  
+> **Goal:** Turn UNIO from conditional readiness into a commercially safe, multi-tenant SaaS product — working day by day without shortcuts or hard patches.  
 > **Launch Strategy:** Ship **Phase 1 (`People Core`: `attendance` + `hr_recruitment` + `Cross-Product Attendance Hub`)** first, then expand into **Phase 2 (`tasks` + `tickets`)** and **Phase 3 (`payroll` + `crm_billing` + `assets` + `contributions`)**.  
-> **Evidence Sources:** `docs/research/workhub_modular_saas_readiness_audit.md`, `docs/research/licensing_strategy_market_research.md`, `docs/research/modular_saas_implementation_plan.md`, and the 4-Persona Market Simulation.
+> **Evidence Sources:** `docs/research/UNIO_modular_saas_readiness_audit.md`, `docs/research/licensing_strategy_market_research.md`, `docs/research/modular_saas_implementation_plan.md`, and the 4-Persona Market Simulation.
 
 ---
 
@@ -49,7 +49,7 @@
 
 ### Day 5 — Align Pricing-as-Code to Blueprint v3 (`F-06`)
 - [ ] **Synchronize `backend/control_plane/tier_catalog.py:301-715`** to match `docs/research/licensing_strategy_market_research.md` across all modules (25-employee base slab, extra-employee rates, Standard → Growth prices, S3 quotas `15/25/50/100 GB`).
-- [ ] **Derive `seed_workhub_modules.py` from `tier_catalog.py`:** Remove legacy flat prices with `currency=None`.
+- [ ] **Derive `seed_UNIO_modules.py` from `tier_catalog.py`:** Remove legacy flat prices with `currency=None`.
 - [ ] **Implement Bundle & Cycle Rules (`BUNDLE_CATALOG`):**
   - Cycles: Monthly (`1.00x`), 6-Month (`~10% off`), Yearly (`~20% off`) with `-99` charm rounding.
   - Bundles: `People Core` (`12% off`), `Pay & Time` (`12% off`), `3-Module HRMS Core` (`18% off`), `Cross-Product Attendance Hub` (`20% off`: `₹2,199/mo`, `₹21,499/yr`, `₹0` setup).
@@ -83,7 +83,7 @@
 
 ### Day 9 — Cross-Product Attendance Hub (`/api/hub/v1/`) (`F-13`)
 - [ ] **Build `ExternalAppLink` & `ExternalIdentityMap` in `control_plane`** for **Textile ERP**, **Cafe ERP**, and **One School Teacher ERP**.
-- [ ] **Build signed M2M Hub endpoints** (`/api/hub/v1/punches`, `/api/hub/v1/employees/sync`) with `Idempotency-Key` support so vertical ERP tenants can add WorkHub Attendance at **₹2,199/mo (`₹0` setup)** with zero CSV exports.
+- [ ] **Build signed M2M Hub endpoints** (`/api/hub/v1/punches`, `/api/hub/v1/employees/sync`) with `Idempotency-Key` support so vertical ERP tenants can add UNIO Attendance at **₹2,199/mo (`₹0` setup)** with zero CSV exports.
 - [ ] **Verify:** Integration test from simulated Textile/Cafe ERP pushes punches idempotently into isolated `tracker_<subdomain>` DB.
 
 ### Day 10 — Phase 1 Production Readiness & Staging Smoke Test
@@ -105,6 +105,6 @@
 
 ### Phase 3 — Finance, Payroll, Assets & Self-Serve Billing (`payroll`, `crm_billing`, `assets`, `contributions`)
 - [ ] **Payroll statutory automation (`payroll`):** Complete deterministic PF / ESI / PT / TDS calculation & exports, wire `attendance` leave/OT bridge end-to-end, and add PDF/bank payout exports.
-- [ ] **Tally / Zoho Books compatibility (`crm_billing`):** Add 1-click GST-ready invoice & `ClientLedger` export for CA/Tally reconciliation (since WorkHub does not replace statutory GSTR-1/2B/3B filing).
+- [ ] **Tally / Zoho Books compatibility (`crm_billing`):** Add 1-click GST-ready invoice & `ClientLedger` export for CA/Tally reconciliation (since UNIO does not replace statutory GSTR-1/2B/3B filing).
 - [ ] **Assets & Contributions (`assets`, `contributions`):** Implement SLM/WDV `asset_depreciation` engine and `equity_simulator` backend endpoint, or remove from Growth marketing until built.
 - [ ] **Automated SaaS Billing (`saas_billing`):** Add seat-overage metering, upgrade/downgrade proration, and dunning (`Trial → Active → PastDue → Grace → Suspended`) before scaling past ~20 tenants.

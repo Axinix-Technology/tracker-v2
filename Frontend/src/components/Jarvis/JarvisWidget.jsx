@@ -12,7 +12,7 @@ export const JarvisWidget = () => {
     {
       id: 'welcome',
       role: 'assistant',
-      content: 'Good day, sir. J.A.R.V.I.S. is online and at your service. How may I assist you across Workhub HRMS today?',
+      content: 'Good day, sir. J.A.R.V.I.S. is online and at your service. How may I assist you across UNIO HRMS today?',
       t: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
@@ -174,7 +174,7 @@ export const JarvisWidget = () => {
                     J.A.R.V.I.S. CORE
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   </h3>
-                  <p className="text-[10px] text-[var(--tracker-ink-muted)]">Workhub Autonomous HR Agent</p>
+                  <p className="text-[10px] text-[var(--tracker-ink-muted)]">UNIO Autonomous HR Agent</p>
                 </div>
               </div>
 

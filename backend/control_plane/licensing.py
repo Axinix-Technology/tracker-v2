@@ -1,5 +1,5 @@
 """
-Workhub Enterprise Licensing & Multi-Tenant Enforcement Engine
+UNIO Enterprise Licensing & Multi-Tenant Enforcement Engine
 ==============================================================
 - Asymmetric Ed25519 (EdDSA) signed license tokens.
 - Private signing key is NEVER shipped to clients or stored in repo.

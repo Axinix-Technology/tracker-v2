@@ -3,7 +3,7 @@
 # Usage:
 #   MARKETING_URL=https://www.staging.axinixtechnologies.com \
 #   APEX_URL=http://staging.axinixtechnologies.com \
-#   WORKHUB_URL=https://workhub.staging.axinixtechnologies.com \
+#   UNIO_URL=https://UNIO.staging.axinixtechnologies.com \
 #   API_URL=https://api.staging.axinixtechnologies.com \
 #   TEST_USER=<username> TEST_PASS=<password> ./scripts/staging-verify.sh
 #
@@ -14,7 +14,7 @@ set -euo pipefail
 
 MARKETING_URL="${MARKETING_URL:-https://www.axinixtechnologies.com}"
 APEX_URL="${APEX_URL:-http://axinixtechnologies.com}"
-WORKHUB_URL="${WORKHUB_URL:-https://workhub.axinixtechnologies.com}"
+UNIO_URL="${UNIO_URL:-https://UNIO.axinixtechnologies.com}"
 API_URL="${API_URL:-https://api.axinixtechnologies.com}"
 
 pass() { echo "[PASS] $1"; }
@@ -31,11 +31,11 @@ STATUS_404="$(curl -sS -o /dev/null -w "%{http_code}" "${MARKETING_URL}/nonexist
 [ "${STATUS_404}" = "404" ] || fail "Expected 404 on unknown marketing path, got ${STATUS_404}"
 pass "Marketing returns real HTTP 404"
 
-echo "=== 3. Workhub X-Robots-Tag noindex + HSTS ==="
-WH_HDRS="$(curl -sSI "${WORKHUB_URL}/")"
-echo "${WH_HDRS}" | grep -qi "x-robots-tag:.*noindex" || fail "Missing X-Robots-Tag noindex on Workhub"
-echo "${WH_HDRS}" | grep -qi "strict-transport-security:" || fail "Missing HSTS on Workhub"
-pass "Workhub enforces X-Robots-Tag noindex and HSTS"
+echo "=== 3. UNIO X-Robots-Tag noindex + HSTS ==="
+WH_HDRS="$(curl -sSI "${UNIO_URL}/")"
+echo "${WH_HDRS}" | grep -qi "x-robots-tag:.*noindex" || fail "Missing X-Robots-Tag noindex on UNIO"
+echo "${WH_HDRS}" | grep -qi "strict-transport-security:" || fail "Missing HSTS on UNIO"
+pass "UNIO enforces X-Robots-Tag noindex and HSTS"
 
 echo "=== 4. Marketing HSTS & CSP Headers ==="
 MKT_HDRS="$(curl -sSI "${MARKETING_URL}/")"
@@ -50,19 +50,19 @@ VERSION_JSON="$(curl -fsS "${API_URL}/api/version/")"
 echo "${VERSION_JSON}" | grep -q '"version"' || fail "/api/version/ missing version: ${VERSION_JSON}"
 pass "Health and Version endpoints OK (${VERSION_JSON})"
 
-echo "=== 6. CORS Preflight (Workhub -> API) ==="
+echo "=== 6. CORS Preflight (UNIO -> API) ==="
 CORS_HDRS="$(curl -sSI -X OPTIONS "${API_URL}/api/auth/login/" \
-  -H "Origin: ${WORKHUB_URL}" \
+  -H "Origin: ${UNIO_URL}" \
   -H "Access-Control-Request-Method: POST" \
   -H "Access-Control-Request-Headers: authorization,content-type")"
-echo "${CORS_HDRS}" | grep -qi "access-control-allow-origin: ${WORKHUB_URL}" || fail "CORS ACAO mismatch"
+echo "${CORS_HDRS}" | grep -qi "access-control-allow-origin: ${UNIO_URL}" || fail "CORS ACAO mismatch"
 echo "${CORS_HDRS}" | grep -qi "access-control-allow-credentials: true" || fail "CORS ACAC not true"
-pass "CORS preflight from Workhub to API OK"
+pass "CORS preflight from UNIO to API OK"
 
 echo "=== 7. Cookie Flags & Login Flow ==="
 if [ -n "${TEST_USER:-}" ] && [ -n "${TEST_PASS:-}" ]; then
   LOGIN_RESP="$(curl -sS -D - -X POST "${API_URL}/api/auth/login/" \
-    -H "Origin: ${WORKHUB_URL}" \
+    -H "Origin: ${UNIO_URL}" \
     -H "Content-Type: application/json" \
     -d "{\"username\":\"${TEST_USER}\",\"password\":\"${TEST_PASS}\"}")"
   echo "${LOGIN_RESP}" | grep -q '"accessToken"' || fail "Login did not return accessToken"

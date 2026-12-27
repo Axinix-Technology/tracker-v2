@@ -1,5 +1,5 @@
 /**
- * Workhub ERP UI tokens — maps to backend/DESIGN.md v2.0 module accents.
+ * UNIO ERP UI tokens — maps to backend/DESIGN.md v2.0 module accents.
  */
 
 export const MODULES = {

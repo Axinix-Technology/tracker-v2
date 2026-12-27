@@ -43,7 +43,7 @@ class MyApp extends StatelessWidget {
     // of the MultiProvider — not the MyApp context which is its sibling.
     return Consumer<NavigationProvider>(
       builder: (context, navProvider, _) => MaterialApp(
-        title: 'WorkHub',
+        title: 'UNIO',
         navigatorKey: NavigationProvider.navigatorKey,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
@@ -64,7 +64,7 @@ class AuthWrapper extends StatelessWidget {
 
     // 1. Loading state (syncs profile from server)
     if (authProvider.isLoading && !authProvider.isAuthenticated) {
-      return const SplashPage(statusText: 'Connecting to WorkHub...');
+      return const SplashPage(statusText: 'Connecting to UNIO...');
     }
 
     // 2. Authenticated routing

@@ -1,4 +1,4 @@
-# WorkHub ERP — Frontend Pages Content Guide
+# UNIO ERP — Frontend Pages Content Guide
 
 This document describes what each page in `Frontend/src/pages/` renders, based on direct inspection of the source code.
 
@@ -39,7 +39,7 @@ Several pages reuse standardized wrappers:
 
 ### 1.1 `login.jsx`
 - **Route:** `/login` (public; authenticated users redirect to `/platform-admin/tenant-management` or `/:tenantSlug/dashboard`).
-- **Content:** Minimal top bar with WorkHub (`W`) brand mark and light/dark theme toggle. Centered auth column with `"Log in to WorkHub"` heading, Google SSO (`"Continue with Google"`) and Microsoft SSO (`"Continue with Microsoft"`) buttons, `"or"` divider, `Work email` input, `Password` input with show/hide toggle and `"Forgot password?"` link (`/forgot-password`), `"Remember me"` checkbox, `"Continue"` submit button, and `"WorkHub Enterprise Workspace"` footer.
+- **Content:** Minimal top bar with UNIO (`W`) brand mark and light/dark theme toggle. Centered auth column with `"Log in to UNIO"` heading, Google SSO (`"Continue with Google"`) and Microsoft SSO (`"Continue with Microsoft"`) buttons, `"or"` divider, `Work email` input, `Password` input with show/hide toggle and `"Forgot password?"` link (`/forgot-password`), `"Remember me"` checkbox, `"Continue"` submit button, and `"UNIO Enterprise Workspace"` footer.
 
 ### 1.2 `Logout.jsx`
 - **Route:** `/Logout`
@@ -47,7 +47,7 @@ Several pages reuse standardized wrappers:
 
 ### 1.3 `forgot-password.jsx`
 - **Route:** `/forgot-password` (note: `BaseLayout.jsx` intercepts `/forgot-password` and renders `forgotPassword.jsx`).
-- **Content:** Minimal WorkHub header/footer, `"Reset password"` heading, `Work email` input, `"Send reset instructions"` button, `"Back to log in"` link (`/login`), and a `"Check your email"` confirmation state.
+- **Content:** Minimal UNIO header/footer, `"Reset password"` heading, `Work email` input, `"Send reset instructions"` button, `"Back to log in"` link (`/login`), and a `"Check your email"` confirmation state.
 
 ### 1.4 `forgotPassword.jsx`
 - **Route:** `/forgotPassword` (also rendered for `/forgot-password` via `BaseLayout.jsx`).

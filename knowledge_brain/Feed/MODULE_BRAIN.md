@@ -1,9 +1,9 @@
 # Feed & Team Collaboration Module Brain (Django + Populate Core)
 
 ## Overview
-The Feed & Collaboration module serves as the primary communication and social enterprise hub for Workhub Tracker. It facilitates organizational broadcasts, departmental group channels, interactive posts with rich attachments/polls/reactions, nested commenting threads with atomic counter rollups, and private 1-on-1 team direct messaging.
+The Feed & Collaboration module serves as the primary communication and social enterprise hub for UNIO Tracker. It facilitates organizational broadcasts, departmental group channels, interactive posts with rich attachments/polls/reactions, nested commenting threads with atomic counter rollups, and private 1-on-1 team direct messaging.
 
-All operations flow strictly through the 10-stage Populate Core Engine (`/api/populate/:action/:model/`) on MySQL (`workhub_db`), utilizing domain services in `feed/services.py` with zero custom controllers.
+All operations flow strictly through the 10-stage Populate Core Engine (`/api/populate/:action/:model/`) on MySQL (`UNIO_db`), utilizing domain services in `feed/services.py` with zero custom controllers.
 
 ---
 
@@ -13,7 +13,7 @@ All operations flow strictly through the 10-stage Populate Core Engine (`/api/po
 graph TD
   User[Browser / Client] -->|POST /api/populate/create/feed_post| Stage10[Populate Core Engine Pipeline]
   Stage10 -->|Stage 04: ABAC / Service Permission| Service[FeedPostService]
-  Service -->|before_create: Anti-Spoofing & Author Derivation| MySQL[(MySQL workhub_db)]
+  Service -->|before_create: Anti-Spoofing & Author Derivation| MySQL[(MySQL UNIO_db)]
   Service -->|after_create: Recipient Union Calculation| OnCommit[transaction.on_commit Callback]
   OnCommit -->|Bulk Notification Dispatch| Notif[notifications.Notification]
 ```

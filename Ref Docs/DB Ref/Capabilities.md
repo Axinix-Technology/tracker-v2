@@ -1,7 +1,7 @@
 # Master Application Capabilities Matrix & Vocabulary
 
 ## Overview
-This document specifies the unified **Capabilities Matrix** across the 18 root domains and 62 navigation nodes of the Workhub ERP Tracker platform. 
+This document specifies the unified **Capabilities Matrix** across the 18 root domains and 62 navigation nodes of the UNIO ERP Tracker platform. 
 
 Capabilities control frontend UI element visibility, route access permissions, action buttons (Create, Edit, Delete, Approve, Export), and data-plane security guards evaluated through the Dynamic Policy Engine.
 

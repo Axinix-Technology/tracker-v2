@@ -1,4 +1,4 @@
-# UX Standards — WorkHub
+# UX Standards — UNIO
 
 > Standard patterns applied across web (React/Vite) and mobile (React Native/Expo) apps.
 > Referenced by `frontend-ui-tokens/SKILL.md`. Update when new UX patterns are established.
@@ -10,14 +10,14 @@
 | Element | Pattern | Details |
 |---------|---------|---------|
 | Layout | Two-panel (web) / Stacked (mobile) | Web: hero left, form right. Mobile: gradient header top, form below |
-| Brand Hero | Dark gradient (`#0F172A` → `#1E3A8A`) | App icon/logo, name "WorkHub", tagline |
+| Brand Hero | Dark gradient (`#0F172A` → `#1E3A8A`) | App icon/logo, name "UNIO", tagline |
 | Feature Cards | 3 module-accented cards | Bottom-left on web; pill badges on mobile |
 | Background | Animated floating shapes (web only) | `@keyframes float` in CSS, 3 colored blobs |
 | Form Fields | Floating label inputs | Web: `FloatingLabelInput`. Mobile: `TextInput` with label above |
 | Forgot Password | "Forgot?" link below password field | Uses module accent color, links to `/forgot-password` |
 | Submit Button | Brand gradient with ArrowRight icon | `tracker-btn-brand` (web) / blue filled + ArrowRight (mobile) |
 | Error State | Red banner above form | Shows validation and API error messages |
-| Branding | "WorkHub" name, "© {year} Portal" footer | No "Workhub" or old branding anywhere in UI |
+| Branding | "UNIO" name, "© {year} Portal" footer | No "UNIO" or old branding anywhere in UI |
 
 ## 2. Splash Screen (web only: `SplashScreen.jsx`)
 
@@ -101,7 +101,7 @@ Each renders a 2-column stat card grid + 2-column action cards.
 
 | Asset | Standard |
 |-------|----------|
-| App Name | "WorkHub" (never "Workhub" or "LMX" in UI) |
+| App Name | "UNIO" (never "UNIO" or "LMX" in UI) |
 | Footer | "© {currentYear} Portal" |
 | Icon | Initial letter "W" in brand container |
 | Gradient | Dark navy `#0F172A` → blue `#1E3A8A` for heroes |
@@ -123,7 +123,7 @@ Each renders a 2-column stat card grid + 2-column action cards.
 | Auth Route | Stack navigator in `(authRoute)` group |
 | Protected Route | Drawer navigator in `(protectedRoute)` group |
 | Sidebar | Fetched from `/populate/read/sidebars`, fallback default routes |
-| Branding in Drawer | "WorkHub" with blue "Hub" suffix |
+| Branding in Drawer | "UNIO" with blue "Hub" suffix |
 | Keyboard | `KeyboardAvoidingView` on login, `ScrollView` `keyboardShouldPersistTaps="handled"` |
 | Password visibility | Eye/EyeOff toggle icon in password field |
 | Safe Area | `SafeAreaView` from `react-native-safe-area-context` |

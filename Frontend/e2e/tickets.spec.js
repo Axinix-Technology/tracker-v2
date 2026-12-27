@@ -45,7 +45,7 @@ function createTicketsApiHandler() {
   ];
 
   const clients = [{ id: 1, _id: "1", name: "Axinix Internal" }];
-  const products = [{ id: 1, _id: "1", name: "WorkHub ERP" }];
+  const products = [{ id: 1, _id: "1", name: "UNIO ERP" }];
   const projectTypes = [{ id: 1, _id: "1", name: "Bug Fix" }];
 
   let ticketState = {

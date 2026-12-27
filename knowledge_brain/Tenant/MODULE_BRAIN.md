@@ -1,7 +1,7 @@
 # Tenant & Platform Provisioning — Module Brain
 
 ## 1. Module Overview
-The **Tenant & Platform Provisioning** module governs multi-tenant database isolation, platform subscription entitlements, dynamic connection pooling, 9-stage atomic tenant provisioning, license expiration enforcement, payment status reactivity, and maximum active user capacity guards in Workhub ERP.
+The **Tenant & Platform Provisioning** module governs multi-tenant database isolation, platform subscription entitlements, dynamic connection pooling, 9-stage atomic tenant provisioning, license expiration enforcement, payment status reactivity, and maximum active user capacity guards in UNIO ERP.
 
 ```
 Browser (Platform Admin UI) 

@@ -626,7 +626,7 @@ const TicketsFormPage = () => {
                   className={inputCls}
                 />
 
-                {/* Hidden for now: No J.A.R.V.I.S inside WorkHub
+                {/* Hidden for now: No J.A.R.V.I.S inside UNIO
                 <JarvisTicketAssist
                   title={form.title}
                   description={form.userStory || form.description}
