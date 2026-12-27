@@ -1,3 +1,4 @@
+
 import React, { useState, useRef, useEffect, useMemo, forwardRef } from 'react';
 import { ChevronDown, Check, Search, X } from 'lucide-react';
 import { cn } from '../../utils/cn';
@@ -206,41 +207,42 @@ export const Select = forwardRef(function Select(
       )}
 
       {/* Trigger Button with Focus & Keyboard support */}
-      <div
+      <button
+        type="button"
         id={selectId}
         ref={setTriggerRefs}
-        tabIndex={disabled ? -1 : 0}
+        disabled={disabled}
         onClick={() => !disabled && setIsOpen(!isOpen)}
         className={cn(
-          'w-full flex items-center justify-between px-3.5 py-2.5 bg-card/60 border rounded text-sm transition-all duration-150 cursor-pointer select-none outline-none',
+          'w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 bg-[var(--surface-elevated)] border rounded-[4px] text-sm transition-colors duration-150 cursor-pointer select-none outline-none text-left',
           disabled
-            ? 'opacity-50 cursor-not-allowed border-border/40'
-            : 'hover:border-border focus:border-gold focus:ring-1 focus:ring-gold',
+            ? 'opacity-50 cursor-not-allowed border-[var(--rule-hairline)]'
+            : 'hover:border-[var(--ink-secondary)] focus-visible:border-[var(--accent-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]',
           error
-            ? 'border-red-500 focus:ring-red-400 focus:border-red-500'
+            ? 'border-red-500 focus-visible:ring-red-500 focus-visible:border-red-500'
             : isOpen
-            ? 'border-gold ring-1 ring-gold'
-            : 'border-border/60',
+            ? 'border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]'
+            : 'border-[var(--rule-hairline)]',
           className
         )}
         role="combobox"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
       >
-        <span className={cn('truncate', selectedOption ? 'text-foreground font-medium' : 'text-muted/60')}>
+        <span className={cn('truncate', selectedOption ? 'text-[var(--ink-primary)] font-medium' : 'text-[var(--ink-tertiary)]')}>
           {selectedOption ? selectedOption.label : placeholder}
         </span>
         <ChevronDown
           className={cn(
-            'w-4 h-4 text-muted transition-transform duration-200 shrink-0 ml-2',
-            isOpen && 'rotate-180 text-gold'
+            'w-4 h-4 text-[var(--ink-secondary)] transition-transform duration-150 shrink-0 ml-2',
+            isOpen && 'rotate-180 text-[var(--accent-primary)]'
           )}
         />
-      </div>
+      </button>
 
       {/* Custom Dropdown Floating Menu */}
       {isOpen && !disabled && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 bg-card border border-border rounded-xl shadow-2xl overflow-hidden backdrop-blur-md">
+        <div className="absolute left-0 right-0 top-full z-50 mt-1 bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] rounded-none shadow-lg overflow-hidden">
           {/* Optional Search Bar */}
           {searchable && (
             <div className="p-2 border-b border-border/60 relative">

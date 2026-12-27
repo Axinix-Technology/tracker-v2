@@ -60,9 +60,8 @@ export function MainLayout() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground transition-colors relative selection:bg-gold/30 selection:text-gold-light overflow-x-clip">
+    <div className="min-h-screen flex flex-col bg-background text-foreground transition-colors relative selection:bg-[var(--accent-primary)]/25 overflow-x-clip">
       <SeoHead />
-      <PagePreloader />
       <LiquidShaderBackground />
 
       <div className="relative z-10 flex flex-col min-h-screen w-full min-w-0 overflow-x-clip">
