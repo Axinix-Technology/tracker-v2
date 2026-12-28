@@ -68,16 +68,21 @@ class FcmService {
       try {
         final module = message.data['module']?.toString().toLowerCase() ?? '';
         final prefs = await SharedPreferences.getInstance();
-        if (module == 'tasks' && !(prefs.getBool('pref_task_alerts') ?? true))
+        if (module == 'tasks' && !(prefs.getBool('pref_task_alerts') ?? true)) {
           return;
+        }
         if (module == 'tickets' &&
-            !(prefs.getBool('pref_ticket_alerts') ?? true))
+            !(prefs.getBool('pref_ticket_alerts') ?? true)) {
           return;
-        if (module == 'feeds' && !(prefs.getBool('pref_feeds_alerts') ?? true))
+        }
+        if (module == 'feeds' &&
+            !(prefs.getBool('pref_feeds_alerts') ?? true)) {
           return;
+        }
         if ((module == 'leaves' || module == 'attendance') &&
-            !(prefs.getBool('pref_approval_alerts') ?? true))
+            !(prefs.getBool('pref_approval_alerts') ?? true)) {
           return;
+        }
       } catch (_) {}
 
       if (notification != null && android != null) {
