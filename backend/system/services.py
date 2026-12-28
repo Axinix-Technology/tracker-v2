@@ -326,21 +326,63 @@ class WebsiteInquiryService(BaseService):
         return Q()
 
     def before_create(self, context, data):
-        if not data.get("full_name"):
+        from django.core.cache import cache
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from django.core.validators import validate_email
+
+        full_name = str(data.get("full_name") or "").strip()
+        email = str(data.get("email") or "").strip().lower()
+        phone = str(data.get("phone") or "").strip()
+        message = str(data.get("message") or "").strip()
+
+        if not full_name:
             raise ValueError("full_name is required for website_inquiry.")
-        if not data.get("email"):
+        if not email:
             raise ValueError("email is required for website_inquiry.")
-        if not data.get("message") and not data.get("phone"):
+        try:
+            validate_email(email)
+        except DjangoValidationError:
+            raise ValueError("A valid email address is required for website_inquiry.")
+        if not message and not phone:
             raise ValueError("message or phone is required for website_inquiry.")
-        if not data.get("message"):
-            data["message"] = "Demo request from website."
+
+        # Enforce length caps to prevent oversized payload abuse
+        data["full_name"] = full_name[:128]
+        data["email"] = email[:254]
+        data["phone"] = phone[:32] if phone else None
+        data["message"] = (message or "Demo request from website.")[:2000]
+        if data.get("company"):
+            data["company"] = str(data["company"]).strip()[:255]
 
         req = getattr(context, "request", None)
+        is_authenticated = bool(getattr(context, "user", None) and getattr(context.user, "is_authenticated", False))
+
+        # Server-side rate limiting for unauthenticated public submissions
+        if not is_authenticated and req is not None:
+            forwarded = req.META.get("HTTP_X_FORWARDED_FOR", "")
+            client_ip = (forwarded.split(",")[0].strip() if forwarded else req.META.get("REMOTE_ADDR", "unknown"))
+            ip_key = f"inquiry_rl_ip:{client_ip}"
+            email_key = f"inquiry_rl_email:{email}"
+
+            ip_count = cache.get(ip_key, 0)
+            email_count = cache.get(email_key, 0)
+            if ip_count >= 5 or email_count >= 3:
+                raise ValueError("Too many inquiries submitted. Please wait before trying again.")
+            cache.set(ip_key, ip_count + 1, timeout=900)       # 5 per IP / 15 min
+            cache.set(email_key, email_count + 1, timeout=3600)  # 3 per email / 1 hour
+
         integration = getattr(req, "external_integration", None) if req else None
         if integration and not data.get("source_website"):
             data["source_website"] = integration.website_base_url
 
-        data["status"] = data.get("status", "New")
+        # Never allow unauthenticated callers to spoof status or internal CRM fields
+        if not is_authenticated:
+            data["status"] = "New"
+            data.pop("linked_contact_id", None)
+            data.pop("notes", None)
+        else:
+            data["status"] = data.get("status", "New")
+
         return data
 
     def after_create(self, context, instance):
