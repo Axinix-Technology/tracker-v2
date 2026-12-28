@@ -160,41 +160,40 @@ export default function ExternalIntegrationSettingsPage() {
     : 'Never used';
 
   const snippets = {
-    fetch: `fetch("${displayEndpointBase}/api/populate/create/website_inquiry", {
+    fetch: `// 1. Browser / Frontend (calls your same-origin proxy — NO secret key in browser!)
+await fetch("/api/populate/create/website_inquiry", {
   method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-    "X-Integration-Key": "${activeKeyPlaceholder}"
-  },
-  body: JSON.stringify({
-    full_name: "Customer Name",
-    company: "Company Name",
-    phone: "+91 9876543210",
-    email: "customer@company.com",
-    service_needed: "Demo & Consultation",
-    message: "Demo request submitted from website."
-  })
-});`,
-    react: `// .env (Vite / Next.js)
-// VITE_UNIO_INTEGRATION_KEY=${activeKeyPlaceholder}
-
-const res = await fetch("${displayEndpointBase}/api/populate/create/website_inquiry", {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-    "X-Integration-Key": import.meta.env.VITE_UNIO_INTEGRATION_KEY
-  },
+  headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
     full_name: formData.name,
     company: formData.company,
     phone: formData.phone,
     email: formData.email,
     service_needed: "Demo & Consultation",
-    source_website: window.location.origin,
-    message: formData.message || "Demo request from website"
+    message: formData.message
   })
-});`,
-    curl: `curl -X POST "${displayEndpointBase}/api/populate/create/website_inquiry" \\
+});
+
+// Sync published Careers openings from HRMS:
+const jobsRes = await fetch("/api/populate/read/job_openings?limit=50");`,
+    react: `// 2. Server-Side Proxy (e.g. /api/[...path].js on Vercel / Next.js / Express)
+// Set UNIO_INTEGRATION_KEY=${activeKeyPlaceholder} in SERVER env vars ONLY (never VITE_*!)
+
+export default async function handler(req, res) {
+  const upstream = await fetch("${displayEndpointBase}" + req.url, {
+    method: req.method,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Integration-Key": process.env.UNIO_INTEGRATION_KEY,
+      ...(req.headers.origin ? { Origin: req.headers.origin } : {}),
+    },
+    body: req.method !== "GET" ? JSON.stringify(req.body) : undefined,
+  });
+  const text = await upstream.text();
+  res.status(upstream.status).send(text);
+}`,
+    curl: `# Test CRM Lead sync from your server:
+curl -X POST "${displayEndpointBase}/api/populate/create/website_inquiry" \\
   -H "Content-Type: application/json" \\
   -H "X-Integration-Key: ${activeKeyPlaceholder}" \\
   -d '{
@@ -204,7 +203,11 @@ const res = await fetch("${displayEndpointBase}/api/populate/create/website_inqu
     "email": "customer@company.com",
     "service_needed": "Demo & Consultation",
     "message": "Demo request submitted from website."
-  }'`
+  }'
+
+# Test Careers sync from your server:
+curl "${displayEndpointBase}/api/populate/read/job_openings?limit=50" \\
+  -H "X-Integration-Key: ${activeKeyPlaceholder}"`
   };
 
   return (
@@ -459,15 +462,15 @@ const res = await fetch("${displayEndpointBase}/api/populate/create/website_inqu
                 </p>
               </li>
               <li className="rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] p-3 space-y-1">
-                <span className="font-semibold text-[var(--tracker-accent)]">2. Send X-Integration-Key</span>
+                <span className="font-semibold text-[var(--tracker-accent)]">2. Store Key Server-Side Only</span>
                 <p className="text-[var(--tracker-ink-muted)]">
-                  Pass the generated <code className="text-[var(--tracker-ink)]">axn_ext_...</code> key in the <code className="text-[var(--tracker-ink)]">X-Integration-Key</code> header on every request.
+                  Save <code className="text-[var(--tracker-ink)]">UNIO_INTEGRATION_KEY</code> in your server/Vercel env (never <code className="text-[var(--tracker-ink)]">VITE_*</code>) and inject <code className="text-[var(--tracker-ink)]">X-Integration-Key</code> in a backend/serverless <code className="text-[var(--tracker-ink)]">/api/*</code> proxy.
                 </p>
               </li>
               <li className="rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] p-3 space-y-1">
-                <span className="font-semibold text-[var(--tracker-accent)]">3. View Leads in CRM</span>
+                <span className="font-semibold text-[var(--tracker-accent)]">3. Sync Leads &amp; Careers</span>
                 <p className="text-[var(--tracker-ink-muted)]">
-                  Every inquiry posted to <code className="text-[var(--tracker-ink)]">website_inquiry</code> automatically creates a Contact in <b>CRM &rarr; Contacts</b>.
+                  Inquiries posted to <code className="text-[var(--tracker-ink)]">website_inquiry</code> create Contacts in <b>CRM</b>, and <code className="text-[var(--tracker-ink)]">job_openings</code> / <code className="text-[var(--tracker-ink)]">candidate</code> sync live with <b>HRMS</b>.
                 </p>
               </li>
             </ol>
@@ -479,9 +482,9 @@ const res = await fetch("${displayEndpointBase}/api/populate/create/website_inqu
                   <span className="text-xs font-semibold text-[var(--tracker-ink)]">Sample Integration Code</span>
                   <div className="inline-flex rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface-1)] p-0.5 ml-2">
                     {[
-                      { id: 'fetch', label: 'JavaScript' },
-                      { id: 'react', label: 'React / Vite' },
-                      { id: 'curl', label: 'cURL' },
+                      { id: 'fetch', label: 'Browser Fetch' },
+                      { id: 'react', label: 'Server Proxy (Vercel/Node)' },
+                      { id: 'curl', label: 'cURL (Server Test)' },
                     ].map((tab) => (
                       <button
                         key={tab.id}

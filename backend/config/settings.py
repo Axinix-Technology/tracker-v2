@@ -274,10 +274,14 @@ POPULATE_CONFIG = {
         'showcase_categories',
         'showcase_product',
         'showcase_products',
+        'job_opening',
+        'job_openings',
     ],
     'PUBLIC_CREATE_MODELS': [
         'website_inquiry',
         'website_inquiries',
+        'candidate',
+        'candidates',
     ],
 }
 
