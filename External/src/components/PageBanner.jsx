@@ -17,7 +17,7 @@ export function PageBanner({
   return (
     <section
       className={cn(
-        'py-8 sm:py-12 px-4 sm:px-8 lg:px-12 xl:px-16 border-b border-[var(--rule-hairline)] w-full bg-transparent text-[var(--ink-primary)]',
+        'py-8 sm:py-12 px-4 sm:px-8 lg:px-12 xl:px-16 w-full bg-transparent text-[var(--ink-primary)]',
         className
       )}
     >
@@ -41,7 +41,7 @@ export function PageBanner({
                   </Badge>
                 </div>
               )}
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-[var(--ink-primary)] tracking-[-0.03em] leading-[1.05]">
+              <h1 className="text-[32px] leading-[36px] sm:text-[48px] sm:leading-[52px] font-bold text-[var(--ink-primary)] tracking-[-0.03em]">
                 {title}
               </h1>
             </div>
@@ -55,7 +55,7 @@ export function PageBanner({
         </div>
 
         {subtitle && (
-          <p className="text-sm sm:text-base text-[var(--ink-secondary)] max-w-3xl mt-4 leading-relaxed">
+          <p className="text-[16px] leading-[24px] text-[var(--ink-secondary)] max-w-3xl mt-4">
             {subtitle}
           </p>
         )}

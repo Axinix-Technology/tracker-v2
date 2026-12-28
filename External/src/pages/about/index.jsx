@@ -79,7 +79,7 @@ export default function AboutPage() {
             <div className="border-l-2 border-gold pl-3.5 space-y-1">
               <h3 className="text-sm font-semibold text-foreground">Verified Production Rollouts</h3>
               <p className="text-xs text-muted leading-relaxed">
-                Every system is tested in live commercial environments—from Sri Kaliguhan Clothings (SKG) textile ERP and e-commerce to school and cafe deployments.
+                Every system is tested in live commercial environments—powering Sri Kaliguhan Clothings (SKG) textile ERP and e-commerce operations.
               </p>
             </div>
           </div>
@@ -89,14 +89,14 @@ export default function AboutPage() {
         <Card className="p-6 sm:p-10 bg-deep border border-border/80 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl">
             <Badge variant="gold" size="sm">Talent & Careers</Badge>
-            <h3 className="text-2xl font-serif font-bold text-white">Join Our Engineering & Product Team</h3>
+            <h3 className="text-2xl font-serif font-bold text-white">Careers &amp; Future Opportunities</h3>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              We are constantly seeking brilliant software engineers, UI/UX systems designers, and customer success architects who are passionate about building real-world enterprise infrastructure.
+              We do not have any open positions at the moment, though you are welcome to share your profile for future engineering and product opportunities.
             </p>
           </div>
           <Link to="/careers" className="shrink-0">
             <Button variant="gold" size="md">
-              Explore Career Openings
+              View Careers Page
             </Button>
           </Link>
         </Card>

@@ -49,17 +49,17 @@ export function HeroVisualHub({ className = '' }) {
           y: { duration: 4.2, repeat: Infinity, ease: 'easeInOut' },
           default: { duration: 0.6, delay: 0.15 },
         }}
-        className="absolute top-1 sm:top-3 right-0 sm:-right-4 z-20 flex items-center gap-2.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl bg-white/90 dark:bg-[#0A1429]/90 backdrop-blur-xl border border-slate-200/80 dark:border-white/15 shadow-xl shadow-slate-900/5 dark:shadow-black/50 hover:scale-105 transition-transform"
+        className="absolute top-1 sm:top-3 right-0 sm:-right-4 z-20 flex items-center gap-2.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--rule-hairline)]"
       >
-        <div className="w-7 h-7 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
-          <Activity size={14} className="animate-pulse" />
+        <div className="w-7 h-7 rounded-[4px] bg-[var(--surface-subtle)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+          <Activity size={14} />
         </div>
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-xs font-bold text-slate-900 dark:text-white">99.99% Uptime SLA</span>
+            <span className="w-1.5 h-1.5 rounded-[4px] bg-[var(--accent-primary)]" />
+            <span className="text-xs font-bold text-[var(--ink-primary)]">99.9% Target Availability</span>
           </div>
-          <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium block">
+          <span className="text-[10px] text-[var(--ink-secondary)] font-medium block">
             High-Availability Cluster
           </span>
         </div>

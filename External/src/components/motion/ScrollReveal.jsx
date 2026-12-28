@@ -53,19 +53,12 @@ export function ScrollReveal({
     }
   };
 
-  const transitionConfig = spring || direction === 'pop'
-    ? {
-      type: 'spring',
-      stiffness: 260,
-      damping: 20,
-      mass: 0.8,
-      delay,
-    }
-    : {
-      duration,
-      delay,
-      ease: [0.21, 0.47, 0.32, 0.98], // Snappy cubic bezier
-    };
+  // 24fps frame-stepped motion (8 frames @ 24fps = 0.333s)
+  const transitionConfig = {
+    duration: 0.333,
+    delay,
+    ease: 'steps(8, end)',
+  };
 
   return (
     <motion.div

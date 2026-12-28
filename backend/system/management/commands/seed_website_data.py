@@ -193,11 +193,10 @@ class Command(BaseCommand):
 
         # 5. Stats
         stats = [
-            {"label": "Businesses Served", "value": "150+", "change": "+24% YoY", "order": 1},
-            {"label": "Projects Delivered", "value": "320+", "change": "100% on-time", "order": 2},
-            {"label": "Industries Supported", "value": "16+", "change": "Comprehensive", "order": 3},
-            {"label": "Years of Experience", "value": "8+", "change": "Enterprise focus", "order": 4},
-            {"label": "Customer Satisfaction", "value": "99.4%", "change": "Verified rating", "order": 5},
+            {"label": "Live Production Client", "value": "1", "change": "Sri Kaliguhan Clothings (SKG)", "order": 1},
+            {"label": "Target Cloud Availability", "value": "99.9%", "change": "Managed hosting SLA", "order": 2},
+            {"label": "Single-Branch Rollout", "value": "7-14 Days", "change": "Guided onboarding", "order": 3},
+            {"label": "Tenant Data Isolation", "value": "100%", "change": "Dedicated DB per client", "order": 4},
         ]
         ShowcaseStat.objects.all().delete()
         for item in stats:
@@ -544,43 +543,26 @@ class Command(BaseCommand):
             )
         self.stdout.write("✓ Services seeded")
 
-        # 9. Portfolio
+        # 9. Portfolio (verified deployments only)
         portfolios = [
             {
-                "slug": "textile-erp-rollout",
-                "title": "Enterprise Textile ERP Rollout",
+                "slug": "skg-textile-erp-ecommerce",
+                "title": "Textile ERP & Integrated E-Commerce Storefront",
                 "category": "ERP Implementations",
                 "industry": "Textile & Fashion",
                 "industry_slug": "textile",
-                "tags": ["ERP", "POS", "Multi-Branch"],
-                "client": "Premier Textile Mills",
-                "challenge": "Scattered inventory across 6 dyeing units, 3 warehouses, and 12 retail showrooms led to recurring stockouts and inaccurate yarn consumption records.",
-                "solution": "Deployed AXINIX Enterprise Textile ERP with fabric roll barcode tagging, automated job-work challan reconciliations, and real-time branch sales consolidation.",
+                "tags": ["ERP", "E-Commerce", "Multi-Branch"],
+                "client": "Sri Kaliguhan Clothings (SKG)",
+                "challenge": "Coordinating fabric and garment inventory alongside online storefront orders without manual stock reconciliation.",
+                "solution": "Deployed AXINIX Textile ERP integrated directly with their custom e-commerce storefront for unified inventory, billing, and order tracking.",
                 "results": [
-                    "38% reduction in cut-piece scrap material wastage",
-                    "Eliminated stock reconciliation delays from 4 days to real time",
-                    "Connected all 12 retail branches to centralized billing"
+                    "Live production deployment powering daily textile retail and online orders",
+                    "Unified stock and GST billing across storefront and back-office"
                 ],
                 "order": 1,
-            },
-            {
-                "slug": "supermarket-pos-modernization",
-                "title": "Multi-Store Supermarket POS Modernization",
-                "category": "Retail POS Systems",
-                "industry": "Supermarkets & Retail Chains",
-                "industry_slug": "retail",
-                "tags": ["POS", "Inventory", "Retail"],
-                "client": "Grand Fresh Mart Chain",
-                "challenge": "Heavy evening counter queues with scan delays exceeding 4 seconds per item, alongside weekly stock variances across 8 supermarket locations.",
-                "solution": "Implemented AXINIX High-Velocity POS with sub-second barcode indexing, automated purchase indenting, and WhatsApp digital invoicing.",
-                "results": [
-                    "Checkout time reduced by 58% during peak hours",
-                    "Automated expiry markdowns saved ₹4.2 Lakhs annually in spoiled goods",
-                    "Paper receipt cost reduced by 70% via WhatsApp e-invoices"
-                ],
-                "order": 2,
             }
         ]
+        ShowcasePortfolio.objects.exclude(slug="skg-textile-erp-ecommerce").delete()
         for item in portfolios:
             ShowcasePortfolio.objects.update_or_create(
                 slug=item["slug"],
@@ -588,37 +570,12 @@ class Command(BaseCommand):
             )
         self.stdout.write("✓ Portfolio seeded")
 
-        # 10. Testimonials
-        testimonials = [
-            {
-                "client": "Rajesh Textiles",
-                "role": "Textile Retailer & Wholesaler",
-                "quote": "The AXINIX team understood our multi-branch fabric stock process immediately. The unified ERP system eliminated our inventory mismatches and cut counter checkout time in half.",
-                "rating": 5,
-                "location": "Surat, Gujarat",
-                "order": 1,
-            },
-            {
-                "client": "Prime Mart Supermarkets",
-                "role": "Supermarket Operations Director",
-                "quote": "Switching to AXINIX Retail POS transformed our checkout flow during festive rushes. The offline reliability ensures billing never stops even if store internet fluctuates.",
-                "rating": 5,
-                "location": "Coimbatore, Tamil Nadu",
-                "order": 2,
-            },
-            {
-                "client": "Precision Engineering Works",
-                "role": "Managing Director",
-                "quote": "AXINIX engineered a bespoke job-card and machine allocation system that gave us complete visibility into factory floor costs. We now quote projects with 100% confidence.",
-                "rating": 5,
-                "location": "Bengaluru, Karnataka",
-                "order": 3,
-            }
-        ]
+        # 10. Testimonials (only verified client quotes; keep empty until verified)
+        testimonials = []
         ShowcaseTestimonial.objects.all().delete()
         for item in testimonials:
             ShowcaseTestimonial.objects.create(**item, is_active=True)
-        self.stdout.write("✓ Testimonials seeded")
+        self.stdout.write("✓ Testimonials cleared (verified quotes only)")
 
         # 11. Categories & Products
         categories = [

@@ -14,7 +14,7 @@ import {
 
 const CAPABILITIES = [
   { icon: Zap, label: 'Sub-Second POS Checkout', tag: 'Fast' },
-  { icon: ShieldCheck, label: '99.99% Cloud Uptime SLA', tag: 'Enterprise' },
+  { icon: ShieldCheck, label: '99.9% Target Cloud Availability', tag: 'Enterprise' },
   { icon: FileText, label: 'Automated GST & E-Way Invoicing', tag: 'Compliant' },
   { icon: Building, label: 'Multi-Branch Inventory Sync', tag: 'Unified' },
   { icon: Smartphone, label: 'Mobile Barcode & RFID Scanners', tag: 'Hardware' },

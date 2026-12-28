@@ -6,7 +6,7 @@ import { ItemEditModal } from '../ItemEditModal';
 
 const STAT_FIELDS = [
   { name: 'label', label: 'Metric Label', required: true, placeholder: 'e.g. Businesses Served' },
-  { name: 'value', label: 'Display Value / Count', required: true, placeholder: 'e.g. 150+' },
+  { name: 'value', label: 'Display Value / Count', required: true, placeholder: 'Enter display value or metric' },
   { name: 'change', label: 'Badge / YoY Change', placeholder: 'e.g. +24% YoY or 100% on-time' },
   { name: 'order', label: 'Display Order', type: 'number' },
   { name: 'is_active', label: 'Published / Visible', type: 'switch', default: true },

@@ -121,11 +121,8 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/careers" className="hover:text-[var(--accent-primary)] transition-colors flex items-center gap-1.5">
-                  <span>Careers</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] font-bold">
-                    Hiring
-                  </span>
+                <Link to="/careers" className="hover:text-[var(--accent-primary)] transition-colors">
+                  Careers
                 </Link>
               </li>
               <li>
