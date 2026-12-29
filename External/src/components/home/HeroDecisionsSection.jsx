@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MessageCircle, Phone } from 'lucide-react';
 import {
@@ -76,6 +76,9 @@ function WordAssemblyText({ text, words, active, reducedMotion }) {
 export function HeroDecisionsSection() {
   const shouldReduceMotion = useReducedMotion();
   const heroRef = useRef(null);
+  const headlineWrapRef = useRef(null);
+  const line2Ref = useRef(null);
+  const [mobileBuildingHeight, setMobileBuildingHeight] = useState(null);
   const [heroStage, setHeroStage] = useState(() => {
     if (typeof window === 'undefined') return 'done';
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'done';
@@ -202,6 +205,37 @@ export function HeroDecisionsSection() {
   const subjectScale = useTransform(scrollYProgress, [0, 1], [1, 1.035]);
   const heroBlur = useTransform(scrollYProgress, [0, 0.55, 1], ['blur(0px)', 'blur(10px)', 'blur(20px)']);
 
+  // Position the building tip relative to the second headline line on mobile/tablet (< 1280px),
+  // keeping the bottom flush with the hero so there is no gap or hard edge.
+  useLayoutEffect(() => {
+    const BUILDING_VISIBLE_RATIO = 0.6997; // Tip sits at 30.03% from top of hero-angular-building-Photoroom.png
+    const updatePosition = () => {
+      if (typeof window === 'undefined') return;
+      if (window.innerWidth >= 1280) {
+        setMobileBuildingHeight(null);
+        return;
+      }
+      const heroEl = heroRef.current;
+      const wrapEl = headlineWrapRef.current;
+      const line2El = line2Ref.current;
+      if (!heroEl || !wrapEl || !line2El) return;
+
+      const heroHeight = heroEl.clientHeight;
+      const line2Top = wrapEl.offsetTop + line2El.offsetTop;
+      const tipOffset = Math.round(line2El.offsetHeight * 0.08);
+      const tipY = line2Top + tipOffset;
+      const neededHeight = Math.max(
+        heroHeight,
+        Math.round((heroHeight - tipY) / BUILDING_VISIBLE_RATIO)
+      );
+      setMobileBuildingHeight(neededHeight);
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    return () => window.removeEventListener('resize', updatePosition);
+  }, []);
+
   const scrollToProblem = () => {
     const el = document.getElementById('problem') || document.getElementById('proof') || document.getElementById('products');
     if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -290,6 +324,7 @@ export function HeroDecisionsSection() {
 
         {/* Layer 2 (Middle): Headline */}
         <motion.div
+          ref={headlineWrapRef}
           style={shouldReduceMotion || !isHeroDone ? undefined : { y: wordY, opacity: wordOpacity }}
           className="relative z-10 w-full px-2 sm:px-4 pt-[5.5vh] sm:pt-[9.5vh] mb-auto flex flex-col items-center text-center select-none pointer-events-none"
         >
@@ -298,6 +333,7 @@ export function HeroDecisionsSection() {
             className="w-full flex flex-col items-center gap-[clamp(18px,1.5vw,24px)]"
           >
             <motion.span
+              ref={line2Ref}
               initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
               animate={showHeadline1 ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
               transition={{ duration: 0.42, ease: EASE_OUT }}
@@ -307,6 +343,7 @@ export function HeroDecisionsSection() {
               {HERO_EDITORIAL.behindWord1}
             </motion.span>
             <motion.span
+              ref={line2Ref}
               initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
               animate={showHeadline2 ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
               transition={{ duration: 0.42, ease: EASE_OUT }}
@@ -321,8 +358,15 @@ export function HeroDecisionsSection() {
         {/* Layer 3 (Front): Photoroom Building Cutout rising Bottom-to-Top; floating & scroll-scale start only after intro ends */}
         <motion.div
           aria-hidden="true"
-          style={shouldReduceMotion || !isHeroDone ? undefined : { scale: subjectScale }}
-          className="pointer-events-none absolute inset-0 z-20 scale-[1.05] -translate-y-[11%] sm:scale-100 sm:translate-y-[5%] origin-bottom will-change-transform"
+          style={{
+            ...(shouldReduceMotion || !isHeroDone ? undefined : { scale: subjectScale }),
+            ...(mobileBuildingHeight !== null ? { height: `${mobileBuildingHeight}px` } : undefined),
+          }}
+          className={
+            mobileBuildingHeight !== null
+              ? 'pointer-events-none absolute bottom-0 left-0 right-0 z-20 origin-bottom will-change-transform'
+              : 'pointer-events-none absolute inset-0 z-20 scale-100 translate-y-[5%] origin-bottom will-change-transform'
+          }
         >
           <motion.div
             initial={shouldReduceMotion ? false : { y: '100%', opacity: 0 }}

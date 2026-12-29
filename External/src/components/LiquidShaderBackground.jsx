@@ -29,10 +29,12 @@ import React, { useEffect, useRef, useState } from 'react';
 
 // --- Tunable Stable Fluids Simulation Settings ---
 const SPLAT_RADIUS = 0.0032;
+const DARK_SPLAT_RADIUS = 0.0022;
 const SPLAT_FORCE = 5200;
 const CURL = 24;
 const VELOCITY_DISSIPATION = 0.982;
 const DYE_DISSIPATION = 0.988;
+const DARK_DYE_DISSIPATION = 0.962;
 
 const SIM_RESOLUTION = 128;
 const DYE_RESOLUTION = 512;
@@ -286,7 +288,10 @@ const DISPLAY_SHADER = `
     vec3 lightCol = mix(lightBase, iridLight, smoothstep(0.0, 0.95, dyeStrength) * 0.22);
 
     vec3 darkBase = mix(vec3(0.0314, 0.0392, 0.0863), vec3(0.0510, 0.0588, 0.1255), blend);
-    vec3 iridDark = normW.r * (cPeach * 0.35) + normW.g * (cAmber * 0.35) + normW.b * (cPeachMid * 0.32);
+    vec3 cDarkOrange    = vec3(0.7200, 0.2500, 0.0700); // Deep burnt orange
+    vec3 cDarkAmber     = vec3(0.6200, 0.2900, 0.1100); // Muted terracotta amber
+    vec3 cDarkOrangeMid = mix(cDarkOrange, cDarkAmber, 0.5);
+    vec3 iridDark = normW.r * (cDarkOrange * 0.09) + normW.g * (cDarkAmber * 0.09) + normW.b * (cDarkOrangeMid * 0.08);
     vec3 darkCol = mix(darkBase, darkBase + iridDark, smoothstep(0.0, 0.95, dyeStrength));
 
     vec3 color = mix(lightCol, darkCol, uDark);
@@ -631,13 +636,15 @@ export function LiquidShaderBackground() {
     const splat = (x, y, dx, dy, color) => {
       if (!velocity || !dye) return;
       const aspect = canvas.width / Math.max(canvas.height, 1);
+      const isDarkMode = darkTarget > 0.5;
+      const radius = isDarkMode ? DARK_SPLAT_RADIUS : SPLAT_RADIUS;
 
       gl.useProgram(splatProg.program);
       gl.uniform1i(splatProg.uniforms.uTarget, velocity.read.attach(0));
       gl.uniform1f(splatProg.uniforms.aspectRatio, aspect);
       gl.uniform2f(splatProg.uniforms.point, x, y);
       gl.uniform3f(splatProg.uniforms.color, dx, dy, 0.0);
-      gl.uniform1f(splatProg.uniforms.radius, SPLAT_RADIUS);
+      gl.uniform1f(splatProg.uniforms.radius, radius);
       blit(velocity.write);
       velocity.swap();
 
@@ -651,10 +658,13 @@ export function LiquidShaderBackground() {
       const wPeach = 0.5 + 0.5 * Math.sin(phase);
       const wAmber = 0.5 + 0.5 * Math.sin(phase + 2.094);
       const wMid = 0.5 + 0.5 * Math.sin(phase + 4.188);
+      const isDarkMode = darkTarget > 0.5;
+      const primaryScale = isDarkMode ? 0.48 : 0.65;
+      const midScale = isDarkMode ? 0.40 : 0.55;
       return {
-        r: wPeach * 0.65,
-        g: wAmber * 0.65,
-        b: wMid * 0.55,
+        r: wPeach * primaryScale,
+        g: wAmber * primaryScale,
+        b: wMid * midScale,
       };
     };
 
@@ -789,7 +799,10 @@ export function LiquidShaderBackground() {
       }
       gl.uniform1i(advectionProg.uniforms.uVelocity, velocity.read.attach(0));
       gl.uniform1i(advectionProg.uniforms.uSource, dye.read.attach(1));
-      gl.uniform1f(advectionProg.uniforms.dissipation, DYE_DISSIPATION);
+      gl.uniform1f(
+        advectionProg.uniforms.dissipation,
+        darkTarget > 0.5 ? DARK_DYE_DISSIPATION : DYE_DISSIPATION
+      );
       blit(dye.write);
       dye.swap();
     };
@@ -853,7 +866,11 @@ export function LiquidShaderBackground() {
         const ay = 0.5 + 0.24 * Math.cos(elapsed * 0.21);
         const adx = Math.cos(elapsed * 0.35) * 45.0;
         const ady = Math.sin(elapsed * 0.29) * 45.0;
-        splat(ax, ay, adx, ady, { r: 0.015, g: 0.018, b: 0.012 });
+        const ambientColor =
+          darkTarget > 0.5
+            ? { r: 0.008, g: 0.009, b: 0.006 }
+            : { r: 0.015, g: 0.018, b: 0.012 };
+        splat(ax, ay, adx, ady, ambientColor);
       }
 
       stepSimulation(dt);
