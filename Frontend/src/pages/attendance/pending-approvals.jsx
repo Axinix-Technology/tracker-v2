@@ -21,7 +21,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 
-const TYPE_FILTERS = ["all", "Leave", "Regularization", "WFH", "Comp-Off"];
+const TYPE_FILTERS = ["all", "Leave", "Regularization", "WFH", "Comp-Off", "Overtime", "Shift Swap"];
 const QUICK_REJECT_REASONS = [
   "Team overlap",
   "Over balance",
@@ -504,7 +504,11 @@ const PendingApprovals = () => {
                             ? `Punch correction, ${formatApprovalDate(req.requestDate)}`
                             : req.requestType === "WFH"
                               ? `Work from home, ${formatApprovalDate(req.requestDate)}`
-                              : `Comp-off, ${formatApprovalDate(req.requestDate)}`}
+                              : req.requestType === "Overtime"
+                                ? `Overtime, ${formatApprovalDate(req.requestDate)}`
+                                : req.requestType === "Shift Swap"
+                                  ? `Shift swap, ${formatApprovalDate(req.requestDate)}`
+                                  : `Comp-off, ${formatApprovalDate(req.requestDate)}`}
                       </div>
                       <div className="text-[11px] leading-[1.35] text-ink-muted mt-1 truncate tabular-nums">
                         {req.timingLabel ? `${req.timingLabel} · ` : ""}
@@ -532,7 +536,11 @@ const PendingApprovals = () => {
                         ? `Punch correction, ${formatApprovalDate(selectedRequest.requestDate)}`
                         : selectedRequest.requestType === "WFH"
                           ? `Work from home, ${formatApprovalDate(selectedRequest.requestDate)}`
-                          : `Comp-off for ${formatApprovalDate(selectedRequest.requestDate)}`}
+                          : selectedRequest.requestType === "Overtime"
+                            ? `Overtime, ${formatApprovalDate(selectedRequest.requestDate)}`
+                            : selectedRequest.requestType === "Shift Swap"
+                              ? `Shift swap, ${formatApprovalDate(selectedRequest.requestDate)}`
+                              : `Comp-off for ${formatApprovalDate(selectedRequest.requestDate)}`}
                   </h2>
                   {selectedRequest.reason ? (
                     <p className="text-xs text-ink-muted mt-1">“{selectedRequest.reason}”</p>
@@ -642,6 +650,32 @@ const PendingApprovals = () => {
                         </span>
                       </div>
                     </>
+                  )}
+
+                  {selectedRequest.requestType === "Overtime" && (
+                    <>
+                      <div className="border-t border-hairline pt-2.5">
+                        <span className="text-[11px] text-ink-muted block">Date</span>
+                        <span className="text-sm font-semibold text-ink tabular-nums">
+                          {formatApprovalDate(selectedRequest.requestDate)}
+                        </span>
+                      </div>
+                      <div className="border-t border-hairline pt-2.5">
+                        <span className="text-[11px] text-ink-muted block">Overtime hours</span>
+                        <span className="text-sm font-semibold text-ink tabular-nums">
+                          {selectedRequest.overtimeHours}h
+                        </span>
+                      </div>
+                    </>
+                  )}
+
+                  {selectedRequest.requestType === "Shift Swap" && (
+                    <div className="border-t border-hairline pt-2.5">
+                      <span className="text-[11px] text-ink-muted block">Swap date</span>
+                      <span className="text-sm font-semibold text-ink tabular-nums">
+                        {formatApprovalDate(selectedRequest.requestDate)}
+                      </span>
+                    </div>
                   )}
                 </div>
 

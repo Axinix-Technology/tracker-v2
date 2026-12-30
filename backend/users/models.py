@@ -145,6 +145,23 @@ class Company(models.Model):
         return self.name
 
 
+@register_model("branch", table_type="master", aliases=["branches"])
+class Branch(models.Model):
+    name = models.CharField(max_length=128, unique=True)
+    code = models.CharField(max_length=32, unique=True, blank=True, null=True)
+    timezone = models.CharField(max_length=64, default="Asia/Kolkata")
+    address = models.CharField(max_length=255, blank=True, null=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "branches"
+
+    def __str__(self):
+        return f"{self.name} ({self.timezone})"
+
+
 @register_model("client", table_type="master", aliases=["clients"])
 class Client(models.Model):
     name = models.CharField(max_length=255, unique=True)
@@ -183,6 +200,7 @@ class User(AbstractUser):
     department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True, related_name="users")
     designation = models.ForeignKey(Designation, on_delete=models.SET_NULL, null=True, blank=True, related_name="users")
     company = models.ForeignKey(Company, on_delete=models.SET_NULL, null=True, blank=True, related_name="users")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="users")
     reporting_manager = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="subordinates")
     team_lead = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="team_members")
     phone = models.CharField(max_length=20, blank=True, null=True)

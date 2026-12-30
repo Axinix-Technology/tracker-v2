@@ -22,6 +22,7 @@ const BulkShiftAssignModal = ({
   const [shiftId, setShiftId] = useState("");
   const [startDate, setStartDate] = useState(() => toLocalYMD(new Date()));
   const [endDate, setEndDate] = useState("");
+  const [assignMode, setAssignMode] = useState("unassigned");
   const [localError, setLocalError] = useState("");
 
   const dialogRef = useRef(null);
@@ -34,6 +35,7 @@ const BulkShiftAssignModal = ({
     setShiftId(shifts[0]?._id ? String(shifts[0]._id) : "");
     setStartDate(toLocalYMD(new Date()));
     setEndDate("");
+    setAssignMode("unassigned");
     setLocalError("");
     const timer = window.setTimeout(() => {
       firstFieldRef.current?.focus();
@@ -93,11 +95,13 @@ const BulkShiftAssignModal = ({
 
   const previewSummary = useMemo(() => {
     if (!isOpen || !startDate) {
-      return { willAutoClose: 0, conflicts: [] };
+      return { willAutoClose: 0, conflicts: [], eligibleIds: [], skippedIds: [] };
     }
     const effEnd = endDate || null;
     let willAutoClose = 0;
     const conflicts = [];
+    const eligibleIds = [];
+    const skippedIds = [];
 
     const byEmp = {};
     for (const a of assignments) {
@@ -115,6 +119,7 @@ const BulkShiftAssignModal = ({
         emp.email ||
         `Employee #${empId}`;
 
+      let empBlocked = false;
       for (const a of list) {
         const aStart = a.startDateKey || "";
         const aEnd = a.endDateKey || null;
@@ -128,6 +133,7 @@ const BulkShiftAssignModal = ({
         if (aEnd === null && aStart < startDate) {
           willAutoClose += 1;
         } else {
+          empBlocked = true;
           const shiftName =
             typeof a.shiftId === "object"
               ? a.shiftId?.name || shiftNameById[String(a.shiftId?._id || "")] || "Existing shift"
@@ -140,16 +146,23 @@ const BulkShiftAssignModal = ({
           break;
         }
       }
+
+      if (empBlocked && assignMode === "unassigned") {
+        skippedIds.push(emp._id);
+      } else {
+        eligibleIds.push(emp._id);
+      }
     }
 
-    return { willAutoClose, conflicts };
-  }, [isOpen, startDate, endDate, assignments, selectedEmployees, shiftNameById]);
+    return { willAutoClose, conflicts, eligibleIds, skippedIds };
+  }, [isOpen, startDate, endDate, assignments, selectedEmployees, shiftNameById, assignMode]);
 
   if (!isOpen) return null;
 
   const activeError = localError || errorMessage;
   const selectedShift = shifts.find((s) => String(s._id) === String(shiftId));
-  const hasBlockingConflicts = previewSummary.conflicts.length > 0;
+  const hasBlockingConflicts = assignMode === "overwrite" && previewSummary.conflicts.length > 0;
+  const targetIds = assignMode === "unassigned" ? previewSummary.eligibleIds : selectedEmployees.map((emp) => emp._id);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -172,6 +185,10 @@ const BulkShiftAssignModal = ({
       setLocalError("End date cannot be earlier than start date.");
       return;
     }
+    if (assignMode === "unassigned" && targetIds.length === 0) {
+      setLocalError("All selected employees already have overlapping shifts. Switch to Overwrite if you want to replace them.");
+      return;
+    }
     if (hasBlockingConflicts) {
       setLocalError("Resolve or deselect conflicting employees before assigning.");
       return;
@@ -181,7 +198,8 @@ const BulkShiftAssignModal = ({
       shiftId: Number(shiftId),
       start_date: startDate,
       end_date: endDate || null,
-      employeeIds: selectedEmployees.map((emp) => emp._id),
+      employeeIds: targetIds,
+      mode: assignMode,
     });
   };
 
@@ -319,11 +337,62 @@ const BulkShiftAssignModal = ({
             </div>
           </div>
 
-          <p className="text-[11px] text-ink-muted leading-relaxed">
-            Leave End Date blank for an ongoing shift. Any earlier ongoing shift for these
-            employees will automatically end the day before your new Start Date. Past
-            attendance punches remain untouched.
-          </p>
+          <div>
+            <span className="block text-xs font-medium text-ink mb-1.5">Assignment Mode</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label
+                className="flex items-start gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition"
+                style={{
+                  borderColor: assignMode === "unassigned" ? "var(--att-primary-600)" : "var(--att-border)",
+                  background: assignMode === "unassigned" ? "var(--att-primary-50)" : "transparent",
+                }}
+              >
+                <input
+                  type="radio"
+                  name="bulk-assign-mode"
+                  value="unassigned"
+                  checked={assignMode === "unassigned"}
+                  onChange={() => {
+                    setAssignMode("unassigned");
+                    setLocalError("");
+                  }}
+                  className="mt-0.5 accent-teal-700"
+                />
+                <span>
+                  <span className="block font-semibold text-ink">Fill Unassigned only</span>
+                  <span className="block text-[11px] text-ink-muted">
+                    Skips {previewSummary.skippedIds.length} with existing overlap
+                  </span>
+                </span>
+              </label>
+              <label
+                className="flex items-start gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition"
+                style={{
+                  borderColor: assignMode === "overwrite" ? "var(--att-primary-600)" : "var(--att-border)",
+                  background: assignMode === "overwrite" ? "var(--att-primary-50)" : "transparent",
+                }}
+              >
+                <input
+                  type="radio"
+                  name="bulk-assign-mode"
+                  value="overwrite"
+                  checked={assignMode === "overwrite"}
+                  onChange={() => {
+                    setAssignMode("overwrite");
+                    setLocalError("");
+                  }}
+                  className="mt-0.5 accent-teal-700"
+                />
+                <span>
+                  <span className="block font-semibold text-ink">Overwrite check</span>
+                  <span className="block text-[11px] text-ink-muted">
+                    Flags {previewSummary.conflicts.length} existing overlap
+                    {previewSummary.conflicts.length === 1 ? "" : "s"}
+                  </span>
+                </span>
+              </label>
+            </div>
+          </div>
 
           {previewSummary.willAutoClose > 0 && !hasBlockingConflicts && (
             <div className="rounded-lg border border-hairline bg-surface-1 px-3 py-2 text-[11px] text-ink">
@@ -391,7 +460,7 @@ const BulkShiftAssignModal = ({
               disabled={
                 isSubmitting ||
                 shifts.length === 0 ||
-                selectedEmployees.length === 0 ||
+                targetIds.length === 0 ||
                 hasBlockingConflicts
               }
               className="att-tx att-press px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
@@ -399,7 +468,7 @@ const BulkShiftAssignModal = ({
             >
               {isSubmitting
                 ? "Assigning…"
-                : `Assign to ${selectedEmployees.length}`}
+                : `Assign to ${targetIds.length}`}
             </button>
           </div>
         </form>

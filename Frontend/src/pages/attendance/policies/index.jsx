@@ -78,6 +78,11 @@ const EMPTY_FORM = {
   office_latitude: "",
   office_longitude: "",
   geo_fence_radius_meters: 200,
+  auto_checkout_enabled: false,
+  auto_checkout_grace_mins: 60,
+  require_selfie_on_punch: false,
+  block_mock_gps: false,
+  max_optional_holidays: 0,
   status: 1,
 };
 
@@ -93,6 +98,11 @@ const toFormState = (policy) => ({
   office_latitude: policy.office_latitude ?? "",
   office_longitude: policy.office_longitude ?? "",
   geo_fence_radius_meters: Number(policy.geo_fence_radius_meters ?? 200),
+  auto_checkout_enabled: Boolean(policy.auto_checkout_enabled),
+  auto_checkout_grace_mins: Number(policy.auto_checkout_grace_mins ?? 60),
+  require_selfie_on_punch: Boolean(policy.require_selfie_on_punch),
+  block_mock_gps: Boolean(policy.block_mock_gps),
+  max_optional_holidays: Number(policy.max_optional_holidays ?? 0),
   status: Number(policy.status ?? 1),
 });
 
@@ -217,6 +227,11 @@ export default function AttendancePoliciesPage() {
         office_latitude: lat,
         office_longitude: lon,
         geo_fence_radius_meters: Math.max(10, Math.round(Number.isFinite(radius) ? radius : 200)),
+        auto_checkout_enabled: Boolean(form.auto_checkout_enabled),
+        auto_checkout_grace_mins: Math.max(15, Math.round(Number(form.auto_checkout_grace_mins || 60))),
+        require_selfie_on_punch: Boolean(form.require_selfie_on_punch),
+        block_mock_gps: Boolean(form.block_mock_gps),
+        max_optional_holidays: Math.max(0, Math.round(Number(form.max_optional_holidays || 0))),
         status: Number(form.status) === 0 ? 0 : 1,
       },
     };
@@ -577,6 +592,47 @@ export default function AttendancePoliciesPage() {
                   </div>
                 </div>
               )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-hairline-soft text-xs text-ink">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.auto_checkout_enabled}
+                    onChange={(e) => setForm((p) => ({ ...p, auto_checkout_enabled: e.target.checked }))}
+                  />
+                  <span>Auto-checkout unclosed punches</span>
+                </label>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.require_selfie_on_punch}
+                    onChange={(e) => setForm((p) => ({ ...p, require_selfie_on_punch: e.target.checked }))}
+                  />
+                  <span>Require selfie on punch in</span>
+                </label>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.block_mock_gps}
+                    onChange={(e) => setForm((p) => ({ ...p, block_mock_gps: e.target.checked }))}
+                  />
+                  <span>Block mock GPS locations</span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <label htmlFor="pol-opt-hol" className="text-[11px] font-medium text-ink-muted whitespace-nowrap">
+                    Max optional holidays/yr
+                  </label>
+                  <input
+                    id="pol-opt-hol"
+                    type="number"
+                    min={0}
+                    max={20}
+                    value={form.max_optional_holidays}
+                    onChange={(e) => setForm((p) => ({ ...p, max_optional_holidays: e.target.value }))}
+                    className="lmx-input w-20 text-xs tabular-nums"
+                  />
+                </div>
+              </div>
             </div>
 
             {formError && (

@@ -15,7 +15,10 @@ AttendancePolicy → Shift → GeneralSettings → REJECT
 | Model | Node.js File | Django Model (`backend_django/attendance/models.py`) | MySQL Table | Key Fields | Notes |
 |---|---|---|---|---|---|
 | `Attendance` | `Attendance.js` | `Attendance` | `attendances` | `employee`, `date`, `check_in`, `check_out`, `work_hours`, `overtime_hours`, `status` | Daily tracking; synced automatically on approved leaves/WFH. |
-| `AttendancePolicy` | `AttendancePolicy.js` | `AttendancePolicy` | `attendance_policies` | `name`, `grace_period_mins`, `half_day_threshold_hours`, `full_day_threshold_hours` | Threshold rules. |
+| `AttendancePolicy` | `AttendancePolicy.js` | `AttendancePolicy` | `attendance_policies` | `name`, `grace_period_mins`, `half_day_threshold_hours`, `full_day_threshold_hours`, `auto_checkout_enabled`, `require_selfie_on_punch`, `block_mock_gps`, `max_optional_holidays` | Policy-driven thresholds, auto-checkout, selfie/mock-GPS guards, and floating holiday quota. |
+| `HolidaySelection` | — | `HolidaySelection` | `holiday_selections` | `employeeId`, `holidayId`, `year`, `status` | Employee selections for `is_optional` floating holidays. |
+| `OvertimeRequest` | — | `OvertimeRequest` | `overtime_requests` | `employeeId`, `attendanceId`, `date`, `overtime_hours`, `status` | Overtime approval workflow. |
+| `ShiftSwapRequest` | — | `ShiftSwapRequest` | `shift_swap_requests` | `employeeId`, `targetEmployeeId`, `swap_date`, `requesterShiftId`, `targetShiftId`, `status` | Employee shift swap requests; creates date-bounded `ShiftAssignment` swaps on approval. |
 | `Shift` | `Shift.js` | `Shift` | `shifts` | `name`, `start_time`, `end_time`, `grace_period_mins`, `is_active` | Work windows and scheduled hours. |
 | `ShiftAssignment` | `Shift.js` | `ShiftAssignment` | `shift_assignments` | `employeeId`, `shiftId`, `start_date`, `end_date`, `is_active` | Date-ranged employee shift allocation. |
 | `LeaveType` | `LeaveTypes.js` | `LeaveType` | `leave_types` | `name`, `max_days_per_month`, `max_days_per_year`, `carry_forward`, `requires_approval` | Master leave categories. |
@@ -29,7 +32,7 @@ AttendancePolicy → Shift → GeneralSettings → REJECT
 
 ## Axinix-Core Service Hooks (`backend_django/attendance/services.py`)
 - **`LeaveService`**:
-  - `before_create`: Validates date bounds, checks for overlapping active leaves for the same employee, automatically computes `totalDays`.
+  - `before_create`: Validates date bounds, checks for overlapping active leaves for the same employee, enforces policy-driven **Sandwich Rule** (`LeavePolicy.sandwich_rule_enabled`) when week-offs/holidays fall between working leave days (`sandwichDays`), and automatically computes `totalDays`.
   - `after_update`: When status changes to `Approved`, records `LEAVE_DEBIT` in `LeaveTransaction` and marks `Attendance` as `On Leave` across date span.
 - **`RegularizationService`**:
   - `before_create`: Rejects duplicate pending requests for the same attendance record.
@@ -50,6 +53,7 @@ AttendancePolicy → Shift → GeneralSettings → REJECT
 | `leaves/calendar.jsx` | POST/PUT | `/populate/read/employees`, `/populate/read/leaves`, `/populate/read/holidays`, `/populate/read/leave_types`, `/populate/update/leaves/:id` | `3.2.2 Team Calendar`: pure team availability month grid (`Approved` solid teal + `Pending` dashed-amber pills), `Pending / Low Coverage Only` filter, URL state, and `DayCoverageDrawer.jsx` (`< Prev \| Next >`, `"If approved: X/Y available"`, 1-click Approve/Reject) |
 | `leave-regularization.jsx` | POST | `/populate/:action/leaves`, `/populate/:action/regularizations` | `leaves`, `regularizations` |
 | `pending-approvals.jsx` | GET/PUT | `/populate/read/leaves`, `/populate/read/regularizations`, `/populate/read/wfh_requests`, `/populate/read/comp_off_requests`, `/populate/update/:model/:id` | `3.2.3 Pending Approvals`: URL-backed `Pending` / `Resolved` tabs, `Select clean` bulk-approve (excluding flagged/self requests), quick rejection chips, and self-approval guard |
+| `shift-roster.jsx` | POST/PUT | `/populate/read/employees`, `/populate/read/shifts`, `/populate/read/shift_assignments`, `/populate/read/attendances`, `/populate/read/attendance_locks`, `/populate/read/leaves`, `/populate/read/attendance_policies`, `/populate/read/holidays`, `/populate/:action/shift_assignments` | `3.2.4 Shift Roster`: frozen Employee + Mon–Sun grid, inline Quick Shift Popover (assign/split/unassign), locked past/payroll-frozen days, read-only `Approved Leave` pills, `<11h` rest-gap collision warning, row-hover `Fill Mon–Fri`, `Copy Previous Week`, `BulkShiftAssignModal` (`Fill Unassigned only` default), and `0 shifts configured` empty state (`shiftRosterHelpers.js`) |
 
 ## Planned Policy & Schema Extensions (Verified Gaps for HR Master Pages `3.1.6` & `3.1.7`)
 - **Emergency Leave (`LeaveType` / `LeavePolicy`):** Currently `LeaveType` and `LeavePolicy` have no `is_emergency`, `allow_negative_balance`, or `allow_open_ended_return` flags, and `Leave.endDate` is non-null. Add configurable Emergency Leave flags in `LeaveType` / `LeavePolicy` before enabling the Emergency Leave / `Return TBD` option on `leave-regularization.jsx`.

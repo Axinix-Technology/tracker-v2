@@ -15,17 +15,21 @@ _CLIENT_DERIVED_ATTENDANCE_FIELDS = (
 )
 
 
-def _get_tenant_tz(context):
+def _get_tenant_tz(context, employee=None):
     tz_name = "Asia/Kolkata"
-    tenant_id = getattr(context, "tenant_id", None)
-    if tenant_id:
-        try:
-            from control_plane.models import Tenant
-            tenant = Tenant.objects.using("default").filter(tenant_id=tenant_id).only("settings").first()
-            if tenant and isinstance(tenant.settings, dict) and tenant.settings.get("timezone"):
-                tz_name = tenant.settings["timezone"]
-        except Exception:
-            pass
+    branch_tz = getattr(getattr(employee, "branch", None), "timezone", None) if employee else None
+    if branch_tz:
+        tz_name = branch_tz
+    else:
+        tenant_id = getattr(context, "tenant_id", None)
+        if tenant_id:
+            try:
+                from control_plane.models import Tenant
+                tenant = Tenant.objects.using("default").filter(tenant_id=tenant_id).only("settings").first()
+                if tenant and isinstance(tenant.settings, dict) and tenant.settings.get("timezone"):
+                    tz_name = tenant.settings["timezone"]
+            except Exception:
+                pass
     try:
         return ZoneInfo(tz_name)
     except Exception:
@@ -552,6 +556,9 @@ class AttendanceService(BaseService):
                 if not (getattr(context, "is_superadmin", False) or PolicyEngine.has_capability(context, "attendance.all")):
                     raise AuthorizationError("You can only punch in or out for your own attendance record.")
         loc = data.get("location") if isinstance(data.get("location"), dict) else {}
+        selfie_url = data.pop("selfie_url", None) or data.pop("selfieUrl", None) or data.pop("selfie", None)
+        is_mock_loc = bool(loc.get("isMock") or loc.get("is_mock_location") or data.pop("isMockLocation", False))
+        loc_accuracy = loc.get("accuracy")
 
         if "workType" in data and "work_type" not in data:
             data["work_type"] = data.pop("workType")
@@ -565,7 +572,16 @@ class AttendanceService(BaseService):
             policy, shift = _resolve_policy_and_shift(instance.employee, instance.date)
             if has_checkin:
                 _validate_punch_within_shift_window(context, instance.employee, instance.date, shift, att=instance)
+                if policy and getattr(policy, "require_selfie_on_punch", False) and not selfie_url:
+                    raise ValidationError("A live selfie is required by your attendance policy to punch in.")
+            if policy and getattr(policy, "block_mock_gps", False):
+                if is_mock_loc or (loc_accuracy is not None and float(loc_accuracy) <= 0):
+                    raise ValidationError("Mock or spoofed GPS location detected. Disable mock location to punch.")
             _validate_geofence(policy, loc, employee=instance.employee, target_date=instance.date, att_status=instance.status)
+
+        context.metadata["_pending_selfie_url"] = selfie_url
+        context.metadata["_pending_mock_loc"] = is_mock_loc
+        context.metadata["_pending_loc_acc"] = float(loc_accuracy) if loc_accuracy is not None else None
 
         from .models import AttendancePunch
         open_punch = AttendancePunch.objects.filter(attendance=instance, is_open=True).first()
@@ -616,6 +632,9 @@ class AttendanceService(BaseService):
                         check_in=now,
                         punch_type="work",
                         is_open=True,
+                        selfie_url=context.metadata.get("_pending_selfie_url"),
+                        is_mock_location=bool(context.metadata.get("_pending_mock_loc", False)),
+                        location_accuracy_m=context.metadata.get("_pending_loc_acc"),
                         check_in_location=loc,
                     )
                 elif action == "check_out":
@@ -653,6 +672,9 @@ class AttendanceService(BaseService):
                         check_in=now,
                         punch_type="work",
                         is_open=True,
+                        selfie_url=context.metadata.get("_pending_selfie_url"),
+                        is_mock_location=bool(context.metadata.get("_pending_mock_loc", False)),
+                        location_accuracy_m=context.metadata.get("_pending_loc_acc"),
                         check_in_location=loc,
                     )
                 _sync_attendance_from_punches(att, tenant_tz)
@@ -1132,16 +1154,17 @@ def _safe_quota_float(raw_val):
     return val
 
 
-def _resolve_leave_policy_quota(emp_id, lt, target_date=None):
-    """Resolve effective (max_days_per_year, max_days_per_month, policy_name) from active LeavePolicy.
-    Specificity: designation (4) > role (2) > department (1) > company-wide (0), then -version, -effective_from, -id.
-    Returns (None, None, None) if no matching policy entry exists so callers fall back to LeaveType defaults.
+def _resolve_leave_policy_details(emp_id, lt=None, target_date=None):
+    """Resolve effective LeavePolicy details for an employee:
+    returns (max_days_per_year, max_days_per_month, policy_name, sandwich_rule_enabled).
+    Specificity: designation (4) > role (2) > department (1) > company-wide (0),
+    then -version, -effective_from, -id.
     """
     from django.contrib.auth import get_user_model
     from .models import LeavePolicy
 
-    if not emp_id or not lt:
-        return None, None, None
+    if not emp_id:
+        return None, None, None, False
     eff_date = target_date or datetime.date.today()
     emp = (
         get_user_model()
@@ -1150,7 +1173,7 @@ def _resolve_leave_policy_quota(emp_id, lt, target_date=None):
         .first()
     )
     if emp is None:
-        return None, None, None
+        return None, None, None, False
 
     policies = list(
         LeavePolicy.objects.prefetch_related(
@@ -1169,7 +1192,7 @@ def _resolve_leave_policy_quota(emp_id, lt, target_date=None):
 
     best_score = None
     best_entry = None
-    best_policy_name = None
+    best_policy = None
 
     for pol in policies:
         all_roles = list(pol.applicable_roles.all())
@@ -1179,8 +1202,6 @@ def _resolve_leave_policy_quota(emp_id, lt, target_date=None):
         dept_ids = {d.pk for d in all_depts if d.status == 1}
         desg_ids = {g.pk for g in all_desgs if g.status == 1}
 
-        # Fail-closed: if a policy defines a scope, employee must match an ACTIVE member of that scope.
-        # Archiving the only scoped department must NEVER widen a policy to company-wide.
         if all_roles and emp.role_id not in role_ids:
             continue
         if all_depts and emp.department_id not in dept_ids:
@@ -1188,8 +1209,8 @@ def _resolve_leave_policy_quota(emp_id, lt, target_date=None):
         if all_desgs and emp.designation_id not in desg_ids:
             continue
 
-        entry = _extract_leave_config_entry(pol, lt)
-        if entry is None:
+        entry = _extract_leave_config_entry(pol, lt) if lt else None
+        if lt and entry is None:
             continue
 
         score = (
@@ -1201,10 +1222,14 @@ def _resolve_leave_policy_quota(emp_id, lt, target_date=None):
         if best_score is None or score > best_score:
             best_score = score
             best_entry = entry
-            best_policy_name = pol.name
+            best_policy = pol
 
+    if best_policy is None:
+        return None, None, None, False
+
+    sandwich_enabled = bool(getattr(best_policy, "sandwich_rule_enabled", False))
     if best_entry is None:
-        return None, None, None
+        return None, None, best_policy.name, sandwich_enabled
 
     max_year = _safe_quota_float(
         _first_non_null(best_entry, "max_days_per_year", "maxDaysPerYear")
@@ -1212,7 +1237,13 @@ def _resolve_leave_policy_quota(emp_id, lt, target_date=None):
     max_month = _safe_quota_float(
         _first_non_null(best_entry, "max_days_per_month", "maxDaysPerMonth")
     )
-    return max_year, max_month, best_policy_name
+    return max_year, max_month, best_policy.name, sandwich_enabled
+
+
+def _resolve_leave_policy_quota(emp_id, lt, target_date=None):
+    """Resolve effective (max_days_per_year, max_days_per_month, policy_name) from active LeavePolicy."""
+    max_year, max_month, pol_name, _ = _resolve_leave_policy_details(emp_id, lt, target_date=target_date)
+    return max_year, max_month, pol_name
 
 
 def _compute_available_leave_balance(emp_id, lt, exclude_leave_id=None, target_date=None):
@@ -1448,31 +1479,48 @@ class LeaveService(BaseService):
             # Exclude configured week-off days (per-day effective AttendancePolicy) and Holidays
             holiday_dates = _get_effective_holiday_dates(start_date, end_date, employee_id=emp_id)
             week_off_map = _resolve_week_off_map_for_range(emp_id, start_date, end_date)
-            working_days = 0
-            requested_by_month = {}
+            working_dates = []
+            non_working_dates = []
             curr = start_date
             while curr <= end_date:
                 week_off = week_off_map.get(curr, {6})
                 if curr.weekday() not in week_off and curr not in holiday_dates:
-                    working_days += 1
-                    ym = (curr.year, curr.month)
-                    requested_by_month[ym] = requested_by_month.get(ym, 0.0) + 1.0
+                    working_dates.append(curr)
+                else:
+                    non_working_dates.append(curr)
                 curr += datetime.timedelta(days=1)
 
+            working_days = len(working_dates)
             if working_days <= 0:
                 raise ValidationError("Selected range contains only week-offs or holidays.")
+
+            leave_type_id = data.get("leaveTypeId") or data.get("leaveTypeId_id")
+            lt = None
+            if leave_type_id:
+                lt_pk = leave_type_id.id if hasattr(leave_type_id, "id") else leave_type_id
+                lt = LeaveType.objects.filter(pk=lt_pk).first()
+
+            _, _, _, sandwich_enabled = _resolve_leave_policy_details(emp_id, lt, target_date=start_date)
+            sandwiched_dates = []
+            if sandwich_enabled and not (is_half_day and start_date == end_date) and len(working_dates) >= 2:
+                first_work = working_dates[0]
+                last_work = working_dates[-1]
+                sandwiched_dates = [d for d in non_working_dates if first_work < d < last_work]
+
+            sandwich_days = float(len(sandwiched_dates))
+            requested_by_month = {}
+            for wd in working_dates + sandwiched_dates:
+                ym = (wd.year, wd.month)
+                requested_by_month[ym] = requested_by_month.get(ym, 0.0) + 1.0
 
             if is_half_day and start_date == end_date and working_days == 1:
                 total_days = 0.5
                 requested_by_month[(start_date.year, start_date.month)] = 0.5
             else:
-                total_days = float(working_days)
+                total_days = float(working_days) + sandwich_days
 
             # Validate LeaveTransaction + Pending balance unless unpaid/LOP
-            leave_type_id = data.get("leaveTypeId") or data.get("leaveTypeId_id")
             if leave_type_id:
-                lt_pk = leave_type_id.id if hasattr(leave_type_id, "id") else leave_type_id
-                lt = LeaveType.objects.filter(pk=lt_pk).first()
                 if lt and not data.get("leaveName"):
                     data["leaveName"] = lt.name
                 available = _compute_available_leave_balance(emp_id, lt, target_date=start_date)
@@ -1522,6 +1570,7 @@ class LeaveService(BaseService):
                                 )
 
         data["totalDays"] = total_days
+        data["sandwichDays"] = sandwich_days
         data["status"] = "Pending"
         return data
 
@@ -3298,3 +3347,161 @@ class AttendanceLockService(BaseService):
         self._require_lock_admin(context)
         if instance.is_active:
             raise ValidationError("Unlock the attendance period before deleting the lock record.")
+
+
+# ============================================================================
+# 11. OPTIONAL HOLIDAYS, OVERTIME APPROVALS & SHIFT SWAPS
+# ============================================================================
+
+@register_service("holiday_selection")
+class HolidaySelectionService(_AttendanceTierGateMixin, BaseService):
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return models.Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "attendance.all"):
+            return models.Q()
+        return models.Q(employeeId=context.user)
+
+    def before_create(self, context, data):
+        from .models import AttendancePolicy, Holiday, HolidaySelection
+        emp_id = data.get("employeeId") or getattr(context.user, "id", None)
+        hol_id = data.get("holidayId") or data.get("holidayId_id")
+        if not emp_id or not hol_id:
+            raise ValidationError("employeeId and holidayId are required.")
+        hol = Holiday.objects.filter(pk=hol_id, status=1).first()
+        if not hol or not hol.is_optional:
+            raise ValidationError("Only active optional/floating holidays can be selected.")
+        yr = int(data.get("year") or hol.date.year)
+        if HolidaySelection.objects.filter(employeeId_id=emp_id, holidayId_id=hol.pk, status=1).exists():
+            raise ValidationError("You have already selected this optional holiday.")
+
+        policy = AttendancePolicy.objects.filter(status=1).order_by("-id").first()
+        max_opt = int(getattr(policy, "max_optional_holidays", 0) or 0)
+        if max_opt > 0:
+            used = HolidaySelection.objects.filter(employeeId_id=emp_id, year=yr, status=1).count()
+            if used >= max_opt:
+                raise ValidationError(f"Optional holiday quota ({max_opt} per year) reached.")
+
+        data["employeeId_id"] = emp_id
+        data["holidayId_id"] = hol.pk
+        data["year"] = yr
+        data["status"] = 1
+        return data
+
+
+@register_service("overtime_request")
+class OvertimeRequestService(_AttendanceTierGateMixin, BaseService):
+    def check_permission(self, context):
+        return _has_approval_policy_for_update(context, ("overtime_request", "overtime_requests"))
+
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return models.Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "attendance.all"):
+            return models.Q()
+        return (
+            models.Q(employeeId=context.user)
+            | models.Q(employeeId__professionalInfo__reporting_manager=context.user)
+            | models.Q(employeeId__professionalInfo__team_lead=context.user)
+        )
+
+    def before_create(self, context, data):
+        from .models import Attendance, OvertimeRequest
+        emp_id = data.get("employeeId") or getattr(context.user, "id", None)
+        ot_date_raw = data.get("date")
+        if not emp_id or not ot_date_raw:
+            raise ValidationError("employeeId and date are required.")
+        ot_date = datetime.date.fromisoformat(str(ot_date_raw)[:10]) if isinstance(ot_date_raw, str) else ot_date_raw
+        _assert_attendance_unlocked(ot_date, employee=emp_id, context=context)
+
+        att = Attendance.objects.filter(employee_id=emp_id, date=ot_date).first()
+        ot_hrs = float(data.get("overtime_hours") or (att.overtime_hours if att else 0) or 0)
+        if ot_hrs <= 0:
+            raise ValidationError("Overtime hours must be greater than 0.")
+        if OvertimeRequest.objects.filter(employeeId_id=emp_id, date=ot_date, status__in=["Pending", "Approved"], meta_status=1).exists():
+            raise ValidationError("An overtime request already exists for this date.")
+
+        data["employeeId_id"] = emp_id
+        data["attendanceId_id"] = att.pk if att else data.get("attendanceId")
+        data["date"] = ot_date
+        data["overtime_hours"] = round(ot_hrs, 2)
+        data["status"] = "Pending"
+        return data
+
+    def before_update(self, context, instance, data):
+        _assert_attendance_unlocked(instance.date, employee=instance.employeeId_id, context=context)
+        return _guard_request_mutation(context, instance, data)
+
+    def after_update(self, context, instance):
+        _notify_request_decision(context, instance, "Overtime", f"{instance.date} ({instance.overtime_hours}h)")
+        return instance
+
+
+@register_service("shift_swap_request")
+class ShiftSwapRequestService(_AttendanceTierGateMixin, BaseService):
+    def check_permission(self, context):
+        return _has_approval_policy_for_update(context, ("shift_swap_request", "shift_swap_requests"))
+
+    def get_policy_scope(self, context):
+        if getattr(context, "is_superadmin", False):
+            return models.Q()
+        from populate_core.policy.engine import PolicyEngine
+        if PolicyEngine.has_capability(context, "attendance.all"):
+            return models.Q()
+        return (
+            models.Q(employeeId=context.user)
+            | models.Q(targetEmployeeId=context.user)
+            | models.Q(employeeId__professionalInfo__reporting_manager=context.user)
+            | models.Q(employeeId__professionalInfo__team_lead=context.user)
+        )
+
+    def before_create(self, context, data):
+        from .models import ShiftSwapRequest
+        emp_id = data.get("employeeId") or getattr(context.user, "id", None)
+        target_id = data.get("targetEmployeeId") or data.get("targetEmployeeId_id")
+        swap_date_raw = data.get("swap_date")
+        if not emp_id or not target_id or not swap_date_raw:
+            raise ValidationError("employeeId, targetEmployeeId, and swap_date are required.")
+        if str(emp_id) == str(target_id):
+            raise ValidationError("Cannot swap a shift with yourself.")
+        swap_date = datetime.date.fromisoformat(str(swap_date_raw)[:10]) if isinstance(swap_date_raw, str) else swap_date_raw
+        _assert_attendance_unlocked(swap_date, employee=emp_id, context=context)
+        if ShiftSwapRequest.objects.filter(employeeId_id=emp_id, swap_date=swap_date, status="Pending", meta_status=1).exists():
+            raise ValidationError("A pending shift swap request already exists for this date.")
+
+        data["employeeId_id"] = emp_id
+        data["targetEmployeeId_id"] = target_id
+        data["swap_date"] = swap_date
+        data["status"] = "Pending"
+        return data
+
+    def before_update(self, context, instance, data):
+        _assert_attendance_unlocked(instance.swap_date, employee=instance.employeeId_id, context=context)
+        return _guard_request_mutation(context, instance, data)
+
+    def after_update(self, context, instance):
+        meta = getattr(context, "metadata", None) or {}
+        if meta.get("_status_changed_to") == "Approved":
+            from .models import ShiftAssignment
+            if instance.targetShiftId_id:
+                ShiftAssignment.objects.create(
+                    employeeId_id=instance.employeeId_id,
+                    shiftId_id=instance.targetShiftId_id,
+                    start_date=instance.swap_date,
+                    end_date=instance.swap_date,
+                    is_active=True,
+                    status=1,
+                )
+            if instance.requesterShiftId_id:
+                ShiftAssignment.objects.create(
+                    employeeId_id=instance.targetEmployeeId_id,
+                    shiftId_id=instance.requesterShiftId_id,
+                    start_date=instance.swap_date,
+                    end_date=instance.swap_date,
+                    is_active=True,
+                    status=1,
+                )
+        _notify_request_decision(context, instance, "Shift Swap", f"{instance.swap_date}")
+        return instance

@@ -347,6 +347,7 @@ const AttendancePage = () => {
   /* Clock ticking + local geo-fence error message + optimistic confirmation pulse */
   const [geoError, setGeoError] = useState("");
   const [lastFailedAction, setLastFailedAction] = useState(null);
+  const [selfieDataUrl, setSelfieDataUrl] = useState("");
   const [confirmPulse, setConfirmPulse] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreMenuRef = useRef(null);
@@ -917,11 +918,13 @@ const AttendancePage = () => {
           status: "Present",
           locRes,
         });
+        if (selfieDataUrl) checkInBody.selfie_url = selfieDataUrl;
         await create('attendances', checkInBody, successLabel);
       } else if (existingId) {
         await update('attendances', existingId, {
           punchAction: action,
           ...(loc ? { location: loc } : {}),
+          ...(action === "check_in" && selfieDataUrl ? { selfie_url: selfieDataUrl } : {}),
         }, successLabel);
       }
       await fetchTodayRecord();
@@ -1573,22 +1576,42 @@ const AttendancePage = () => {
                     )}
                   </div>
                 ) : (
-                <button
-                  type="button"
-                  onClick={handleCheckIn}
-                  disabled={actionBusy}
-                  className={`att-punch-circle ${confirmPulse ? "att-confirm-pulse" : ""}`}
-                  style={{ background: "var(--att-punch-gradient)" }}
-                >
-                  <span key={confirmPulse ? "ok" : "idle"} className="att-icon-swap">
-                    {confirmPulse ? (
-                      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-                        <path className="att-check-path" d="M5 13l4 4L19 7" />
-                      </svg>
-                    ) : <LogIn size={28} />}
-                  </span>
-                  <span>Punch in</span>
-                </button>
+                <div className="flex flex-col items-center gap-2">
+                  {attendancePolicy?.require_selfie_on_punch && (
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-hairline bg-surface-1 text-[11px] font-medium text-ink cursor-pointer">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="user"
+                        className="sr-only"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const reader = new FileReader();
+                          reader.onload = () => setSelfieDataUrl(String(reader.result || ""));
+                          reader.readAsDataURL(file);
+                        }}
+                      />
+                      <span>{selfieDataUrl ? "Selfie ready" : "Attach selfie *"}</span>
+                    </label>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleCheckIn}
+                    disabled={actionBusy}
+                    className={`att-punch-circle ${confirmPulse ? "att-confirm-pulse" : ""}`}
+                    style={{ background: "var(--att-punch-gradient)" }}
+                  >
+                    <span key={confirmPulse ? "ok" : "idle"} className="att-icon-swap">
+                      {confirmPulse ? (
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                          <path className="att-check-path" d="M5 13l4 4L19 7" />
+                        </svg>
+                      ) : <LogIn size={28} />}
+                    </span>
+                    <span>Punch in</span>
+                  </button>
+                </div>
                 )
               )}
 

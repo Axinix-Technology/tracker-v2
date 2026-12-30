@@ -300,6 +300,11 @@ class ClientService(MasterDataService):
     pass
 
 
+@register_service("branch")
+class BranchService(MasterDataService):
+    pass
+
+
 @register_service("project_type")
 class ProjectTypeService(MasterDataService):
     pass
