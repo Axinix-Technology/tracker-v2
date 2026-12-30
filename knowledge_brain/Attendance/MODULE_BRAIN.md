@@ -47,8 +47,9 @@ AttendancePolicy → Shift → GeneralSettings → REJECT
 |---|---|---|---|
 | `index.jsx` | GET/POST/PUT | `/populate/:action/attendances`, `/populate/read/shift_assignments`, `/populate/read/holidays` | `attendances`, `shift_assignments`, `holidays` |
 | `MyShiftHolidaysView.jsx` | POST | `/populate/read/shift_assignments`, `/populate/read/attendance_policies`, `/populate/read/holidays` | `shift_assignments`, `attendance_policies`, `holidays` (`?tab=schedule` inside `index.jsx`) |
+| `leaves/calendar.jsx` | POST/PUT | `/populate/read/employees`, `/populate/read/leaves`, `/populate/read/holidays`, `/populate/read/leave_types`, `/populate/update/leaves/:id` | `3.2.2 Team Calendar`: pure team availability month grid (`Approved` solid teal + `Pending` dashed-amber pills), `Pending / Low Coverage Only` filter, URL state, and `DayCoverageDrawer.jsx` (`< Prev \| Next >`, `"If approved: X/Y available"`, 1-click Approve/Reject) |
 | `leave-regularization.jsx` | POST | `/populate/:action/leaves`, `/populate/:action/regularizations` | `leaves`, `regularizations` |
-| `pending-approvals.jsx` | GET | `/populate/read/leaves`, `/populate/read/regularizations` | `leaves`, `regularizations` |
+| `pending-approvals.jsx` | GET/PUT | `/populate/read/leaves`, `/populate/read/regularizations`, `/populate/read/wfh_requests`, `/populate/read/comp_off_requests`, `/populate/update/:model/:id` | `3.2.3 Pending Approvals`: URL-backed `Pending` / `Resolved` tabs, `Select clean` bulk-approve (excluding flagged/self requests), quick rejection chips, and self-approval guard |
 
 ## Planned Policy & Schema Extensions (Verified Gaps for HR Master Pages `3.1.6` & `3.1.7`)
 - **Emergency Leave (`LeaveType` / `LeavePolicy`):** Currently `LeaveType` and `LeavePolicy` have no `is_emergency`, `allow_negative_balance`, or `allow_open_ended_return` flags, and `Leave.endDate` is non-null. Add configurable Emergency Leave flags in `LeaveType` / `LeavePolicy` before enabling the Emergency Leave / `Return TBD` option on `leave-regularization.jsx`.
