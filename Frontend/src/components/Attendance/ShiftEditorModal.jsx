@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import "../../styles/attendanceTheme.css";
 
 const EMPTY_SHIFT = {
@@ -81,9 +82,9 @@ export default function ShiftEditorModal({ shiftData, isOpen, isSaving = false, 
     });
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4"
       data-module="hr"
       data-attendance-theme="teal"
       onClick={onClose}
@@ -211,6 +212,7 @@ export default function ShiftEditorModal({ shiftData, isOpen, isSaving = false, 
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

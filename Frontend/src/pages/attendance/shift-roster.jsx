@@ -24,8 +24,6 @@ import {
   Clock,
   ChevronLeft,
   ChevronRight,
-  Users,
-  CheckSquare,
   Calendar,
   ShieldAlert,
   RefreshCw,
@@ -96,22 +94,6 @@ const ShiftRoster = () => {
   );
   const canAssignShifts = Boolean(
     isSuperAdmin || can("create", "shift_assignments")
-  );
-  const canViewTeam = Boolean(
-    isSuperAdmin ||
-    hasAnyCapability(["team_attendance:view", "attendance:team:view"]) ||
-    can("read", "team_attendance")
-  );
-  const canViewApprovals = Boolean(
-    isSuperAdmin ||
-    hasAnyCapability(["pending_approvals:view", "attendance_approvals:view", "pending_approvals:approve"]) ||
-    can("read", "pending_approvals") ||
-    can("approve", "leaves") ||
-    can("approve", "regularization") ||
-    can("approve", "wfh_requests") ||
-    can("approve", "comp_off_requests") ||
-    can("update", "leaves") ||
-    can("update", "regularization")
   );
 
   const [weekOffset, setWeekOffset] = useState(0);
@@ -731,38 +713,12 @@ const ShiftRoster = () => {
 
   return (
     <div data-module="hr" data-attendance-theme="teal" className="h-full flex flex-col gap-3 overflow-hidden bg-canvas text-ink p-2 sm:p-4">
-      {/* Header + Unified Nav */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-hairline-soft pb-3 flex-shrink-0">
-        <div>
-          <p className="lmx-page-eyebrow mb-0">MANAGER OPERATIONS</p>
-          <h1 className="text-[19px] font-semibold text-ink flex items-center gap-2 tracking-tight">
-            <Calendar size={19} style={{ color: "var(--module-hr)" }} />
-            Shift Roster
-          </h1>
-        </div>
-
-        <nav aria-label="Attendance navigation" className="lmx-tab-bar flex flex-wrap items-center gap-1 p-1 rounded-xl">
-          <button type="button" onClick={() => navigate("/attendance")} className="lmx-tab cursor-pointer">
-            <Clock size={14} aria-hidden="true" />
-            <span>My Attendance</span>
-          </button>
-          {canViewTeam && (
-            <button type="button" onClick={() => navigate("/attendance/team")} className="lmx-tab cursor-pointer">
-              <Users size={14} aria-hidden="true" />
-              <span>My Team</span>
-            </button>
-          )}
-          {canViewApprovals && (
-            <button type="button" onClick={() => navigate("/attendance/pending-approvals")} className="lmx-tab cursor-pointer">
-              <CheckSquare size={14} aria-hidden="true" />
-              <span>Approvals</span>
-            </button>
-          )}
-          <button type="button" aria-current="page" className="lmx-tab lmx-tab-active cursor-pointer">
-            <Calendar size={14} aria-hidden="true" />
-            <span>Shift Roster</span>
-          </button>
-        </nav>
+      {/* Page Header */}
+      <div className="flex items-center justify-between gap-3 border-b border-hairline-soft pb-2.5 flex-shrink-0">
+        <h1 className="text-[19px] font-semibold text-ink flex items-center gap-2 tracking-tight leading-[1.25]">
+          <Calendar size={18} style={{ color: "var(--att-primary-600)" }} />
+          Shift Roster
+        </h1>
       </div>
 
       {/* Controls + Shift Legend */}

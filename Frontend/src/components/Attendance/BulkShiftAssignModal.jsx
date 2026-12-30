@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { X, Users, Calendar, AlertTriangle } from "lucide-react";
 
 const toLocalYMD = (d) => {
@@ -203,13 +204,13 @@ const BulkShiftAssignModal = ({
     });
   };
 
-  return (
+  return createPortal(
     <div
       data-attendance-theme="teal"
       role="dialog"
       aria-modal="true"
       aria-labelledby="bulk-shift-assign-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 overflow-y-auto backdrop-blur-[1px]"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4 overflow-y-auto backdrop-blur-[2px]"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isSubmitting) onClose?.();
       }}
@@ -473,7 +474,8 @@ const BulkShiftAssignModal = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
