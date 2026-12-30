@@ -471,8 +471,8 @@ class AttendanceService(BaseService):
 
         return (
             models.Q(employee=context.user)
-            | models.Q(employee__professionalInfo__reporting_manager=context.user)
-            | models.Q(employee__professionalInfo__team_lead=context.user)
+            | models.Q(employee__reporting_manager=context.user)
+            | models.Q(employee__team_lead=context.user)
         )
 
     def before_create(self, context, data):
@@ -866,8 +866,8 @@ class AttendancePunchService(BaseService):
 
         return base_q & (
             models.Q(attendance__employee=context.user)
-            | models.Q(attendance__employee__professionalInfo__reporting_manager=context.user)
-            | models.Q(attendance__employee__professionalInfo__team_lead=context.user)
+            | models.Q(attendance__employee__reporting_manager=context.user)
+            | models.Q(attendance__employee__team_lead=context.user)
         )
 
     def before_create(self, context, data):
@@ -1388,8 +1388,8 @@ class LeaveService(BaseService):
             return models.Q()
         return (
             models.Q(employeeId=context.user)
-            | models.Q(employeeId__professionalInfo__reporting_manager=context.user)
-            | models.Q(employeeId__professionalInfo__team_lead=context.user)
+            | models.Q(employeeId__reporting_manager=context.user)
+            | models.Q(employeeId__team_lead=context.user)
         )
 
     def before_create(self, context, data):
@@ -1888,8 +1888,8 @@ class RegularizationService(_AttendanceTierGateMixin, BaseService):
             return models.Q()
         return (
             models.Q(employeeId=context.user)
-            | models.Q(employeeId__professionalInfo__reporting_manager=context.user)
-            | models.Q(employeeId__professionalInfo__team_lead=context.user)
+            | models.Q(employeeId__reporting_manager=context.user)
+            | models.Q(employeeId__team_lead=context.user)
         )
 
     def before_create(self, context, data):
@@ -2076,8 +2076,8 @@ class CompOffService(_AttendanceTierGateMixin, BaseService):
             return models.Q()
         return (
             models.Q(employeeId=context.user)
-            | models.Q(employeeId__professionalInfo__reporting_manager=context.user)
-            | models.Q(employeeId__professionalInfo__team_lead=context.user)
+            | models.Q(employeeId__reporting_manager=context.user)
+            | models.Q(employeeId__team_lead=context.user)
         )
 
     def before_create(self, context, data):
@@ -2214,8 +2214,8 @@ class WFHService(_AttendanceTierGateMixin, BaseService):
             return models.Q()
         return (
             models.Q(employeeId=context.user)
-            | models.Q(employeeId__professionalInfo__reporting_manager=context.user)
-            | models.Q(employeeId__professionalInfo__team_lead=context.user)
+            | models.Q(employeeId__reporting_manager=context.user)
+            | models.Q(employeeId__team_lead=context.user)
         )
 
     def before_create(self, context, data):
@@ -2347,8 +2347,8 @@ class PermissionTransactionService(_AttendanceTierGateMixin, BaseService):
         user = context.user
         return models.Q(lifecycle_status=1) & (
             models.Q(employee=user)
-            | models.Q(employee__professionalInfo__reporting_manager=user)
-            | models.Q(employee__professionalInfo__team_lead=user)
+            | models.Q(employee__reporting_manager=user)
+            | models.Q(employee__team_lead=user)
         )
 
     def before_create(self, context, data):
@@ -2494,8 +2494,8 @@ class PermissionBalanceService(_AttendanceTierGateMixin, BaseService):
         user = context.user
         return models.Q(status=1) & (
             models.Q(employee=user)
-            | models.Q(employee__professionalInfo__reporting_manager=user)
-            | models.Q(employee__professionalInfo__team_lead=user)
+            | models.Q(employee__reporting_manager=user)
+            | models.Q(employee__team_lead=user)
         )
 
     @staticmethod
@@ -2609,8 +2609,8 @@ class ShiftAssignmentService(_AttendanceTierGateMixin, BaseService):
             return models.Q()
         return (
             models.Q(employeeId=context.user)
-            | models.Q(employeeId__professionalInfo__reporting_manager=context.user)
-            | models.Q(employeeId__professionalInfo__team_lead=context.user)
+            | models.Q(employeeId__reporting_manager=context.user)
+            | models.Q(employeeId__team_lead=context.user)
         )
 
     @staticmethod
@@ -3393,7 +3393,11 @@ class HolidaySelectionService(_AttendanceTierGateMixin, BaseService):
 @register_service("overtime_request")
 class OvertimeRequestService(_AttendanceTierGateMixin, BaseService):
     def check_permission(self, context):
-        return _has_approval_policy_for_update(context, ("overtime_request", "overtime_requests"))
+        if getattr(context, "is_superadmin", False):
+            return True
+        if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
+            return False
+        return None
 
     def get_policy_scope(self, context):
         if getattr(context, "is_superadmin", False):
@@ -3403,8 +3407,8 @@ class OvertimeRequestService(_AttendanceTierGateMixin, BaseService):
             return models.Q()
         return (
             models.Q(employeeId=context.user)
-            | models.Q(employeeId__professionalInfo__reporting_manager=context.user)
-            | models.Q(employeeId__professionalInfo__team_lead=context.user)
+            | models.Q(employeeId__reporting_manager=context.user)
+            | models.Q(employeeId__team_lead=context.user)
         )
 
     def before_create(self, context, data):
@@ -3442,7 +3446,11 @@ class OvertimeRequestService(_AttendanceTierGateMixin, BaseService):
 @register_service("shift_swap_request")
 class ShiftSwapRequestService(_AttendanceTierGateMixin, BaseService):
     def check_permission(self, context):
-        return _has_approval_policy_for_update(context, ("shift_swap_request", "shift_swap_requests"))
+        if getattr(context, "is_superadmin", False):
+            return True
+        if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
+            return False
+        return None
 
     def get_policy_scope(self, context):
         if getattr(context, "is_superadmin", False):
@@ -3453,8 +3461,8 @@ class ShiftSwapRequestService(_AttendanceTierGateMixin, BaseService):
         return (
             models.Q(employeeId=context.user)
             | models.Q(targetEmployeeId=context.user)
-            | models.Q(employeeId__professionalInfo__reporting_manager=context.user)
-            | models.Q(employeeId__professionalInfo__team_lead=context.user)
+            | models.Q(employeeId__reporting_manager=context.user)
+            | models.Q(employeeId__team_lead=context.user)
         )
 
     def before_create(self, context, data):

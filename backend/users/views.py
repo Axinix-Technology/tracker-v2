@@ -327,7 +327,18 @@ class UserContextView(APIView):
                 m_key = (pol.model_name or "").lower().strip()
                 if not m_key:
                     continue
-                acts = {str(a).lower().strip().replace("_", "-") for a in (pol.actions or [])}
+                raw_acts = pol.actions or {}
+                if isinstance(raw_acts, dict):
+                    acts = {
+                        str(k).lower().strip().replace("_", "-")
+                        for k, v in raw_acts.items()
+                        if v
+                    }
+                else:
+                    acts = {
+                        str(a).lower().strip().replace("_", "-")
+                        for a in raw_acts
+                    }
                 role_policy_map[m_key] = role_policy_map.get(m_key, set()) | acts
                 canon = ModelRegistry._aliases.get(m_key)
                 if canon:
@@ -346,6 +357,7 @@ class UserContextView(APIView):
                     "create": entitled,
                     "update": entitled,
                     "delete": entitled,
+                    "approve": entitled,
                     "report": entitled,
                     "isEntitled": entitled,
                 }
@@ -358,6 +370,7 @@ class UserContextView(APIView):
                     "create": entitled and ("create" in acts),
                     "update": entitled and ("update" in acts),
                     "delete": entitled and ("delete" in acts),
+                    "approve": entitled and ("approve" in acts),
                     "report": entitled and ("report" in acts),
                     "isEntitled": entitled,
                 }
@@ -371,6 +384,7 @@ class UserContextView(APIView):
                         "create": entitled and ("create" in acts),
                         "update": entitled and ("update" in acts),
                         "delete": entitled and ("delete" in acts),
+                        "approve": entitled and ("approve" in acts),
                         "report": entitled and ("report" in acts),
                         "isEntitled": entitled,
                     }

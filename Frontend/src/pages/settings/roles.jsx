@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import axiosInstance from "@api/axiosInstance";
@@ -6,8 +7,21 @@ import { usePermission } from "@context/permissionProvider";
 import { useModuleAccess } from "../../hooks/useModuleAccess";
 import "../../styles/attendanceTheme.css";
 import {
-  ShieldCheck, Lock, Plus, Copy, Check, AlertTriangle,
-  Users, ArrowRight, Loader2, SlidersHorizontal, EyeOff, Eye
+  ShieldCheck,
+  Lock,
+  Plus,
+  Copy,
+  Check,
+  AlertTriangle,
+  Users,
+  ArrowRight,
+  Loader2,
+  EyeOff,
+  Eye,
+  Search,
+  ChevronDown,
+  ChevronRight,
+  Trash2,
 } from "lucide-react";
 
 const getCleanId = (id) => {
@@ -39,7 +53,15 @@ const BUSINESS_MODULES = [
     id: "leaves_reg",
     label: "Leaves & Regularizations",
     desc: "Leave requests, punch regularizations, WFH, and comp-off",
-    models: ["leaves", "regularizations", "wfh_requests", "comp_off_requests", "pending_approvals"],
+    models: [
+      "leaves",
+      "regularizations",
+      "wfh_requests",
+      "comp_off_requests",
+      "overtime_requests",
+      "shift_swap_requests",
+      "pending_approvals",
+    ],
     supportsApprove: true,
     approveCaps: ["leave.approve", "pending_approvals:approve"],
     orgScopeCap: "attendance.all",
@@ -77,7 +99,8 @@ const BUSINESS_MODULES = [
     supportsApprove: false,
   },
   {
-    key: "reports",
+    key: "attendance",
+    id: "reports",
     label: "Reports & Exports",
     desc: "Attendance, payroll, and operational exports",
     models: ["reports"],
@@ -89,6 +112,7 @@ const SCOPES = [
   { id: "none", label: "No Access", registry: null },
   { id: "own", label: "Own Only", registry: "isSelf" },
   { id: "team", label: "Direct Reports", registry: "isTeamMember" },
+  { id: "branch", label: "Branch", registry: "isBranch" },
   { id: "org", label: "All Company", registry: "isHR" },
 ];
 
@@ -135,6 +159,51 @@ const emptyConfig = () => {
   return cfg;
 };
 
+const MODEL_NAME_VARIANTS = {
+  attendances: ["attendances", "attendance"],
+  leaves: ["leaves", "leave"],
+  employees: ["employees", "employee", "user", "users"],
+  payrolls: ["payrolls", "payroll"],
+  projects: ["projects", "project"],
+  reports: ["reports", "report"],
+};
+
+function parsePoliciesToConfig(policyList = [], roleCapKeys = new Set()) {
+  const polMap = {};
+  policyList.forEach((p) => {
+    const mName = p.model_name || p.modelName;
+    if (mName) polMap[String(mName).toLowerCase()] = p;
+  });
+
+  const parsed = emptyConfig();
+  BUSINESS_MODULES.forEach((mod) => {
+    const primaryModel = mod.models[0];
+    const candidates = MODEL_NAME_VARIANTS[primaryModel] || [primaryModel];
+    const p = candidates.map((k) => polMap[k]).find(Boolean);
+    if (!p) return;
+    const actMap = p.actions || {};
+    const actions = Object.keys(actMap).filter((k) => actMap[k]);
+    const reg = p.registry || {};
+    let scope = "none";
+    if (actions.length > 0) {
+      if (mod.orgScopeCap && roleCapKeys.has(mod.orgScopeCap)) scope = "org";
+      else if (reg.isHR) scope = "org";
+      else if (reg.isBranch) scope = "branch";
+      else if (reg.isTeamMember) scope = "team";
+      else scope = "own";
+    }
+    const forbiddenObj = p.forbidden_access || p.forbiddenAccess || {};
+    const sensitiveOpen = mod.sensitiveLock?.capKey
+      ? roleCapKeys.has(mod.sensitiveLock.capKey)
+      : mod.sensitiveLock?.hiddenFields
+        ? !mod.sensitiveLock.hiddenFields.some((f) => (forbiddenObj.read || []).includes(f))
+        : false;
+
+    parsed[mod.id] = { scope, actions, sensitiveOpen };
+  });
+  return parsed;
+}
+
 export default function UnifiedRolesPage() {
   const navigate = useNavigate();
   const { isSuperAdmin, refresh: refreshPermissions } = usePermission();
@@ -143,24 +212,43 @@ export default function UnifiedRolesPage() {
   const [roles, setRoles] = useState([]);
   const [capabilities, setCapabilities] = useState([]);
   const [selectedRoleId, setSelectedRoleId] = useState("");
+  const [roleSearch, setRoleSearch] = useState("");
   const [activeUserCount, setActiveUserCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const [baselineConfig, setBaselineConfig] = useState(emptyConfig);
   const [draftConfig, setDraftConfig] = useState(emptyConfig);
+  const [existingPolicyIdMap, setExistingPolicyIdMap] = useState({});
+  const [expandedModules, setExpandedModules] = useState(() => {
+    const init = {};
+    BUSINESS_MODULES.forEach((m) => {
+      init[m.id] = true;
+    });
+    return init;
+  });
+
+  // Unsaved-edits guard modal
+  const [pendingSwitchRoleId, setPendingSwitchRoleId] = useState(null);
 
   // Create / Clone role inline state
   const [showNewRole, setShowNewRole] = useState(false);
   const [newRoleName, setNewRoleName] = useState("");
   const [newRolePreset, setNewRolePreset] = useState("employee");
   const [creatingRole, setCreatingRole] = useState(false);
-  const pendingPresetRef = useRef(null);
+  const [deletingRole, setDeletingRole] = useState(false);
+  const pendingTemplateConfigRef = useRef(null);
 
   const visibleModules = useMemo(
     () => BUSINESS_MODULES.filter((m) => !isHydrated || isModuleEnabled(m.key)),
     [isHydrated, isModuleEnabled]
   );
+
+  const filteredRoles = useMemo(() => {
+    const q = roleSearch.trim().toLowerCase();
+    if (!q) return roles;
+    return roles.filter((r) => String(r.name || "").toLowerCase().includes(q));
+  }, [roles, roleSearch]);
 
   const selectedRole = useMemo(
     () => roles.find((r) => getCleanId(r._id || r.id) === selectedRoleId) || null,
@@ -198,6 +286,20 @@ export default function UnifiedRolesPage() {
     loadSetup();
   }, [loadSetup]);
 
+  const buildRoleCapKeySet = useCallback(
+    (roleObj) =>
+      new Set(
+        (roleObj?.capabilities || [])
+          .map((c) =>
+            typeof c === "object"
+              ? c.key
+              : capabilities.find((x) => getCleanId(x._id || x.id) === String(c))?.key
+          )
+          .filter(Boolean)
+      ),
+    [capabilities]
+  );
+
   // Load selected role policies & minimal blast-radius count (no PII)
   useEffect(() => {
     if (!isSuperAdmin || !selectedRoleId) return;
@@ -208,63 +310,34 @@ export default function UnifiedRolesPage() {
             filter: { role: selectedRoleId },
             limit: 500,
           }),
-          axiosInstance.post("/populate/read/users", {
-            filter: { role: selectedRoleId, status: 1 },
-            fields: ["id"],
-            limit: 500,
-          }).catch(() => ({ data: { data: [] } })),
+          axiosInstance
+            .post("/populate/read/users", {
+              filter: { role: selectedRoleId, status: 1 },
+              fields: ["id"],
+              limit: 500,
+            })
+            .catch(() => ({ data: { data: [] } })),
         ]);
         setActiveUserCount((usersRes.data?.data || []).length);
 
-        const roleCapKeys = new Set(
-          (selectedRole?.capabilities || [])
-            .map((c) => (typeof c === "object" ? c.key : capabilities.find((x) => getCleanId(x._id || x.id) === String(c))?.key))
-            .filter(Boolean)
-        );
-        const polMap = {};
-        (polRes.data?.data || []).forEach((p) => {
-          if (p.modelName) polMap[p.modelName.toLowerCase()] = p;
+        const polList = polRes.data?.data || [];
+        const idMap = {};
+        polList.forEach((p) => {
+          const mName = String(p.model_name || p.modelName || "").toLowerCase();
+          const pid = p.id ?? p._id;
+          if (mName && pid) idMap[mName] = pid;
         });
+        setExistingPolicyIdMap(idMap);
 
-        const parsed = emptyConfig();
-        BUSINESS_MODULES.forEach((mod) => {
-          const primaryModel = mod.models[0];
-          const p = polMap[primaryModel];
-          if (!p) return;
-          const actMap = p.actions || {};
-          const actions = Object.keys(actMap).filter((k) => actMap[k]);
-          const reg = p.registry || {};
-          let scope = "none";
-          if (actions.length > 0) {
-            if (mod.orgScopeCap && roleCapKeys.has(mod.orgScopeCap)) scope = "org";
-            else if (reg.isHR) scope = "org";
-            else if (reg.isTeamMember) scope = "team";
-            else scope = "own";
-          }
-          const sensitiveOpen = mod.sensitiveLock?.capKey
-            ? roleCapKeys.has(mod.sensitiveLock.capKey)
-            : mod.sensitiveLock?.hiddenFields
-            ? !mod.sensitiveLock.hiddenFields.some((f) => (p.forbiddenAccess?.read || []).includes(f))
-            : false;
-
-          parsed[mod.id] = { scope, actions, sensitiveOpen };
-        });
-
+        const roleCapKeys = buildRoleCapKeySet(selectedRole);
+        const parsed = parsePoliciesToConfig(polList, roleCapKeys);
         setBaselineConfig(parsed);
-        if (pendingPresetRef.current) {
-          const presetKey = pendingPresetRef.current;
-          pendingPresetRef.current = null;
-          const tpl = STARTER_TEMPLATES[presetKey];
-          if (tpl) {
-            const presetDraft = emptyConfig();
-            visibleModules.forEach((m) => {
-              if (tpl.modules[m.id]) {
-                presetDraft[m.id] = { ...tpl.modules[m.id], actions: [...tpl.modules[m.id].actions] };
-              }
-            });
-            setDraftConfig(presetDraft);
-            return;
-          }
+
+        if (pendingTemplateConfigRef.current) {
+          const clonedDraft = pendingTemplateConfigRef.current;
+          pendingTemplateConfigRef.current = null;
+          setDraftConfig(clonedDraft);
+          return;
         }
         setDraftConfig(JSON.parse(JSON.stringify(parsed)));
       } catch {
@@ -273,23 +346,30 @@ export default function UnifiedRolesPage() {
       }
     };
     loadRoleState();
-  }, [isSuperAdmin, selectedRoleId, selectedRole, capabilities]);
+  }, [isSuperAdmin, selectedRoleId, selectedRole, buildRoleCapKeySet]);
 
-  // Compute plain-language diff & over-permissioning warnings
   const diffItems = useMemo(() => {
     const items = [];
     visibleModules.forEach((mod) => {
       const prev = baselineConfig[mod.id] || { scope: "none", actions: [], sensitiveOpen: false };
       const next = draftConfig[mod.id] || { scope: "none", actions: [], sensitiveOpen: false };
-      if (prev.scope !== next.scope || JSON.stringify(prev.actions) !== JSON.stringify(next.actions) || prev.sensitiveOpen !== next.sensitiveOpen) {
+      if (
+        prev.scope !== next.scope ||
+        JSON.stringify(prev.actions) !== JSON.stringify(next.actions) ||
+        prev.sensitiveOpen !== next.sensitiveOpen
+      ) {
         const scopeLabel = SCOPES.find((s) => s.id === next.scope)?.label || "No Access";
         items.push({
           modId: mod.id,
           label: mod.label,
-          summary: next.scope === "none" ? "Access removed" : `${scopeLabel} · ${next.actions.join(", ") || "View"}`,
+          summary:
+            next.scope === "none"
+              ? "Access removed"
+              : `${scopeLabel} · ${next.actions.join(", ") || "View"}`,
           warning:
             !isLockedSuperAdmin &&
-            ((next.scope === "org" && (mod.id === "employees" || mod.id === "payroll")) || next.actions.includes("delete")),
+            ((next.scope === "org" && (mod.id === "employees" || mod.id === "payroll")) ||
+              next.actions.includes("delete")),
         });
       }
     });
@@ -307,7 +387,16 @@ export default function UnifiedRolesPage() {
       }
     });
     setDraftConfig(next);
-    toast.success(`Applied "${tpl.name}" preset to draft. Review diff and click Save Changes.`);
+    toast.success(`Applied "${tpl.name}" preset to draft.`);
+  };
+
+  const handleSelectRole = (nextId) => {
+    if (nextId === selectedRoleId) return;
+    if (!isLockedSuperAdmin && diffItems.length > 0) {
+      setPendingSwitchRoleId(nextId);
+      return;
+    }
+    setSelectedRoleId(nextId);
   };
 
   const handleCreateRole = async (e) => {
@@ -315,6 +404,33 @@ export default function UnifiedRolesPage() {
     if (!newRoleName.trim()) return;
     setCreatingRole(true);
     try {
+      let starterDraft = null;
+      if (newRolePreset.startsWith("copy:")) {
+        const copyRoleId = newRolePreset.slice(5);
+        const sourceRole = roles.find((r) => r._id === copyRoleId);
+        const polRes = await axiosInstance.post("/populate/read/access_policies", {
+          filter: { role: copyRoleId },
+          limit: 500,
+        });
+        starterDraft = parsePoliciesToConfig(
+          polRes.data?.data || [],
+          buildRoleCapKeySet(sourceRole)
+        );
+      } else {
+        const tpl = STARTER_TEMPLATES[newRolePreset];
+        if (tpl) {
+          starterDraft = emptyConfig();
+          visibleModules.forEach((m) => {
+            if (tpl.modules[m.id]) {
+              starterDraft[m.id] = {
+                ...tpl.modules[m.id],
+                actions: [...tpl.modules[m.id].actions],
+              };
+            }
+          });
+        }
+      }
+
       const res = await axiosInstance.post("/populate/create/roles", {
         name: newRoleName.trim(),
         is_superadmin: false,
@@ -327,7 +443,7 @@ export default function UnifiedRolesPage() {
       setNewRoleName("");
       await loadSetup();
       if (newId) {
-        pendingPresetRef.current = newRolePreset;
+        pendingTemplateConfigRef.current = starterDraft;
         setSelectedRoleId(newId);
       }
     } catch (err) {
@@ -337,21 +453,49 @@ export default function UnifiedRolesPage() {
     }
   };
 
-  const handleSave = async () => {
-    if (!selectedRole || isLockedSuperAdmin || diffItems.length === 0) return;
-    setSaving(true);
-    const prevRoleCaps = (selectedRole.capabilities || []).map((c) => getCleanId(typeof c === "object" ? c._id || c.id : c));
+  const handleDeleteRole = async () => {
+    if (!selectedRole || isLockedSuperAdmin || activeUserCount > 0 || deletingRole) return;
+    if (!window.confirm(`Delete role "${selectedRole.name}"?`)) return;
+    setDeletingRole(true);
     try {
-      // Build deterministic access_policies + capability keys
+      await axiosInstance.delete(`/populate/delete/roles/${selectedRoleId}`);
+      toast.success(`Deleted role "${selectedRole.name}"`);
+      setSelectedRoleId("");
+      await loadSetup();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Unable to delete role.");
+    } finally {
+      setDeletingRole(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!selectedRole || isLockedSuperAdmin || diffItems.length === 0) return false;
+    setSaving(true);
+    const prevRoleCaps = (selectedRole.capabilities || []).map((c) =>
+      getCleanId(typeof c === "object" ? c._id || c.id : c)
+    );
+    try {
       const policyRecords = [];
       const desiredCapKeys = new Set();
+
+      const reportsEnabled =
+        (draftConfig.reports?.scope || "none") !== "none" &&
+        (draftConfig.reports?.actions || []).includes("read");
 
       visibleModules.forEach((mod) => {
         const cfg = draftConfig[mod.id] || { scope: "none", actions: [], sensitiveOpen: false };
         const activeActions = cfg.scope === "none" ? [] : cfg.actions;
         const registry = {};
         if (cfg.scope === "own") registry.isSelf = true;
-        if (cfg.scope === "team") { registry.isSelf = true; registry.isTeamMember = true; }
+        if (cfg.scope === "team") {
+          registry.isSelf = true;
+          registry.isTeamMember = true;
+        }
+        if (cfg.scope === "branch") {
+          registry.isSelf = true;
+          registry.isBranch = true;
+        }
         if (cfg.scope === "org") {
           registry.isHR = true;
           if (mod.orgScopeCap) desiredCapKeys.add(mod.orgScopeCap);
@@ -363,19 +507,27 @@ export default function UnifiedRolesPage() {
           desiredCapKeys.add(mod.sensitiveLock.capKey);
         }
 
-        const forbiddenRead = !cfg.sensitiveOpen && mod.sensitiveLock?.hiddenFields ? mod.sensitiveLock.hiddenFields : [];
+        const forbiddenRead =
+          !cfg.sensitiveOpen && mod.sensitiveLock?.hiddenFields ? mod.sensitiveLock.hiddenFields : [];
 
         mod.models.forEach((modelName) => {
           const actionsObj = {};
           ["read", "create", "update", "delete", "approve"].forEach((a) => {
             actionsObj[a] = activeActions.includes(a);
           });
+          if (reportsEnabled && ["attendances", "team_attendance", "reports"].includes(modelName)) {
+            actionsObj.report = true;
+          }
+          const existingId =
+            existingPolicyIdMap[String(modelName).toLowerCase()] ||
+            (MODEL_NAME_VARIANTS[modelName] || []).map((k) => existingPolicyIdMap[k]).find(Boolean);
           policyRecords.push({
-            role: selectedRoleId,
-            modelName,
+            ...(existingId ? { id: existingId } : {}),
+            role: Number(selectedRoleId) || selectedRoleId,
+            model_name: modelName,
             actions: actionsObj,
             registry,
-            forbiddenAccess: { read: forbiddenRead, create: [], update: forbiddenRead },
+            forbidden_access: { read: forbiddenRead, create: [], update: forbiddenRead },
           });
         });
       });
@@ -384,32 +536,42 @@ export default function UnifiedRolesPage() {
         .filter((c) => desiredCapKeys.has(c.key))
         .map((c) => getCleanId(c._id || c.id));
 
-      // Step 1: Update role capabilities + bump permission_version
       await axiosInstance.put(`/populate/update/roles/${selectedRoleId}`, {
         capabilities: capIds,
         permission_version: Number(selectedRole.permission_version || 1) + 1,
       });
 
-      // Step 2: Bulk-upsert access_policies (compensating rollback on failure)
       try {
-        await axiosInstance.post("/populate/bulk-upsert/access_policies", {
-          records: policyRecords,
-        });
+        await axiosInstance.post("/populate/bulk-upsert/access_policies", policyRecords);
       } catch (polErr) {
-        await axiosInstance.put(`/populate/update/roles/${selectedRoleId}`, {
-          capabilities: prevRoleCaps,
-        }).catch(() => {});
+        await axiosInstance
+          .put(`/populate/update/roles/${selectedRoleId}`, {
+            capabilities: prevRoleCaps,
+          })
+          .catch(() => {});
         throw polErr;
       }
 
       setBaselineConfig(JSON.parse(JSON.stringify(draftConfig)));
       await Promise.all([loadSetup(), refreshPermissions()]);
       toast.success(`Saved permissions for "${selectedRole.name}".`);
+      return true;
     } catch (err) {
       toast.error(err.response?.data?.message || "Save failed. Previous role permissions were preserved.");
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  const allExpanded = visibleModules.every((m) => expandedModules[m.id]);
+  const toggleAllAccordions = () => {
+    const nextVal = !allExpanded;
+    const next = {};
+    visibleModules.forEach((m) => {
+      next[m.id] = nextVal;
+    });
+    setExpandedModules(next);
   };
 
   if (!isSuperAdmin) {
@@ -435,41 +597,37 @@ export default function UnifiedRolesPage() {
   }
 
   return (
-    <div data-module="hr" data-attendance-theme="teal" className="h-full flex flex-col gap-4 overflow-y-auto bg-canvas text-ink p-2 sm:p-4 pb-24">
+    <div data-module="hr" data-attendance-theme="teal" className="h-full flex flex-col gap-3.5 overflow-y-auto bg-canvas text-ink p-2 sm:p-4 pb-24">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-hairline-soft pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline-soft pb-3">
         <div>
-          <p className="lmx-page-eyebrow mb-0">WORKSPACE ACCESS CONTROL</p>
-          <h1 className="text-[19px] font-semibold text-ink flex items-center gap-2 tracking-tight">
-            <ShieldCheck size={19} style={{ color: "var(--module-hr)" }} />
-            Roles &amp; Access Setup
+          <h1 className="text-[19px] font-semibold text-ink flex items-center gap-2 tracking-tight leading-[1.25]">
+            <ShieldCheck size={18} style={{ color: "var(--att-primary-600)" }} />
+            Roles &amp; Permissions
           </h1>
-          <p className="text-xs text-ink-muted mt-0.5 max-w-[65ch]">
-            Assign plain-language data scopes and sensitive field locks per role. Start from a least-privilege template to prevent leaks.
-          </p>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleAllAccordions}
+            className="att-tx px-3 py-1.5 rounded-lg text-xs font-medium border border-hairline bg-surface hover:bg-surface-1 text-ink cursor-pointer"
+          >
+            {allExpanded ? "Collapse All" : "Expand All"}
+          </button>
           <button
             type="button"
             onClick={() => setShowNewRole((v) => !v)}
             className="att-tx att-press inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
             style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
           >
-            <Plus size={14} /> New / Clone Role
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate("/settings/role-permissions")}
-            className="att-tx px-3 py-1.5 rounded-lg text-xs font-medium border border-hairline bg-surface text-ink-muted hover:text-ink cursor-pointer inline-flex items-center gap-1.5"
-          >
-            <SlidersHorizontal size={13} /> Advanced Inspector
+            <Plus size={14} /> New Role
           </button>
         </div>
       </div>
 
-      {/* Inline Create Role Panel */}
+      {/* Inline Create / Clone Role Panel */}
       {showNewRole && (
-        <form onSubmit={handleCreateRole} className="rounded-xl border border-hairline bg-surface p-4 grid grid-cols-1 sm:grid-cols-[1fr_220px_auto] gap-3 items-end" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+        <form onSubmit={handleCreateRole} className="rounded-xl border border-hairline bg-surface p-4 grid grid-cols-1 sm:grid-cols-[1fr_240px_auto] gap-3 items-end" style={{ boxShadow: "var(--att-shadow-sm)" }}>
           <div>
             <label htmlFor="new-role-name" className="block text-[11px] font-semibold text-ink mb-1">
               Role Name <span style={{ color: "var(--att-error)" }}>*</span>
@@ -486,7 +644,7 @@ export default function UnifiedRolesPage() {
           </div>
           <div>
             <label htmlFor="new-role-preset" className="block text-[11px] font-semibold text-ink mb-1">
-              Starter Template
+              Copy Permissions From
             </label>
             <select
               id="new-role-preset"
@@ -494,9 +652,24 @@ export default function UnifiedRolesPage() {
               onChange={(e) => setNewRolePreset(e.target.value)}
               className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-hairline bg-surface-1 text-ink cursor-pointer"
             >
-              {Object.entries(STARTER_TEMPLATES).map(([k, v]) => (
-                <option key={k} value={k}>{v.name}</option>
-              ))}
+              <optgroup label="Starter Templates">
+                {Object.entries(STARTER_TEMPLATES).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.name}
+                  </option>
+                ))}
+              </optgroup>
+              {roles.filter((r) => !(r.is_superadmin || r.isSuperAdmin)).length > 0 && (
+                <optgroup label="Existing Roles">
+                  {roles
+                    .filter((r) => !(r.is_superadmin || r.isSuperAdmin))
+                    .map((r) => (
+                      <option key={r._id} value={`copy:${r._id}`}>
+                        Copy: {r.name}
+                      </option>
+                    ))}
+                </optgroup>
+              )}
             </select>
           </div>
           <button
@@ -510,31 +683,54 @@ export default function UnifiedRolesPage() {
         </form>
       )}
 
-      {/* Main Split: Role List + Unified Module Cards */}
+      {/* Main Split: Searchable Role List + Module Accordions */}
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-4 items-start">
-        {/* Role Sidebar */}
-        <aside className="rounded-xl border border-hairline bg-surface p-3 space-y-2" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted px-1">Select Role</div>
+        <aside className="rounded-xl border border-hairline bg-surface p-3 space-y-2.5" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+          <div className="relative">
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
+            <input
+              type="search"
+              placeholder="Search roles…"
+              value={roleSearch}
+              onChange={(e) => setRoleSearch(e.target.value)}
+              className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-lg border border-hairline bg-surface-1 text-ink placeholder:text-ink-muted outline-none"
+            />
+          </div>
+
           {loading ? (
-            <div className="py-4 text-xs text-ink-muted flex items-center gap-2 px-1"><Loader2 size={14} className="animate-spin" /> Loading roles…</div>
+            <div className="py-4 text-xs text-ink-muted flex items-center gap-2 px-1">
+              <Loader2 size={14} className="animate-spin" /> Loading roles…
+            </div>
+          ) : filteredRoles.length === 0 ? (
+            <p className="py-3 text-xs text-ink-muted px-1">No roles match "{roleSearch}".</p>
           ) : (
             <div className="space-y-1">
-              {roles.map((r) => {
+              {filteredRoles.map((r) => {
                 const selected = r._id === selectedRoleId;
                 const isSa = Boolean(r.is_superadmin || r.isSuperAdmin);
+                const hasDirty = selected && !isSa && diffItems.length > 0;
                 return (
                   <button
                     key={r._id}
                     type="button"
-                    onClick={() => setSelectedRoleId(r._id)}
+                    onClick={() => handleSelectRole(r._id)}
                     className="att-tx w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer"
                     style={{
-                      background: selected ? "var(--module-hr-light)" : "transparent",
-                      color: selected ? "var(--module-hr)" : "var(--att-ink)",
-                      border: selected ? "2px solid var(--module-hr)" : "1px solid transparent",
+                      background: selected ? "var(--att-primary-50)" : "transparent",
+                      color: selected ? "var(--att-primary-600)" : "var(--att-text-primary)",
+                      border: selected ? "1px solid var(--att-primary-600)" : "1px solid transparent",
                     }}
                   >
-                    <span className="truncate">{r.name}</span>
+                    <span className="truncate flex items-center gap-1.5">
+                      <span>{r.name}</span>
+                      {hasDirty && (
+                        <span
+                          className="w-2 h-2 rounded-full flex-shrink-0"
+                          style={{ background: "var(--att-warning)" }}
+                          title="Unsaved changes"
+                        />
+                      )}
+                    </span>
                     {isSa ? <Lock size={12} aria-label="System SuperAdmin" /> : selected && <Check size={13} />}
                   </button>
                 );
@@ -543,57 +739,115 @@ export default function UnifiedRolesPage() {
           )}
         </aside>
 
-        {/* Right Configurator */}
-        <div className="space-y-4">
-          {/* Starter Presets Strip */}
+        <div className="space-y-3">
           {selectedRole && (
             <div className="rounded-xl border border-hairline bg-surface p-3.5 flex flex-wrap items-center justify-between gap-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-              <div className="flex items-center gap-2 text-xs">
-                <Users size={15} style={{ color: "var(--module-hr)" }} />
+              <div className="flex items-center gap-2 text-xs flex-wrap">
+                <Users size={15} style={{ color: "var(--att-primary-600)" }} />
                 <span>
-                  Configuring <strong>{selectedRole.name}</strong> · Applies to <strong>{activeUserCount}</strong> active {activeUserCount === 1 ? "user" : "users"}
+                  <strong>{selectedRole.name}</strong> ·{" "}
+                  {activeUserCount === 0 ? (
+                    <span className="text-ink-muted">No employees assigned yet</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => navigate("/master-data/employees")}
+                      className="underline font-semibold cursor-pointer"
+                      style={{ color: "var(--att-primary-600)" }}
+                    >
+                      Affects {activeUserCount} active {activeUserCount === 1 ? "employee" : "employees"}
+                    </button>
+                  )}
                 </span>
               </div>
+
               {isLockedSuperAdmin ? (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold" style={{ background: "var(--att-warning-bg)", color: "var(--att-warning)" }}>
-                  <Lock size={12} /> System SuperAdmin — Read-Only
+                  <Lock size={12} /> System Role — Read-Only
                 </span>
               ) : (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-ink-muted mr-1">Apply Preset:</span>
                   {Object.entries(STARTER_TEMPLATES).map(([k, tpl]) => (
                     <button
                       key={k}
                       type="button"
                       onClick={() => applyPreset(k)}
-                      className="att-tx px-2.5 py-1 rounded-md text-[11px] font-semibold border border-hairline bg-surface-1 hover:border-[var(--module-hr)] cursor-pointer inline-flex items-center gap-1"
+                      className="att-tx px-2.5 py-1 rounded-md text-[11px] font-medium border border-hairline bg-surface-1 hover:bg-surface cursor-pointer inline-flex items-center gap-1 text-ink"
                     >
                       <Copy size={11} /> {tpl.name}
                     </button>
                   ))}
+                  {activeUserCount === 0 ? (
+                    <button
+                      type="button"
+                      disabled={deletingRole}
+                      onClick={handleDeleteRole}
+                      className="att-tx px-2.5 py-1 rounded-md text-[11px] font-medium border border-hairline bg-surface hover:bg-surface-1 cursor-pointer inline-flex items-center gap-1"
+                      style={{ color: "var(--att-error)" }}
+                    >
+                      <Trash2 size={11} /> Delete Role
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => navigate("/master-data/employees")}
+                      title={`Assigned to ${activeUserCount} employees — reassign before deleting`}
+                      className="px-2.5 py-1 rounded-md text-[11px] font-medium border border-hairline bg-surface text-ink-muted hover:text-ink cursor-pointer"
+                    >
+                      Reassign {activeUserCount} to delete
+                    </button>
+                  )}
                 </div>
               )}
             </div>
           )}
 
-          {/* Module Cards */}
-          <div className="space-y-3">
+          {/* Module Accordions */}
+          <div className="space-y-2.5">
             {visibleModules.map((mod) => {
               const cfg = draftConfig[mod.id] || { scope: "none", actions: [], sensitiveOpen: false };
               const availableActions = mod.supportsApprove
                 ? ["read", "create", "update", "approve", "delete"]
                 : ["read", "create", "update", "delete"];
               const actionLabels = { read: "View", create: "Create", update: "Edit", approve: "Approve", delete: "Delete" };
+              const isExpanded = Boolean(expandedModules[mod.id]);
+              const scopeLabel = SCOPES.find((s) => s.id === cfg.scope)?.label || "No Access";
+              const summaryText =
+                cfg.scope === "none"
+                  ? "No Access"
+                  : `${scopeLabel} · ${cfg.actions.length} ${cfg.actions.length === 1 ? "action" : "actions"}`;
+              const hasView = cfg.actions.includes("read");
 
               return (
-                <div key={mod.id} className="rounded-xl border border-hairline bg-surface p-4 space-y-3" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-sm font-semibold text-ink">{mod.label}</h2>
-                      <p className="text-xs text-ink-muted max-w-[65ch]">{mod.desc}</p>
-                    </div>
-                    {/* Atomic Scope Selector */}
-                    <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${mod.label} data scope`}>
+                <div key={mod.id} className="rounded-xl border border-hairline bg-surface overflow-hidden" style={{ boxShadow: "var(--att-shadow-sm)" }}>
+                  <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedModules((prev) => ({ ...prev, [mod.id]: !prev[mod.id] }))
+                      }
+                      className="flex items-center gap-2 text-left cursor-pointer min-w-0"
+                    >
+                      {isExpanded ? <ChevronDown size={15} className="text-ink-muted flex-shrink-0" /> : <ChevronRight size={15} className="text-ink-muted flex-shrink-0" />}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h2 className="text-sm font-semibold text-ink leading-[1.25]">{mod.label}</h2>
+                          <span
+                            className="px-2 py-0.5 rounded-full text-[10px] font-medium"
+                            style={
+                              cfg.scope === "none"
+                                ? { background: "var(--att-elevated)", color: "var(--att-text-muted)" }
+                                : { background: "var(--att-primary-50)", color: "var(--att-primary-600)" }
+                            }
+                          >
+                            {summaryText}
+                          </span>
+                        </div>
+                        <p className="text-xs text-ink-muted max-w-[65ch] leading-[1.4]">{mod.desc}</p>
+                      </div>
+                    </button>
+
+                    <div className="flex flex-wrap gap-1" role="group" aria-label={`${mod.label} data scope`}>
                       {SCOPES.map((sc) => {
                         const active = cfg.scope === sc.id;
                         return (
@@ -608,15 +862,20 @@ export default function UnifiedRolesPage() {
                                 [mod.id]: {
                                   ...prev[mod.id],
                                   scope: sc.id,
-                                  actions: sc.id === "none" ? [] : prev[mod.id]?.actions?.length ? prev[mod.id].actions : ["read"],
+                                  actions:
+                                    sc.id === "none"
+                                      ? []
+                                      : prev[mod.id]?.actions?.length
+                                        ? prev[mod.id].actions
+                                        : ["read"],
                                 },
                               }));
                             }}
                             className="att-tx inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer disabled:opacity-50"
                             style={{
-                              background: active ? "var(--module-hr-light)" : "var(--att-elevated)",
-                              color: active ? "var(--module-hr)" : "var(--att-ink-muted)",
-                              border: active ? "2px solid var(--module-hr)" : "1px solid var(--att-border)",
+                              background: active ? "var(--att-primary-50)" : "var(--att-elevated)",
+                              color: active ? "var(--att-primary-600)" : "var(--att-text-muted)",
+                              border: active ? "1px solid var(--att-primary-600)" : "1px solid var(--att-border)",
                             }}
                           >
                             {active && <Check size={11} />}
@@ -627,30 +886,40 @@ export default function UnifiedRolesPage() {
                     </div>
                   </div>
 
-                  {/* Plain Actions + Sensitive Field Lock */}
-                  {cfg.scope !== "none" && (
-                    <div className="pt-2.5 border-t border-hairline-soft flex flex-wrap items-center justify-between gap-3">
+                  {isExpanded && cfg.scope !== "none" && (
+                    <div className="px-4 py-2.5 border-t border-hairline-soft bg-surface-1/30 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
                         {availableActions.map((act) => {
                           const on = cfg.actions.includes(act);
                           const isDestructive = act === "delete";
+                          const disabledDependent = act !== "read" && !hasView;
                           return (
                             <button
                               key={act}
                               type="button"
-                              disabled={isLockedSuperAdmin}
+                              disabled={isLockedSuperAdmin || disabledDependent}
+                              title={disabledDependent ? "Enable View first" : undefined}
                               aria-pressed={on}
                               onClick={() => {
                                 setDraftConfig((prev) => {
                                   const cur = prev[mod.id]?.actions || [];
-                                  const nextActs = on ? cur.filter((x) => x !== act) : [...cur, act];
+                                  let nextActs;
+                                  if (act === "read" && on) {
+                                    nextActs = [];
+                                  } else {
+                                    nextActs = on ? cur.filter((x) => x !== act) : [...cur, act];
+                                  }
                                   return { ...prev, [mod.id]: { ...prev[mod.id], actions: nextActs } };
                                 });
                               }}
-                              className="att-tx inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                              className="att-tx inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                               style={{
-                                background: on ? (isDestructive ? "var(--att-error-bg)" : "var(--att-primary-600)") : "var(--att-surface)",
-                                color: on ? (isDestructive ? "var(--att-error)" : "#FFFFFF") : "var(--att-ink-muted)",
+                                background: on
+                                  ? isDestructive
+                                    ? "var(--att-error-bg)"
+                                    : "var(--att-primary-600)"
+                                  : "var(--att-surface)",
+                                color: on ? (isDestructive ? "var(--att-error)" : "#FFFFFF") : "var(--att-text-muted)",
                                 border: "1px solid var(--att-border)",
                               }}
                             >
@@ -675,7 +944,7 @@ export default function UnifiedRolesPage() {
                           style={
                             cfg.sensitiveOpen
                               ? { background: "var(--att-warning-bg)", borderColor: "var(--att-warning)", color: "var(--att-warning)" }
-                              : { background: "var(--att-elevated)", borderColor: "var(--att-border)", color: "var(--att-ink-muted)" }
+                              : { background: "var(--att-elevated)", borderColor: "var(--att-border)", color: "var(--att-text-muted)" }
                           }
                         >
                           {cfg.sensitiveOpen ? <Eye size={12} /> : <EyeOff size={12} />}
@@ -697,7 +966,11 @@ export default function UnifiedRolesPage() {
           <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <div className="text-xs font-semibold text-ink flex items-center gap-2 flex-wrap">
-                <span>{diffItems.length} module {diffItems.length === 1 ? "change" : "changes"} staged for <strong>{selectedRole?.name}</strong> ({activeUserCount} active users)</span>
+                <span>
+                  {diffItems.length} module {diffItems.length === 1 ? "change" : "changes"} staged for{" "}
+                  <strong>{selectedRole?.name}</strong> (
+                  {activeUserCount === 0 ? "No employees assigned yet" : `Affects ${activeUserCount} active employees`})
+                </span>
                 {diffItems.some((d) => d.warning) && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold" style={{ background: "var(--att-warning-bg)", color: "var(--att-warning)" }}>
                     <AlertTriangle size={11} /> High-Privilege Scope / Delete
@@ -730,6 +1003,68 @@ export default function UnifiedRolesPage() {
           </div>
         </div>
       )}
+
+      {/* Unsaved Edits Switch Guard Modal */}
+      {pendingSwitchRoleId &&
+        createPortal(
+          <div
+            data-module="hr"
+            data-attendance-theme="teal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Unsaved permission changes"
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4"
+            onClick={() => setPendingSwitchRoleId(null)}
+          >
+            <div
+              className="w-full max-w-sm rounded-xl border border-hairline bg-surface p-5 space-y-4 text-xs"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 className="text-base font-semibold text-ink leading-[1.25]">Unsaved Changes</h2>
+              <p className="text-ink-muted leading-[1.45]">
+                You have {diffItems.length} unsaved module {diffItems.length === 1 ? "change" : "changes"} on{" "}
+                <strong>{selectedRole?.name}</strong>.
+              </p>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-hairline-soft">
+                <button
+                  type="button"
+                  onClick={() => setPendingSwitchRoleId(null)}
+                  className="px-3 py-1.5 rounded-lg border border-hairline bg-surface text-ink cursor-pointer"
+                >
+                  Stay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextId = pendingSwitchRoleId;
+                    setPendingSwitchRoleId(null);
+                    setSelectedRoleId(nextId);
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-hairline bg-surface-1 text-ink cursor-pointer"
+                >
+                  Discard &amp; Switch
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={async () => {
+                    const nextId = pendingSwitchRoleId;
+                    const ok = await handleSave();
+                    if (ok) {
+                      setPendingSwitchRoleId(null);
+                      setSelectedRoleId(nextId);
+                    }
+                  }}
+                  className="att-tx att-press px-3.5 py-1.5 rounded-lg font-semibold cursor-pointer"
+                  style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+                >
+                  Save &amp; Switch
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
