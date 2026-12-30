@@ -281,13 +281,6 @@ const AttendancePage = () => {
     });
   };
 
-  // ── Team Presence States ──
-  const [teamPresence, setTeamPresence] = useState([]);
-  const [teamLoading, setTeamLoading] = useState(false);
-  const [teamSearch, setTeamSearch] = useState("");
-  const [deptFilter, setDeptFilter] = useState("all");
-  const teamSearchRef = useRef(null);
-
   useEffect(() => {
     const updateSlider = () => {
       const btn = tabBtnRefs.current[activeTab];
@@ -305,14 +298,10 @@ const AttendancePage = () => {
       ro?.disconnect();
       window.removeEventListener("resize", updateSlider);
     };
-  }, [activeTab, pageLoading, teamPresence.length]);
+  }, [activeTab, pageLoading]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && activeTab === "team") {
-        e.preventDefault();
-        teamSearchRef.current?.focus();
-      }
       if (e.key === "Escape" && detailDate) {
         closeDayDetails();
       }
@@ -1059,26 +1048,6 @@ const AttendancePage = () => {
     targetDay.setDate(targetDay.getDate() + selectedDayOffset);
     return targetDay.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
   };
-
-  // ── Team Presence Filtered List ──
-  const departments = useMemo(() => {
-    const depts = new Set(teamPresence.map(p => p.department).filter(Boolean));
-    return ["all", ...Array.from(depts)];
-  }, [teamPresence]);
-
-  const filteredTeamPresence = useMemo(() => {
-    return teamPresence.filter(p => {
-      const matchesSearch = !teamSearch ||
-        `${p.firstName || ""} ${p.lastName || ""}`.toLowerCase().includes(teamSearch.toLowerCase()) ||
-        p.designation.toLowerCase().includes(teamSearch.toLowerCase());
-      const matchesDept = deptFilter === "all" || p.department === deptFilter;
-      return matchesSearch && matchesDept;
-    });
-  }, [teamPresence, teamSearch, deptFilter]);
-
-  const checkedInCount = teamPresence.filter(p => p.status === 'Checked In').length;
-  const onLeaveCount = teamPresence.filter(p => p.status === 'On Leave').length;
-  const absentCount = teamPresence.filter(p => p.status === 'Absent').length;
 
   if (!authLoading && !isAttendanceLicensed) return (
     <div data-module="hr" data-attendance-theme="teal" className="h-full flex items-center justify-center bg-canvas text-ink p-4">

@@ -93,8 +93,14 @@ class UserService(BaseService):
                 )
 
         # 1. Password Hashing (never use a hardcoded static default password)
-        raw_password = data.get("password")
-        if raw_password:
+        auth_info = data.get("authInfo") if isinstance(data.get("authInfo"), dict) else {}
+        if not data.get("email") and auth_info.get("workEmail"):
+            data["email"] = str(auth_info["workEmail"]).strip().lower()
+        if not data.get("username") and data.get("email"):
+            data["username"] = data["email"]
+
+        raw_password = data.get("password") or auth_info.get("password")
+        if raw_password and str(raw_password).strip():
             data["password"] = make_password(str(raw_password).strip())
         else:
             data["password"] = make_password(secrets.token_urlsafe(20))
@@ -143,16 +149,52 @@ class UserService(BaseService):
                         seat_increment=1,
                     )
 
-        # Handle password update
-        if "password" in data:
-            new_pwd = data.pop("password")
-            if new_pwd and str(new_pwd).strip():
-                data["password"] = make_password(str(new_pwd).strip())
+        # Handle password update (top-level or nested authInfo.password)
+        auth_info = data.get("authInfo") if isinstance(data.get("authInfo"), dict) else {}
+        if not data.get("email") and auth_info.get("workEmail"):
+            data["email"] = str(auth_info["workEmail"]).strip().lower()
+
+        new_pwd = data.pop("password", None) or auth_info.get("password")
+        if new_pwd and str(new_pwd).strip():
+            data["password"] = make_password(str(new_pwd).strip())
 
         # 4. Resolve Country / State / City Foreign Keys (auto-importing via pincode or master lookup)
         data = resolve_geo_foreign_keys(data)
 
         return data
+
+    def _sync_user_login(self, context, instance):
+        email = (getattr(instance, "email", None) or "").strip().lower()
+        if not email:
+            return
+        tenant_id = getattr(context, "tenant_id", None) or getattr(instance, "tenant_id", None)
+        if not tenant_id or tenant_id in ("default", "admin"):
+            return
+        try:
+            from control_plane.models import Tenant, UserLogin
+            tenant_obj = Tenant.objects.using("default").filter(tenant_id=tenant_id).first()
+            if not tenant_obj:
+                return
+            is_active = bool(instance.is_active and not instance.is_deleted and instance.status == 1)
+            UserLogin.objects.using("default").update_or_create(
+                email=email,
+                tenant=tenant_obj,
+                defaults={
+                    "user_id": instance.pk,
+                    "is_active": is_active,
+                    "is_superadmin": bool(getattr(instance, "is_superadmin", False)),
+                },
+            )
+        except Exception as exc:
+            logger.warning("Failed to sync UserLogin for %s: %s", email, exc)
+
+    def after_create(self, context, instance, data):
+        self._sync_user_login(context, instance)
+        return instance
+
+    def after_update(self, context, instance, data):
+        self._sync_user_login(context, instance)
+        return instance
 
 
 # ============================================================================

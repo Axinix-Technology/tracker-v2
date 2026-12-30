@@ -106,6 +106,7 @@ CLIENT_BUSINESS_MODULES: Dict[str, Set[str]] = {
         "leave_type",
         "permission_balance",
         "permission_transaction",
+        "policy_assignment",
         "regularization",
         "shift",
         "shift_assignment",

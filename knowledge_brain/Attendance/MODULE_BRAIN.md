@@ -46,6 +46,7 @@ AttendancePolicy → Shift → GeneralSettings → REJECT
 | File | Method | URL | Target Model |
 |---|---|---|---|
 | `index.jsx` | GET/POST/PUT | `/populate/:action/attendances`, `/populate/read/shift_assignments`, `/populate/read/holidays` | `attendances`, `shift_assignments`, `holidays` |
+| `team.jsx` | POST/PUT | `/populate/read/employees`, `/populate/read/attendances` (today + yesterday 18h overnight lookback), `/populate/read/shift_assignments`, `/populate/read/shifts`, `/populate/read/attendance_policies`, `/populate/read/holidays`, `/populate/update/:model/:id` | `3.2.1 Team Today`: shift-aware presence (`Starts Later`, `Active Overnight`, `Missed Shift`, `Holiday / Week Off`, `Status Unavailable`), reporting-line manager scoping, URL-backed filters, snoozable approval nudge, and `MemberDayDrawer.jsx` 1-click approvals |
 | `MyShiftHolidaysView.jsx` | POST | `/populate/read/shift_assignments`, `/populate/read/attendance_policies`, `/populate/read/holidays` | `shift_assignments`, `attendance_policies`, `holidays` (`?tab=schedule` inside `index.jsx`) |
 | `leave-regularization.jsx` | POST | `/populate/:action/leaves`, `/populate/:action/regularizations` | `leaves`, `regularizations` |
 | `pending-approvals.jsx` | GET | `/populate/read/leaves`, `/populate/read/regularizations` | `leaves`, `regularizations` |
