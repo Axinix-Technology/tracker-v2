@@ -143,6 +143,15 @@ class UserService(BaseService):
                         seat_increment=1,
                     )
 
+        # Prevent self-reporting cycles (employee cannot be their own manager or team lead)
+        for rel_field, label in (("reporting_manager", "Reporting Manager"), ("team_lead", "Team Lead")):
+            rel_val = data.get(rel_field, data.get(f"{rel_field}_id"))
+            if rel_val is not None:
+                rel_pk = rel_val.pk if hasattr(rel_val, "pk") else rel_val
+                if str(rel_pk) == str(instance.pk):
+                    from populate_core.exceptions import ValidationError
+                    raise ValidationError(f"An employee cannot be their own {label}.")
+
         # Handle password update
         if "password" in data:
             new_pwd = data.pop("password")

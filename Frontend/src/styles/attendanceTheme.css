@@ -187,6 +187,14 @@
   outline-offset: 2px;
 }
 
+[data-attendance-theme] .tracker-btn-brand,
+[data-attendance-theme] .tracker-btn-primary,
+[data-attendance-theme] .tracker-btn-accent {
+  background: var(--att-primary-600) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
 /* Ensure native date picker indicator stays visible & matches theme */
 [data-attendance-theme] input[type="date"] {
   position: relative;

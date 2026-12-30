@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ChevronUp, ChevronDown,
   ChevronsLeft, ChevronsRight,
@@ -29,8 +29,8 @@ const formatIndianDate = (dateString) => {
 };
 
 const isDateString = (value) => {
-  if (typeof value !== 'string') return false;
-  return !isNaN(new Date(value).getTime()) && value.includes('T');
+  if (typeof value !== "string") return false;
+  return /^\d{4}-\d{2}-\d{2}T/.test(value) && !isNaN(new Date(value).getTime());
 };
 
 const COLUMN_LABEL_OVERRIDES = {
