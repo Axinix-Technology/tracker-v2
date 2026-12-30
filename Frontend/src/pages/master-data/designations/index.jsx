@@ -1,6 +1,5 @@
-import MasterDataListView from "../../../components/MasterData/MasterDataListView";
-import { designationsConfig } from "../../../components/MasterData/configs/designations";
+import OrgUnitsView from "../../../components/MasterData/OrgUnitsView";
 
-const Designations = () => <MasterDataListView config={designationsConfig} />;
+const Designations = () => <OrgUnitsView defaultTab="designations" />;
 
 export default Designations;
