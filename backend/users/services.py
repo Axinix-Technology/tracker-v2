@@ -365,3 +365,97 @@ class AuditLogService(BaseService):
     def get_policy_scope(self, context):
         from django.db.models import Q
         return Q()
+
+
+@register_service("financial_year")
+class FinancialYearService(MasterDataService):
+    """Enforces non-overlapping FY ranges, single Active FY, immutable dates once started, and delete guards."""
+
+    @staticmethod
+    def _parse_date(raw_val, field_name):
+        import datetime
+        if isinstance(raw_val, datetime.date) and not isinstance(raw_val, datetime.datetime):
+            return raw_val
+        if isinstance(raw_val, datetime.datetime):
+            return raw_val.date()
+        s = str(raw_val or "").strip()
+        try:
+            return datetime.date.fromisoformat(s[:10])
+        except ValueError:
+            raise ValidationError(f"{field_name} must be a valid YYYY-MM-DD date.")
+
+    def _validate_and_prepare(self, context, data, instance=None):
+        from django.db import transaction
+        from .models import FinancialYear
+
+        label = str(data.get("label", instance.label if instance else "") or "").strip()
+        if not label:
+            raise ValidationError("Financial Year label is required (e.g. FY 2026-27).")
+        data["label"] = label
+
+        raw_start = data.get("start_date", instance.start_date if instance else None)
+        raw_end = data.get("end_date", instance.end_date if instance else None)
+        if not raw_start or not raw_end:
+            raise ValidationError("Both start_date and end_date are required.")
+        start_d = self._parse_date(raw_start, "start_date")
+        end_d = self._parse_date(raw_end, "end_date")
+        if end_d <= start_d:
+            raise ValidationError("end_date must be later than start_date.")
+
+        if instance is not None and instance.fy_status != "Upcoming":
+            if start_d != instance.start_date or end_d != instance.end_date:
+                raise ValidationError(
+                    f"Cannot change start/end dates on an {instance.fy_status} financial year."
+                )
+
+        data["start_date"] = start_d
+        data["end_date"] = end_d
+
+        qs = FinancialYear.objects.filter(status=1, start_date__lte=end_d, end_date__gte=start_d)
+        if instance is not None:
+            qs = qs.exclude(pk=instance.pk)
+        overlap = qs.first()
+        if overlap is not None:
+            raise ValidationError(
+                f"Date range overlaps with existing financial year '{overlap.label}' ({overlap.start_date} to {overlap.end_date})."
+            )
+
+        next_status = str(data.get("fy_status", instance.fy_status if instance else "Upcoming") or "Upcoming")
+        if next_status not in ("Upcoming", "Active", "Locked", "Closed"):
+            raise ValidationError("fy_status must be Upcoming, Active, Locked, or Closed.")
+
+        if instance is not None and instance.fy_status in ("Locked", "Closed") and next_status == "Active":
+            reason = str(data.get("reopen_reason") or "").strip()
+            if not reason:
+                raise ValidationError("A reopen_reason is required when reactivating a Locked or Closed financial year.")
+            data["reopen_reason"] = reason
+
+        if next_status == "Active":
+            data["is_default_posting"] = True
+            with transaction.atomic():
+                other_active = FinancialYear.objects.select_for_update().filter(status=1, fy_status="Active")
+                if instance is not None:
+                    other_active = other_active.exclude(pk=instance.pk)
+                other_active.update(fy_status="Locked", is_default_posting=False)
+        else:
+            data["is_default_posting"] = False
+
+        data["fy_status"] = next_status
+        data["status"] = 1
+        return data
+
+    def before_create(self, context, data):
+        super().before_create(context, data)
+        return self._validate_and_prepare(context, data, instance=None)
+
+    def before_update(self, context, instance, data):
+        super().before_update(context, instance, data)
+        return self._validate_and_prepare(context, data, instance=instance)
+
+    def before_delete(self, context, instance):
+        super().before_delete(context, instance)
+        if instance.fy_status != "Upcoming":
+            raise ValidationError(
+                f"Cannot delete '{instance.label}' because its status is {instance.fy_status}. Only Upcoming financial years can be deleted."
+            )
+        return instance

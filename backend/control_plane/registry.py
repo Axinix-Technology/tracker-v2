@@ -37,6 +37,7 @@ PLATFORM_MODELS: Set[str] = {
 
 CLIENT_CORE_MODELS: Set[str] = {
     "audit_log",
+    "financial_year",
     "user",
     "role",
     "department",

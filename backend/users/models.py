@@ -336,3 +336,35 @@ def sync_user_sub_info(sender, instance, created, **kwargs):
             "status": instance.status,
         }
     )
+
+
+@register_model("financial_year", table_type="master", aliases=["financial_years", "fy"])
+class FinancialYear(models.Model):
+    label = models.CharField(max_length=64, unique=True)
+    start_date = models.DateField(db_index=True)
+    end_date = models.DateField(db_index=True)
+    fy_status = models.CharField(
+        max_length=24,
+        default="Upcoming",
+        db_index=True,
+        choices=[
+            ("Upcoming", "Upcoming"),
+            ("Active", "Active"),
+            ("Locked", "Locked"),
+            ("Closed", "Closed"),
+        ],
+    )
+    is_default_posting = models.BooleanField(default=False)
+    reopen_reason = models.TextField(blank=True, default="")
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "financial_years"
+        indexes = [
+            models.Index(fields=["status", "fy_status", "start_date"]),
+        ]
+
+    def __str__(self):
+        return f"{self.label} ({self.start_date} - {self.end_date})"
