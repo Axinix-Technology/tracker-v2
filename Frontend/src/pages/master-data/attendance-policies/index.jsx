@@ -1,6 +1,3 @@
-import { Navigate } from "react-router-dom";
+import AttendancePoliciesPage from "../../attendance/policies/index.jsx";
 
-// Single source of truth: Attendance Policies live at /attendance/policies.
-export default function MasterDataAttendancePoliciesRedirect() {
-  return <Navigate to="/attendance/policies" replace />;
-}
+export default AttendancePoliciesPage;
