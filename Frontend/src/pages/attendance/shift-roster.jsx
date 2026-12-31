@@ -19,6 +19,7 @@ import {
 } from "../../utils/shiftRosterHelpers.js";
 import ShiftEditorModal from "@components/Attendance/ShiftEditorModal.jsx";
 import BulkShiftAssignModal from "@components/Attendance/BulkShiftAssignModal.jsx";
+import RotationRosterModal from "@components/Attendance/RotationRosterModal.jsx";
 import "../../styles/attendanceTheme.css";
 import {
   Clock,
@@ -119,6 +120,9 @@ const ShiftRoster = () => {
   const [showBulkAssignModal, setShowBulkAssignModal] = useState(false);
   const [isAssigningShifts, setIsAssigningShifts] = useState(false);
   const [bulkAssignError, setBulkAssignError] = useState("");
+  const [showRotationModal, setShowRotationModal] = useState(false);
+  const [isGeneratingRotation, setIsGeneratingRotation] = useState(false);
+  const [rotationError, setRotationError] = useState("");
   const [activeCellMenu, setActiveCellMenu] = useState(null);
   const [cellBusyKey, setCellBusyKey] = useState("");
   const [isCopyingPrevWeek, setIsCopyingPrevWeek] = useState(false);
@@ -609,6 +613,28 @@ const ShiftRoster = () => {
     }
   };
 
+  const handleRotationSubmit = async ({ rule, assignmentsPayload }) => {
+    if (isGeneratingRotation) return;
+    setIsGeneratingRotation(true);
+    setRotationError("");
+    try {
+      await axiosInstance.post("/populate/create/shift_rotations", rule);
+      for (const item of assignmentsPayload) {
+        await axiosInstance.post("/populate/create/shift_assignments", item);
+      }
+      setShowRotationModal(false);
+      setSelectedEmployeeIds([]);
+      toast.success(
+        `Saved "${rule.name}" and generated ${assignmentsPayload.length} rotational ${assignmentsPayload.length === 1 ? "range" : "ranges"}`
+      );
+      await fetchData();
+    } catch (err) {
+      setRotationError(getUserFriendlyError(err, "Unable to generate rotational roster."));
+    } finally {
+      setIsGeneratingRotation(false);
+    }
+  };
+
   const handleCopyPreviousWeek = async () => {
     if (isCopyingPrevWeek || shifts.length === 0 || filteredEmployees.length === 0) return;
     setIsCopyingPrevWeek(true);
@@ -790,6 +816,19 @@ const ShiftRoster = () => {
               >
                 <Copy size={12} aria-hidden="true" />
                 <span>{isCopyingPrevWeek ? "Copying…" : "Copy Previous Week"}</span>
+              </button>
+              <button
+                type="button"
+                disabled={shifts.length < 2 || filteredEmployees.length === 0}
+                onClick={() => {
+                  setRotationError("");
+                  setShowRotationModal(true);
+                }}
+                title="Create a repeating rotational shift schedule"
+                className="att-tx att-press inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-hairline bg-surface hover:bg-surface-1 text-ink cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <RefreshCw size={12} aria-hidden="true" />
+                <span>Rotate Shifts</span>
               </button>
               <button
                 type="button"
@@ -1219,6 +1258,23 @@ const ShiftRoster = () => {
           setBulkAssignError("");
         }}
         onSubmit={handleBulkAssignSubmit}
+      />
+
+      <RotationRosterModal
+        isOpen={showRotationModal}
+        isSubmitting={isGeneratingRotation}
+        selectedEmployees={selectedEmployees}
+        allEmployees={filteredEmployees}
+        shifts={shifts}
+        assignments={assignments}
+        attendanceLocks={attendanceLocks}
+        errorMessage={rotationError}
+        onClose={() => {
+          if (isGeneratingRotation) return;
+          setShowRotationModal(false);
+          setRotationError("");
+        }}
+        onSubmit={handleRotationSubmit}
       />
     </div>
   );

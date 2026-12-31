@@ -3513,3 +3513,49 @@ class ShiftSwapRequestService(_AttendanceTierGateMixin, BaseService):
                 )
         _notify_request_decision(context, instance, "Shift Swap", f"{instance.swap_date}")
         return instance
+
+
+@register_service("shift_rotation")
+class ShiftRotationService(_AttendanceTierGateMixin, BaseService):
+    feature_key = "shift_rosters"
+
+    def check_permission(self, context):
+        if getattr(context, "is_superadmin", False):
+            return True
+        if not getattr(context, "user", None) or not getattr(context.user, "is_authenticated", False):
+            return False
+        return None
+
+    def before_create(self, context, data):
+        from .models import Shift
+
+        name = str(data.get("name") or "").strip()
+        if not name:
+            raise ValidationError("Rotation rule name is required.")
+        seq = data.get("shift_sequence") or []
+        if not isinstance(seq, list) or len(seq) < 2:
+            raise ValidationError("Select at least 2 shifts in sequence for a rotation rule.")
+        try:
+            clean_seq = [int(sid) for sid in seq]
+        except (TypeError, ValueError):
+            raise ValidationError("shift_sequence must contain valid shift IDs.")
+        valid_ids = set(Shift.objects.filter(id__in=clean_seq, is_active=True, status=1).values_list("id", flat=True))
+        if len(valid_ids) != len(set(clean_seq)):
+            raise ValidationError("One or more selected shifts do not exist or are inactive.")
+
+        interval = int(data.get("interval_days") or 7)
+        if interval < 1 or interval > 90:
+            raise ValidationError("interval_days must be between 1 and 90.")
+
+        start_raw = data.get("start_date")
+        if not start_raw:
+            raise ValidationError("start_date is required.")
+        start_date = _parse_iso_date(start_raw, "start_date")
+
+        data["name"] = name
+        data["shift_sequence"] = clean_seq
+        data["interval_days"] = interval
+        data["start_date"] = start_date
+        data["is_active"] = bool(data.get("is_active", True))
+        data["status"] = 1 if data["is_active"] else 0
+        return data

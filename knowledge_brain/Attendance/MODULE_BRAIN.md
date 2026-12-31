@@ -21,6 +21,7 @@ AttendancePolicy → Shift → GeneralSettings → REJECT
 | `ShiftSwapRequest` | — | `ShiftSwapRequest` | `shift_swap_requests` | `employeeId`, `targetEmployeeId`, `swap_date`, `requesterShiftId`, `targetShiftId`, `status` | Employee shift swap requests; creates date-bounded `ShiftAssignment` swaps on approval. |
 | `Shift` | `Shift.js` | `Shift` | `shifts` | `name`, `start_time`, `end_time`, `grace_period_mins`, `is_active` | Work windows and scheduled hours. |
 | `ShiftAssignment` | `Shift.js` | `ShiftAssignment` | `shift_assignments` | `employeeId`, `shiftId`, `start_date`, `end_date`, `is_active` | Date-ranged employee shift allocation. |
+| `ShiftRotation` | — | `ShiftRotation` | `shift_rotations` | `name`, `shift_sequence`, `interval_days`, `start_date`, `department`, `employee_ids`, `is_active` | Rotational auto-roster pattern rules. |
 | `LeaveType` | `LeaveTypes.js` | `LeaveType` | `leave_types` | `name`, `max_days_per_month`, `max_days_per_year`, `carry_forward`, `requires_approval` | Master leave categories. |
 | `LeavePolicy` | `LeavePolicy.js` | `LeavePolicy` | `leave_policies` | `name`, `leaves_config`, `applicable_roles`, `applicable_departments`, `effective_from` | Policy allocations. |
 | `Leave` | `Leave.js` | `Leave` | `leaves` | `employeeId`, `leaveTypeId`, `startDate`, `endDate`, `totalDays`, `status`, `approvals` | Leave requests; automatic date calculation & ledger debit on approval. |

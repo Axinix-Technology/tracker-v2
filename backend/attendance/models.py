@@ -913,3 +913,31 @@ class ShiftSwapRequest(models.Model):
             models.Index(fields=["meta_status", "employeeId", "swap_date"]),
             models.Index(fields=["meta_status", "status", "swap_date"]),
         ]
+
+
+@register_model("shift_rotation", table_type="master", aliases=["shift_rotations"])
+class ShiftRotation(models.Model):
+    name = models.CharField(max_length=128, unique=True)
+    shift_sequence = models.JSONField(default=list)
+    interval_days = models.PositiveIntegerField(default=7)
+    start_date = models.DateField(db_index=True)
+    department = models.ForeignKey(
+        "users.Department",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="shift_rotations",
+    )
+    employee_ids = models.JSONField(default=list, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "shift_rotations"
+        indexes = [
+            models.Index(fields=["status", "is_active", "start_date"]),
+        ]
+
+    def __str__(self):
+        return f"ShiftRotation({self.name}, every {self.interval_days}d)"

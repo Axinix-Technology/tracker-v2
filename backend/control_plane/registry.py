@@ -102,6 +102,7 @@ CLIENT_BUSINESS_MODULES: Dict[str, Set[str]] = {
         "holiday",
         "holiday_override",
         "holiday_selection",
+        "shift_rotation",
         "leave",
         "leave_policy",
         "leave_transaction",

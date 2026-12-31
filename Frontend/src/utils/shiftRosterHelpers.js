@@ -163,3 +163,65 @@ export function mergeContiguousDayAssignments(dayEntries = []) {
   }
   return ranges;
 }
+
+/**
+ * Generate contiguous ShiftAssignment ranges for a rotational pattern across [startDate, startDate + horizonDays - 1].
+ * Skips dates locked by AttendanceLock or already covered by existing assignments.
+ */
+export function buildRotationAssignmentRanges({
+  employees = [],
+  shiftSequence = [],
+  intervalDays = 7,
+  startDate,
+  horizonDays = 28,
+  existingAssignments = [],
+  attendanceLocks = [],
+  todayKey,
+}) {
+  if (!startDate || !shiftSequence.length || !employees.length || intervalDays < 1) {
+    return [];
+  }
+  const byEmp = {};
+  for (const a of existingAssignments) {
+    const eid = normalizeId(a.employeeId);
+    if (!eid) continue;
+    if (!byEmp[eid]) byEmp[eid] = [];
+    byEmp[eid].push(a);
+  }
+
+  const payloads = [];
+  for (const emp of employees) {
+    const empId = normalizeId(emp._id ?? emp.id);
+    if (!empId) continue;
+    const empAssigns = byEmp[empId] || [];
+    const dayEntries = [];
+
+    for (let offset = 0; offset < horizonDays; offset++) {
+      const dk = addDaysYMD(startDate, offset);
+      if (getDateLockReason({ dateKey: dk, todayKey, empDeptId: emp.deptId, attendanceLocks })) {
+        continue;
+      }
+      if (resolveAssignmentForDate(empAssigns, dk)) {
+        continue;
+      }
+      const cycleIdx = Math.floor(offset / intervalDays) % shiftSequence.length;
+      const shiftId = shiftSequence[cycleIdx];
+      if (shiftId) {
+        dayEntries.push({ dateKey: dk, shiftId });
+      }
+    }
+
+    const ranges = mergeContiguousDayAssignments(dayEntries);
+    for (const r of ranges) {
+      payloads.push({
+        employeeId: Number(empId),
+        shiftId: r.shiftId,
+        start_date: r.start_date,
+        end_date: r.end_date,
+        is_active: true,
+        status: 1,
+      });
+    }
+  }
+  return payloads;
+}
