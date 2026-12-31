@@ -358,6 +358,77 @@ def _sync_attendance_from_punches(att, tenant_tz):
             att.status = "Present"
         update_fields.append("status")
 
+    # Execute Late-Penalty-to-LOP / Permission Offset when policy enables it
+    if first_in and snapshot.get("late_permission_offset_enabled") and att.status not in ("On Leave", "Work From Home"):
+        try:
+            ci_local = first_in.astimezone(tenant_tz) if timezone.is_aware(first_in) else first_in
+            shift_start_str = str(snapshot.get("shift_start") or "09:00:00")[:8]
+            shift_start_t = datetime.time.fromisoformat(shift_start_str)
+            grace_m = int(snapshot.get("grace_period_mins") or 0)
+            cutoff_dt = datetime.datetime.combine(att.date, shift_start_t, tzinfo=tenant_tz) + datetime.timedelta(minutes=grace_m)
+            if ci_local > cutoff_dt:
+                late_mins = int(round((ci_local - cutoff_dt).total_seconds() / 60.0))
+                if late_mins > 0 and not isinstance(snapshot.get("late_offset_applied"), dict):
+                    from .models import PermissionBalance, PermissionTransaction
+                    already_offset = PermissionTransaction.objects.filter(
+                        employee=att.employee,
+                        date=att.date,
+                        type="LATE_CHECKIN",
+                        lifecycle_status=1,
+                    ).exists()
+                    if not already_offset:
+                        quota_hrs = float(snapshot.get("permission_quota_hours") or 2.0)
+                        late_hrs = round(late_mins / 60.0, 4)
+                        with transaction.atomic():
+                            bal = (
+                                PermissionBalance.objects.select_for_update()
+                                .filter(employee=att.employee, month=att.date.month, year=att.date.year, status=1)
+                                .first()
+                            )
+                            if bal is None:
+                                bal = PermissionBalance.objects.create(
+                                    employee=att.employee,
+                                    month=att.date.month,
+                                    year=att.date.year,
+                                    granted_hours=quota_hrs,
+                                    used_hours=0.0,
+                                    remaining_hours=quota_hrs,
+                                    status=1,
+                                )
+                            remaining_hrs = max(
+                                0.0,
+                                float(bal.granted_hours or 0.0)
+                                + float(bal.carried_forward_hours or 0.0)
+                                - float(bal.used_hours or 0.0)
+                                - float(bal.expired_hours or 0.0),
+                            )
+                            if remaining_hrs >= late_hrs:
+                                PermissionTransaction.objects.create(
+                                    employee=att.employee,
+                                    date=att.date,
+                                    duration_minutes=late_mins,
+                                    type="LATE_CHECKIN",
+                                    status="AutoConsumed",
+                                    remarks=f"Auto-offset late arrival ({late_mins}m)",
+                                    lifecycle_status=1,
+                                )
+                                bal.used_hours = round(float(bal.used_hours or 0.0) + late_hrs, 4)
+                                bal.remaining_hours = round(max(0.0, remaining_hrs - late_hrs), 4)
+                                bal.save(update_fields=["used_hours", "remaining_hours"])
+                                snapshot["late_offset_applied"] = {"minutes": late_mins, "mode": "permission"}
+                            else:
+                                snapshot["late_offset_applied"] = {"minutes": late_mins, "mode": "lop_half_day"}
+                                if last_out and att.status == "Present":
+                                    att.status = "Half Day"
+                                    if "status" not in update_fields:
+                                        update_fields.append("status")
+                            att.rules_snapshot = snapshot
+                            if "rules_snapshot" not in update_fields:
+                                update_fields.append("rules_snapshot")
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).warning("Late permission offset failed for att #%s: %s", att.pk, exc)
+
     att.check_in_at = first_in
     att.check_out_at = last_out
     att.check_in = first_in.astimezone(tenant_tz).time()
@@ -1519,16 +1590,21 @@ class LeaveService(BaseService):
             else:
                 total_days = float(working_days) + sandwich_days
 
-            # Validate LeaveTransaction + Pending balance unless unpaid/LOP
+            # Validate LeaveTransaction + Pending balance unless unpaid/LOP or controlled emergency override
+            is_emergency = bool(data.get("isEmergency") or data.get("is_emergency"))
+            if is_emergency:
+                if not str(data.get("reason") or "").strip():
+                    raise ValidationError("A medical or emergency reason is required for emergency leave.")
+                data["isEmergency"] = True
             if leave_type_id:
                 if lt and not data.get("leaveName"):
                     data["leaveName"] = lt.name
                 available = _compute_available_leave_balance(emp_id, lt, target_date=start_date)
-                if available is not None and total_days > available:
+                if not is_emergency and available is not None and total_days > available:
                     raise ValidationError(
                         f"Insufficient leave balance ({available:.1f} days available, {total_days:.1f} requested)."
                     )
-                if lt and not _is_unpaid_leave_type(lt):
+                if not is_emergency and lt and not _is_unpaid_leave_type(lt):
                     import calendar
                     for (yr, mo), req_in_mo in sorted(requested_by_month.items()):
                         mo_last = calendar.monthrange(yr, mo)[1]
@@ -1594,7 +1670,7 @@ class LeaveService(BaseService):
         # so the DELETE actually commits instead of being rolled back into a zombie Pending record.
         should_reject = False
         reject_msg = ""
-        if instance.leaveTypeId_id and not _is_unpaid_leave_type(instance.leaveTypeId):
+        if instance.leaveTypeId_id and not _is_unpaid_leave_type(instance.leaveTypeId) and not getattr(instance, "isEmergency", False):
             from django.contrib.auth import get_user_model
             from .models import Leave, LeaveTransaction
             User = get_user_model()
@@ -2317,6 +2393,40 @@ class LeaveTransactionService(BaseService):
         if PolicyEngine.has_capability(context, "attendance.all"):
             return models.Q()
         return models.Q(employeeId=context.user)
+
+    def before_create(self, context, data):
+        from django.contrib.auth import get_user_model
+        from .models import LeaveType
+
+        emp_raw = data.get("employeeId") or data.get("employee_id") or data.get("employee")
+        emp_id = emp_raw.id if hasattr(emp_raw, "id") else emp_raw
+        if not emp_id or not get_user_model().objects.filter(pk=emp_id, is_active=True, status=1).exists():
+            raise ValidationError("A valid active employee is required.")
+        data["employeeId_id"] = int(emp_id)
+
+        lt_raw = data.get("leaveTypeId") or data.get("leaveTypeId_id") or data.get("leave_type_id")
+        lt_id = lt_raw.id if hasattr(lt_raw, "id") else lt_raw
+        if not lt_id or not LeaveType.objects.filter(pk=lt_id, status=1).exists():
+            raise ValidationError("A valid active leave type is required.")
+        data["leaveTypeId_id"] = int(lt_id)
+
+        tx_type = str(data.get("type") or "").strip()
+        allowed_types = {"credit", "debit", "adjustment_credit", "adjustment_debit", "carry_forward"}
+        if tx_type not in allowed_types:
+            raise ValidationError("Invalid leave transaction type.")
+        data["type"] = tx_type
+
+        qty = _safe_quota_float(data.get("quantity"))
+        if qty is None or qty <= 0:
+            raise ValidationError("Adjustment quantity must be greater than 0.")
+        data["quantity"] = qty
+
+        reason = str(data.get("description") or "").strip()
+        if tx_type in {"adjustment_credit", "adjustment_debit"} and not reason:
+            raise ValidationError("A reason is required for manual balance adjustments.")
+        data["description"] = reason
+        data["status"] = 1
+        return data
 
 
 # ============================================================================

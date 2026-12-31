@@ -1016,6 +1016,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
           endDate: data.endDate,
           totalDays: data.totalDays ?? 1,
           ...(data.isHalfDay ? { isHalfDay: true, halfDaySession: data.halfDaySession } : {}),
+          ...(data.isEmergency ? { isEmergency: true } : {}),
           reason: (data.reason || "").trim(),
         };
 
@@ -2069,7 +2070,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
                       !noRemainingHalfToday &&
                       !selectedHalfPassed &&
                       calcDays > 0 &&
-                      !overBal &&
+                      (!overBal || Boolean(liveForm.isEmergency)) &&
                       (liveForm.reason || "").trim().length > 0 &&
                       locksReady &&
                       holidaysLoaded &&
@@ -2127,6 +2128,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
                                 endDate: liveForm.endDate,
                                 isHalfDay: isHalf,
                                 halfDaySession: isHalf ? halfSession : null,
+                                isEmergency: Boolean(liveForm.isEmergency),
                                 totalDays: calcDays,
                                 reason: rawReason,
                               });
@@ -2397,6 +2399,24 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
                                 The selected half-day session has already passed. Choose Second Half or a future date.
                               </p>
                             )}
+                            {/* Emergency Override Toggle */}
+                            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-hairline bg-surface-1/60 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(liveForm.isEmergency)}
+                                onChange={(e) => handleFormChange({ ...liveForm, isEmergency: e.target.checked })}
+                                className="mt-0.5 cursor-pointer"
+                              />
+                              <span className="text-xs leading-[18px]">
+                                <span className="font-semibold text-ink block">
+                                  Medical / Emergency Leave
+                                </span>
+                                <span className="text-[11px] leading-[16px] text-ink-muted">
+                                  Allows submitting with insufficient balance for urgent manager/HR review.
+                                </span>
+                              </span>
+                            </label>
+
                             {/* Single Unified Live Summary + Primary Teal CTA */}
                             <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                               <div className="text-xs text-ink-muted tabular-nums">
