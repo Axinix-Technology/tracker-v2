@@ -3082,10 +3082,39 @@ class PolicyAssignmentService(_AttendanceTierGateMixin, BaseService):
 class HolidayService(_AttendanceTierGateMixin, BaseService):
     feature_key = "holiday_calendar"
 
+    @staticmethod
+    def _validate_unique_scope(data, instance=None):
+        from .models import Holiday
+
+        target_date = data.get("date", instance.date if instance else None)
+        if not target_date:
+            return
+        if "branch" in data:
+            branch_val = data.get("branch")
+            branch_id = branch_val.id if hasattr(branch_val, "id") else branch_val
+        elif "branch_id" in data:
+            branch_id = data.get("branch_id")
+        else:
+            branch_id = instance.branch_id if instance else None
+
+        qs = Holiday.objects.filter(status=1, date=target_date)
+        if instance is not None:
+            qs = qs.exclude(pk=instance.pk)
+        if branch_id:
+            conflict = qs.filter(models.Q(branch_id=branch_id) | models.Q(branch__isnull=True)).first()
+        else:
+            conflict = qs.first()
+        if conflict is not None:
+            scope_lbl = conflict.branch.name if conflict.branch_id else "All Branches"
+            raise ValidationError(
+                f"A holiday '{conflict.name}' already exists on {target_date} ({scope_lbl})."
+            )
+
     def before_create(self, context, data):
         super().before_create(context, data)
         if data.get("date"):
             _assert_attendance_unlocked(data["date"], context=context)
+        self._validate_unique_scope(data)
         return data
 
     def before_update(self, context, instance, data):
@@ -3093,6 +3122,8 @@ class HolidayService(_AttendanceTierGateMixin, BaseService):
         _assert_attendance_unlocked(instance.date, context=context)
         if isinstance(data, dict) and data.get("date"):
             _assert_attendance_unlocked(data["date"], context=context)
+        if isinstance(data, dict):
+            self._validate_unique_scope(data, instance=instance)
         return data
 
     def before_delete(self, context, instance):

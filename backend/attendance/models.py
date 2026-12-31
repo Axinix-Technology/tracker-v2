@@ -235,7 +235,7 @@ class AttendancePunch(models.Model):
 @register_model("holiday", table_type="master", aliases=["holidays"])
 class Holiday(models.Model):
     name = models.CharField(max_length=128)
-    date = models.DateField(unique=True)
+    date = models.DateField(db_index=True)
     description = models.TextField(blank=True, null=True)
     is_optional = models.BooleanField(default=False, db_index=True)
     branch = models.ForeignKey(

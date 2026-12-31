@@ -237,6 +237,10 @@ CORS_ALLOW_HEADERS = list(default_headers) + [
 # Populated Kernel Settings
 DATABASE_ROUTERS = ['populate_core.router.TenantDatabaseRouter']
 
+MIGRATION_MODULES = {
+    'populate_core': 'populate_core.modules.workflows.migrations',
+}
+
 POPULATE_CONFIG = {
     'ROLE_MODEL': 'users.Role',
     'SUPERADMIN_ROLE_FLAG': 'is_superadmin',
