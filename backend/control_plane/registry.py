@@ -23,7 +23,6 @@ PLATFORM_MODELS: Set[str] = {
     "platform_role",
     "retention_policy",
     "retention_event",
-    "audit_log",
     "subscription_order",
     "payment_transaction",
     "module_tier",
@@ -37,6 +36,7 @@ PLATFORM_MODELS: Set[str] = {
 # ============================================================================
 
 CLIENT_CORE_MODELS: Set[str] = {
+    "audit_log",
     "user",
     "role",
     "department",

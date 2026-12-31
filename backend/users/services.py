@@ -341,3 +341,27 @@ class PincodeMasterService(MasterDataService):
         if isinstance(flt, dict) and flt.get("pincode"):
             lookup_and_sync_pincode(flt.get("pincode"))
         return query_params
+
+
+@register_service("audit_log")
+class AuditLogService(BaseService):
+    """Immutable read-only access to tenant audit logs for authorized admins & platform operators."""
+
+    def check_permission(self, context):
+        user = getattr(context, "user", None)
+        if not user or not getattr(user, "is_authenticated", False):
+            return False
+        action = getattr(context, "action", None)
+        if action not in ("read", "report", "statistics", "aggregate"):
+            raise AuthorizationError(
+                "Audit logs are immutable and read-only.",
+                code="AUDIT_LOG_IMMUTABLE",
+                status_code=403,
+            )
+        if getattr(user, "plane", "client") == "platform" or getattr(context, "is_superadmin", False):
+            return True
+        return None
+
+    def get_policy_scope(self, context):
+        from django.db.models import Q
+        return Q()
