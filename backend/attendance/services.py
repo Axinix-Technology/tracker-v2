@@ -605,6 +605,79 @@ class AttendanceService(BaseService):
                     check_in_location=loc,
                 )
                 _sync_attendance_from_punches(att, tenant_tz)
+
+        manual_corr = context.metadata.get("_manual_correction")
+        if isinstance(manual_corr, dict):
+            from .models import Attendance, AttendancePunch
+            tenant_tz = _get_tenant_tz(context, employee=instance.employee)
+            with transaction.atomic():
+                att = Attendance.objects.select_for_update().get(pk=instance.pk)
+                snap = dict(att.rules_snapshot) if isinstance(att.rules_snapshot, dict) else {}
+                edits = list(snap.get("manual_edits") or [])
+                prev_ci = att.check_in.strftime("%H:%M") if att.check_in else None
+                prev_co = att.check_out.strftime("%H:%M") if att.check_out else None
+                prev_hrs = float(att.work_hours or 0.0)
+                prev_status = att.status
+
+                ci_str = str(manual_corr.get("check_in") or "").strip()
+                co_str = str(manual_corr.get("check_out") or "").strip()
+                ci_t = datetime.time.fromisoformat(ci_str[:8]) if ci_str else att.check_in
+                co_t = datetime.time.fromisoformat(co_str[:8]) if co_str else att.check_out
+
+                ci_dt = datetime.datetime.combine(att.date, ci_t, tzinfo=tenant_tz) if ci_t else None
+                co_dt = None
+                if co_t:
+                    end_date = att.date
+                    if manual_corr.get("overnight") or (ci_t and co_t <= ci_t):
+                        end_date = att.date + datetime.timedelta(days=1)
+                    co_dt = datetime.datetime.combine(end_date, co_t, tzinfo=tenant_tz)
+
+                if ci_dt and co_dt and co_dt >= ci_dt:
+                    work_hours = round((co_dt - ci_dt).total_seconds() / 3600.0, 2)
+                else:
+                    work_hours = prev_hrs
+
+                full_hrs = float(snap.get("full_day_threshold_hours") or 8.0)
+                overtime_hours = max(0.0, round(work_hours - full_hrs, 2)) if (snap.get("overtime_enabled", True) and co_dt) else 0.0
+                actor = getattr(context, "user", None)
+                actor_name = (
+                    f"{getattr(actor, 'first_name', '')} {getattr(actor, 'last_name', '')}".strip()
+                    or getattr(actor, "username", None)
+                    or "HR Admin"
+                )
+                edits.append({
+                    "edited_at": timezone.now().isoformat(),
+                    "actor_id": getattr(actor, "id", None),
+                    "actor_name": actor_name,
+                    "reason": manual_corr.get("reason"),
+                    "raw_check_in": prev_ci,
+                    "raw_check_out": prev_co,
+                    "new_check_in": ci_t.strftime("%H:%M") if ci_t else None,
+                    "new_check_out": co_t.strftime("%H:%M") if co_t else None,
+                    "previous_status": prev_status,
+                    "new_status": manual_corr.get("status") or att.status,
+                })
+                snap["manual_edits"] = edits[-25:]
+
+                att.check_in = ci_t
+                att.check_out = co_t
+                att.check_in_at = ci_dt
+                att.check_out_at = co_dt
+                att.work_hours = work_hours
+                att.overtime_hours = overtime_hours
+                if manual_corr.get("status"):
+                    att.status = manual_corr["status"]
+                att.rules_snapshot = snap
+                att.save(update_fields=[
+                    "check_in", "check_out", "check_in_at", "check_out_at",
+                    "work_hours", "overtime_hours", "status", "rules_snapshot",
+                ])
+                # Close any still-open punch session cleanly when HR sets check_out
+                if co_dt:
+                    AttendancePunch.objects.filter(attendance=att, is_open=True).update(
+                        check_out=co_dt, is_open=None
+                    )
+                instance = att
         return instance
 
     def before_update(self, context, instance, data):
@@ -633,6 +706,28 @@ class AttendanceService(BaseService):
 
         if "workType" in data and "work_type" not in data:
             data["work_type"] = data.pop("workType")
+
+        manual_corr = bool(data.pop("manual_correction", False))
+        if manual_corr:
+            from populate_core.policy.engine import PolicyEngine
+            if not (getattr(context, "is_superadmin", False) or PolicyEngine.has_capability(context, "attendance.all")):
+                raise AuthorizationError("Only HR or authorized administrators can apply manual attendance corrections.")
+            corr_reason = str(data.pop("correction_reason", "") or "").strip()
+            if not corr_reason:
+                raise ValidationError("A correction reason is required for manual attendance edits.")
+            context.metadata["_manual_correction"] = {
+                "reason": corr_reason,
+                "check_in": data.pop("corrected_check_in", None),
+                "check_out": data.pop("corrected_check_out", None),
+                "overnight": bool(data.pop("overnight_checkout", False)),
+                "status": data.get("status"),
+            }
+        else:
+            data.pop("correction_reason", None)
+            data.pop("corrected_check_in", None)
+            data.pop("corrected_check_out", None)
+            data.pop("overnight_checkout", None)
+            context.metadata["_manual_correction"] = None
 
         for k in _CLIENT_DERIVED_ATTENDANCE_FIELDS:
             data.pop(k, None)
@@ -749,6 +844,79 @@ class AttendanceService(BaseService):
                         check_in_location=loc,
                     )
                 _sync_attendance_from_punches(att, tenant_tz)
+
+        manual_corr = context.metadata.get("_manual_correction")
+        if isinstance(manual_corr, dict):
+            from .models import Attendance, AttendancePunch
+            tenant_tz = _get_tenant_tz(context, employee=instance.employee)
+            with transaction.atomic():
+                att = Attendance.objects.select_for_update().get(pk=instance.pk)
+                snap = dict(att.rules_snapshot) if isinstance(att.rules_snapshot, dict) else {}
+                edits = list(snap.get("manual_edits") or [])
+                prev_ci = att.check_in.strftime("%H:%M") if att.check_in else None
+                prev_co = att.check_out.strftime("%H:%M") if att.check_out else None
+                prev_hrs = float(att.work_hours or 0.0)
+                prev_status = att.status
+
+                ci_str = str(manual_corr.get("check_in") or "").strip()
+                co_str = str(manual_corr.get("check_out") or "").strip()
+                ci_t = datetime.time.fromisoformat(ci_str[:8]) if ci_str else att.check_in
+                co_t = datetime.time.fromisoformat(co_str[:8]) if co_str else att.check_out
+
+                ci_dt = datetime.datetime.combine(att.date, ci_t, tzinfo=tenant_tz) if ci_t else None
+                co_dt = None
+                if co_t:
+                    end_date = att.date
+                    if manual_corr.get("overnight") or (ci_t and co_t <= ci_t):
+                        end_date = att.date + datetime.timedelta(days=1)
+                    co_dt = datetime.datetime.combine(end_date, co_t, tzinfo=tenant_tz)
+
+                if ci_dt and co_dt and co_dt >= ci_dt:
+                    work_hours = round((co_dt - ci_dt).total_seconds() / 3600.0, 2)
+                else:
+                    work_hours = prev_hrs
+
+                full_hrs = float(snap.get("full_day_threshold_hours") or 8.0)
+                overtime_hours = max(0.0, round(work_hours - full_hrs, 2)) if (snap.get("overtime_enabled", True) and co_dt) else 0.0
+                actor = getattr(context, "user", None)
+                actor_name = (
+                    f"{getattr(actor, 'first_name', '')} {getattr(actor, 'last_name', '')}".strip()
+                    or getattr(actor, "username", None)
+                    or "HR Admin"
+                )
+                edits.append({
+                    "edited_at": timezone.now().isoformat(),
+                    "actor_id": getattr(actor, "id", None),
+                    "actor_name": actor_name,
+                    "reason": manual_corr.get("reason"),
+                    "raw_check_in": prev_ci,
+                    "raw_check_out": prev_co,
+                    "new_check_in": ci_t.strftime("%H:%M") if ci_t else None,
+                    "new_check_out": co_t.strftime("%H:%M") if co_t else None,
+                    "previous_status": prev_status,
+                    "new_status": manual_corr.get("status") or att.status,
+                })
+                snap["manual_edits"] = edits[-25:]
+
+                att.check_in = ci_t
+                att.check_out = co_t
+                att.check_in_at = ci_dt
+                att.check_out_at = co_dt
+                att.work_hours = work_hours
+                att.overtime_hours = overtime_hours
+                if manual_corr.get("status"):
+                    att.status = manual_corr["status"]
+                att.rules_snapshot = snap
+                att.save(update_fields=[
+                    "check_in", "check_out", "check_in_at", "check_out_at",
+                    "work_hours", "overtime_hours", "status", "rules_snapshot",
+                ])
+                # Close any still-open punch session cleanly when HR sets check_out
+                if co_dt:
+                    AttendancePunch.objects.filter(attendance=att, is_open=True).update(
+                        check_out=co_dt, is_open=None
+                    )
+                instance = att
         return instance
 
     def before_read(self, context, queryset):
@@ -972,7 +1140,9 @@ class AttendancePunchService(BaseService):
                 _assert_attendance_unlocked(target_att.date, employee=target_att.employee_id, context=context)
                 if not getattr(context, "is_superadmin", False) and target_att.employee_id != instance.attendance.employee_id:
                     raise AuthorizationError("Cannot move a punch to another employee's attendance record.")
-        if not getattr(context, "is_superadmin", False) and instance.attendance.employee_id != context.user.id:
+        from populate_core.policy.engine import PolicyEngine
+        is_hr = getattr(context, "is_superadmin", False) or PolicyEngine.has_capability(context, "attendance.all")
+        if not is_hr and instance.attendance.employee_id != context.user.id:
             raise AuthorizationError("Cannot modify another employee's punch.", code="FORBIDDEN", status_code=403)
         data.pop("check_in", None)
         if "check_out" in data or "checkOut" in data:
