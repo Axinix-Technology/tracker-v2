@@ -13,6 +13,7 @@ import { registerWidget } from '../registry/widgetRegistry';
 import { WIDGET_CATEGORIES } from '../registry/widgetManifest';
 import { useAuth } from '../../../context/authProvider';
 import { usePermissions } from '../../../hooks/usePermissions';
+import { useModuleAccess } from '../../../hooks/useModuleAccess';
 import axiosInstance from '../../../api/axiosInstance';
 import toast from 'react-hot-toast';
 import {
@@ -38,10 +39,11 @@ const ALL_ACTIONS = [
   { id: 'my_tickets', type: 'route', label: 'My Tickets', icon: 'Ticket', to: '/tickets/my-tickets', module: 'tickets' },
 ];
 
-function QuickActionWidget({ config, data }) {
+function QuickActionWidget({ config }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { can } = usePermissions();
+  const { isModuleEnabled, isHydrated } = useModuleAccess();
   const userId = user?.id || user?._id;
 
   const canPunchIn = can('create', 'attendances');
@@ -76,6 +78,13 @@ function QuickActionWidget({ config, data }) {
     ];
   }
 
+  // Filter actions by tenant module license
+  actionList = actionList.filter((act) => {
+    const fallback = ALL_ACTIONS.find((a) => a.id === act.id || a.to === act.to);
+    const mod = act.module || fallback?.module || 'core';
+    return !isHydrated || mod === 'core' || isModuleEnabled(mod);
+  });
+
   // Execute direct attendance punch
   const handlePunch = async () => {
     if (!userId) {
@@ -92,8 +101,9 @@ function QuickActionWidget({ config, data }) {
     }
     setPunchLoading(true);
     try {
-      const today = new Date().toISOString().split('T')[0];
-      const now = new Date().toISOString();
+      const dt = new Date();
+      const today = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      const now = dt.toISOString();
 
       // 1. Fetch today's existing attendance record
       const readRes = await axiosInstance.post('/populate/read/attendances', {
@@ -124,7 +134,7 @@ function QuickActionWidget({ config, data }) {
           toast.success('Checked In successfully! Have a great day.');
         }
       }
-    } catch (err) {
+    } catch {
       navigate('/attendance');
     } finally {
       setPunchLoading(false);

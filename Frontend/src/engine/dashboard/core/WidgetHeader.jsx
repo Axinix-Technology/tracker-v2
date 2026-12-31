@@ -45,10 +45,7 @@ export default function WidgetHeader({
     <div className="dsh-widget__header">
       <div className="dsh-widget__header-left">
         {title && (
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-solid,#6366f1)] flex-shrink-0" />
-            <h3 className="dsh-widget__title">{title}</h3>
-          </div>
+          <h3 className="dsh-widget__title">{title}</h3>
         )}
         {isStale && (
           <span className="dsh-widget__stale-badge" title={staleLabel || 'Data may be outdated'}>

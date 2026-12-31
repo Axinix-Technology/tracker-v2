@@ -12,7 +12,7 @@ import { registerWidget } from '../registry/widgetRegistry';
 import { WIDGET_CATEGORIES } from '../registry/widgetManifest';
 import { CheckSquare, Plus, ListTodo, AlertCircle, ArrowRight } from 'lucide-react';
 
-function TaskActionWidget({ config, data }) {
+function TaskActionWidget() {
   const navigate = useNavigate();
 
   return (
@@ -66,6 +66,7 @@ const manifest = {
   name: 'Task Operations Widget',
   icon: 'CheckSquare',
   category: WIDGET_CATEGORIES.ACTIONS,
+  module: 'tasks',
   configurable: true,
   supportedDataTypes: ['object'],
   sizeConstraints: { minW: 3, maxW: 6, minH: 2, maxH: 4, defaultW: 4, defaultH: 3 },

@@ -140,23 +140,27 @@ function MetricWidget({ config, data }) {
         </div>
 
         {IconComponent && (
-          <div className={`dsh-bg-${color} relative flex items-center justify-center w-12 h-12 rounded-2xl flex-shrink-0 transition-all duration-300 group-hover:scale-110 group-hover:shadow-sm`}>
-            <IconComponent size={22} strokeWidth={1.8} />
+          <div className={`dsh-bg-${color} relative flex items-center justify-center w-9 h-9 rounded-lg flex-shrink-0 transition-transform duration-200 group-hover:scale-105`}>
+            <IconComponent size={17} strokeWidth={1.9} />
             {targetRoute && (
-              <ArrowUpRight size={11} className="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity" />
+              <ArrowUpRight size={10} className="absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity" />
             )}
           </div>
         )}
       </div>
 
-      {/* Trend line */}
-      {trend && (
-        <div className={`dsh-trend dsh-trend--${trend.direction} mt-2`}>
-          {trend.direction === 'up' && <TrendingUp size={12} />}
-          {trend.direction === 'down' && <TrendingDown size={12} />}
-          {trend.direction === 'flat' && <Minus size={12} />}
+      {/* Trend or context subtitle */}
+      {trend ? (
+        <div className={`dsh-trend dsh-trend--${trend.direction} mt-1.5`}>
+          {trend.direction === 'up' && <TrendingUp size={11} />}
+          {trend.direction === 'down' && <TrendingDown size={11} />}
+          {trend.direction === 'flat' && <Minus size={11} />}
           <span>{trend.label}</span>
         </div>
+      ) : (
+        <span className="text-[11px] text-[var(--tracker-ink-subtle)] mt-1 truncate">
+          {data?.subtitle || (targetRoute ? 'Open details →' : 'Live metric')}
+        </span>
       )}
     </div>
   );
