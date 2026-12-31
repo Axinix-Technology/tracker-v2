@@ -105,6 +105,7 @@ CLIENT_BUSINESS_MODULES: Dict[str, Set[str]] = {
         "shift_rotation",
         "leave",
         "leave_policy",
+        "leave_rollover",
         "leave_transaction",
         "leave_type",
         "overtime_request",

@@ -3104,6 +3104,58 @@ class HolidayService(_AttendanceTierGateMixin, BaseService):
 class LeaveTypeService(_AttendanceTierGateMixin, BaseService):
     feature_key = "basic_leave"
 
+    @staticmethod
+    def _validate_leave_type(data, instance=None):
+        max_month = _safe_quota_float(
+            data.get("max_days_per_month", instance.max_days_per_month if instance else None)
+        )
+        max_year = _safe_quota_float(
+            data.get("max_days_per_year", instance.max_days_per_year if instance else None)
+        )
+        if max_month is not None and max_year is not None and max_year > 0 and max_month > max_year:
+            raise ValidationError("Max days per month cannot exceed annual quota (max days per year).")
+        return data
+
+    def before_create(self, context, data):
+        return self._validate_leave_type(data)
+
+    def before_update(self, context, instance, data):
+        return self._validate_leave_type(data, instance=instance)
+
+    def before_delete(self, context, instance):
+        from .models import Leave, LeavePolicy
+
+        lt_id = getattr(instance, "id", None)
+        lt_name = (getattr(instance, "name", "") or "").strip().lower()
+        blocking_policies = []
+        for pol in LeavePolicy.objects.filter(status=1).only("id", "name", "leaves_config"):
+            cfg = pol.leaves_config if isinstance(pol.leaves_config, list) else []
+            for item in cfg:
+                if not isinstance(item, dict):
+                    continue
+                raw_lt = _first_non_null(item, "leave_type_id", "leaveTypeId", "leaveType", "leave_type")
+                if isinstance(raw_lt, dict):
+                    raw_lt = raw_lt.get("id") or raw_lt.get("_id")
+                raw_name = _first_non_null(item, "leave_type_name", "leaveName", "name")
+                matched_id = raw_lt is not None and str(raw_lt).isdigit() and int(raw_lt) == int(lt_id or 0)
+                matched_name = bool(lt_name and raw_name and str(raw_name).strip().lower() == lt_name)
+                if matched_id or matched_name:
+                    blocking_policies.append(pol.name)
+                    break
+
+        if blocking_policies:
+            listed = ", ".join(blocking_policies[:5])
+            suffix = f" (+{len(blocking_policies) - 5} more)" if len(blocking_policies) > 5 else ""
+            raise ValidationError(
+                f"Cannot delete '{instance.name}' because it is used in leave policy: {listed}{suffix}. Remove it from those policies first."
+            )
+
+        in_use_requests = Leave.objects.filter(metaStatus=1, leaveTypeId=instance).count()
+        if in_use_requests:
+            raise ValidationError(
+                f"Cannot delete '{instance.name}' because {in_use_requests} leave request(s) reference it."
+            )
+
 
 @register_service("leave_policy")
 class LeavePolicyService(_AttendanceTierGateMixin, BaseService):
@@ -3184,12 +3236,33 @@ class LeavePolicyService(_AttendanceTierGateMixin, BaseService):
                 seen_lt_keys.add(lt_key)
 
                 item_copy = dict(item)
-                for qkey in ("max_days_per_year", "maxDaysPerYear", "max_days_per_month", "maxDaysPerMonth"):
-                    if qkey in item_copy and item_copy[qkey] is not None:
+                for qkey in (
+                    "max_days_per_year",
+                    "maxDaysPerYear",
+                    "max_days_per_month",
+                    "maxDaysPerMonth",
+                    "carry_forward_limit",
+                    "carryForwardLimit",
+                    "max_continuous_days",
+                    "maxContinuousDays",
+                ):
+                    if qkey in item_copy and item_copy[qkey] is not None and item_copy[qkey] != "":
                         parsed_q = _safe_quota_float(item_copy[qkey])
                         if parsed_q is None:
                             raise ValidationError(f"leaves_config.{qkey} must be a non-negative finite number.")
                         item_copy[qkey] = parsed_q
+
+                yr_q = _first_non_null(item_copy, "max_days_per_year", "maxDaysPerYear")
+                mo_q = _first_non_null(item_copy, "max_days_per_month", "maxDaysPerMonth")
+                cf_cap = _first_non_null(item_copy, "carry_forward_limit", "carryForwardLimit")
+                cont_q = _first_non_null(item_copy, "max_continuous_days", "maxContinuousDays")
+                if yr_q is not None and yr_q > 0:
+                    if mo_q is not None and mo_q > yr_q:
+                        raise ValidationError("Monthly cap cannot exceed annual quota in leaves_config.")
+                    if cf_cap is not None and cf_cap > yr_q:
+                        raise ValidationError("Carry-forward limit cannot exceed annual quota in leaves_config.")
+                    if cont_q is not None and cont_q > yr_q:
+                        raise ValidationError("Max continuous days cannot exceed annual quota in leaves_config.")
                 normalized_cfg.append(item_copy)
             data["leaves_config"] = normalized_cfg
         return data
@@ -3558,4 +3631,159 @@ class ShiftRotationService(_AttendanceTierGateMixin, BaseService):
         data["start_date"] = start_date
         data["is_active"] = bool(data.get("is_active", True))
         data["status"] = 1 if data["is_active"] else 0
+        return data
+
+
+def _resolve_carry_forward_rule(emp_id, lt, target_date):
+    """Return (carry_forward_enabled: bool, carry_forward_limit: float|None) from active policy or LeaveType."""
+    from .models import LeavePolicy
+
+    eff_date = target_date or datetime.date.today()
+    max_year, _, pol_name, _ = _resolve_leave_policy_details(emp_id, lt, target_date=eff_date)
+    cf_enabled = bool(getattr(lt, "carry_forward", False))
+    cf_limit = None
+    if pol_name:
+        pol = LeavePolicy.objects.filter(name=pol_name, status=1, is_active=True).order_by("-version", "-id").first()
+        if pol:
+            entry = _extract_leave_config_entry(pol, lt)
+            if isinstance(entry, dict):
+                raw_cf = _first_non_null(entry, "carryForward", "carry_forward")
+                if raw_cf is not None:
+                    cf_enabled = bool(raw_cf)
+                raw_lim = _first_non_null(entry, "carry_forward_limit", "carryForwardLimit")
+                if raw_lim is not None and raw_lim != "":
+                    cf_limit = _safe_quota_float(raw_lim)
+    return max_year, cf_enabled, cf_limit
+
+
+def execute_leave_rollover(from_year, to_year, dry_run=True, actor=None):
+    """Compute (and optionally apply) year-end carry-forward leave balance rollover."""
+    from django.contrib.auth import get_user_model
+    from django.db import transaction
+    from .models import Leave, LeaveTransaction, LeaveType
+
+    from_year = int(from_year)
+    to_year = int(to_year)
+    if to_year != from_year + 1:
+        raise ValidationError("Target year must be the next calendar year after From year.")
+
+    year_start = datetime.date(from_year, 1, 1)
+    year_end = datetime.date(from_year, 12, 31)
+    UserModel = get_user_model()
+    employees = list(UserModel.objects.filter(is_active=True, status=1).only("id", "first_name", "last_name", "email"))
+    leave_types = [lt for lt in LeaveType.objects.filter(status=1, is_active=True) if not _is_unpaid_leave_type(lt)]
+
+    existing_keys = set(
+        LeaveTransaction.objects.filter(
+            status=1,
+            type="carry_forward",
+            sourceModel="leave_rollover",
+            sourceId=to_year,
+        ).values_list("employeeId_id", "leaveTypeId_id")
+    )
+
+    preview_rows = []
+    tx_to_create = []
+    emp_seen = set()
+    total_carried = 0.0
+    total_lapsed = 0.0
+
+    for emp in employees:
+        emp_name = f"{emp.first_name or ''} {emp.last_name or ''}".strip() or emp.email or f"Employee #{emp.id}"
+        for lt in leave_types:
+            if (emp.id, lt.id) in existing_keys:
+                continue
+            pol_year, cf_enabled, cf_limit = _resolve_carry_forward_rule(emp.id, lt, year_end)
+            base_quota = pol_year if pol_year is not None else float(getattr(lt, "max_days_per_year", 0) or 0)
+
+            txs = LeaveTransaction.objects.filter(
+                status=1,
+                employeeId_id=emp.id,
+                leaveTypeId_id=lt.id,
+                created_at__date__gte=year_start,
+                created_at__date__lte=year_end,
+            )
+            credits = sum(float(t.quantity or 0) for t in txs if t.type in ("credit", "carry_forward", "adjustment_credit"))
+            debits = sum(float(t.quantity or 0) for t in txs if t.type in ("debit", "adjustment_debit"))
+            approved_days = (
+                Leave.objects.filter(
+                    metaStatus=1,
+                    employeeId_id=emp.id,
+                    leaveTypeId_id=lt.id,
+                    status="Approved",
+                    startDate__gte=year_start,
+                    startDate__lte=year_end,
+                ).aggregate(total=models.Sum("totalDays"))["total"]
+                or 0.0
+            )
+            remaining = max(0.0, round(base_quota + credits - float(approved_days) - debits, 2))
+            if remaining <= 0:
+                continue
+
+            if not cf_enabled or (cf_limit is not None and cf_limit <= 0):
+                carried = 0.0
+            elif cf_limit is not None:
+                carried = round(min(remaining, cf_limit), 2)
+            else:
+                carried = remaining
+            lapsed = round(max(0.0, remaining - carried), 2)
+
+            emp_seen.add(emp.id)
+            total_carried = round(total_carried + carried, 2)
+            total_lapsed = round(total_lapsed + lapsed, 2)
+            if len(preview_rows) < 250:
+                preview_rows.append({
+                    "employee_id": emp.id,
+                    "employee_name": emp_name,
+                    "leave_type_id": lt.id,
+                    "leave_type_name": lt.name,
+                    "remaining_days": remaining,
+                    "carried_days": carried,
+                    "lapsed_days": lapsed,
+                })
+            if not dry_run and carried > 0:
+                tx_to_create.append(
+                    LeaveTransaction(
+                        employeeId_id=emp.id,
+                        leaveTypeId_id=lt.id,
+                        type="carry_forward",
+                        sourceModel="leave_rollover",
+                        sourceId=to_year,
+                        quantity=carried,
+                        description=f"Year-end carry-forward from {from_year} to {to_year}",
+                        status=1,
+                    )
+                )
+
+    if not dry_run and tx_to_create:
+        with transaction.atomic():
+            LeaveTransaction.objects.bulk_create(tx_to_create)
+
+    return {
+        "from_year": from_year,
+        "to_year": to_year,
+        "dry_run": bool(dry_run),
+        "employees_processed": len(emp_seen),
+        "total_days_carried": total_carried,
+        "total_days_lapsed": total_lapsed,
+        "preview_rows": preview_rows,
+    }
+
+
+@register_service("leave_rollover")
+class LeaveRolloverService(_AttendanceTierGateMixin, BaseService):
+    feature_key = "basic_leave"
+
+    def before_create(self, context, data):
+        from_year = data.get("from_year")
+        to_year = data.get("to_year")
+        if not from_year or not to_year:
+            raise ValidationError("Both from_year and to_year are required.")
+        dry_run = bool(data.get("dry_run", True))
+        actor = getattr(context, "user", None)
+        summary = execute_leave_rollover(from_year, to_year, dry_run=dry_run, actor=actor)
+        data.update(summary)
+        if actor and getattr(actor, "is_authenticated", False):
+            data["executed_by"] = actor
+        data["status"] = 1
         return data

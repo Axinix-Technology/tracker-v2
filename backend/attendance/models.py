@@ -941,3 +941,33 @@ class ShiftRotation(models.Model):
 
     def __str__(self):
         return f"ShiftRotation({self.name}, every {self.interval_days}d)"
+
+
+@register_model("leave_rollover", table_type="transaction", aliases=["leave_rollovers", "leaverollover"])
+class LeaveRolloverRun(models.Model):
+    from_year = models.PositiveIntegerField(db_index=True)
+    to_year = models.PositiveIntegerField(db_index=True)
+    dry_run = models.BooleanField(default=True, db_index=True)
+    employees_processed = models.PositiveIntegerField(default=0)
+    total_days_carried = models.FloatField(default=0.0)
+    total_days_lapsed = models.FloatField(default=0.0)
+    preview_rows = models.JSONField(default=list, blank=True)
+    executed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="leave_rollover_runs",
+    )
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "leave_rollover_runs"
+        indexes = [
+            models.Index(fields=["status", "from_year", "to_year"]),
+        ]
+
+    def __str__(self):
+        mode = "Preview" if self.dry_run else "Applied"
+        return f"LeaveRollover({self.from_year}->{self.to_year}, {mode})"
