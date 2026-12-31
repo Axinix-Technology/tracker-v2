@@ -1,127 +1,77 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
-  Briefcase,
   Code2,
-  Cpu,
-  Layers,
-  Sparkles,
-  ArrowRight,
-  MapPin,
-  Clock,
   ShieldCheck,
   Zap,
   Users,
   Compass,
-  CheckCircle2,
+  Sparkles,
   Send,
-  X
+  Clock,
+  MapPin,
+  ArrowRight,
+  CheckCircle2,
+  X,
 } from 'lucide-react';
 import { PageBanner } from '../../components/PageBanner';
 import { ContentSection } from '../../components/ContentSection';
-import { Card } from '../../components/ui/Card';
-import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { CtaBanner } from '../../components/CtaBanner';
+import { ScrollReveal } from '../../components/motion';
 import { apiClient } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 
-const OPEN_POSITIONS = [
+const PERKS = [
   {
-    id: 'fullstack-sr',
-    title: 'Senior Full-Stack Engineer',
-    department: 'Engineering',
-    location: 'Bengaluru / Hybrid or Remote',
-    type: 'Full-Time',
-    experience: '4+ Years',
-    description:
-      'Lead architecture and full-lifecycle engineering for our modular enterprise ERP suites, real-time analytics engines, and high-concurrency microservices.',
-    skills: ['React 19', 'Node.js', 'PostgreSQL', 'Redis', 'REST & GraphQL'],
-    featured: true,
+    code: '01',
+    icon: Zap,
+    title: 'Autonomous Ownership',
+    desc: 'Zero micromanagement. You own your features from technical specification to production deployment.',
   },
   {
-    id: 'cloud-devops',
-    title: 'Cloud & Infrastructure Architect',
-    department: 'DevOps & Cloud',
-    location: 'Bengaluru / Remote',
-    type: 'Full-Time',
-    experience: '5+ Years',
-    description:
-      'Design, orchestrate, and maintain resilient multi-region cloud deployments, automated CI/CD pipelines, and zero-downtime database replication across enterprise clients.',
-    skills: ['AWS', 'Kubernetes', 'Docker', 'Terraform', 'Security Compliance'],
-    featured: true,
+    code: '02',
+    icon: Code2,
+    title: 'Modern Tech Stack',
+    desc: 'Work with modern React, Tailwind, Python/Django, containerization, and clean cloud infrastructure.',
   },
   {
-    id: 'uiux-systems',
-    title: 'Lead UI/UX Systems Designer',
-    department: 'Product & Design',
-    location: 'Hybrid / Remote',
-    type: 'Full-Time',
-    experience: '3+ Years',
-    description:
-      'Own the end-to-end design language and component systems powering Axinix enterprise products, client portals, and responsive business intelligence dashboards.',
-    skills: ['Design Systems', 'Figma', 'Interactive Prototyping', 'User Research', 'Data Visualization'],
-    featured: false,
+    code: '03',
+    icon: Users,
+    title: 'Culture of Builders',
+    desc: 'Collaborate with curious engineers and product minds focused on crafting reliable, real-world systems.',
   },
   {
-    id: 'solutions-consultant',
-    title: 'Enterprise Solutions Consultant',
-    department: 'Client Architecture',
-    location: 'Bengaluru / Hybrid',
-    type: 'Full-Time',
-    experience: '3+ Years',
-    description:
-      'Bridge the gap between enterprise operational workflows and Axinix software suites. Guide client technical discovery, onboarding, and workflow modernization.',
-    skills: ['ERP Workflows', 'Requirements Analysis', 'Technical Demos', 'Client Stakeholder Management'],
-    featured: false,
+    code: '04',
+    icon: ShieldCheck,
+    title: 'Competitive Rewards',
+    desc: 'Fair base compensation, performance incentives, workstation support, and health coverage.',
   },
   {
-    id: 'mobile-engineer',
-    title: 'Mobile Applications Engineer',
-    department: 'Engineering',
-    location: 'Remote',
-    type: 'Full-Time',
-    experience: '2+ Years',
-    description:
-      'Build performant, offline-capable mobile applications for retail POS terminals, field inventory scanners, and mobile executive dashboards.',
-    skills: ['React Native / Flutter', 'Offline Sync', 'Hardware Peripherals', 'App Store / Play Store Deployment'],
-    featured: false,
+    code: '05',
+    icon: Compass,
+    title: 'Continuous Mastery',
+    desc: 'Dedicated support for technical books, certifications, and practical engineering growth.',
+  },
+  {
+    code: '06',
+    icon: Sparkles,
+    title: 'Flexible & Ergonomic',
+    desc: 'Flexible working hours and async-first team communication.',
   },
 ];
 
-const PERKS = [
-  {
-    icon: Zap,
-    title: 'Autonomous Ownership',
-    desc: 'Zero micromanagement. You own your features from technical RFC to production deployment and client feedback.',
-  },
-  {
-    icon: Code2,
-    title: 'Modern Tech Stack',
-    desc: 'We refuse legacy spaghetti. Work with modern React, Tailwind, microservices, containerization, and modern cloud infrastructure.',
-  },
-  {
-    icon: Users,
-    title: 'Culture of Builders',
-    desc: 'Work alongside deeply curious engineers and product minds who care about crafting elegant, robust, real-world systems.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Competitive Rewards',
-    desc: 'Above-market base salary, annual performance incentives, top-tier workstation stipends, and comprehensive health coverage.',
-  },
-  {
-    icon: Compass,
-    title: 'Continuous Mastery',
-    desc: 'Dedicated annual budget for books, technical certifications, conferences, and specialized cloud tooling.',
-  },
-  {
-    icon: Sparkles,
-    title: 'Flexible & Ergonomic',
-    desc: 'Flexible working hours, async-first team communication, and ergonomic workspace support for hybrid or remote staff.',
-  },
-];
+function isValidHttpsUrl(value) {
+  if (!value) return true;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 export default function CareersPage() {
   const { showToast } = useToast();
@@ -159,19 +109,15 @@ export default function CareersPage() {
               department: j.department?.name || j.department || 'General',
               location: j.location || 'Remote / Hybrid',
               type: j.job_type || 'Full-Time',
-              experience: j.experience_range || '',
-              description: j.description || j.requirements || 'Join our team and contribute to high-impact enterprise systems.',
+              description: j.description || j.requirements || 'Contribute to production enterprise systems.',
               skills: j.requirements
                 ? String(j.requirements).split(/[,\n]/).map((s) => s.trim()).filter(Boolean).slice(0, 6)
                 : [],
-              openings: j.openings || 1,
-              featured: (j.openings || 1) > 1,
-              isLiveHrms: true,
             }));
           setLiveJobs(mapped);
         }
-      } catch (err) {
-        console.warn('Could not load live HRMS vacancies:', err?.message || err);
+      } catch {
+        // Silently fall back to empty state when no live openings are published
       } finally {
         if (active) setLoadingJobs(false);
       }
@@ -180,30 +126,23 @@ export default function CareersPage() {
     return () => { active = false; };
   }, []);
 
-  const displayedJobs = liveJobs.length > 0 ? liveJobs : OPEN_POSITIONS;
-  const departments = ['All', ...Array.from(new Set(displayedJobs.map((r) => r.department).filter(Boolean)))];
-
-  const filteredRoles = displayedJobs.filter(
-    role => selectedDept === 'All' || role.department === selectedDept
-  );
+  const departments = ['All', ...Array.from(new Set(liveJobs.map((r) => r.department).filter(Boolean)))];
+  const filteredRoles = liveJobs.filter((role) => selectedDept === 'All' || role.department === selectedDept);
 
   const handleOpenApply = (job) => {
     setApplyingJob(job);
     setAppSubmittedId(null);
-    setAppForm({
-      first_name: '',
-      last_name: '',
-      email: '',
-      phone: '',
-      linkedin_url: '',
-      resume_url: '',
-    });
+    setAppForm({ first_name: '', last_name: '', email: '', phone: '', linkedin_url: '', resume_url: '' });
   };
 
   const handleApplySubmit = async (e) => {
     e.preventDefault();
     if (!appForm.first_name.trim() || !appForm.email.trim()) {
       showToast('Please enter your first name and email address.', 'error');
+      return;
+    }
+    if (!isValidHttpsUrl(appForm.linkedin_url.trim()) || !isValidHttpsUrl(appForm.resume_url.trim())) {
+      showToast('LinkedIn and Resume links must use https:// URLs.', 'error');
       return;
     }
     try {
@@ -219,7 +158,7 @@ export default function CareersPage() {
       });
       const created = res?.data?.data || res?.data || {};
       setAppSubmittedId(created.application_id || res?.requestId || 'SUBMITTED');
-      showToast('Application submitted directly to HRMS!', 'success');
+      showToast('Application submitted!', 'success');
     } catch (err) {
       showToast(err?.message || 'Failed to submit application.', 'error');
     } finally {
@@ -232,190 +171,175 @@ export default function CareersPage() {
       {/* 1. Page Header */}
       <PageBanner
         title="Build the Future of Enterprise Systems"
-        subtitle="Join an engineering-first team creating high-performance software, automated ERP infrastructure, and modern digital ecosystems for growing businesses worldwide."
+        subtitle="Join an engineering-first team creating reliable software, automated ERP infrastructure, and modern digital tools for growing businesses."
         breadcrumbs={[{ label: 'Careers & Opportunities' }]}
-        badge="Join AXINIX"
+        badge="Careers at AXINIX"
       />
 
       {/* 2. Perks & Culture Section */}
-      <ContentSection
-        centered
-        badge="Life At AXINIX"
-        title="Why You'll Love Building With Us"
-        subtitle="We value technical curiosity, clear communication, craftsmanship, and a relentless focus on creating tools that genuinely empower businesses."
-      >
-        <div className="border-t border-b border-[var(--rule-hairline)] divide-y divide-[var(--rule-hairline)] text-left">
-          {PERKS.map((perk, idx) => (
-            <div
-              key={idx}
-              className="py-5 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-8 items-baseline"
-            >
-              <div className="md:col-span-2 font-mono text-xs tracking-[0.14em] uppercase text-[var(--accent-primary)]">
-                0{idx + 1}
-              </div>
-              <h3 className="md:col-span-4 text-base sm:text-lg font-bold text-[var(--ink-primary)]">
-                {perk.title}
-              </h3>
-              <p className="md:col-span-6 text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-                {perk.desc}
-              </p>
-            </div>
-          ))}
-        </div>
-      </ContentSection>
-
-      {/* 3. Open Positions Section */}
-      <ContentSection
-        bg="card"
-        badge="Open Positions"
-        title="Explore Opportunities"
-        subtitle="We are actively expanding across core software engineering, cloud architecture, product design, and client consulting."
-      >
-        {/* Department Filters */}
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-8">
-          {departments.map(dept => (
-            <button
-              key={dept}
-              onClick={() => setSelectedDept(dept)}
-              className={`min-h-[44px] px-4 py-2 rounded-[4px] font-mono text-xs uppercase tracking-[0.08em] transition-colors cursor-pointer ${
-                selectedDept === dept
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast-ink)] border border-[var(--accent-primary)] font-semibold'
-                  : 'bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-[var(--rule-hairline)]'
-              }`}
-            >
-              {dept}
-            </button>
-          ))}
-        </div>
-
-        {/* Job Listings Grid */}
-        <div className="space-y-4 max-w-5xl mx-auto">
-          {loadingJobs && liveJobs.length === 0 ? (
-            <div className="py-10 text-center text-xs text-muted">Loading open positions from HRMS...</div>
-          ) : null}
-          {filteredRoles.map(job => (
-            <Card
-              key={job.id}
-              interactive
-              className="p-6 bg-background/80 border border-border/80 hover:border-gold/50 transition-all flex flex-col md:flex-row md:items-center justify-between gap-6 group"
-            >
-              <div className="space-y-2.5 max-w-2xl">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-mono font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-royal/15 text-royal-light border border-royal/30">
-                    {job.department}
-                  </span>
-                  <span className="text-xs font-mono text-muted flex items-center gap-1">
-                    <Clock size={12} /> {job.type}
-                  </span>
-                  <span className="text-xs font-mono text-muted flex items-center gap-1">
-                    <MapPin size={12} /> {job.location}
-                  </span>
-                  {job.featured && (
-                    <Badge variant="gold" size="sm">
-                      Urgent Hire
-                    </Badge>
-                  )}
-                </div>
-
-                <h3 className="text-xl font-serif font-bold text-foreground group-hover:text-gold transition-colors">
-                  {job.title}
-                </h3>
-
-                <p className="text-xs sm:text-sm text-muted leading-relaxed">
-                  {job.description}
-                </p>
-
-                {/* Key Skills */}
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {job.skills.map(skill => (
-                    <span
-                      key={skill}
-                      className="text-[11px] px-2 py-0.5 rounded bg-white/5 text-muted border border-border/60"
-                    >
-                      {skill}
+      <ScrollReveal direction="up">
+        <ContentSection
+          badge="Life At AXINIX"
+          title="Why You'll Love Building With Us"
+          subtitle="We value technical curiosity, clear communication, craftsmanship, and a relentless focus on creating tools that genuinely empower businesses."
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-left">
+            {PERKS.map((perk) => {
+              const Icon = perk.icon;
+              return (
+                <motion.div
+                  key={perk.code}
+                  whileHover={{ y: -2 }}
+                  transition={{ duration: 0.167, ease: 'steps(4, end)' }}
+                  className="rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] p-6 space-y-3 hover:border-[var(--accent-primary)] transition-colors"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] leading-[16px] font-mono uppercase tracking-[0.14em] text-[var(--accent-primary)]">
+                      {perk.code}
                     </span>
-                  ))}
-                </div>
-              </div>
+                    <Icon size={18} className="text-[var(--ink-secondary)]" />
+                  </div>
+                  <h3 className="text-[20px] leading-[24px] font-bold text-[var(--ink-primary)]">
+                    {perk.title}
+                  </h3>
+                  <p className="text-[16px] leading-[24px] text-[var(--ink-secondary)]">
+                    {perk.desc}
+                  </p>
+                </motion.div>
+              );
+            })}
+          </div>
+        </ContentSection>
+      </ScrollReveal>
 
-              {/* Action Button */}
-              <div className="shrink-0 flex items-center">
-                {job.isLiveHrms ? (
-                  <Button
-                    variant="gold"
-                    size="md"
-                    onClick={() => handleOpenApply(job)}
-                    className="w-full sm:w-auto gap-2 group-hover:shadow-gold/30"
-                  >
-                    <span>Apply Now</span>
-                    <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-                  </Button>
-                ) : (
-                  <Link
-                    to={`/contact?subject=${encodeURIComponent(`Job Application: ${job.title}`)}&service=Careers`}
-                    className="w-full sm:w-auto"
-                  >
-                    <Button variant="gold" size="md" className="w-full sm:w-auto gap-2 group-hover:shadow-gold/30">
-                      <span>Apply Now</span>
-                      <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-                    </Button>
-                  </Link>
-                )}
+      {/* 3. Open Positions Section (live-synced from tenant HRMS when published) */}
+      <ScrollReveal direction="up">
+        <ContentSection
+          bg="card"
+          badge="Open Positions"
+          title="Current Hiring Status"
+          subtitle="Live openings published through our HRMS appear here automatically."
+        >
+          {liveJobs.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 mb-8">
+              {departments.map((dept) => (
+                <button
+                  key={dept}
+                  onClick={() => setSelectedDept(dept)}
+                  className={`min-h-[44px] px-4 py-2 rounded-[4px] font-mono text-[12px] leading-[16px] uppercase tracking-[0.08em] transition-colors cursor-pointer ${
+                    selectedDept === dept
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast-ink)] border border-[var(--accent-primary)] font-semibold'
+                      : 'bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-[var(--rule-hairline)]'
+                  }`}
+                >
+                  {dept}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-4 max-w-5xl mx-auto">
+            {loadingJobs && liveJobs.length === 0 ? (
+              <div className="py-10 text-center text-[16px] leading-[24px] text-[var(--ink-secondary)]">
+                Checking current openings...
               </div>
-            </Card>
-          ))}
-        </div>
-      </ContentSection>
+            ) : null}
+            {!loadingJobs && filteredRoles.length === 0 ? (
+              <div className="rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] p-8 text-center max-w-3xl mx-auto space-y-2">
+                <h3 className="text-[20px] leading-[24px] font-bold text-[var(--ink-primary)]">
+                  No Open Positions at This Time
+                </h3>
+                <p className="text-[16px] leading-[24px] text-[var(--ink-secondary)]">
+                  We currently have no active job openings. You can still share your CV below if you would like us to keep your profile on file for future opportunities.
+                </p>
+              </div>
+            ) : null}
+            {filteredRoles.map((job) => (
+              <motion.div
+                key={job.id}
+                whileHover={{ y: -2 }}
+                transition={{ duration: 0.167, ease: 'steps(4, end)' }}
+                className="rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] p-6 flex flex-col md:flex-row md:items-center justify-between gap-6 hover:border-[var(--accent-primary)] transition-colors"
+              >
+                <div className="space-y-2 max-w-2xl">
+                  <div className="flex flex-wrap items-center gap-3 text-[12px] leading-[16px] font-mono text-[var(--ink-secondary)]">
+                    <span className="uppercase tracking-wider px-2 py-0.5 rounded-[4px] bg-[var(--surface-subtle)] text-[var(--accent-primary)] border border-[var(--rule-hairline)]">
+                      {job.department}
+                    </span>
+                    <span className="flex items-center gap-1"><Clock size={12} /> {job.type}</span>
+                    <span className="flex items-center gap-1"><MapPin size={12} /> {job.location}</span>
+                  </div>
+                  <h3 className="text-[20px] leading-[24px] font-bold text-[var(--ink-primary)]">
+                    {job.title}
+                  </h3>
+                  <p className="text-[16px] leading-[24px] text-[var(--ink-secondary)]">
+                    {job.description}
+                  </p>
+                </div>
+
+                <div className="shrink-0">
+                  <Button variant="primary" size="md" onClick={() => handleOpenApply(job)} className="w-full sm:w-auto gap-2">
+                    <span>Apply Now</span>
+                    <ArrowRight size={14} />
+                  </Button>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </ContentSection>
+      </ScrollReveal>
 
       {/* 4. General Open Application Section */}
-      <ContentSection containerClassName="max-w-4xl">
-        <div className="p-8 sm:p-10 rounded-2xl bg-gradient-to-r from-deep via-navy to-deep border border-gold/30 text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-2xl relative overflow-hidden">
-          <div className="space-y-3 relative z-10">
-            <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-widest text-gold font-mono font-bold">
-              <Sparkles size={14} /> Open Call for Builders
-            </span>
-            <h3 className="text-2xl sm:text-3xl font-serif font-bold">
-              Don't see your specific discipline listed?
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed">
-              We are constantly seeking brilliant engineers, UI/UX systems developers, and enterprise specialists. Send us your CV or portfolio and pitch what you’d like to build with us.
-            </p>
-          </div>
+      <ScrollReveal direction="up">
+        <ContentSection containerClassName="max-w-4xl">
+          <div className="p-8 sm:p-10 rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] text-[var(--ink-primary)] flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="space-y-3">
+              <span className="inline-flex items-center gap-1.5 text-[12px] leading-[16px] uppercase tracking-widest text-[var(--accent-primary)] font-mono font-bold">
+                <Sparkles size={14} /> Open Call for Builders
+              </span>
+              <h3 className="text-[20px] leading-[24px] sm:text-[28px] sm:leading-[32px] font-bold text-[var(--ink-primary)]">
+                Share Your Profile for Future Roles
+              </h3>
+              <p className="text-[16px] leading-[24px] text-[var(--ink-secondary)] max-w-xl">
+                Even when we have no active openings, we welcome introductions from engineers and product builders. Share your CV or portfolio and we will reach out when a matching role opens.
+              </p>
+            </div>
 
-          <Link
-            to="/contact?subject=General%20Career%20Inquiry&service=Careers"
-            className="shrink-0 relative z-10 w-full sm:w-auto"
-          >
-            <Button variant="outline" size="lg" className="w-full sm:w-auto text-white border-white/40 hover:border-gold hover:text-gold hover:bg-white/10 gap-2 font-semibold">
-              <Send size={15} />
-              <span>Submit General CV</span>
-            </Button>
-          </Link>
-        </div>
-      </ContentSection>
+            <Link to="/contact?subject=General%20Career%20Inquiry&service=Careers" className="shrink-0 w-full sm:w-auto">
+              <Button variant="primary" size="lg" className="w-full sm:w-auto gap-2 font-semibold">
+                <Send size={15} />
+                <span>Submit General CV</span>
+              </Button>
+            </Link>
+          </div>
+        </ContentSection>
+      </ScrollReveal>
 
       {/* 5. Standard Footer CTA */}
       <CtaBanner
         badge="Have Questions?"
         title="Want to Learn More About Working at AXINIX?"
-        subtitle="Connect with our talent acquisition and engineering leadership team to discuss culture, technical stacks, or future initiatives."
-        primaryAction={{ label: 'Contact Talent Team', to: '/contact?subject=Talent%20Inquiry' }}
-        secondaryAction={{ label: 'Explore Our Solutions', to: '/solutions' }}
+        subtitle="Connect with our team to discuss our engineering culture, technical stacks, or future initiatives."
+        primaryAction={{ label: 'Contact Our Team', to: '/contact?subject=Talent%20Inquiry' }}
+        secondaryAction={null}
       />
 
       {/* HRMS Job Application Modal */}
       {applyingJob && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-card border border-border rounded-2xl shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-border flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] rounded-[4px] overflow-hidden">
+            <div className="px-6 py-4 flex items-center justify-between">
               <div>
-                <p className="text-[11px] uppercase tracking-wider text-gold font-semibold">HRMS Application</p>
-                <h3 className="text-lg font-serif font-bold text-foreground">{applyingJob.title}</h3>
+                <p className="text-[12px] leading-[16px] uppercase tracking-wider text-[var(--accent-primary)] font-mono font-semibold">
+                  Application
+                </p>
+                <h3 className="text-[20px] leading-[24px] font-bold text-[var(--ink-primary)]">{applyingJob.title}</h3>
               </div>
               <button
                 type="button"
+                aria-label="Close application modal"
                 onClick={() => setApplyingJob(null)}
-                className="text-muted hover:text-foreground p-1"
+                className="text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] p-1 cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -423,80 +347,29 @@ export default function CareersPage() {
 
             {appSubmittedId ? (
               <div className="p-6 text-center space-y-4">
-                <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
-                <h4 className="text-lg font-bold text-foreground">Application Received!</h4>
-                <p className="text-xs text-muted">
-                  Your application for <b className="text-foreground">{applyingJob.title}</b> has been sent to our HRMS recruitment team.
+                <CheckCircle2 className="w-12 h-12 text-[var(--accent-primary)] mx-auto" />
+                <h4 className="text-[20px] leading-[24px] font-bold text-[var(--ink-primary)]">Application Received</h4>
+                <p className="text-[16px] leading-[24px] text-[var(--ink-secondary)]">
+                  Your application for <strong className="text-[var(--ink-primary)]">{applyingJob.title}</strong> has been received.
                 </p>
-                <div className="text-xs font-mono text-gold bg-deep/10 dark:bg-deep/60 py-2 px-3 rounded-lg inline-block">
-                  Reference: {appSubmittedId}
-                </div>
-                <div>
-                  <Button variant="gold" size="md" onClick={() => setApplyingJob(null)}>
-                    Close
-                  </Button>
-                </div>
+                <Button variant="primary" size="md" onClick={() => setApplyingJob(null)}>Done</Button>
               </div>
             ) : (
-              <form onSubmit={handleApplySubmit} className="p-6 space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Input
-                    label="First Name"
-                    name="first_name"
-                    required
-                    placeholder="Enter first name"
-                    value={appForm.first_name}
-                    onChange={(e) => setAppForm((p) => ({ ...p, first_name: e.target.value }))}
-                  />
-                  <Input
-                    label="Last Name"
-                    name="last_name"
-                    placeholder="Enter last name"
-                    value={appForm.last_name}
-                    onChange={(e) => setAppForm((p) => ({ ...p, last_name: e.target.value }))}
-                  />
+              <form onSubmit={handleApplySubmit} className="p-6 space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <Input label="First Name" required value={appForm.first_name} onChange={(e) => setAppForm({ ...appForm, first_name: e.target.value })} placeholder="Enter first name" />
+                  <Input label="Last Name" value={appForm.last_name} onChange={(e) => setAppForm({ ...appForm, last_name: e.target.value })} placeholder="Enter last name" />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Input
-                    label="Email Address"
-                    name="email"
-                    type="email"
-                    required
-                    placeholder="Enter email address"
-                    value={appForm.email}
-                    onChange={(e) => setAppForm((p) => ({ ...p, email: e.target.value }))}
-                  />
-                  <Input
-                    label="Phone Number"
-                    name="phone"
-                    type="tel"
-                    placeholder="Enter phone number"
-                    value={appForm.phone}
-                    onChange={(e) => setAppForm((p) => ({ ...p, phone: e.target.value }))}
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <Input label="Email" type="email" required value={appForm.email} onChange={(e) => setAppForm({ ...appForm, email: e.target.value })} placeholder="Enter email address" />
+                  <Input label="Phone" value={appForm.phone} onChange={(e) => setAppForm({ ...appForm, phone: e.target.value })} placeholder="Enter phone number" />
                 </div>
-                <Input
-                  label="LinkedIn / Portfolio URL"
-                  name="linkedin_url"
-                  type="url"
-                  placeholder="https://linkedin.com/in/..."
-                  value={appForm.linkedin_url}
-                  onChange={(e) => setAppForm((p) => ({ ...p, linkedin_url: e.target.value }))}
-                />
-                <Input
-                  label="Resume / CV Link"
-                  name="resume_url"
-                  type="url"
-                  placeholder="https://drive.google.com/..."
-                  value={appForm.resume_url}
-                  onChange={(e) => setAppForm((p) => ({ ...p, resume_url: e.target.value }))}
-                />
-                <div className="pt-2 flex justify-end gap-2">
-                  <Button type="button" variant="outline" size="md" onClick={() => setApplyingJob(null)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" variant="gold" size="md" isLoading={submittingApp}>
-                    Submit Application
+                <Input label="LinkedIn URL (https://)" value={appForm.linkedin_url} onChange={(e) => setAppForm({ ...appForm, linkedin_url: e.target.value })} placeholder="https://linkedin.com/in/..." />
+                <Input label="Resume / Portfolio URL (https://)" value={appForm.resume_url} onChange={(e) => setAppForm({ ...appForm, resume_url: e.target.value })} placeholder="https://drive.google.com/..." />
+                <div className="flex justify-end gap-3 pt-2">
+                  <Button type="button" variant="outline" size="md" onClick={() => setApplyingJob(null)}>Cancel</Button>
+                  <Button type="submit" variant="primary" size="md" disabled={submittingApp}>
+                    {submittingApp ? 'Submitting...' : 'Submit Application'}
                   </Button>
                 </div>
               </form>
@@ -507,4 +380,3 @@ export default function CareersPage() {
     </div>
   );
 }
-

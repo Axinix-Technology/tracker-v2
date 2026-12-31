@@ -49,7 +49,7 @@ export const DEFAULT_FEATURE_CARDS = [
     eyebrow: 'Engineering & Advisory',
     description: 'Specialized systems engineering, cloud infrastructure migration, legacy application modernization, and 24/7 mission-critical platform support.',
     benefits: [
-      'Zero-downtime database and populate API migration strategies',
+      'Zero-downtime database and API migration strategies',
       'High-concurrency performance optimization & backend hardening',
       'Direct engineer-to-engineer technical advisory and SLA support',
     ],
@@ -87,8 +87,8 @@ export const DEFAULT_FEATURE_CARDS = [
     eyebrow: 'Company & Mission',
     description: 'Pioneering resilient, enterprise-grade business technology with deep operational immersion, architectural discipline, and customer-first partnership.',
     benefits: [
-      '8+ years of dedicated enterprise technology and software delivery',
-      '150+ organizations powered across 16+ diverse industry verticals',
+      'Coimbatore-based engineering team focused on long-term operational reliability',
+      'Proven in live textile retail and e-commerce production at Sri Kaliguhan Clothings (SKG)',
       'Uncompromising commitment to zero-hardcode, scalable platform architecture',
     ],
     cta: {
@@ -103,15 +103,15 @@ export const DEFAULT_FEATURE_CARDS = [
   {
     id: 'dest-careers',
     title: 'Careers at AXINIX',
-    eyebrow: 'Join Our Team',
-    description: 'Join an elite engineering culture solving high-impact distributed systems, enterprise product architecture, and operational challenges.',
+    eyebrow: 'Future Opportunities',
+    description: 'We do not have any open positions at the moment, but we welcome introductions from engineers and builders who care about reliable business software.',
     benefits: [
-      'Direct ownership of high-throughput enterprise platform systems',
-      'Collaborative, meritocratic culture with modern tooling and high autonomy',
-      'Comprehensive benefits, growth mentorship, and remote-friendly flexibility',
+      'Direct ownership of production enterprise platform systems',
+      'Collaborative engineering culture with modern tooling',
+      'No active hiring right now—profiles kept on file for future roles',
     ],
     cta: {
-      label: 'View Open Positions',
+      label: 'View Careers Page',
       targetId: 'dest-careers',
       to: '/careers',
     },

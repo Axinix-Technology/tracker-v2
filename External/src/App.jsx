@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react';
 import { useRoutes, Navigate } from 'react-router-dom';
+import { MotionConfig } from 'motion/react';
 import routes from '~react-pages';
 import { MainLayout } from './layouts/MainLayout';
 
@@ -28,9 +29,14 @@ export function App() {
   ]);
 
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[var(--surface-canvas)]" />}>
-      {element}
-    </Suspense>
+    <MotionConfig
+      reducedMotion="user"
+      transition={{ duration: 0.333, ease: 'steps(8, end)' }}
+    >
+      <Suspense fallback={<div className="min-h-screen bg-[var(--surface-canvas)]" />}>
+        {element}
+      </Suspense>
+    </MotionConfig>
   );
 }
 

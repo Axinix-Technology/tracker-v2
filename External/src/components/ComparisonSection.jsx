@@ -1,142 +1,90 @@
-import React, { useState } from 'react';
-import { CheckCircle2, XCircle, Sparkles, ArrowRight, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { Button } from './ui/Button';
+import React from 'react';
+import { motion } from 'motion/react';
+import { Check, X, Layers } from 'lucide-react';
+
+const COMPARISON_ROWS = [
+  {
+    code: '01',
+    title: 'Attendance & Payroll Sync',
+    traditional: 'Manual attendance sheets, spreadsheet overtime calculations, and month-end salary delays.',
+    unio: 'Biometric and mobile punches flow directly into UNIO Payroll with automated shift and deduction rules.',
+  },
+  {
+    code: '02',
+    title: 'Tasks, Tickets & Accountability',
+    traditional: 'Scattered WhatsApp messages, lost support emails, and unclear task ownership across teams.',
+    unio: 'Every ticket, sprint task, and internal approval stays linked to one owner with full audit history.',
+  },
+  {
+    code: '03',
+    title: 'CRM, Billing & GST Compliance',
+    traditional: 'Disconnected quotation files, manual invoice numbering, and last-minute GST reconciliation.',
+    unio: 'Client pipelines, quotations, GST invoices, and payment tracking run on a single ledger.',
+  },
+  {
+    code: '04',
+    title: 'Tenant Data & Access Governance',
+    traditional: 'Shared spreadsheets and broad login access where staff see sensitive company records.',
+    unio: 'Isolated per-tenant database schema with granular role-based permissions across every module.',
+  },
+];
 
 export function ComparisonSection() {
-  const [viewMode, setViewMode] = useState('with'); // 'with' | 'without'
-
-  const points = [
-    {
-      title: 'Multi-Location Inventory Sync',
-      traditional: 'Spreadsheet logs, stockouts between branches, manual phone call verifications.',
-      axinix: 'Real-time automated sync, instant inter-branch transfers, zero stock discrepancies.',
-    },
-    {
-      title: 'Checkout & Counter Velocity',
-      traditional: 'Slow manual item lookups, peak-hour cashier queues, pricing entry errors.',
-      axinix: 'Sub-second barcode scanning, electronic weighing scale interface, instant digital bills.',
-    },
-    {
-      title: 'GST & Compliance Filing',
-      traditional: 'Stressful end-of-month manual tallying, missing invoices, tax penalty risks.',
-      axinix: 'Automated 1-click GSTR-1, GSTR-3B & E-Way bill generation with 100% audit trails.',
-    },
-    {
-      title: 'Executive Visibility & Control',
-      traditional: 'Waiting for weekly reports, blind spots across remote warehouses and staff.',
-      axinix: 'Live multi-branch executive telemetry from any device with granular role access (RBAC).',
-    },
-  ];
-
   return (
-    <section className="py-16 sm:py-24 px-4 sm:px-8 lg:px-12 xl:px-16 max-w-[1600px] mx-auto w-full relative overflow-x-clip">
-      <div className="text-center max-w-2xl mx-auto space-y-3 mb-10">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/15 text-gold text-xs font-semibold uppercase tracking-wider border border-gold/30">
-          <Sparkles size={12} />
-          <span>Operational Transformation</span>
+    <section className="py-12 sm:py-16 px-4 sm:px-8 lg:px-12 xl:px-16 max-w-[1600px] mx-auto w-full relative overflow-x-clip">
+      <div className="max-w-3xl space-y-3 mb-10">
+        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] bg-[var(--surface-subtle)] text-[var(--accent-primary)] text-[12px] leading-[16px] font-mono uppercase tracking-[0.12em] border border-[var(--rule-hairline)]">
+          <Layers size={13} />
+          <span>Before &amp; After UNIO</span>
         </div>
-        <h2 className="text-2xl sm:text-4xl font-serif font-bold text-slate-900 dark:text-white">
-          The Difference AXINIX Makes in Your Daily Operations.
+        <h2 className="text-[28px] leading-[32px] sm:text-[36px] sm:leading-[40px] font-bold text-[var(--ink-primary)] tracking-[-0.025em]">
+          Traditional Setup vs. Unified UNIO
         </h2>
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-          Toggle between legacy fragmented setups and the unified AXINIX ecosystem to see how your team saves hours every week.
+        <p className="text-[16px] leading-[24px] text-[var(--ink-secondary)]">
+          See how each core operational area changes when you replace fragmented tools with UNIO.
         </p>
       </div>
 
-      {/* Interactive 2-Way View Switcher */}
-      <div className="flex justify-center mb-8">
-        <div className="p-1 rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] flex flex-wrap justify-center items-center gap-1 max-w-full">
-          <button
-            type="button"
-            onClick={() => setViewMode('without')}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
-              viewMode === 'without'
-                ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30 font-bold shadow-md'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-200'
-            }`}
+      {/* Both states shown together, one by one (no toggle) */}
+      <div className="space-y-4">
+        {COMPARISON_ROWS.map((row) => (
+          <motion.div
+            key={row.code}
+            whileHover={{ y: -2 }}
+            transition={{ duration: 0.167, ease: 'steps(4, end)' }}
+            className="rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--rule-hairline)] p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start hover:border-[var(--accent-primary)] transition-colors"
           >
-            <ShieldAlert size={15} />
-            <span>Traditional Setup (Without AXINIX)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode('with')}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
-              viewMode === 'with'
-                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold shadow-md'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <ShieldCheck size={15} />
-            <span>Unified AXINIX Ecosystem</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Comparison Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-in fade-in duration-200">
-        {points.map((pt, idx) => {
-          const isAxinix = viewMode === 'with';
-          return (
-            <div
-              key={idx}
-              className={`rounded-2xl p-6 border transition-all ${
-                isAxinix
-                  ? 'bg-card/90 border-emerald-500/30 shadow-lg shadow-emerald-500/5 hover:border-emerald-400/60'
-                  : 'bg-card/70 border-rose-500/20 shadow-xs hover:border-rose-400/40'
-              }`}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                  Pillar 0{idx + 1}
-                </span>
-                {isAxinix ? (
-                  <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
-                    <CheckCircle2 size={17} />
-                  </div>
-                ) : (
-                  <div className="w-8 h-8 rounded-full bg-rose-500/20 text-rose-700 dark:text-rose-400 flex items-center justify-center">
-                    <XCircle size={17} />
-                  </div>
-                )}
-              </div>
-
-              <h3 className="text-base font-serif font-bold text-slate-900 dark:text-white mb-2">
-                {pt.title}
+            <div className="lg:col-span-4 space-y-1">
+              <span className="text-[12px] leading-[16px] font-mono uppercase tracking-[0.14em] text-[var(--accent-primary)] block">
+                {row.code} // WORKFLOW
+              </span>
+              <h3 className="text-[20px] leading-[24px] font-bold text-[var(--ink-primary)]">
+                {row.title}
               </h3>
-
-              <p className={`text-xs sm:text-sm leading-relaxed ${isAxinix ? 'text-slate-700 dark:text-slate-200' : 'text-slate-600 dark:text-slate-300'}`}>
-                {isAxinix ? pt.axinix : pt.traditional}
-              </p>
-
-              <div className="mt-4 pt-3 border-t border-border/40 text-[11px] font-mono">
-                {isAxinix ? (
-                  <span className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                    ✓ Operational Velocity
-                  </span>
-                ) : (
-                  <span className="text-rose-700 dark:text-rose-400 font-semibold flex items-center gap-1">
-                    ✕ Manual Friction
-                  </span>
-                )}
-              </div>
             </div>
-          );
-        })}
-      </div>
 
-      {/* Direct CTA */}
-      <div className="mt-10 text-center">
-        <Link to="/contact?subject=Upgrade%20from%20Legacy%20System">
-          <Button variant="outline" size="md" className="gap-2 text-xs">
-            <span>Upgrade Your Operations to AXINIX</span>
-            <ArrowRight size={14} />
-          </Button>
-        </Link>
+            <div className="lg:col-span-4 space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 text-[12px] leading-[16px] font-mono uppercase tracking-[0.1em] text-[var(--ink-tertiary)]">
+                <X size={14} />
+                <span>Traditional Setup</span>
+              </div>
+              <p className="text-[16px] leading-[24px] text-[var(--ink-secondary)]">
+                {row.traditional}
+              </p>
+            </div>
+
+            <div className="lg:col-span-4 space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 text-[12px] leading-[16px] font-mono uppercase tracking-[0.1em] text-[var(--accent-primary)] font-semibold">
+                <Check size={14} />
+                <span>With UNIO</span>
+              </div>
+              <p className="text-[16px] leading-[24px] text-[var(--ink-primary)]">
+                {row.unio}
+              </p>
+            </div>
+          </motion.div>
+        ))}
       </div>
     </section>
   );
 }
-

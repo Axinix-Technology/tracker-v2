@@ -9,9 +9,8 @@ import axiosInstance from "@api/axiosInstance";
 import toast from "react-hot-toast";
 import ProfileImage from "@components/Common/ProfileImage";
 import SearchableDropdown from "@components/Common/SearchableDropdown";
-import MyShiftHolidaysView from "@components/Attendance/MyShiftHolidaysView";
 import { getBrowserLocation } from "@utils/geolocation";
-import { buildCheckInPayload, shouldRenderDayMetricsGrid } from "@utils/attendanceHelpers";
+import { buildCheckInPayload, parsePolicyWeekOffDays, shouldRenderDayMetricsGrid } from "@utils/attendanceHelpers";
 import {
   LogIn, LogOut, CheckCircle, XCircle,
   Clock, TrendingUp, Zap, ChevronLeft, ChevronRight, Plus, MapPin,
@@ -93,7 +92,6 @@ const isSameDay = (a, b) => {
 
 const isToday = (d) => isSameDay(d, new Date());
 const isFuture = (d) => new Date(d) > new Date() && !isToday(d);
-const isWeekend = (d) => [0, 6].includes(new Date(d).getDay());
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DEFAULT_TARGET_HOURS = 8;
@@ -353,6 +351,8 @@ const AttendancePage = () => {
   const [moreOpen, setMoreOpen] = useState(false);
   const moreMenuRef = useRef(null);
   const [holidayDates, setHolidayDates] = useState(() => new Set());
+  const [weekOffDaysSet, setWeekOffDaysSet] = useState(() => new Set([0]));
+  const isWeekend = useCallback((d) => weekOffDaysSet.has(new Date(d).getDay()), [weekOffDaysSet]);
   const [selectedStripDate, setSelectedStripDate] = useState(() => {
     const qd = searchParams.get("date");
     if (qd && /^\d{4}-\d{2}-\d{2}$/.test(qd)) {
@@ -377,17 +377,6 @@ const AttendancePage = () => {
   const [reportLoading, setReportLoading] = useState(false);
   const reportCacheRef = useRef(new Map());
   const [shiftInfo, setShiftInfo] = useState({ name: null, start: "09:00", end: "18:30", graceMins: 15, label: "09:00 AM - 06:30 PM", unassigned: false });
-  const isScheduleTab = searchParams.get("tab") === "schedule";
-  const openScheduleTab = useCallback(() => {
-    const next = new URLSearchParams(searchParams);
-    next.set("tab", "schedule");
-    setSearchParams(next);
-  }, [searchParams, setSearchParams]);
-  const closeScheduleTab = useCallback(() => {
-    const next = new URLSearchParams(searchParams);
-    next.delete("tab");
-    setSearchParams(next);
-  }, [searchParams, setSearchParams]);
   const [geoFencePolicy, setGeoFencePolicy] = useState({ enabled: false, strict: false, radius: 200, lat: null, lng: null });
   const [geoStatus, setGeoStatus] = useState("idle"); // idle | checking | inside | outside | blocked
   const [activeLocks, setActiveLocks] = useState([]);
@@ -486,6 +475,7 @@ const AttendancePage = () => {
           setShiftInfo((prev) => ({ ...prev, graceMins: Number(pol.grace_period_mins) }));
         }
         if (pol) {
+          setWeekOffDaysSet(parsePolicyWeekOffDays(pol.week_off_days));
           setGeoFencePolicy({
             enabled: Boolean(pol.geo_fence_enabled),
             strict: Boolean(pol.geo_fence_strict_block),
@@ -1420,29 +1410,11 @@ const AttendancePage = () => {
             Dashboard
           </button>
           <span className="opacity-50">/</span>
-          <button
-            type="button"
-            onClick={closeScheduleTab}
-            className={`hover:text-ink transition-colors ${isScheduleTab ? "cursor-pointer" : ""}`}
-          >
-            Attendance
-          </button>
+          <span className="hover:text-ink transition-colors">Attendance</span>
           <span className="opacity-50">/</span>
-          <span className="font-semibold text-ink">
-            {isScheduleTab ? "My Shift & Holidays" : "Punch In"}
-          </span>
+          <span className="font-semibold text-ink">Punch In</span>
         </nav>
 
-        {isScheduleTab ? (
-          <MyShiftHolidaysView
-            user={user}
-            onBack={closeScheduleTab}
-            onApplyLeave={(bridgeDate) =>
-              navigate(`/attendance/leave-regularization?type=leave&date=${bridgeDate}`)
-            }
-          />
-        ) : (
-        <>
         {/* Main Two-Column Single-Purpose Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* ─── LEFT: PRIMARY 4-STATE PUNCH FOCUS CARD ─── */}
@@ -1456,7 +1428,7 @@ const AttendancePage = () => {
                 <p className="text-xs font-medium text-ink-muted">{todayFormatted}</p>
                 <button
                   type="button"
-                  onClick={openScheduleTab}
+                  onClick={() => navigate("/attendance/my-shift")}
                   className="att-tx inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border border-hairline hover:brightness-95 cursor-pointer"
                   style={
                     shiftInfo.unassigned
@@ -1767,7 +1739,7 @@ const AttendancePage = () => {
                   <span>Break {Math.round(activeBreakMinutes)}m</span>
                   <button
                     type="button"
-                    onClick={openScheduleTab}
+                    onClick={() => navigate("/attendance/my-shift")}
                     className="hover:underline underline-offset-2 cursor-pointer"
                   >
                     {shiftInfo.unassigned ? "Shift Unassigned" : `Shift ${shiftInfo.label}`}
@@ -2242,7 +2214,7 @@ const AttendancePage = () => {
         <nav aria-label="Attendance quick links" className="flex flex-wrap items-center justify-end gap-2.5 pt-1 relative">
           <button
             type="button"
-            onClick={openScheduleTab}
+            onClick={() => navigate("/attendance/my-shift")}
             className="att-tx att-press inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-surface border border-hairline hover:bg-surface-1 cursor-pointer"
             style={{ color: "var(--att-primary-600)", boxShadow: "var(--att-shadow-sm)" }}
           >
@@ -2362,8 +2334,6 @@ const AttendancePage = () => {
           </div>
           )}
         </nav>
-        </>
-        )}
       </div>
 
       {/* ─── DAY DETAILS & 2-STEP REGULARIZATION DRAWER ─── */}
@@ -2377,6 +2347,7 @@ const AttendancePage = () => {
           isLocked={isDateLocked(detailDate)}
           regStats={regStats}
           holidayDates={holidayDates}
+          weekOffDaysSet={weekOffDaysSet}
           joiningDateStr={joiningDateStr}
           onClose={closeDayDetails}
           onRegularizationSubmitted={(createdReg) => {
@@ -2479,12 +2450,12 @@ const AttendancePage = () => {
 /* ══════════════════════════════════════════════════════════════════
    SLIDE-OVER DRAWER / MOBILE BOTTOM SHEET WITH 2-STEP REGULARIZATION
    ══════════════════════════════════════════════════════════════════ */
-function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, currentUserId, canRegularize = true, isLocked = false, regStats = { month: 0, pending: 0 }, holidayDates, joiningDateStr = "", onClose, onRegularizationSubmitted }) {
+function DayDetailsDrawer({ date, record, targetHours = DEFAULT_TARGET_HOURS, currentUserId, canRegularize = true, isLocked = false, regStats = { month: 0, pending: 0 }, holidayDates, weekOffDaysSet, joiningDateStr = "", onClose, onRegularizationSubmitted }) {
   const TARGET = targetHours;
   const drawerNavigate = useNavigate();
   if (!date) return null;
   const dateStr = getLocalDateString(date);
-  const isWeekendDay = isWeekend(date);
+  const isWeekendDay = (weekOffDaysSet || new Set([0])).has(new Date(date).getDay());
   const isHolidayDay = Boolean(holidayDates?.has?.(dateStr));
   const isPreJoinDay = Boolean(joiningDateStr && /^\d{4}-\d{2}-\d{2}$/.test(joiningDateStr) && dateStr < joiningDateStr);
   const status = record

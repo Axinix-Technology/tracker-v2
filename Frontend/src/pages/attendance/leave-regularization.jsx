@@ -7,6 +7,7 @@ import SearchableDropdown from "../../components/Common/SearchableDropdown";
 import RequestDetailDrawer from "../../components/Attendance/RequestDetailDrawer";
 import useGenericAPI from "../../components/useGenericAPI";
 import { useAuth } from "../../context/authProvider";
+import { parsePolicyWeekOffDays } from "../../utils/attendanceHelpers";
 import toast from "react-hot-toast";
 import {
   Calendar,
@@ -122,6 +123,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [withdrawingId, setWithdrawingId] = useState(null);
   const [holidayDates, setHolidayDates] = useState(() => new Set());
+  const [policyWeekOffDays, setPolicyWeekOffDays] = useState(undefined);
   const [holidaysLoaded, setHolidaysLoaded] = useState(false);
   const [holidaysError, setHolidaysError] = useState(false);
   const [activeLocks, setActiveLocks] = useState([]);
@@ -556,6 +558,12 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
       .then((res) => setHolidayDates(new Set((res?.data || []).map((h) => toLocalYMD(h.date)).filter(Boolean))))
       .catch(() => setHolidaysError(true))
       .finally(() => setHolidaysLoaded(true));
+    read("attendance_policies", { limit: 1, filter: { status: 1 } })
+      .then((res) => {
+        const pol = res?.data?.[0];
+        if (pol) setPolicyWeekOffDays(pol.week_off_days);
+      })
+      .catch(() => {});
     (async () => {
       try {
         const allLocks = [];
@@ -611,7 +619,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
     if (viewMode === "create") {
       next.set("mode", "create");
       if (!defaultType) next.set("type", formType);
-      if (formType !== "regularization") next.delete("date");
+      if (formType !== "regularization" && formType !== "leave") next.delete("date");
     } else {
       next.delete("mode");
       next.delete("type");
@@ -631,12 +639,12 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
 
   const userDeptId = String(userData?.professionalInfo?.department?._id || userData?.professionalInfo?.department || "");
   const weekOffDays = useMemo(() => {
+    if (policyWeekOffDays !== undefined) {
+      return parsePolicyWeekOffDays(policyWeekOffDays);
+    }
     const raw = userData?.professionalInfo?.weekOffDays || userData?.professionalInfo?.shift?.weekOffDays || userData?.shift?.weekOffDays;
-    if (!Array.isArray(raw) || raw.length === 0) return new Set([0]);
-    const dayMap = { sun: 0, sunday: 0, mon: 1, monday: 1, tue: 2, tuesday: 2, wed: 3, wednesday: 3, thu: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6 };
-    const mapped = raw.map((d) => (typeof d === "number" ? d : dayMap[String(d).toLowerCase()])).filter((d) => d >= 0 && d <= 6);
-    return new Set(mapped.length ? mapped : [0]);
-  }, [userData]);
+    return parsePolicyWeekOffDays(raw);
+  }, [policyWeekOffDays, userData]);
 
   const locksReady = locksLoaded && !locksError && Boolean(userData);
 

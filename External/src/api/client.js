@@ -6,13 +6,12 @@
 
 import { generateCorrelationId } from '../utils/formatters';
 
-const STORAGE_AUDIT_KEY = 'axinix_api_audit_log';
 const STORAGE_TOKEN_KEY = 'axinix_admin_token';
 const STORAGE_USER_KEY = 'axinix_admin_user';
 
 export function getAdminToken() {
   try {
-    return localStorage.getItem(STORAGE_TOKEN_KEY);
+    return sessionStorage.getItem(STORAGE_TOKEN_KEY);
   } catch (e) {
     return null;
   }
@@ -21,14 +20,14 @@ export function getAdminToken() {
 export function setAdminSession(token, user) {
   try {
     if (token) {
-      localStorage.setItem(STORAGE_TOKEN_KEY, token);
+      sessionStorage.setItem(STORAGE_TOKEN_KEY, token);
     } else {
-      localStorage.removeItem(STORAGE_TOKEN_KEY);
+      sessionStorage.removeItem(STORAGE_TOKEN_KEY);
     }
     if (user) {
-      localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(user));
+      sessionStorage.setItem(STORAGE_USER_KEY, JSON.stringify(user));
     } else {
-      localStorage.removeItem(STORAGE_USER_KEY);
+      sessionStorage.removeItem(STORAGE_USER_KEY);
     }
   } catch (e) {
     console.warn('Storage unavailable for admin session:', e);
@@ -37,7 +36,7 @@ export function setAdminSession(token, user) {
 
 export function getAdminUser() {
   try {
-    const raw = localStorage.getItem(STORAGE_USER_KEY);
+    const raw = sessionStorage.getItem(STORAGE_USER_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch (e) {
     return null;
@@ -46,30 +45,18 @@ export function getAdminUser() {
 
 export function clearAdminSession() {
   try {
+    sessionStorage.removeItem(STORAGE_TOKEN_KEY);
+    sessionStorage.removeItem(STORAGE_USER_KEY);
     localStorage.removeItem(STORAGE_TOKEN_KEY);
     localStorage.removeItem(STORAGE_USER_KEY);
+    localStorage.removeItem('axinix_api_audit_log');
   } catch (e) {
     // ignore
   }
 }
 
-export function recordAuditLog(entry) {
-  try {
-    const existing = JSON.parse(localStorage.getItem(STORAGE_AUDIT_KEY) || '[]');
-    const record = {
-      requestId: entry.requestId || generateCorrelationId(),
-      timestamp: new Date().toISOString(),
-      action: entry.action || 'READ',
-      endpoint: entry.endpoint || '/api',
-      payload: entry.payload ? sanitizePayload(entry.payload) : null,
-      status: entry.status || 200,
-    };
-    existing.unshift(record);
-    if (existing.length > 100) existing.pop();
-    localStorage.setItem(STORAGE_AUDIT_KEY, JSON.stringify(existing));
-  } catch (e) {
-    console.warn('Audit logging storage unavailable:', e);
-  }
+export function recordAuditLog() {
+  // Audit logging is enforced server-side; avoid storing API payloads in browser storage.
 }
 
 export function sanitizePayload(payload) {
@@ -88,7 +75,6 @@ const API_BASE = (import.meta.env.VITE_API_URL || '')
   .trim()
   .replace(/\/+$/, '')
   .replace(/\/api$/i, '');
-const INTEGRATION_KEY = (import.meta.env.VITE_UNIO_INTEGRATION_KEY || '').trim();
 const DEFAULT_TENANT_SLUG = (import.meta.env.VITE_UNIO_TENANT_SLUG || 'axinix').trim();
 
 async function request(endpoint, options = {}) {
@@ -98,7 +84,7 @@ async function request(endpoint, options = {}) {
   const headers = {
     'Content-Type': 'application/json',
     'x-request-id': requestId,
-    ...(INTEGRATION_KEY ? { 'X-Integration-Key': INTEGRATION_KEY } : { 'x-tenant-slug': DEFAULT_TENANT_SLUG }),
+    'x-tenant-slug': DEFAULT_TENANT_SLUG,
     ...(options.headers || {}),
   };
 
@@ -205,9 +191,17 @@ export const apiClient = {
     return { token, user, success: true };
   },
 
-  logout() {
-    clearAdminSession();
-    return Promise.resolve({ success: true });
+  async logout() {
+    try {
+      if (getAdminToken()) {
+        await request('/api/auth/logout/', { method: 'POST' });
+      }
+    } catch {
+      // Proceed with local session cleanup even if backend logout fails
+    } finally {
+      clearAdminSession();
+    }
+    return { success: true };
   },
 
   async changePassword(oldPassword, newPassword) {

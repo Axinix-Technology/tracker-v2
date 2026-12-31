@@ -11,26 +11,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import axiosInstance from "../../api/axiosInstance";
+import { parsePolicyWeekOffDays } from "../../utils/attendanceHelpers";
 
 const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-const DAY_NAME_TO_INDEX = {
-  sun: 0,
-  sunday: 0,
-  mon: 1,
-  monday: 1,
-  tue: 2,
-  tuesday: 2,
-  wed: 3,
-  wednesday: 3,
-  thu: 4,
-  thursday: 4,
-  fri: 5,
-  friday: 5,
-  sat: 6,
-  saturday: 6,
-};
 
 function toLocalDateStr(d) {
   const dt = d instanceof Date ? d : new Date(d);
@@ -60,20 +44,6 @@ function formatTime12(raw) {
 function isOvernightShift(shift) {
   if (!shift?.start_time || !shift?.end_time) return false;
   return String(shift.end_time).slice(0, 5) < String(shift.start_time).slice(0, 5);
-}
-
-function parseWeekOffDays(rawList) {
-  if (!Array.isArray(rawList) || rawList.length === 0) return new Set([0, 6]);
-  const out = new Set();
-  for (const item of rawList) {
-    if (typeof item === "number" && item >= 0 && item <= 6) {
-      out.add(item);
-    } else if (typeof item === "string") {
-      const idx = DAY_NAME_TO_INDEX[item.trim().toLowerCase()];
-      if (idx !== undefined) out.add(idx);
-    }
-  }
-  return out.size > 0 ? out : new Set([0, 6]);
 }
 
 function normalizeShiftObj(raw) {
@@ -233,7 +203,7 @@ export default function MyShiftHolidaysView({
     loadHolidaysCard();
   }, [loadHolidaysCard]);
 
-  const weekOffSet = useMemo(() => parseWeekOffDays(policy?.week_off_days), [policy?.week_off_days]);
+  const weekOffSet = useMemo(() => parsePolicyWeekOffDays(policy?.week_off_days), [policy?.week_off_days]);
   const weekOffLabels = useMemo(
     () => Array.from(weekOffSet).sort((a, b) => a - b).map((idx) => DAY_SHORT[idx]),
     [weekOffSet]
@@ -412,7 +382,7 @@ export default function MyShiftHolidaysView({
                 <h2 className="text-sm font-bold text-ink">My Current Shift &amp; Next 7 Days</h2>
               </div>
               <p className="text-[11px] text-ink-muted mt-0.5">
-                Weekly offs: {weekOffLabels.join(", ")} · Grace: {currentGrace}m
+                Weekly offs: {weekOffLabels.length > 0 ? weekOffLabels.join(", ") : "None (7-day workweek)"} · Grace: {currentGrace}m
               </p>
             </div>
 

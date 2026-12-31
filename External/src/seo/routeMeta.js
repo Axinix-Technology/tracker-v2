@@ -57,9 +57,9 @@ const STATIC_ROUTE_META = {
       'Commercial software suites, dual-screen retail POS terminals, thermal printers, barcode scanners, and managed cloud infrastructure packages.',
   },
   '/careers': {
-    title: 'Careers & Engineering Openings | AXINIX',
+    title: 'Careers | AXINIX TECHNOLOGIES',
     description:
-      'Join AXINIX TECHNOLOGIES—open roles for full-stack engineers, cloud DevOps architects, UI/UX designers, and enterprise solutions consultants.',
+      'Careers and future opportunities at AXINIX TECHNOLOGIES in Coimbatore, Tamil Nadu. Check current hiring status or share your profile.',
   },
   '/contact': {
     title: 'Contact & Request a Demo | AXINIX TECHNOLOGIES',

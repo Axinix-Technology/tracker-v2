@@ -1522,27 +1522,6 @@ class LeaveService(BaseService):
                                 )
 
         data["totalDays"] = total_days
-        # Normalize ISO datetime strings to TimeField format (HH:MM:SS) for older/mobile clients
-        tenant_tz = _get_tenant_tz(context)
-        for tf_key in ("originalCheckIn", "originalCheckOut", "requestedCheckIn", "requestedCheckOut"):
-            val = data.get(tf_key)
-            if isinstance(val, str) and "T" in val:
-                try:
-                    dt = datetime.datetime.fromisoformat(val.replace("Z", "+00:00"))
-                    dt_local = dt.astimezone(tenant_tz) if dt.tzinfo else dt
-                    data[tf_key] = dt_local.strftime("%H:%M:%S")
-                except ValueError:
-                    pass
-
-        reg_emp_id = data.get("employeeId_id") or data.get("employeeId") or caller_id
-        reg_date = data.get("requestDate") or att.date
-        _validate_regularization_against_shift(
-            reg_emp_id,
-            reg_date,
-            data.get("requestedCheckIn"),
-            data.get("requestedCheckOut"),
-        )
-
         data["status"] = "Pending"
         return data
 

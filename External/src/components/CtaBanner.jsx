@@ -20,17 +20,17 @@ export function CtaBanner({
 }) {
   const pText = primaryAction?.label || primaryText || 'Contact Our Specialists';
   const pTo = primaryAction?.to || primaryTo || '/contact';
-  const sText = secondaryAction?.label || secondaryText || 'Explore Solutions';
-  const sTo = secondaryAction?.to || secondaryTo || '/solutions';
+  const sText = secondaryAction === null ? null : (secondaryAction?.label || secondaryText || null);
+  const sTo = secondaryAction === null ? null : (secondaryAction?.to || secondaryTo || null);
 
   return (
     <section
       className={cn(
-        'py-12 sm:py-16 px-4 sm:px-6 lg:px-8 text-center border-t border-b border-[var(--rule-hairline)] w-full bg-transparent text-[var(--ink-primary)]',
+        'py-12 sm:py-16 px-4 sm:px-6 lg:px-8 text-center w-full bg-transparent text-[var(--ink-primary)]',
         className
       )}
     >
-      <ScrollReveal direction="pop" className="max-w-4xl mx-auto space-y-4">
+      <ScrollReveal direction="up" className="max-w-4xl mx-auto space-y-4">
         {badge && (
           <div className="inline-block">
             <Badge variant="gold" size="sm">
@@ -38,23 +38,25 @@ export function CtaBanner({
             </Badge>
           </div>
         )}
-        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[var(--ink-primary)] tracking-[-0.025em]">
+        <h2 className="text-[28px] leading-[32px] sm:text-[36px] sm:leading-[40px] font-bold text-[var(--ink-primary)] tracking-[-0.025em]">
           {title}
         </h2>
-        <p className="text-base sm:text-lg text-[var(--ink-secondary)] max-w-2xl mx-auto leading-relaxed">
+        <p className="text-[16px] leading-[24px] text-[var(--ink-secondary)] max-w-2xl mx-auto">
           {subtitle}
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-4 pt-3">
+        <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
           <Link to={pTo}>
             <Button variant="primary" size="lg">
               {pText} <ArrowRight size={18} />
             </Button>
           </Link>
-          <Link to={sTo}>
-            <Button variant="outline" size="lg">
-              {sText}
-            </Button>
-          </Link>
+          {sText && sTo && (
+            <Link to={sTo}>
+              <Button variant="outline" size="lg">
+                {sText}
+              </Button>
+            </Link>
+          )}
         </div>
       </ScrollReveal>
     </section>

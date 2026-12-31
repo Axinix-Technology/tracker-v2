@@ -274,8 +274,6 @@ POPULATE_CONFIG = {
         'showcase_categories',
         'showcase_product',
         'showcase_products',
-        'module',
-        'modules',
         'job_opening',
         'job_openings',
     ],

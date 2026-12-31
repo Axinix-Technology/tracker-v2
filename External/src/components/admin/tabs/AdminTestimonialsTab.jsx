@@ -5,7 +5,7 @@ import { useToast } from '../../../context/ToastContext';
 import { ItemEditModal } from '../ItemEditModal';
 
 const TESTIMONIAL_FIELDS = [
-  { name: 'client', label: 'Client / Company Name', required: true, placeholder: 'e.g. Rajesh Textiles' },
+  { name: 'client', label: 'Client / Company Name', required: true, placeholder: 'Enter verified client or company name' },
   { name: 'role', label: 'Designation / Business Role', placeholder: 'e.g. Managing Director' },
   { name: 'location', label: 'Location / City', placeholder: 'e.g. Surat, Gujarat' },
   { name: 'rating', label: 'Star Rating (1-5)', type: 'number', required: true },
