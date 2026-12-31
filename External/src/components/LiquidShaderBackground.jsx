@@ -912,9 +912,9 @@ export function LiquidShaderBackground() {
     const resizeObserver =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
-            syncCanvasSize(false);
-            if (reducedMotion) renderToScreen(0);
-          })
+          syncCanvasSize(false);
+          if (reducedMotion) renderToScreen(0);
+        })
         : null;
     resizeObserver?.observe(canvas);
 
