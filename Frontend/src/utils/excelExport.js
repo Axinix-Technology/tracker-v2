@@ -10,10 +10,11 @@ export async function downloadBackendExcel({
   filename = "export",
   sheetName = "Report",
   entity = "excel_export",
+  model,
 }) {
   const response = await axiosInstance.post(
     "/export/excel/",
-    { columns, data, filename, sheetName, entity },
+    { columns, data, filename, sheetName, entity, model: model || entity },
     { responseType: "blob" }
   );
 
