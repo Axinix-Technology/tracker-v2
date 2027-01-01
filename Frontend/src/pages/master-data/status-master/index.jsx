@@ -1,8 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import axiosInstance from "../../../api/axiosInstance";
+import SlidingTabs from "../../../components/Common/SlidingTabs";
+import { invalidateStatusConfig } from "../../../hooks/useStatusConfig";
 import {
   GitMerge, Plus, Trash2, Save, Check, ArrowRight,
-  ToggleLeft, ToggleRight, ShieldCheck, Flag, Tag,
+  ToggleLeft, ToggleRight, ShieldCheck, Flag, ArrowUp, ArrowDown,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -14,8 +17,38 @@ const COLOR_PALETTE = [
 ];
 
 const KNOWN_MODELS = [
-  "tasks", "tickets", "leaves", "expenses", "regularizations",
-  "payrolls", "payroll_runs", "attendances", "daily_activities",
+  "tasks",
+  "tasks_board",
+  "tasks_my_tasks",
+  "tasks_create",
+  "tasks_details",
+  "tickets",
+  "leaves",
+  "expenses",
+  "regularizations",
+  "payrolls",
+  "payroll_runs",
+  "attendances",
+  "daily_activities",
+];
+
+const MODEL_LABELS = {
+  tasks: "Tasks (Global Default)",
+  tasks_board: "↳ Task Board (/tasks)",
+  tasks_my_tasks: "↳ My Tasks (/tasks/my-tasks)",
+  tasks_create: "↳ Create Task (/tasks/form)",
+  tasks_details: "↳ Task Details (/tasks/:id)",
+};
+
+const DEFAULT_TASK_WORKFLOW = [
+  { key: "Backlog", label: "Backlog", color: "#6B7280", order: 0, isDefault: true, isTerminal: false, metaStatus: "active" },
+  { key: "To Do", label: "To Do", color: "#3B82F6", order: 1, isDefault: false, isTerminal: false, metaStatus: "active" },
+  { key: "In Progress", label: "In Progress", color: "#6366F1", order: 2, isDefault: false, isTerminal: false, metaStatus: "active" },
+  { key: "Blocked", label: "Blocked", color: "#EF4444", order: 3, isDefault: false, isTerminal: false, metaStatus: "active" },
+  { key: "On Hold", label: "On Hold", color: "#F59E0B", order: 4, isDefault: false, isTerminal: false, metaStatus: "active" },
+  { key: "In Review", label: "In Review", color: "#14B8A6", order: 5, isDefault: false, isTerminal: false, metaStatus: "active" },
+  { key: "Testing", label: "Testing", color: "#8B5CF6", order: 6, isDefault: false, isTerminal: false, metaStatus: "active" },
+  { key: "Done", label: "Done", color: "#10B981", order: 7, isDefault: false, isTerminal: true, metaStatus: "archive" },
 ];
 
 // meta-status options with color + description
@@ -24,6 +57,14 @@ const META_STATUS_OPTIONS = [
   { value: "draft", label: "Draft", color: "#6B7280", desc: "Not started / awaiting action" },
   { value: "archive", label: "Archive", color: "#8B5CF6", desc: "Done, kept for reference" },
   { value: "deleted", label: "Deleted", color: "#EF4444", desc: "Soft-deleted / removed" },
+];
+
+// stageRole options for task workflow semantics (non-hardcoded)
+const STAGE_ROLE_OPTIONS = [
+  { value: "", label: "Normal Step" },
+  { value: "reported_done", label: "Reported Done" },
+  { value: "blocked", label: "Blocked (Warning)" },
+  { value: "on_hold", label: "On Hold (Warning)" },
 ];
 
 const capitalize = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
@@ -42,17 +83,6 @@ const StatusChip = ({ label, color, size = "sm" }) => (
     {label}
   </span>
 );
-
-const MetaBadge = ({ value }) => {
-  const opt = META_STATUS_OPTIONS.find(o => o.value === value) || META_STATUS_OPTIONS[0];
-  return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
-      style={{ background: opt.color + "18", color: opt.color }}>
-      <Tag size={9} />
-      {opt.label}
-    </span>
-  );
-};
 
 const TerminalBadge = () => (
   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#EF444420] text-[#EF4444]">
@@ -77,14 +107,22 @@ const StatusConfigsPanel = () => {
   const [subTab, setSubTab] = useState("workflow"); // "workflow" | "meta"
   const [loading, setLoading] = useState(false);
 
-  const BLANK_STATUS = { key: "", label: "", color: COLOR_PALETTE[0], isTerminal: false, isDefault: false };
+  const BLANK_STATUS = { key: "", label: "", color: COLOR_PALETTE[0], isTerminal: false, isDefault: false, metaStatus: "active", stageRole: "" };
   const [newStatus, setNewStatus] = useState(BLANK_STATUS);
+
+  const normalizeConfigRow = (row) => ({
+    ...row,
+    id: row.id ?? row._id,
+    model_name: row.model_name || row.modelName,
+    meta_statuses: row.meta_statuses || row.metaStatuses || [],
+    workflow_statuses: row.workflow_statuses || row.workflowStatuses || [],
+  });
 
   const fetchConfigs = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await axiosInstance.post("/populate/read/status_configss", {});
-      setConfigs(res.data.data || []);
+      const res = await axiosInstance.get("/populate/read/status_configs", { params: { limit: 100 } });
+      setConfigs((res.data.data || []).map(normalizeConfigRow));
     } catch { toast.error("Failed to load status configs"); }
     finally { setLoading(false); }
   }, []);
@@ -93,18 +131,29 @@ const StatusConfigsPanel = () => {
 
   const selectModel = (modelName) => {
     setSelectedModel(modelName);
-    const existing = configs.find(c => c.modelName === modelName);
-    const meta = (existing?.metaStatuses && existing.metaStatuses.length > 0)
-      ? existing.metaStatuses.map(s => ({ ...s }))
+    const existing = configs.find(c => c.model_name === modelName);
+    const parentTasks = modelName.startsWith("tasks_") ? configs.find(c => c.model_name === "tasks") : null;
+    const meta = (existing?.meta_statuses && existing.meta_statuses.length > 0)
+      ? existing.meta_statuses.map(s => ({ ...s }))
       : DEFAULT_META_STATUSES.map(s => ({ ...s }));
-    const workflow = (existing?.workflowStatuses || []).map(s => ({ ...s }));
+    const rawWorkflow =
+      existing?.workflow_statuses?.length > 0
+        ? existing.workflow_statuses
+        : parentTasks?.workflow_statuses?.length > 0
+        ? parentTasks.workflow_statuses
+        : modelName === "tasks" || modelName.startsWith("tasks_")
+        ? DEFAULT_TASK_WORKFLOW
+        : [];
+    const workflow = rawWorkflow
+      .map((s, idx) => ({ metaStatus: "active", order: idx, ...s }))
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
     setEditConfig({
-      _id: existing?._id,
-      modelName,
-      label: existing?.label || (capitalize(modelName) + " Statuses"),
-      metaStatuses: meta,
-      workflowStatuses: workflow,
+      id: existing?.id,
+      model_name: modelName,
+      label: existing?.label || (MODEL_LABELS[modelName]?.replace(/^↳\s*/, "") || capitalize(modelName) + " Statuses"),
+      meta_statuses: meta,
+      workflow_statuses: workflow,
     });
     setNewStatus(BLANK_STATUS);
     setSubTab("workflow");
@@ -112,34 +161,49 @@ const StatusConfigsPanel = () => {
 
   const updateMetaField = (idx, field, value) => {
     setEditConfig(prev => {
-      let updated = prev.metaStatuses.map((s, i) => i === idx ? { ...s, [field]: value } : s);
+      let updated = prev.meta_statuses.map((s, i) => i === idx ? { ...s, [field]: value } : s);
       if (field === "isDefault" && value === true) {
         updated = updated.map((s, i) => i === idx ? s : { ...s, isDefault: false });
       }
-      return { ...prev, metaStatuses: updated };
+      return { ...prev, meta_statuses: updated };
     });
   };
 
   const updateWorkflowField = (idx, field, value) => {
     setEditConfig(prev => {
-      let updated = prev.workflowStatuses.map((s, i) => i === idx ? { ...s, [field]: value } : s);
+      let updated = prev.workflow_statuses.map((s, i) => i === idx ? { ...s, [field]: value } : s);
       if (field === "isDefault" && value === true) {
         updated = updated.map((s, i) => i === idx ? s : { ...s, isDefault: false });
       }
-      return { ...prev, workflowStatuses: updated };
+      return { ...prev, workflow_statuses: updated };
+    });
+  };
+
+  const moveWorkflowStatus = (idx, dir) => {
+    setEditConfig(prev => {
+      const target = idx + dir;
+      if (target < 0 || target >= prev.workflow_statuses.length) return prev;
+      const list = [...prev.workflow_statuses];
+      [list[idx], list[target]] = [list[target], list[idx]];
+      return {
+        ...prev,
+        workflow_statuses: list.map((s, i) => ({ ...s, order: i })),
+      };
     });
   };
 
   const addWorkflowStatus = () => {
-    if (!newStatus.key.trim() || !newStatus.label.trim()) return toast.error("Key and label required");
-    if (editConfig.workflowStatuses.some(s => s.key === newStatus.key)) return toast.error("Key already exists");
+    const rawLabel = newStatus.label.trim() || newStatus.key.trim();
+    const rawKey = newStatus.key.trim() || rawLabel;
+    if (!rawKey || !rawLabel) return toast.error("Enter a status key or label");
+    if (editConfig.workflow_statuses.some(s => s.key === rawKey)) return toast.error("Key already exists");
     setEditConfig(prev => {
-      const isFirst = prev.workflowStatuses.length === 0;
+      const isFirst = prev.workflow_statuses.length === 0;
       return {
         ...prev,
-        workflowStatuses: [
-          ...prev.workflowStatuses,
-          { ...newStatus, isDefault: isFirst || newStatus.isDefault, order: prev.workflowStatuses.length }
+        workflow_statuses: [
+          ...prev.workflow_statuses,
+          { ...newStatus, key: rawKey, label: rawLabel, isDefault: isFirst || newStatus.isDefault, order: prev.workflow_statuses.length }
         ],
       };
     });
@@ -149,22 +213,24 @@ const StatusConfigsPanel = () => {
   const removeWorkflowStatus = (idx) => {
     setEditConfig(prev => ({
       ...prev,
-      workflowStatuses: prev.workflowStatuses.filter((_, i) => i !== idx).map((s, i) => ({ ...s, order: i })),
+      workflow_statuses: prev.workflow_statuses.filter((_, i) => i !== idx).map((s, i) => ({ ...s, order: i })),
     }));
   };
 
   const save = async () => {
     try {
-      const payload = { ...editConfig };
-      delete payload._id;
-      delete payload.createdAt;
-      delete payload.updatedAt;
-      delete payload.__v;
-      if (editConfig._id) {
-        await axiosInstance.put(`/populate/update/status_configss/${editConfig._id}`, payload);
+      const payload = {
+        model_name: editConfig.model_name,
+        label: editConfig.label,
+        meta_statuses: editConfig.meta_statuses,
+        workflow_statuses: editConfig.workflow_statuses.map((s, i) => ({ ...s, order: i })),
+      };
+      if (editConfig.id) {
+        await axiosInstance.put(`/populate/update/status_configs/${editConfig.id}`, payload);
       } else {
-        await axiosInstance.post("/populate/create/status_configss", payload);
+        await axiosInstance.post("/populate/create/status_configs", payload);
       }
+      invalidateStatusConfig(editConfig.model_name);
       toast.success("Saved successfully!");
       fetchConfigs();
     } catch { toast.error("Save failed"); }
@@ -174,18 +240,21 @@ const StatusConfigsPanel = () => {
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Model selector */}
       <div className="bg-surface border border-hairline rounded-tracker-card p-4">
-        <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-widest mb-3">Select Model</h3>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-widest">Select Model</h3>
+          {loading && <span className="text-[10px] text-ink-subtle">Loading…</span>}
+        </div>
         <div className="space-y-1">
           {KNOWN_MODELS.map(m => {
-            const has = configs.some(c => c.modelName === m);
-            const cfg = configs.find(c => c.modelName === m);
-            const workflowCount = cfg?.workflowStatuses?.length || 0;
-            const terminals = cfg?.workflowStatuses?.filter(s => s.isTerminal).length || 0;
+            const cfg = configs.find(c => c.model_name === m);
+            const has = Boolean(cfg);
+            const workflowCount = cfg?.workflow_statuses?.length || 0;
+            const terminals = cfg?.workflow_statuses?.filter(s => s.isTerminal).length || 0;
             return (
               <button key={m} onClick={() => selectModel(m)}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-tracker-md text-sm transition-colors ${selectedModel === m ? "bg-[var(--tracker-accent-light)] text-[var(--tracker-accent)]" : "hover:bg-surface-1 text-ink"}`}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-tracker-md text-sm transition-colors ${m.startsWith("tasks_") ? "pl-6 text-[13px]" : ""} ${selectedModel === m ? "bg-[var(--tracker-accent-light)] text-[var(--tracker-accent)]" : "hover:bg-surface-1 text-ink"}`}
               >
-                <span>{capitalize(m)}</span>
+                <span>{MODEL_LABELS[m] || capitalize(m)}</span>
                 <div className="flex items-center gap-1.5">
                   {terminals > 0 && <span className="text-[10px] text-[#EF4444]" title={`${terminals} terminal statuses`}><Flag size={10} /></span>}
                   {workflowCount > 0 && <span className="text-[10px] bg-surface-1 px-1.5 py-0.5 rounded text-ink-muted font-mono">{workflowCount}</span>}
@@ -232,12 +301,15 @@ const StatusConfigsPanel = () => {
             {subTab === "workflow" ? (
               <div>
                 {/* Column headers */}
-                {editConfig.workflowStatuses.length > 0 && (
+                {editConfig.workflow_statuses.length > 0 && (
                   <div className="grid items-center gap-2 px-3 mb-1.5 text-[10px] font-semibold text-ink-subtle uppercase tracking-widest"
-                    style={{ gridTemplateColumns: "10px 100px 1fr 60px 60px 16px" }}>
+                    style={{ gridTemplateColumns: "10px 44px 88px 1fr 88px 116px 46px 40px 16px" }}>
                     <span />
+                    <span>Order</span>
                     <span>Key</span>
                     <span>Label / Color Palette</span>
+                    <span>Lifecycle</span>
+                    <span>Stage Role</span>
                     <span className="text-center">Default</span>
                     <span className="text-center">End</span>
                     <span />
@@ -246,15 +318,27 @@ const StatusConfigsPanel = () => {
 
                 {/* Status rows */}
                 <div className="space-y-1.5 mb-4">
-                  {editConfig.workflowStatuses.length === 0 && (
+                  {editConfig.workflow_statuses.length === 0 && (
                     <p className="text-ink-subtle text-sm text-center py-6">No workflow statuses yet. Add one below.</p>
                   )}
-                  {editConfig.workflowStatuses.map((s, i) => (
-                    <div key={i} className="grid items-center gap-2 px-3 py-2 bg-surface-1 rounded-tracker-md"
-                      style={{ gridTemplateColumns: "10px 100px 1fr 60px 60px 16px" }}>
+                  {editConfig.workflow_statuses.map((s, i) => (
+                    <div key={s.key || i} className="grid items-center gap-2 px-3 py-2 bg-surface-1 rounded-tracker-md"
+                      style={{ gridTemplateColumns: "10px 44px 88px 1fr 88px 116px 46px 40px 16px" }}>
 
                       {/* Color dot */}
                       <div className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} />
+
+                      {/* Reorder */}
+                      <div className="flex items-center gap-0.5">
+                        <button type="button" onClick={() => moveWorkflowStatus(i, -1)} disabled={i === 0}
+                          className="p-0.5 text-ink-subtle hover:text-ink disabled:opacity-25" title="Move up">
+                          <ArrowUp size={11} />
+                        </button>
+                        <button type="button" onClick={() => moveWorkflowStatus(i, 1)} disabled={i === editConfig.workflow_statuses.length - 1}
+                          className="p-0.5 text-ink-subtle hover:text-ink disabled:opacity-25" title="Move down">
+                          <ArrowDown size={11} />
+                        </button>
+                      </div>
 
                       {/* Key */}
                       <span className="text-[11px] font-mono text-ink-muted truncate" title={s.key}>{s.key}</span>
@@ -271,6 +355,28 @@ const StatusConfigsPanel = () => {
                           ))}
                         </div>
                       </div>
+
+                      {/* Meta Status */}
+                      <select
+                        value={s.metaStatus || "active"}
+                        onChange={e => updateWorkflowField(i, "metaStatus", e.target.value)}
+                        className="px-1.5 py-1 text-[11px] bg-surface border border-hairline rounded-tracker-sm text-ink outline-none"
+                      >
+                        {META_STATUS_OPTIONS.map(opt => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+
+                      {/* Stage Role */}
+                      <select
+                        value={s.stageRole || ""}
+                        onChange={e => updateWorkflowField(i, "stageRole", e.target.value)}
+                        className="px-1.5 py-1 text-[11px] bg-surface border border-hairline rounded-tracker-sm text-ink outline-none"
+                      >
+                        {STAGE_ROLE_OPTIONS.map(opt => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
 
                       {/* Default Toggle */}
                       <div className="flex justify-center">
@@ -306,14 +412,14 @@ const StatusConfigsPanel = () => {
                     <div>
                       <label className="text-[11px] text-ink-subtle block mb-1">Key (internal)</label>
                       <input value={newStatus.key} onChange={e => setNewStatus(p => ({ ...p, key: e.target.value }))}
-                        placeholder="e.g. In Review"
+                        placeholder="Enter status key"
                         className="px-3 py-1.5 text-sm bg-surface border border-hairline rounded-tracker-md text-ink placeholder:text-ink-subtle outline-none focus:border-[var(--tracker-border-focus)] w-32"
                       />
                     </div>
                     <div>
                       <label className="text-[11px] text-ink-subtle block mb-1">Label</label>
                       <input value={newStatus.label} onChange={e => setNewStatus(p => ({ ...p, label: e.target.value }))}
-                        placeholder="e.g. In Review"
+                        placeholder="Enter display label"
                         className="px-3 py-1.5 text-sm bg-surface border border-hairline rounded-tracker-md text-ink placeholder:text-ink-subtle outline-none focus:border-[var(--tracker-border-focus)] w-32"
                       />
                     </div>
@@ -326,6 +432,18 @@ const StatusConfigsPanel = () => {
                           />
                         ))}
                       </div>
+                    </div>
+                    <div>
+                      <label className="text-[11px] text-ink-subtle block mb-1">Stage Role</label>
+                      <select
+                        value={newStatus.stageRole || ""}
+                        onChange={e => setNewStatus(p => ({ ...p, stageRole: e.target.value }))}
+                        className="px-2.5 py-1.5 text-xs bg-surface border border-hairline rounded-tracker-md text-ink outline-none"
+                      >
+                        {STAGE_ROLE_OPTIONS.map(opt => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
                     </div>
                     <div>
                       <label className="text-[11px] text-ink-subtle block mb-1">Terminal?</label>
@@ -355,7 +473,7 @@ const StatusConfigsPanel = () => {
 
                 {/* Meta Status rows */}
                 <div className="space-y-1.5 mb-4">
-                  {editConfig.metaStatuses.map((s, i) => (
+                  {editConfig.meta_statuses.map((s, i) => (
                     <div key={i} className="grid items-center gap-2 px-3 py-2 bg-surface-1 rounded-tracker-md"
                       style={{ gridTemplateColumns: "10px 100px 1fr 60px" }}>
 
@@ -414,15 +532,31 @@ const StatusMappingPanel = () => {
   const [editMapping, setEditMapping] = useState(null);
   const [loading, setLoading] = useState(false);
 
+  const normalizeMappingRow = (row) => ({
+    ...row,
+    id: row.id ?? row._id,
+    source_model: row.source_model || row.sourceModel,
+    target_model: row.target_model || row.targetModel,
+    link_field: row.link_field || row.linkField,
+    reverse_link_field: row.reverse_link_field || row.reverseLinkField,
+    is_active: row.is_active ?? row.isActive ?? true,
+    mappings: row.mappings || [],
+  });
+
   const fetchAll = useCallback(async () => {
     setLoading(true);
     try {
       const [mRes, cRes] = await Promise.all([
-        axiosInstance.post("/populate/read/status_mappings", {}),
-        axiosInstance.post("/populate/read/status_configss", {}),
+        axiosInstance.get("/populate/read/status_mappings", { params: { limit: 100 } }),
+        axiosInstance.get("/populate/read/status_configs", { params: { limit: 100 } }),
       ]);
-      setMappings(mRes.data.data || []);
-      setConfigs(cRes.data.data || []);
+      setMappings((mRes.data.data || []).map(normalizeMappingRow));
+      setConfigs((cRes.data.data || []).map((c) => ({
+        ...c,
+        id: c.id ?? c._id,
+        model_name: c.model_name || c.modelName,
+        workflow_statuses: c.workflow_statuses || c.workflowStatuses || [],
+      })));
     } catch { toast.error("Failed to load mappings"); }
     finally { setLoading(false); }
   }, []);
@@ -431,11 +565,11 @@ const StatusMappingPanel = () => {
 
   const createNew = () => {
     setSelected("__new__");
-    setEditMapping({ sourceModel: "tasks", targetModel: "tickets", linkField: "linkedTicketId", reverseLinkField: "linkedTaskId", mappings: [], isActive: true });
+    setEditMapping({ source_model: "tasks", target_model: "tickets", link_field: "linkedTicketId", reverse_link_field: "linkedTaskId", mappings: [], is_active: true });
   };
 
-  const selectMapping = (m) => { setSelected(m._id); setEditMapping({ ...m, mappings: [...m.mappings] }); };
-  const getStatuses = (modelName) => configs.find(c => c.modelName === modelName)?.workflowStatuses || [];
+  const selectMapping = (m) => { setSelected(m.id); setEditMapping({ ...m, mappings: [...(m.mappings || [])] }); };
+  const getStatuses = (modelName) => configs.find(c => c.model_name === modelName)?.workflow_statuses || [];
 
   const setMappingEntry = (srcStatus, tgtStatus) => {
     setEditMapping(prev => {
@@ -443,22 +577,44 @@ const StatusMappingPanel = () => {
       if (tgtStatus === "") return { ...prev, mappings: prev.mappings.filter(m => m.sourceStatus !== srcStatus) };
       if (exists >= 0) {
         const updated = [...prev.mappings];
-        updated[exists] = { sourceStatus: srcStatus, targetStatus: tgtStatus };
+        const prevTarget = updated[exists].targetStatus;
+        updated[exists] = {
+          sourceStatus: srcStatus,
+          targetStatus: tgtStatus,
+          ...(prevTarget === tgtStatus && updated[exists].isDefaultTarget ? { isDefaultTarget: true } : {}),
+        };
         return { ...prev, mappings: updated };
       }
       return { ...prev, mappings: [...prev.mappings, { sourceStatus: srcStatus, targetStatus: tgtStatus }] };
     });
   };
 
-  const getMappedTarget = (srcStatus) => editMapping?.mappings?.find(m => m.sourceStatus === srcStatus)?.targetStatus || "";
+  const setDefaultTarget = (srcStatus, tgtStatus) => {
+    if (!tgtStatus) return;
+    setEditMapping(prev => ({
+      ...prev,
+      mappings: (prev.mappings || []).map(m => {
+        if (m.targetStatus !== tgtStatus) return m;
+        if (m.sourceStatus === srcStatus) return { ...m, isDefaultTarget: true };
+        const { isDefaultTarget: _removed, ...rest } = m;
+        return rest;
+      }),
+    }));
+  };
+
+  const getMappedEntry = (srcStatus) => editMapping?.mappings?.find(m => m.sourceStatus === srcStatus);
+  const getMappedTarget = (srcStatus) => getMappedEntry(srcStatus)?.targetStatus || "";
 
   const save = async () => {
     try {
-      const payload = { ...editMapping };
-      delete payload._id;
-      delete payload.createdAt;
-      delete payload.updatedAt;
-      delete payload.__v;
+      const payload = {
+        source_model: editMapping.source_model,
+        target_model: editMapping.target_model,
+        link_field: editMapping.link_field,
+        reverse_link_field: editMapping.reverse_link_field,
+        mappings: editMapping.mappings || [],
+        is_active: editMapping.is_active ?? true,
+      };
       if (selected === "__new__") {
         await axiosInstance.post("/populate/create/status_mappings", payload);
       } else {
@@ -470,8 +626,8 @@ const StatusMappingPanel = () => {
 
   const toggleActive = async (m) => {
     try {
-      await axiosInstance.put(`/populate/update/status_mappings/${m._id}`, { isActive: !m.isActive });
-      toast.success(m.isActive ? "Deactivated" : "Activated"); fetchAll();
+      await axiosInstance.put(`/populate/update/status_mappings/${m.id}`, { is_active: !m.is_active });
+      toast.success(m.is_active ? "Deactivated" : "Activated"); fetchAll();
     } catch { toast.error("Failed"); }
   };
 
@@ -485,15 +641,18 @@ const StatusMappingPanel = () => {
     } catch { toast.error("Delete failed"); }
   };
 
-  const sourceStatuses = editMapping ? getStatuses(editMapping.sourceModel) : [];
-  const targetStatuses = editMapping ? getStatuses(editMapping.targetModel) : [];
+  const sourceStatuses = editMapping ? getStatuses(editMapping.source_model) : [];
+  const targetStatuses = editMapping ? getStatuses(editMapping.target_model) : [];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Mapping list */}
       <div className="bg-surface border border-hairline rounded-tracker-card p-4">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-widest">Mappings</h3>
+          <div className="flex items-center gap-2">
+            <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-widest">Mappings</h3>
+            {loading && <span className="text-[10px] text-ink-subtle">Loading…</span>}
+          </div>
           <button onClick={createNew} className="tracker-btn-accent inline-flex items-center gap-1 px-2 py-1 text-xs">
             <Plus size={11} /> New
           </button>
@@ -501,18 +660,18 @@ const StatusMappingPanel = () => {
         <div className="space-y-1.5">
           {mappings.length === 0 && <p className="text-ink-subtle text-sm text-center py-4">No mappings yet.</p>}
           {mappings.map(m => (
-            <div key={m._id} onClick={() => selectMapping(m)}
-              className={`flex items-center gap-2 px-3 py-2.5 rounded-tracker-md cursor-pointer transition-colors ${selected === m._id ? "bg-[var(--tracker-accent-light)]" : "hover:bg-surface-1"}`}
+            <div key={m.id} onClick={() => selectMapping(m)}
+              className={`flex items-center gap-2 px-3 py-2.5 rounded-tracker-md cursor-pointer transition-colors ${selected === m.id ? "bg-[var(--tracker-accent-light)]" : "hover:bg-surface-1"}`}
             >
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-ink truncate">{capitalize(m.sourceModel)} → {capitalize(m.targetModel)}</p>
+                <p className="text-sm font-medium text-ink truncate">{capitalize(m.source_model)} → {capitalize(m.target_model)}</p>
                 <p className="text-[11px] text-ink-subtle">{m.mappings?.length || 0} rules</p>
               </div>
               <div className="flex items-center gap-1 flex-shrink-0">
                 <button onClick={e => { e.stopPropagation(); toggleActive(m); }}>
-                  {m.isActive ? <ToggleRight size={16} className="text-[var(--tracker-success)]" /> : <ToggleLeft size={16} className="text-ink-subtle" />}
+                  {m.is_active ? <ToggleRight size={16} className="text-[var(--tracker-success)]" /> : <ToggleLeft size={16} className="text-ink-subtle" />}
                 </button>
-                <button onClick={e => { e.stopPropagation(); deleteMapping(m._id); }} className="text-[var(--tracker-danger)] hover:opacity-70">
+                <button onClick={e => { e.stopPropagation(); deleteMapping(m.id); }} className="text-[var(--tracker-danger)] hover:opacity-70">
                   <Trash2 size={13} />
                 </button>
               </div>
@@ -531,8 +690,8 @@ const StatusMappingPanel = () => {
             <div className="flex flex-wrap items-center gap-3 mb-4">
               <div>
                 <label className="text-[11px] text-ink-subtle block mb-1">Source Model</label>
-                <select value={editMapping.sourceModel}
-                  onChange={e => setEditMapping(p => ({ ...p, sourceModel: e.target.value, mappings: [] }))}
+                <select value={editMapping.source_model}
+                  onChange={e => setEditMapping(p => ({ ...p, source_model: e.target.value, mappings: [] }))}
                   className="px-3 py-1.5 text-sm bg-surface border border-hairline rounded-tracker-md text-ink outline-none">
                   {KNOWN_MODELS.map(m => <option key={m} value={m}>{capitalize(m)}</option>)}
                 </select>
@@ -540,17 +699,17 @@ const StatusMappingPanel = () => {
               <ArrowRight size={16} className="text-ink-subtle mt-4" />
               <div>
                 <label className="text-[11px] text-ink-subtle block mb-1">Target Model</label>
-                <select value={editMapping.targetModel}
-                  onChange={e => setEditMapping(p => ({ ...p, targetModel: e.target.value, mappings: [] }))}
+                <select value={editMapping.target_model}
+                  onChange={e => setEditMapping(p => ({ ...p, target_model: e.target.value, mappings: [] }))}
                   className="px-3 py-1.5 text-sm bg-surface border border-hairline rounded-tracker-md text-ink outline-none">
                   {KNOWN_MODELS.map(m => <option key={m} value={m}>{capitalize(m)}</option>)}
                 </select>
               </div>
               <div className="ml-auto flex items-center gap-2">
-                <button onClick={() => setEditMapping(p => ({ ...p, isActive: !p.isActive }))}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-tracker-md text-xs font-medium transition-colors ${editMapping.isActive ? "bg-[var(--tracker-success-light)] text-[var(--tracker-success)]" : "bg-surface-1 text-ink-muted"}`}>
-                  {editMapping.isActive ? <ToggleRight size={14} /> : <ToggleLeft size={14} />}
-                  {editMapping.isActive ? "Active" : "Inactive"}
+                <button onClick={() => setEditMapping(p => ({ ...p, is_active: !p.is_active }))}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-tracker-md text-xs font-medium transition-colors ${editMapping.is_active ? "bg-[var(--tracker-success-light)] text-[var(--tracker-success)]" : "bg-surface-1 text-ink-muted"}`}>
+                  {editMapping.is_active ? <ToggleRight size={14} /> : <ToggleLeft size={14} />}
+                  {editMapping.is_active ? "Active" : "Inactive"}
                 </button>
                 <button onClick={save} className="tracker-btn-accent inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
                   <Save size={13} /> Save
@@ -562,13 +721,13 @@ const StatusMappingPanel = () => {
             <div className="flex flex-wrap gap-4 mb-4 p-3 bg-surface-1 rounded-tracker-md">
               <div>
                 <label className="text-[11px] text-ink-subtle block mb-1">Link Field (on source)</label>
-                <input value={editMapping.linkField} onChange={e => setEditMapping(p => ({ ...p, linkField: e.target.value }))}
+                <input value={editMapping.link_field} onChange={e => setEditMapping(p => ({ ...p, link_field: e.target.value }))}
                   className="px-2.5 py-1 text-sm bg-surface border border-hairline rounded-tracker-md text-ink outline-none w-44"
                   placeholder="e.g. linkedTicketId" />
               </div>
               <div>
                 <label className="text-[11px] text-ink-subtle block mb-1">Reverse Link Field (on target)</label>
-                <input value={editMapping.reverseLinkField} onChange={e => setEditMapping(p => ({ ...p, reverseLinkField: e.target.value }))}
+                <input value={editMapping.reverse_link_field} onChange={e => setEditMapping(p => ({ ...p, reverse_link_field: e.target.value }))}
                   className="px-2.5 py-1 text-sm bg-surface border border-hairline rounded-tracker-md text-ink outline-none w-44"
                   placeholder="e.g. linkedTaskId" />
               </div>
@@ -577,20 +736,27 @@ const StatusMappingPanel = () => {
             {/* Mapping table */}
             {sourceStatuses.length === 0 ? (
               <div className="text-center py-6 text-ink-subtle text-sm">
-                No statuses configured for <strong>{editMapping.sourceModel}</strong>.<br />
+                No statuses configured for <strong>{editMapping.source_model}</strong>.<br />
                 Go to <strong>Status Config</strong> tab to add statuses first.
               </div>
             ) : (
               <div className="space-y-1.5">
                 <div className="grid gap-3 px-2 mb-1 text-[10px] font-semibold text-ink-subtle uppercase tracking-widest"
                   style={{ gridTemplateColumns: "1fr 16px 1fr" }}>
-                  <span>{capitalize(editMapping.sourceModel)} Status</span>
+                  <span>{capitalize(editMapping.source_model)} Status</span>
                   <span />
-                  <span>→ {capitalize(editMapping.targetModel)} Status</span>
+                  <span>→ {capitalize(editMapping.target_model)} Status</span>
                 </div>
                 {sourceStatuses.map(src => {
-                  const mapped = getMappedTarget(src.key);
+                  const mappedEntry = getMappedEntry(src.key);
+                  const mapped = mappedEntry?.targetStatus || "";
                   const tgtObj = targetStatuses.find(t => t.key === mapped);
+                  const groupEntries = mapped
+                    ? (editMapping?.mappings || []).filter(m => m.targetStatus === mapped)
+                    : [];
+                  const needsDefault = groupEntries.length > 1;
+                  const isDefault = Boolean(mappedEntry?.isDefaultTarget);
+                  const groupHasDefault = groupEntries.some(m => m.isDefaultTarget === true);
                   return (
                     <div key={src.key} className="grid gap-3 items-center px-2 py-2 hover:bg-surface-1 rounded-tracker-md transition-colors"
                       style={{ gridTemplateColumns: "1fr 16px 1fr" }}>
@@ -600,7 +766,7 @@ const StatusMappingPanel = () => {
                         {src.isTerminal && <TerminalBadge />}
                       </div>
                       <ArrowRight size={13} className="text-ink-subtle" />
-                      {/* Target picker */}
+                      {/* Target picker + default target selector when multiple sources map to same target */}
                       <div className="flex items-center gap-2">
                         <select value={mapped} onChange={e => setMappingEntry(src.key, e.target.value)}
                           className={`flex-1 px-2.5 py-1.5 text-sm border rounded-tracker-md outline-none transition-colors ${mapped ? "bg-surface border-hairline text-ink" : "bg-surface-1 border-hairline-soft text-ink-subtle"}`}>
@@ -612,6 +778,22 @@ const StatusMappingPanel = () => {
                           ))}
                         </select>
                         {tgtObj && <StatusChip label={tgtObj.label} color={tgtObj.color} size="xs" />}
+                        {needsDefault && (
+                          <button
+                            type="button"
+                            onClick={() => setDefaultTarget(src.key, mapped)}
+                            title={isDefault ? "Default status when dragging cards into this column" : "Set as default status when dragging cards into this column"}
+                            className={`px-2 py-1 rounded-tracker-sm text-[11px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                              isDefault
+                                ? "bg-[var(--tracker-accent-light)] border-[var(--tracker-accent)] text-[var(--tracker-accent)]"
+                                : !groupHasDefault
+                                  ? "bg-[var(--tracker-warning-light)] border-[var(--tracker-warning)] text-[var(--tracker-warning)]"
+                                  : "bg-surface border-hairline text-ink-muted hover:text-ink"
+                            }`}
+                          >
+                            {isDefault ? "Default ✓" : "Set default"}
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -627,12 +809,21 @@ const StatusMappingPanel = () => {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 const StatusMasterPage = () => {
-  const [tab, setTab] = useState("config");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get("tab") === "mapping" ? "mapping" : "config";
+  const [tab, setTabState] = useState(initialTab);
   const [seeding, setSeeding] = useState(false);
+
+  const setTab = (nextTab) => {
+    setTabState(nextTab);
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", nextTab);
+    setSearchParams(next, { replace: true });
+  };
 
   useEffect(() => {
     axiosInstance.post("/config/seed-model-policies", {
-      models: ["status_configss", "status_mappings"],
+      models: ["status_configs", "status_mappings"],
       permissions: { read: true, create: true, update: true, delete: true },
     }).catch(() => { });
   }, []);
@@ -641,7 +832,7 @@ const StatusMasterPage = () => {
     setSeeding(true);
     try {
       const res = await axiosInstance.post("/config/seed-model-policies", {
-        models: ["status_configss", "status_mappings"],
+        models: ["status_configs", "status_mappings"],
         permissions: { read: true, create: true, update: true, delete: true },
       });
       toast.success(res.data.message || "Permissions set up!");
@@ -670,14 +861,16 @@ const StatusMasterPage = () => {
         </button>
       </div>
 
-      <div className="flex items-center gap-1 bg-surface-1 p-1 rounded-tracker-md w-fit">
-        {[{ key: "config", label: "Status Config" }, { key: "mapping", label: "Status Mapping" }].map(t => (
-          <button key={t.key} onClick={() => setTab(t.key)}
-            className={`px-4 py-1.5 rounded-tracker-sm text-sm font-medium transition-colors ${tab === t.key ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink"}`}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <SlidingTabs
+        ariaLabel="Status Master sections"
+        size="sm"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "config", label: "Status Config" },
+          { id: "mapping", label: "Status Mapping" },
+        ]}
+      />
 
       {tab === "config" && <StatusConfigsPanel />}
       {tab === "mapping" && <StatusMappingPanel />}

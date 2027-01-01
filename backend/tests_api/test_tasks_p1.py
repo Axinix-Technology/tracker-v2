@@ -270,3 +270,201 @@ class TaskKeyConcurrencyP1TestCase(TransactionTestCase):
             key=lambda k: int(k.split("-")[1]),
         )
         self.assertEqual(keys, ["AXN-201", "AXN-202", "AXN-203", "AXN-204"])
+
+
+class TaskDefaultStatusAndUpdateTestCase(TestCase):
+    """Verifies StatusConfig-driven default status (unassigned vs assigned) and task status updates."""
+
+    def setUp(self):
+        from system.models import StatusConfig
+        self.role_emp, _ = Role.objects.get_or_create(
+            name="TaskStatusEmp", defaults={"is_superadmin": False, "status": 1}
+        )
+        AccessPolicy.objects.update_or_create(
+            role_id=self.role_emp.id,
+            model_name="task",
+            defaults={"actions": ["read", "create", "update", "delete"], "conditions": {}, "status": 1},
+        )
+        self.creator = User.objects.create_user(
+            username="tsk_st_creator", email="tsk_st_creator@acme.test", password="Pass@123", role=self.role_emp
+        )
+        self.assignee = User.objects.create_user(
+            username="tsk_st_assignee", email="tsk_st_assignee@acme.test", password="Pass@123", role=self.role_emp
+        )
+        ensure_test_tenant_and_license(
+            tenant_id="acme-tasks-st",
+            enabled_modules=["tasks"],
+            users=[self.creator, self.assignee],
+        )
+        StatusConfig.objects.update_or_create(
+            model_name="tasks",
+            defaults={
+                "label": "Tasks Statuses",
+                "status": 1,
+                "workflow_statuses": [
+                    {"key": "Backlog", "label": "Backlog", "order": 0, "isDefault": True, "isTerminal": False, "metaStatus": "draft", "stageRole": ""},
+                    {"key": "To Do", "label": "To Do", "order": 1, "isDefault": False, "isTerminal": False, "metaStatus": "active", "stageRole": ""},
+                    {"key": "In Progress", "label": "In Progress", "order": 2, "isDefault": False, "isTerminal": False, "metaStatus": "active", "stageRole": ""},
+                    {"key": "Blocked", "label": "Blocked", "order": 3, "isDefault": False, "isTerminal": False, "metaStatus": "active", "stageRole": "blocked"},
+                    {"key": "On Hold", "label": "On Hold", "order": 4, "isDefault": False, "isTerminal": False, "metaStatus": "active", "stageRole": "on_hold"},
+                    {"key": "In Review", "label": "In Review", "order": 5, "isDefault": False, "isTerminal": False, "metaStatus": "active", "stageRole": "reported_done"},
+                    {"key": "Testing", "label": "Testing", "order": 6, "isDefault": False, "isTerminal": False, "metaStatus": "active", "stageRole": ""},
+                    {"key": "Done", "label": "Done", "order": 7, "isDefault": False, "isTerminal": True, "metaStatus": "archive", "stageRole": ""},
+                ],
+            },
+        )
+
+    def _client(self, user):
+        c = APIClient()
+        c.force_authenticate(user=user)
+        user.tenant_id = "acme-tasks-st"
+        return c
+
+    def test_default_status_unassigned_vs_assigned(self):
+        client = self._client(self.creator)
+
+        res_unassigned = client.post(
+            "/api/populate/create/tasks",
+            {"title": "Unassigned Task"},
+            format="json",
+            HTTP_X_TENANT_ID="acme-tasks-st",
+        )
+        self.assertIn(res_unassigned.status_code, (200, 201))
+        t_unassigned = Task.objects.get(id=res_unassigned.data["data"]["id"])
+        self.assertEqual(t_unassigned.status, "Backlog")
+
+        res_assigned = client.post(
+            "/api/populate/create/tasks",
+            {"title": "Assigned Task", "assigneeId": self.assignee.id},
+            format="json",
+            HTTP_X_TENANT_ID="acme-tasks-st",
+        )
+        self.assertIn(res_assigned.status_code, (200, 201))
+        t_assigned = Task.objects.get(id=res_assigned.data["data"]["id"])
+        self.assertEqual(t_assigned.status, "To Do")
+        self.assertEqual(t_assigned.stageHistory[-1]["stage"], "To Do")
+
+    def test_task_status_update_records_stage_history(self):
+        t = Task.objects.create(
+            tenant_id="acme-tasks-st",
+            title="Update Flow Task",
+            task_key="AXN-901",
+            status="To Do",
+            assigneeId=self.assignee,
+            createdBy=self.creator,
+            stageHistory=[{"stage": "To Do", "enteredAt": timezone.now().isoformat(), "duration": 0}],
+        )
+        client = self._client(self.assignee)
+        res = client.put(
+            f"/api/populate/update/tasks/{t.id}",
+            {"status": "In Progress"},
+            format="json",
+            HTTP_X_TENANT_ID="acme-tasks-st",
+        )
+        self.assertEqual(res.status_code, 200)
+        t.refresh_from_db()
+        self.assertEqual(t.status, "In Progress")
+        self.assertEqual(len(t.stageHistory), 2)
+        self.assertEqual(t.stageHistory[-1]["stage"], "In Progress")
+        self.assertEqual(t.stageHistory[-1]["fromStage"], "To Do")
+        self.assertEqual(t.stageHistory[-1]["changedBy"]["id"], self.assignee.id)
+
+    def test_role_based_transitions_and_send_back_comment_enforced(self):
+        t = Task.objects.create(
+            tenant_id="acme-tasks-st",
+            title="Role Enforced Task",
+            task_key="AXN-902",
+            status="To Do",
+            assigneeId=self.assignee,
+            createdBy=self.creator,
+            stageHistory=[{"stage": "To Do", "fromStage": None, "enteredAt": timezone.now().isoformat(), "duration": 0, "changedBy": {"id": self.creator.id, "name": "creator"}}],
+        )
+        c_creator = self._client(self.creator)
+        c_assignee = self._client(self.assignee)
+
+        # Creator (when != assignee) cannot update assignee's progress
+        res_creator_prog = c_creator.put(
+            f"/api/populate/update/tasks/{t.id}",
+            {"status": "In Progress"},
+            format="json",
+            HTTP_X_TENANT_ID="acme-tasks-st",
+        )
+        self.assertEqual(res_creator_prog.status_code, 403)
+
+        # Assignee moves to In Progress and reports done (In Review)
+        res_prog = c_assignee.put(
+            f"/api/populate/update/tasks/{t.id}",
+            {"status": "In Review", "stageHistory": [{"stage": "Fake", "changedBy": {"id": 999, "name": "Spoof"}}]},
+            format="json",
+            HTTP_X_TENANT_ID="acme-tasks-st",
+        )
+        self.assertEqual(res_prog.status_code, 200)
+        t.refresh_from_db()
+        self.assertEqual(t.status, "In Review")
+        self.assertEqual(t.stageHistory[-1]["changedBy"]["id"], self.assignee.id)
+
+        # Assignee cannot approve/mark Done
+        res_assignee_done = c_assignee.put(
+            f"/api/populate/update/tasks/{t.id}",
+            {"status": "Done"},
+            format="json",
+            HTTP_X_TENANT_ID="acme-tasks-st",
+        )
+        self.assertEqual(res_assignee_done.status_code, 403)
+
+        # Creator cannot send back without a comment
+        res_send_back_no_comment = c_creator.put(
+            f"/api/populate/update/tasks/{t.id}",
+            {"status": "In Progress"},
+            format="json",
+            HTTP_X_TENANT_ID="acme-tasks-st",
+        )
+        self.assertEqual(res_send_back_no_comment.status_code, 400)
+
+        # Creator sends back with comment -> recorded in stageHistory and CommentsThread
+        res_send_back_ok = c_creator.put(
+            f"/api/populate/update/tasks/{t.id}",
+            {"status": "In Progress", "statusComment": "Missing unit test coverage"},
+            format="json",
+            HTTP_X_TENANT_ID="acme-tasks-st",
+        )
+        self.assertEqual(res_send_back_ok.status_code, 200)
+        t.refresh_from_db()
+        self.assertEqual(t.status, "In Progress")
+        self.assertEqual(t.stageHistory[-1]["comment"], "Missing unit test coverage")
+        self.assertEqual(t.stageHistory[-1]["changedBy"]["id"], self.creator.id)
+
+        # Assignee reports done again, Creator approves -> Done
+        self.assertEqual(
+            c_assignee.put(f"/api/populate/update/tasks/{t.id}", {"status": "In Review"}, format="json", HTTP_X_TENANT_ID="acme-tasks-st").status_code,
+            200,
+        )
+        res_approve = c_creator.put(
+            f"/api/populate/update/tasks/{t.id}",
+            {"status": "Done"},
+            format="json",
+            HTTP_X_TENANT_ID="acme-tasks-st",
+        )
+        self.assertEqual(res_approve.status_code, 200)
+        t.refresh_from_db()
+        self.assertEqual(t.status, "Done")
+
+    def test_creator_and_assignee_same_person_can_mark_done(self):
+        t = Task.objects.create(
+            tenant_id="acme-tasks-st",
+            title="Self Assigned Task",
+            task_key="AXN-903",
+            status="To Do",
+            assigneeId=self.creator,
+            createdBy=self.creator,
+        )
+        c_creator = self._client(self.creator)
+        res = c_creator.put(
+            f"/api/populate/update/tasks/{t.id}",
+            {"status": "Done"},
+            format="json",
+            HTTP_X_TENANT_ID="acme-tasks-st",
+        )
+        self.assertEqual(res.status_code, 200)
+        t.refresh_from_db()
+        self.assertEqual(t.status, "Done")

@@ -57,10 +57,16 @@ const ICON_MAP = {
 
 // Default status colour map — used as fallback when option.color is not provided
 const STATUS_COLORS = {
+  'Backlog': '#64748B',
+  'To Do': '#0284C7',
   'Open': 'var(--tracker-info)',
   'In Progress': 'var(--tracker-warning)',
+  'Blocked': 'var(--tracker-danger)',
+  'On Hold': '#D97706',
+  'In Review': 'var(--module-hr)',
   'Review': 'var(--module-hr)',
   'Testing': 'var(--brand-teal)',
+  'Done': 'var(--tracker-success)',
   'Completed': 'var(--tracker-success)',
   'Closed': 'var(--ink-subtle)',
   'Pending': 'var(--tracker-warning)',

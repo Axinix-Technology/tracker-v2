@@ -121,7 +121,7 @@ export default function GanttView({ data, onTaskClick }) {
                       {task.title || "Untitled Task"}
                     </p>
                     <p className="text-[10px] text-ink-muted">
-                      {task.assignedTo?.[0]?.basicInfo?.firstName || "Unassigned"}
+                      {task.assigneeId?.first_name || task.assigneeId?.username || task.assignedTo?.[0]?.basicInfo?.firstName || "Unassigned"}
                     </p>
                   </div>
                   

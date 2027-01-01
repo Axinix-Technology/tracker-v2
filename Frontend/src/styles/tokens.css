@@ -38,8 +38,8 @@
   /* Module accents */
   --module-hr: #7c3aed;
   --module-hr-light: #ede9fe;
-  --module-project: #0ea5e9;
-  --module-project-light: #e0f2fe;
+  --module-project: #4B3FA3;
+  --module-project-light: rgba(75, 63, 163, 0.12);
   --module-ticket: #e11d48;
   --module-ticket-light: #ffe4ec;
   --module-payroll: #059669;
@@ -185,7 +185,7 @@
   --tracker-border-focus: #a78bfa;
 
   --module-hr-light: rgb(124 58 237 / 0.18);
-  --module-project-light: rgb(14 165 233 / 0.18);
+  --module-project-light: rgb(75 63 163 / 0.24);
   --module-ticket-light: rgb(225 29 72 / 0.18);
   --module-payroll-light: rgb(5 150 105 / 0.18);
 
@@ -250,7 +250,7 @@
 
 @layer components {
   .lmx-app-shell {
-    @apply flex h-screen overflow-hidden bg-canvas text-ink;
+    @apply flex h-dvh overflow-hidden bg-canvas text-ink;
   }
 
   .lmx-content {

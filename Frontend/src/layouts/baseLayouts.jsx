@@ -235,7 +235,7 @@ const BaseLayout = () => {
       />
 
       <div
-        className="flex-1 flex flex-col min-w-0 overflow-hidden transition-all duration-300"
+        className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden transition-all duration-300"
         style={{ marginLeft: 0 }}
       >
         <MemoTopNavBar onToggleSidebar={handleToggleSidebar} sidebarOpen={sidebarOpen} />
@@ -249,8 +249,8 @@ const BaseLayout = () => {
             </span>
           </div>
         )}
-        <main className="flex-1 overflow-y-auto bg-canvas relative">
-          <div className="lmx-content">
+        <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden bg-canvas relative">
+          <div className="lmx-content flex-1 min-h-0 min-w-0 flex flex-col">
             <ErrorBoundary key={location.pathname}>
               <PageTransition>
                 {activeRouteGate ? (

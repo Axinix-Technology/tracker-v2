@@ -48,8 +48,35 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
   const isExpandedView = isOpen || isHovered;
 
   // Navigation comes pre-filtered from the backend context builder.
-  // No separate API call needed — permissions are already applied.
-  const navItems = navigation;
+  // Ensure Create Task (/tasks/create-tasks) is visible under Tasks when the Tasks module is present.
+  const navItems = useMemo(() => {
+    if (!Array.isArray(navigation)) return navigation;
+    return navigation.map((item) => {
+      const isTasksGroup =
+        item.mainRoute === "/tasks" ||
+        String(item.title || "").toLowerCase() === "tasks";
+      if (!isTasksGroup || !Array.isArray(item.children)) return item;
+      const hasCreateTask = item.children.some(
+        (c) =>
+          c.mainRoute === "/tasks/create-tasks" ||
+          c.mainRoute === "tasks/create-tasks" ||
+          c.mainRoute === "/tasks/form"
+      );
+      if (hasCreateTask) return item;
+      const createEntry = {
+        _id: "tasks-create-task",
+        title: "Create Task",
+        mainRoute: "/tasks/create-tasks",
+        icon: "MdAddTask",
+      };
+      const boardIdx = item.children.findIndex(
+        (c) => c.mainRoute === "/tasks" || c.mainRoute === "tasks"
+      );
+      const nextChildren = [...item.children];
+      nextChildren.splice(boardIdx >= 0 ? boardIdx + 1 : 0, 0, createEntry);
+      return { ...item, children: nextChildren };
+    });
+  }, [navigation]);
 
   const filteredNavItems = useMemo(() => {
     const q = menuQuery.trim().toLowerCase();
@@ -161,6 +188,82 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
     }
   };
 
+  const activeModuleTheme = useMemo(() => {
+    const cleanPath = tenantSlug
+      ? location.pathname.replace(new RegExp(`^/${tenantSlug}`), "")
+      : location.pathname;
+    if (cleanPath.startsWith("/tasks") || cleanPath.startsWith("/projects")) {
+      return {
+        bg: "#1B1642",
+        surface: "#28215C",
+        border: "#342B75",
+        active: "#4B3FA3",
+        focus: "#7C70D8",
+      };
+    }
+    if (cleanPath.startsWith("/attendance")) {
+      return {
+        bg: "#042F32",
+        surface: "#0C4448",
+        border: "#0C464A",
+        active: "#1E818A",
+        focus: "#2FA4AE",
+      };
+    }
+    if (cleanPath.startsWith("/tickets")) {
+      return {
+        bg: "#360A18",
+        surface: "#4D1225",
+        border: "#611A31",
+        active: "#E11D48",
+        focus: "#FB7185",
+      };
+    }
+    if (cleanPath.startsWith("/payroll") || cleanPath.startsWith("/accounts")) {
+      return {
+        bg: "#052B1F",
+        surface: "#0C4030",
+        border: "#12523E",
+        active: "#059669",
+        focus: "#34D399",
+      };
+    }
+    if (cleanPath.startsWith("/crm")) {
+      return {
+        bg: "#0E2042",
+        surface: "#18305E",
+        border: "#22417A",
+        active: "#2563EB",
+        focus: "#60A5FA",
+      };
+    }
+    if (cleanPath.startsWith("/hrms") || cleanPath.startsWith("/policies")) {
+      return {
+        bg: "#231247",
+        surface: "#331D63",
+        border: "#442880",
+        active: "#7C3AED",
+        focus: "#A78BFA",
+      };
+    }
+    if (cleanPath.startsWith("/assets")) {
+      return {
+        bg: "#2B1C08",
+        surface: "#402A0E",
+        border: "#543814",
+        active: "#D97706",
+        focus: "#FBBF24",
+      };
+    }
+    return {
+      bg: "#0F172A",
+      surface: "#1E293B",
+      border: "#334155",
+      active: "#4B3FA3",
+      focus: "#7C70D8",
+    };
+  }, [location.pathname, tenantSlug]);
+
   const renderNavItem = (item, level = 0) => {
     const isChild = level > 0;
     const iconName = getIconifyName(item.icon?.iconName);
@@ -178,7 +281,7 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
       ${isActive ? "font-semibold text-white shadow-xs" : "text-white/75 hover:text-white hover:bg-white/10"}
     `;
 
-    const contentStyle = isActive ? { backgroundColor: "#1E818A" } : undefined;
+    const contentStyle = isActive ? { backgroundColor: activeModuleTheme.active } : undefined;
 
     const InnerContent = (
       <>
@@ -233,7 +336,7 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
         <div
           className={`
             overflow-hidden transition-all duration-300 ease-in-out
-            ${hasChildren && (isExpanded || menuQuery.trim().length > 0) && isExpandedView ? 'max-h-[600px] mt-0.5 opacity-100' : 'max-h-0 opacity-0'}
+            ${hasChildren && (isExpanded || menuQuery.trim().length > 0) && isExpandedView ? 'max-h-[2000px] mt-0.5 opacity-100' : 'max-h-0 opacity-0'}
           `}
         >
           <div className="space-y-0.5 pb-1">
@@ -248,12 +351,12 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
     <aside
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      style={{ backgroundColor: "#042F32" }}
+      style={{ backgroundColor: activeModuleTheme.bg, borderColor: activeModuleTheme.border }}
       className={`
         fixed lg:relative inset-y-0 left-0 z-40
         h-screen flex flex-col flex-shrink-0
-        border-r border-[#0C464A] text-white
-        transition-all duration-150 ease-out overflow-hidden
+        border-r text-white
+        transition-all duration-200 ease-out overflow-hidden
         ${isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
         ${isExpandedView ? "w-[238px]" : "w-[56px]"}
       `}
@@ -265,8 +368,11 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
       >
         <div className="flex items-center gap-2.5 overflow-hidden">
           {!isExpandedView && (
-            <div className="h-8 w-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-[#1E818A]">
-              <span className="text-white font-bold text-sm">W</span>
+            <div
+              className="h-8 w-8 rounded-lg flex items-center justify-center flex-shrink-0"
+              style={{ backgroundColor: activeModuleTheme.active }}
+            >
+              <span className="text-white font-bold text-sm">U</span>
             </div>
           )}
           <span
@@ -297,7 +403,8 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
               value={menuQuery}
               onChange={(e) => setMenuQuery(e.target.value)}
               placeholder="Search in menu"
-              className="w-full pl-3.5 pr-8 py-2 rounded-full text-xs text-white placeholder:text-white/55 bg-[#0C4448] border border-white/10 focus:outline-none focus:border-[#2FA4AE]"
+              style={{ backgroundColor: activeModuleTheme.surface }}
+              className="w-full pl-3.5 pr-8 py-2 rounded-full text-xs text-white placeholder:text-white/55 border border-white/15 focus:outline-none focus:border-white/40"
             />
             <Search className="h-3.5 w-3.5 text-white/60 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
@@ -337,8 +444,9 @@ const Sidebar = ({ isOpen, onClose, onOpen }) => {
           type="button"
           onClick={() => triggerReleaseNotesModal()}
           title="View What's New / Release Notes"
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[10px] font-semibold bg-[#0C4448] text-white/80 hover:text-white border border-white/10 transition-colors cursor-pointer ${isExpandedView ? "opacity-100" : "px-1.5 py-0.5 text-[9px]"
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[10px] font-semibold text-white/85 hover:text-white border border-white/15 transition-colors cursor-pointer ${isExpandedView ? "opacity-100" : "px-1.5 py-0.5 text-[9px]"
             }`}
+          style={{ backgroundColor: activeModuleTheme.surface }}
         >
           <Sparkles className="h-2.5 w-2.5 text-[#5CC8CF]" />
           <span>v{getLatestRelease()?.version || '3.1.8'}</span>

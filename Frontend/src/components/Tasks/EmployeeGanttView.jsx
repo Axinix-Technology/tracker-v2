@@ -198,7 +198,7 @@ const EmployeeGanttView = ({ employees = [], currentUserId, selectedEmployeeId, 
       const entries = orderedTasks.map((t, idx) => {
         const hrs = Number(t.estimatedHours ?? t.estimated_hours ?? 4) || 4;
         const startMs = t.startDate ? new Date(t.startDate).getTime() : cursorMs;
-        const endMs = t.dueDate ? new Date(t.dueDate).getTime() : startMs + hrs * 3600000;
+        const endMs = (t.endDate || t.dueDate) ? new Date(t.endDate || t.dueDate).getTime() : startMs + hrs * 3600000;
         cursorMs = Math.max(endMs, startMs + hrs * 3600000);
         return {
           taskId: t._id ?? t.id,

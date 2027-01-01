@@ -112,7 +112,7 @@ export default function PriorityTasks() {
         <div className="space-y-3">
           {tasks.map(task => {
             const pClasses = getPriorityClasses(task.priorityLevel);
-            const dateVal = task.dueDate || task.endDate || task.createdAt;
+            const dateVal = task.endDate || task.dueDate || task.createdAt;
             return (
               <div 
                 key={task._id}

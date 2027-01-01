@@ -1,5 +1,6 @@
 from decimal import Decimal
 import logging
+import re
 from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -26,6 +27,66 @@ class StatusConfigService(BaseService):
 
     def get_policy_scope(self, context):
         return Q(status=1)
+
+    @staticmethod
+    def sync_tasks_create_mapping():
+        """Auto-map matching 'tasks' statuses to 'tasks_create' statuses in active StatusMapping."""
+        from .models import StatusConfig, StatusMapping
+
+        tasks_cfg = StatusConfig.objects.filter(model_name="tasks", status=1).first()
+        create_cfg = StatusConfig.objects.filter(model_name="tasks_create", status=1).first()
+        mapping = StatusMapping.objects.filter(
+            source_model="tasks", target_model="tasks_create", is_active=True
+        ).first()
+        if not tasks_cfg or not create_cfg or not mapping:
+            return False
+
+        def _norm(val):
+            return re.sub(r"[\s_-]+", "", str(val or "").strip().lower())
+
+        target_statuses = create_cfg.workflow_statuses or []
+        valid_target_keys = {t.get("key") for t in target_statuses if isinstance(t, dict) and t.get("key")}
+        norm_to_target = {}
+        for t in target_statuses:
+            if not isinstance(t, dict) or not t.get("key"):
+                continue
+            for candidate in (t.get("key"), t.get("label")):
+                nk = _norm(candidate)
+                if nk and nk not in norm_to_target:
+                    norm_to_target[nk] = t["key"]
+
+        existing_by_source = {
+            r.get("sourceStatus"): r
+            for r in (mapping.mappings or [])
+            if isinstance(r, dict) and r.get("sourceStatus")
+        }
+
+        updated = []
+        for s in (tasks_cfg.workflow_statuses or []):
+            if not isinstance(s, dict) or not s.get("key"):
+                continue
+            src_key = s["key"]
+            matched_tgt = norm_to_target.get(_norm(src_key)) or norm_to_target.get(_norm(s.get("label")))
+            prev_rule = existing_by_source.get(src_key)
+            if matched_tgt:
+                rule = {"sourceStatus": src_key, "targetStatus": matched_tgt}
+                if prev_rule and prev_rule.get("targetStatus") == matched_tgt and prev_rule.get("isDefaultTarget"):
+                    rule["isDefaultTarget"] = True
+                updated.append(rule)
+            elif prev_rule and prev_rule.get("targetStatus") in valid_target_keys:
+                updated.append(prev_rule)
+
+        mapping.mappings = updated
+        mapping.save(update_fields=["mappings", "updated_at"])
+        return True
+
+    def after_create(self, context, instance):
+        if instance.model_name in ("tasks", "tasks_create"):
+            self.sync_tasks_create_mapping()
+
+    def after_update(self, context, instance):
+        if instance.model_name in ("tasks", "tasks_create"):
+            self.sync_tasks_create_mapping()
 
 
 # ============================================================================
@@ -274,6 +335,66 @@ class CapabilityService(BaseService):
     def get_policy_scope(self, context):
         return Q(status=1)
 
+    @staticmethod
+    def sync_tasks_create_mapping():
+        """Auto-map matching 'tasks' statuses to 'tasks_create' statuses in active StatusMapping."""
+        from .models import StatusConfig, StatusMapping
+
+        tasks_cfg = StatusConfig.objects.filter(model_name="tasks", status=1).first()
+        create_cfg = StatusConfig.objects.filter(model_name="tasks_create", status=1).first()
+        mapping = StatusMapping.objects.filter(
+            source_model="tasks", target_model="tasks_create", is_active=True
+        ).first()
+        if not tasks_cfg or not create_cfg or not mapping:
+            return False
+
+        def _norm(val):
+            return re.sub(r"[\s_-]+", "", str(val or "").strip().lower())
+
+        target_statuses = create_cfg.workflow_statuses or []
+        valid_target_keys = {t.get("key") for t in target_statuses if isinstance(t, dict) and t.get("key")}
+        norm_to_target = {}
+        for t in target_statuses:
+            if not isinstance(t, dict) or not t.get("key"):
+                continue
+            for candidate in (t.get("key"), t.get("label")):
+                nk = _norm(candidate)
+                if nk and nk not in norm_to_target:
+                    norm_to_target[nk] = t["key"]
+
+        existing_by_source = {
+            r.get("sourceStatus"): r
+            for r in (mapping.mappings or [])
+            if isinstance(r, dict) and r.get("sourceStatus")
+        }
+
+        updated = []
+        for s in (tasks_cfg.workflow_statuses or []):
+            if not isinstance(s, dict) or not s.get("key"):
+                continue
+            src_key = s["key"]
+            matched_tgt = norm_to_target.get(_norm(src_key)) or norm_to_target.get(_norm(s.get("label")))
+            prev_rule = existing_by_source.get(src_key)
+            if matched_tgt:
+                rule = {"sourceStatus": src_key, "targetStatus": matched_tgt}
+                if prev_rule and prev_rule.get("targetStatus") == matched_tgt and prev_rule.get("isDefaultTarget"):
+                    rule["isDefaultTarget"] = True
+                updated.append(rule)
+            elif prev_rule and prev_rule.get("targetStatus") in valid_target_keys:
+                updated.append(prev_rule)
+
+        mapping.mappings = updated
+        mapping.save(update_fields=["mappings", "updated_at"])
+        return True
+
+    def after_create(self, context, instance):
+        if instance.model_name in ("tasks", "tasks_create"):
+            self.sync_tasks_create_mapping()
+
+    def after_update(self, context, instance):
+        if instance.model_name in ("tasks", "tasks_create"):
+            self.sync_tasks_create_mapping()
+
     def before_create(self, context, data):
         data["status"] = data.get("status", 1)
         return data
@@ -292,6 +413,66 @@ class SidebarService(BaseService):
 
     def get_policy_scope(self, context):
         return Q(status=1)
+
+    @staticmethod
+    def sync_tasks_create_mapping():
+        """Auto-map matching 'tasks' statuses to 'tasks_create' statuses in active StatusMapping."""
+        from .models import StatusConfig, StatusMapping
+
+        tasks_cfg = StatusConfig.objects.filter(model_name="tasks", status=1).first()
+        create_cfg = StatusConfig.objects.filter(model_name="tasks_create", status=1).first()
+        mapping = StatusMapping.objects.filter(
+            source_model="tasks", target_model="tasks_create", is_active=True
+        ).first()
+        if not tasks_cfg or not create_cfg or not mapping:
+            return False
+
+        def _norm(val):
+            return re.sub(r"[\s_-]+", "", str(val or "").strip().lower())
+
+        target_statuses = create_cfg.workflow_statuses or []
+        valid_target_keys = {t.get("key") for t in target_statuses if isinstance(t, dict) and t.get("key")}
+        norm_to_target = {}
+        for t in target_statuses:
+            if not isinstance(t, dict) or not t.get("key"):
+                continue
+            for candidate in (t.get("key"), t.get("label")):
+                nk = _norm(candidate)
+                if nk and nk not in norm_to_target:
+                    norm_to_target[nk] = t["key"]
+
+        existing_by_source = {
+            r.get("sourceStatus"): r
+            for r in (mapping.mappings or [])
+            if isinstance(r, dict) and r.get("sourceStatus")
+        }
+
+        updated = []
+        for s in (tasks_cfg.workflow_statuses or []):
+            if not isinstance(s, dict) or not s.get("key"):
+                continue
+            src_key = s["key"]
+            matched_tgt = norm_to_target.get(_norm(src_key)) or norm_to_target.get(_norm(s.get("label")))
+            prev_rule = existing_by_source.get(src_key)
+            if matched_tgt:
+                rule = {"sourceStatus": src_key, "targetStatus": matched_tgt}
+                if prev_rule and prev_rule.get("targetStatus") == matched_tgt and prev_rule.get("isDefaultTarget"):
+                    rule["isDefaultTarget"] = True
+                updated.append(rule)
+            elif prev_rule and prev_rule.get("targetStatus") in valid_target_keys:
+                updated.append(prev_rule)
+
+        mapping.mappings = updated
+        mapping.save(update_fields=["mappings", "updated_at"])
+        return True
+
+    def after_create(self, context, instance):
+        if instance.model_name in ("tasks", "tasks_create"):
+            self.sync_tasks_create_mapping()
+
+    def after_update(self, context, instance):
+        if instance.model_name in ("tasks", "tasks_create"):
+            self.sync_tasks_create_mapping()
 
     def before_create(self, context, data):
         data["status"] = data.get("status", 1)

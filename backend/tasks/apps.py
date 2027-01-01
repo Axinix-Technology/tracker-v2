@@ -9,3 +9,8 @@ class TasksConfig(AppConfig):
             import tasks.services  # noqa: F401
         except ImportError:
             pass
+        try:
+            from tasks.populate_overrides import install_populate_overrides
+            install_populate_overrides()
+        except Exception:
+            pass

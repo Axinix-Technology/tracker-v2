@@ -17,6 +17,13 @@ import toast from 'react-hot-toast';
  * @param {string} userId - Current user's employee ID
  * @param {function} onSessionChange - Callback when session state changes (for parent refresh)
  */
+const DEFAULT_WORK_ACTIVITIES = [
+  { _id: 'Development', name: 'Development', icon: '💻' },
+  { _id: 'Meeting', name: 'Meeting', icon: '🤝' },
+  { _id: 'Research', name: 'Research', icon: '🔍' },
+  { _id: 'Other', name: 'Other', icon: '📝' },
+];
+
 export default function JobSessionTimer({ taskId, userId, onSessionChange }) {
   const {
     session, elapsed, formattedElapsed, loading, error,
@@ -81,22 +88,39 @@ export default function JobSessionTimer({ taskId, userId, onSessionChange }) {
     })
   })).filter(g => g.types.length > 0);
 
+  const [selectedActivity, setSelectedActivity] = useState('Development');
+
   // ── Get selected job type info ──
-  const selectedType = job_types.find(jt => jt._id === selectedJobTypeId);
+  const activityChoices = job_types.length > 0 ? job_types : DEFAULT_WORK_ACTIVITIES;
+  const selectedType = activityChoices.find(jt => jt._id === selectedJobTypeId || jt.name === selectedActivity) || activityChoices[0];
 
   // ── Handlers ──
   const handleStart = async () => {
-    if (!selectedJobTypeId) {
-      toast.error('Select what you\'re working on first');
-      setShowSelector(true);
-      return;
-    }
     try {
-      await startSession(selectedJobTypeId);
-      toast.success(`Started: ${selectedType?.name || 'Session'}`);
+      const initialJobTypeId = selectedJobTypeId || job_types[0]?._id || null;
+      await startSession(initialJobTypeId, selectedActivity);
+      toast.success('Timer started');
       onSessionChange?.();
     } catch (err) {
       toast.error(err.message);
+    }
+  };
+
+  const handleSelectWorkActivity = async (item) => {
+    setSelectedActivity(item.name);
+    if (job_types.some(jt => jt._id === item._id)) {
+      setSelectedJobTypeId(item._id);
+    }
+    setShowSelector(false);
+    if (session?._id) {
+      try {
+        await axiosInstance.put(`/populate/update/time_tracker_sessions/${session._id}`, {
+          notes: item.name,
+        });
+        onSessionChange?.();
+      } catch (err) {
+        console.error('[JobSessionTimer] Failed to update work activity:', err);
+      }
     }
   };
 
@@ -216,24 +240,24 @@ export default function JobSessionTimer({ taskId, userId, onSessionChange }) {
         </div>
       )}
 
-      {/* ── Job Type Selector (only when no active session) ── */}
-      {!hasSession && (
+      {/* ── Work Activity Selector (shown ONLY after timer starts) ── */}
+      {hasSession && (
         <div className="relative" ref={selectorRef}>
+          <label className="text-[10px] font-bold text-ink-subtle uppercase tracking-wider mb-1.5 block">
+            Work activity
+          </label>
           <button
             type="button"
             onClick={(e) => { e.preventDefault(); setShowSelector(!showSelector); }}
-            className="w-full flex items-center justify-between gap-2 px-3 py-2 text-xs border border-hairline rounded-lg hover:border-brand transition-colors bg-surface text-ink cursor-pointer"
+            aria-expanded={showSelector}
+            className="w-full flex items-center justify-between gap-2 px-3 py-2 text-xs border border-hairline rounded-lg hover:border-[#4B3FA3] transition-colors bg-surface text-ink cursor-pointer"
           >
             <div className="flex items-center gap-2 text-left truncate">
               <Briefcase size={14} className="text-ink-subtle flex-shrink-0" />
-              {selectedType ? (
-                <span className="flex items-center gap-1.5 text-ink">
-                  <span>{selectedType.icon}</span>
-                  <span className="font-semibold">{selectedType.name}</span>
-                </span>
-              ) : (
-                <span className="text-ink-subtle">What are you doing?</span>
-              )}
+              <span className="flex items-center gap-1.5 text-ink">
+                <span>{selectedType?.icon || '💻'}</span>
+                <span className="font-semibold">{selectedActivity || selectedType?.name || 'Development'}</span>
+              </span>
             </div>
             <ChevronDown size={14} className={`text-ink-subtle transition-transform ${showSelector ? 'rotate-180' : ''}`} />
           </button>
@@ -243,42 +267,39 @@ export default function JobSessionTimer({ taskId, userId, onSessionChange }) {
             <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-surface border border-hairline rounded-lg shadow-xl max-h-72 overflow-y-auto">
               {loadingTypes ? (
                 <div className="p-4 text-center text-xs text-ink-subtle">Loading activities...</div>
-              ) : groupedTypes.length === 0 ? (
-                <div className="p-4 text-center text-xs text-ink-subtle">No job types configured</div>
-              ) : (
+              ) : groupedTypes.length > 0 ? (
                 groupedTypes.map(group => (
                   <div key={group._id}>
-                    {/* Category Header */}
                     <div className="px-3 py-1.5 text-[10px] font-bold text-ink-subtle uppercase tracking-wider bg-surface-1 border-b border-hairline sticky top-0 flex items-center gap-1.5">
                       <span>{group.icon}</span>
                       {group.name}
                     </div>
-                    {/* Job Types */}
                     {group.types.map(jt => (
                       <button
                         key={jt._id}
                         type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setSelectedJobTypeId(jt._id);
-                          setShowSelector(false);
-                        }}
-                        className={`
-                          w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-surface-1 transition-colors cursor-pointer
-                          ${selectedJobTypeId === jt._id ? 'bg-brand/10 text-brand font-semibold' : 'text-ink'}
-                        `}
+                        onClick={() => handleSelectWorkActivity(jt)}
+                        className="w-full text-left px-3 py-2 text-xs hover:bg-surface-1 flex items-center gap-2 text-ink cursor-pointer"
                       >
-                        <span className="w-5 text-center">{jt.icon}</span>
-                        <span className="flex-1 truncate">{jt.name}</span>
-                        {jt.isBillable && (
-                          <span className="text-[10px] text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded">₹</span>
-                        )}
-                        {jt.defaultDeliveryStage && (
-                          <span className="text-[10px] text-blue-500 bg-blue-500/10 px-1.5 py-0.5 rounded">{jt.defaultDeliveryStage}</span>
-                        )}
+                        <span>{jt.icon}</span>
+                        <span className="font-medium">{jt.name}</span>
                       </button>
                     ))}
                   </div>
+                ))
+              ) : (
+                DEFAULT_WORK_ACTIVITIES.map(act => (
+                  <button
+                    key={act._id}
+                    type="button"
+                    onClick={() => handleSelectWorkActivity(act)}
+                    className={`w-full text-left px-3 py-2 text-xs hover:bg-surface-1 flex items-center gap-2 cursor-pointer ${
+                      selectedActivity === act.name ? 'font-bold text-[#4B3FA3] bg-surface-1' : 'text-ink'
+                    }`}
+                  >
+                    <span>{act.icon}</span>
+                    <span>{act.name}</span>
+                  </button>
                 ))
               )}
             </div>

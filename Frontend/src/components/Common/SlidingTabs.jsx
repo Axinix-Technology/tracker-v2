@@ -87,7 +87,7 @@ export default function SlidingTabs({
       role="tablist"
       aria-label={ariaLabel}
       className={`relative inline-flex items-center p-1.5 rounded-2xl bg-surface border border-hairline shadow-xs select-none overflow-x-auto ${className}`}
-      style={{ boxShadow: "var(--att-shadow-sm)", scrollbarWidth: "none" }}
+      style={{ boxShadow: "var(--tracker-shadow-sm, var(--att-shadow-sm))", scrollbarWidth: "none" }}
     >
       {/* Clipped track so mid-transition scaleX stretch never flashes a scrollbar */}
       {indicator.ready && (
@@ -98,7 +98,7 @@ export default function SlidingTabs({
           <span
             className={`pointer-events-none absolute top-1.5 bottom-1.5 left-0 rounded-xl shadow-xs transition-[transform,width] duration-300 ease-[cubic-bezier(0.34,1.35,0.64,1)] motion-reduce:transition-none ${pillClassName}`}
             style={{
-              backgroundColor: "var(--att-primary-500, var(--brand-solid))",
+              backgroundColor: "var(--module-accent, var(--att-primary-500, var(--brand-solid)))",
               width: `${indicator.width}px`,
               transform: `translate3d(${indicator.left}px, 0, 0) ${
                 squeezing ? "scaleX(1.06) scaleY(0.84)" : "scaleX(1) scaleY(1)"
@@ -125,7 +125,7 @@ export default function SlidingTabs({
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange?.(t.id)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
-            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold whitespace-nowrap transition-colors duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--att-primary-400)]/50 ${
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold whitespace-nowrap transition-colors duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--module-accent,var(--att-primary-400))]/50 ${
               sizeClasses[size] || sizeClasses.md
             } ${
               isActive
@@ -141,7 +141,7 @@ export default function SlidingTabs({
                 style={
                   isActive
                     ? { background: "rgba(255,255,255,0.22)", color: "#FFFFFF" }
-                    : { background: "var(--att-error-bg)", color: "var(--att-error)" }
+                    : { background: "var(--tracker-danger-light, var(--att-error-bg))", color: "var(--tracker-danger, var(--att-error))" }
                 }
               >
                 {t.badge}

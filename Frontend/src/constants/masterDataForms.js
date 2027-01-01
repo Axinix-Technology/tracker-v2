@@ -249,6 +249,37 @@ export const shiftFormFields = [
 
 export const taskTypeFormFields = [
   { name: "name", label: "Task Type Name", type: "text", required: true },
+  {
+    name: "category",
+    label: "Category",
+    type: "select",
+    options: [
+      { value: "Development", label: "Development" },
+      { value: "Design", label: "Design" },
+      { value: "QA", label: "QA" },
+      { value: "DevOps", label: "DevOps" },
+      { value: "Support", label: "Support" },
+      { value: "Meeting", label: "Meeting" },
+    ],
+    defaultValue: "Development",
+  },
+  { name: "estimatedHours", label: "Default Estimated Hours", type: "number", defaultValue: 0 },
+  {
+    name: "color",
+    label: "Badge Color",
+    type: "select",
+    options: [
+      { value: "#4B3FA3", label: "Indigo (#4B3FA3)" },
+      { value: "#2563EB", label: "Blue (#2563EB)" },
+      { value: "#DC2626", label: "Red (#DC2626)" },
+      { value: "#D97706", label: "Amber (#D97706)" },
+      { value: "#059669", label: "Emerald (#059669)" },
+      { value: "#7C3AED", label: "Violet (#7C3AED)" },
+      { value: "#0D9488", label: "Teal (#0D9488)" },
+      { value: "#64748B", label: "Slate (#64748B)" },
+    ],
+    defaultValue: "#4B3FA3",
+  },
   { name: "description", label: "Description", type: "textarea" },
   statusField,
 ];

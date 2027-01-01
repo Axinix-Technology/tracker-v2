@@ -116,7 +116,7 @@ const DailyTracker = () => {
       const [dayRes, weekRes] = await Promise.all([
         read("daily_activities", {
           filter: {
-            $or: [{ user: user.id }, { employee: user.id }, { employeeId: user.id }],
+            user: user.id,
             date: {
               $gte: `${selectedStr}T00:00:00.000Z`,
               $lte: `${selectedStr}T23:59:59.999Z`
@@ -132,7 +132,7 @@ const DailyTracker = () => {
         }),
         read("daily_activities", {
           filter: {
-            $or: [{ user: user.id }, { employee: user.id }, { employeeId: user.id }],
+            user: user.id,
             date: {
               $gte: `${weekStartStr}T00:00:00.000Z`,
               $lte: `${weekEndStr}T23:59:59.999Z`

@@ -116,7 +116,21 @@ class Task(models.Model):
     sprintId = models.ForeignKey(Sprint, on_delete=models.SET_NULL, null=True, blank=True, db_column="sprint_id", related_name="tasks")
     milestoneId = models.ForeignKey(Milestone, on_delete=models.SET_NULL, null=True, blank=True, db_column="milestone_id", related_name="tasks")
     
-    # Hierarchy: Epic / Story / Subtask
+    # Hierarchy: Epic / Story / Task / Bug / Subtask
+    ITEM_TYPE_CHOICES = [
+        ("Epic", "Epic"),
+        ("Story", "Story"),
+        ("Task", "Task"),
+        ("Bug", "Bug"),
+        ("Subtask", "Subtask"),
+    ]
+    item_type = models.CharField(
+        max_length=16,
+        choices=ITEM_TYPE_CHOICES,
+        default="Task",
+        db_index=True,
+        db_column="item_type",
+    )
     parentTask = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, db_column="parent_task_id", related_name="subtasks")
     
     # Dependencies: blocks / is_blocked_by

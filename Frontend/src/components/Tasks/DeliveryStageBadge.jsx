@@ -42,13 +42,16 @@ export default function DeliveryStageBadge({ stage, onChange, editable = false }
   useEffect(() => {
     const fetchStages = async () => {
       try {
-        const res = await axiosInstance.post('/populate/read/status_configs', {
-          filter: { modelName: 'tasks_delivery_stage' },
-          limit: 1
+        const res = await axiosInstance.get('/populate/read/status_configs', {
+          params: {
+            filter: JSON.stringify({ model_name: 'tasks_delivery_stage' }),
+            limit: 1,
+          },
         });
         const config = res.data?.data?.[0];
-        if (config?.workflowStatuses) {
-          setStages(config.workflowStatuses);
+        const wf = config?.workflow_statuses || config?.workflowStatuses;
+        if (wf) {
+          setStages(wf);
         }
       } catch (err) {
         console.error('[DeliveryStageBadge] Error fetching stages:', err);

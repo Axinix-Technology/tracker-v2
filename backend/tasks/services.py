@@ -6,6 +6,7 @@ from django.db.models import Q
 from django.utils import timezone
 from populate_core.registry import BaseService, register_service
 from populate_core.response.exceptions import AuthorizationError, ValidationError
+from populate_core.policy.engine import PolicyEngine
 
 
 def _standard_check_permission(context):
@@ -197,6 +198,187 @@ class MilestoneService(BaseService):
 
 # ============================================================================
 # 4. TASK SERVICE (CORE JIRA-RIVAL ENGINE)
+def _parse_iso_date(val):
+    if not val:
+        return None
+    if isinstance(val, datetime.datetime):
+        return val.date()
+    if isinstance(val, datetime.date):
+        return val
+    s = str(val).strip()[:10]
+    try:
+        return datetime.date.fromisoformat(s)
+    except ValueError:
+        return None
+
+
+def _get_task_workflow_flags():
+    """Read Status Master flags/stageRoles for 'tasks' without hardcoding display names."""
+    terminal_keys = set()
+    reported_done_keys = set()
+    blocked_keys = set()
+    on_hold_keys = set()
+    try:
+        from system.models import StatusConfig
+        cfg = StatusConfig.objects.filter(model_name="tasks", status=1).first()
+        for s in (cfg.workflow_statuses or []) if cfg else []:
+            key = s.get("key")
+            if not key:
+                continue
+            if s.get("isTerminal"):
+                terminal_keys.add(key)
+            role = s.get("stageRole") or ""
+            if role == "reported_done":
+                reported_done_keys.add(key)
+            elif role == "blocked":
+                blocked_keys.add(key)
+            elif role == "on_hold":
+                on_hold_keys.add(key)
+    except Exception:
+        pass
+    return {
+        "terminal_keys": terminal_keys,
+        "reported_done_keys": reported_done_keys,
+        "blocked_keys": blocked_keys,
+        "on_hold_keys": on_hold_keys,
+    }
+
+
+def _is_send_back_via_mapping(from_status, to_status):
+    """Return True if tasks -> tasks_create StatusMapping maps from Reported Done to Assigned."""
+    if not from_status or not to_status or from_status == to_status:
+        return False
+    try:
+        from system.models import StatusMapping
+        mapping = StatusMapping.objects.filter(
+            source_model="tasks",
+            target_model="tasks_create",
+            is_active=True,
+        ).first()
+        if not mapping or not isinstance(mapping.mappings, list):
+            return False
+        lookup = {
+            r.get("sourceStatus"): r.get("targetStatus")
+            for r in mapping.mappings
+            if isinstance(r, dict) and r.get("sourceStatus") and r.get("targetStatus")
+        }
+        return lookup.get(from_status) == "Reported Done" and lookup.get(to_status) == "Assigned"
+    except Exception:
+        return False
+
+
+def _actor_from_context(context):
+    user = getattr(context, "user", None)
+    if not user or not getattr(user, "is_authenticated", False):
+        return {"id": None, "name": "System"}
+    full_name = f"{getattr(user, 'first_name', '') or ''} {getattr(user, 'last_name', '') or ''}".strip()
+    name = full_name or getattr(user, "username", None) or getattr(user, "email", None) or "User"
+    return {"id": user.id, "name": name}
+
+
+def _resolve_default_task_status(is_assigned=False):
+    try:
+        from system.models import StatusConfig
+        cfg = StatusConfig.objects.filter(model_name="tasks", status=1).first()
+        wf = (cfg.workflow_statuses or []) if cfg else []
+        if wf:
+            ordered = sorted(wf, key=lambda x: x.get("order", 0))
+            if is_assigned:
+                assigned_item = next(
+                    (
+                        s for s in ordered
+                        if s.get("stageRole") == "assigned"
+                    ),
+                    None,
+                ) or next(
+                    (
+                        s for s in ordered
+                        if not s.get("isTerminal")
+                        and s.get("metaStatus") == "active"
+                        and s.get("stageRole") not in ("blocked", "on_hold")
+                    ),
+                    None,
+                )
+                if assigned_item and assigned_item.get("key"):
+                    return assigned_item["key"]
+            default_item = next((s for s in ordered if s.get("isDefault")), None) or ordered[0]
+            if default_item and default_item.get("key"):
+                return default_item["key"]
+    except Exception:
+        pass
+    return "Backlog"
+
+
+def _validate_task_payload(data, instance=None):
+    from .models import Task, Sprint, Milestone
+
+    valid_item_types = {"Epic", "Story", "Task", "Bug", "Subtask"}
+    item_type = data.get("item_type") if "item_type" in data else (getattr(instance, "item_type", None) or "Task")
+    if item_type not in valid_item_types:
+        raise ValidationError(
+            f"Invalid item_type '{item_type}'. Must be one of: {', '.join(sorted(valid_item_types))}."
+        )
+    if "item_type" in data or instance is None:
+        data["item_type"] = item_type
+
+    for num_field, label in (("storyPoints", "Story Points"), ("estimatedHours", "Estimated Hours")):
+        if num_field in data and data[num_field] not in (None, ""):
+            try:
+                val = float(data[num_field])
+            except (TypeError, ValueError):
+                raise ValidationError(f"{label} must be a valid number.")
+            if val < 0:
+                raise ValidationError(f"{label} must be 0 or greater.")
+
+    start_raw = data.get("startDate") if "startDate" in data else getattr(instance, "startDate", None)
+    end_raw = data.get("endDate") if "endDate" in data else getattr(instance, "endDate", None)
+    start_d = _parse_iso_date(start_raw)
+    end_d = _parse_iso_date(end_raw)
+    if start_d and end_d and end_d < start_d:
+        raise ValidationError("End Date cannot be earlier than Start Date.")
+
+    def _extract_pk(v):
+        if v is None or v == "":
+            return None
+        return v.id if hasattr(v, "id") else int(v)
+
+    client_pk = _extract_pk(data.get("clientId_id") or data.get("clientId")) if ("clientId" in data or "clientId_id" in data) else getattr(instance, "clientId_id", None)
+    proj_pk = _extract_pk(data.get("projectTypeId_id") or data.get("projectTypeId")) if ("projectTypeId" in data or "projectTypeId_id" in data) else getattr(instance, "projectTypeId_id", None)
+    parent_pk = _extract_pk(data.get("parentTask_id") or data.get("parentTask")) if ("parentTask" in data or "parentTask_id" in data) else getattr(instance, "parentTask_id", None)
+
+    if item_type == "Subtask" and not parent_pk:
+        raise ValidationError("Parent Task is required when creating a Subtask.")
+
+    if parent_pk:
+        parent_obj = Task.objects.filter(pk=parent_pk, lifecycle_status=1).first()
+        if not parent_obj:
+            raise ValidationError("Selected Parent Task does not exist.")
+        if client_pk and parent_obj.clientId_id and parent_obj.clientId_id != client_pk:
+            raise ValidationError("Parent Task must belong to the same Client.")
+        if proj_pk and parent_obj.projectTypeId_id and parent_obj.projectTypeId_id != proj_pk:
+            raise ValidationError("Parent Task must belong to the same Project / Product.")
+
+    sprint_pk = _extract_pk(data.get("sprintId_id") or data.get("sprintId")) if ("sprintId" in data or "sprintId_id" in data) else getattr(instance, "sprintId_id", None)
+    if sprint_pk:
+        sprint_obj = Sprint.objects.filter(pk=sprint_pk, status=1).first()
+        if not sprint_obj:
+            raise ValidationError("Selected Sprint does not exist.")
+        if client_pk and sprint_obj.clientId_id and sprint_obj.clientId_id != client_pk:
+            raise ValidationError("Sprint does not belong to the selected Client.")
+        if proj_pk and sprint_obj.projectTypeId_id and sprint_obj.projectTypeId_id != proj_pk:
+            raise ValidationError("Sprint does not belong to the selected Project / Product.")
+
+    milestone_pk = _extract_pk(data.get("milestoneId_id") or data.get("milestoneId")) if ("milestoneId" in data or "milestoneId_id" in data) else getattr(instance, "milestoneId_id", None)
+    if milestone_pk:
+        ms_obj = Milestone.objects.filter(pk=milestone_pk, status_code=1).first()
+        if not ms_obj:
+            raise ValidationError("Selected Milestone does not exist.")
+        if client_pk and ms_obj.clientId_id and ms_obj.clientId_id != client_pk:
+            raise ValidationError("Milestone does not belong to the selected Client.")
+        if proj_pk and ms_obj.projectTypeId_id and ms_obj.projectTypeId_id != proj_pk:
+            raise ValidationError("Milestone does not belong to the selected Project / Product.")
+
+
 # ============================================================================
 
 @register_service("task")
@@ -226,6 +408,14 @@ class TaskService(BaseService):
             data["status"] = data.pop("stage")
         if "estimated_hours" in data and "estimatedHours" not in data:
             data["estimatedHours"] = data.pop("estimated_hours")
+
+        if "followers" in data and isinstance(data["followers"], list):
+            context.metadata["pending_followers"] = [
+                int(f.get("id") or f.get("_id") or f) if isinstance(f, dict) else int(f)
+                for f in data.pop("followers")
+                if f is not None and f != ""
+            ]
+        _validate_task_payload(data, instance=None)
 
         from .models import Task, TaskKeyCounter
         from control_plane.models import Tenant
@@ -293,9 +483,18 @@ class TaskService(BaseService):
         if data.get("parentTask_id") and data.get("parentTask_id") == counter.last_number:
             pass  # id is not assigned yet; ancestor walk runs on update
 
+        data.pop("stageHistory", None)
+        data.pop("statusComment", None)
         now_iso = timezone.now().isoformat()
-        initial_stage = data.get("status", "Backlogs")
-        data["stageHistory"] = [{"stage": initial_stage, "enteredAt": now_iso, "duration": 0}]
+        is_assigned = bool(data.get("assigneeId") or data.get("assigneeId_id"))
+        initial_stage = data.get("status") or _resolve_default_task_status(is_assigned=is_assigned)
+        data["stageHistory"] = [{
+            "stage": initial_stage,
+            "fromStage": None,
+            "enteredAt": now_iso,
+            "duration": 0,
+            "changedBy": _actor_from_context(context),
+        }]
 
         user = getattr(context, "user", None)
         if user and not data.get("createdBy") and not data.get("createdBy_id"):
@@ -339,6 +538,13 @@ class TaskService(BaseService):
             data["status"] = data.pop("stage")
         if "estimated_hours" in data and "estimatedHours" not in data:
             data["estimatedHours"] = data.pop("estimated_hours")
+        if "followers" in data and isinstance(data["followers"], list):
+            context.metadata["pending_followers"] = [
+                int(f.get("id") or f.get("_id") or f) if isinstance(f, dict) else int(f)
+                for f in data.pop("followers")
+                if f is not None and f != ""
+            ]
+        _validate_task_payload(data, instance=instance)
         # Resolve parent task id from any field alias sent by the client
         parent_id = data.get("parentTask_id") or data.get("parentTask") or data.get("parent_id")
         if data.get("linkedTicketId") or data.get("linkedTicketId_id"):
@@ -392,8 +598,96 @@ class TaskService(BaseService):
                     raise ValidationError("Maximum task hierarchy depth (20) exceeded.")
                 curr = Task.objects.filter(pk=curr).values_list("parentTask_id", flat=True).first()
 
+        user = getattr(context, "user", None)
+        is_superadmin = bool(
+            getattr(context, "is_superadmin", False)
+            or (user and getattr(user, "is_superadmin", False))
+        )
+        is_creator = bool(user and instance.createdBy_id == user.id)
+        has_task_all = PolicyEngine.has_capability(context, "task.all")
+
+        def _norm_pk(val):
+            if val is None or val == "":
+                return None
+            return val.id if hasattr(val, "id") else int(val)
+
+        assignee_changed = (
+            ("assigneeId" in data or "assigneeId_id" in data)
+            and _norm_pk(data.get("assigneeId_id") if "assigneeId_id" in data else data.get("assigneeId")) != instance.assigneeId_id
+        )
+        priority_changed = (
+            "priorityLevel" in data
+            and data.get("priorityLevel") != instance.priorityLevel
+        )
+        end_date_changed = False
+        if "endDate" in data:
+            incoming_end = _parse_iso_date(data.get("endDate"))
+            existing_end = instance.endDate.date() if hasattr(instance.endDate, "date") else instance.endDate
+            end_date_changed = incoming_end != existing_end
+
+        if (assignee_changed or priority_changed or end_date_changed) and not (
+            is_creator or is_superadmin or has_task_all
+        ):
+            raise AuthorizationError(
+                "Only the task creator or an admin can change assignee, priority, or due date."
+            )
+
+        data.pop("stageHistory", None)
+        status_comment = str(data.pop("statusComment", None) or "").strip()
         new_status = data.get("status")
         if new_status and new_status != instance.status:
+            is_assignee = bool(
+                user and (
+                    instance.assigneeId_id == user.id
+                    or instance.assignedTo.filter(pk=user.id).exists()
+                )
+            )
+            flags = _get_task_workflow_flags()
+            is_from_terminal = instance.status in flags["terminal_keys"]
+            is_target_terminal = new_status in flags["terminal_keys"]
+            is_reopen = is_from_terminal and not is_target_terminal
+            is_from_reported_done = instance.status in flags["reported_done_keys"]
+            is_send_back = is_from_reported_done or _is_send_back_via_mapping(instance.status, new_status)
+
+            if is_reopen:
+                if not is_creator and not is_superadmin:
+                    raise AuthorizationError(
+                        "Only the task creator or a superadmin can reopen a completed task."
+                    )
+                if not status_comment:
+                    raise ValidationError(
+                        "A comment is required when reopening a completed task."
+                    )
+            elif is_target_terminal:
+                if not is_creator and not is_superadmin:
+                    raise AuthorizationError(
+                        "Only the task creator or a superadmin can approve and mark a task Done."
+                    )
+                if (
+                    flags["reported_done_keys"]
+                    and not is_from_reported_done
+                    and not is_from_terminal
+                    and not is_assignee
+                    and not is_superadmin
+                ):
+                    raise ValidationError(
+                        "Task can only be approved after the assignee reports it done."
+                    )
+            elif is_send_back:
+                if not is_creator and not is_superadmin:
+                    raise AuthorizationError(
+                        "Only the task creator or a superadmin can approve or send back a task after it is reported done."
+                    )
+                if not status_comment:
+                    raise ValidationError(
+                        "A comment is required when sending a task back."
+                    )
+            else:
+                if not is_assignee and not is_superadmin:
+                    raise AuthorizationError(
+                        "Only the assigned user can update task progress."
+                    )
+
             history = list(instance.stageHistory or [])
             now = timezone.now()
             now_iso = now.isoformat()
@@ -411,10 +705,23 @@ class TaskService(BaseService):
                     except Exception:
                         pass
 
-            history.append({"stage": new_status, "enteredAt": now_iso, "duration": 0})
+            entry = {
+                "stage": new_status,
+                "fromStage": instance.status,
+                "enteredAt": now_iso,
+                "duration": 0,
+                "changedBy": _actor_from_context(context),
+            }
+            if status_comment:
+                entry["comment"] = status_comment
+                context.metadata["pending_status_comment"] = status_comment
+            if is_reopen:
+                entry["reopened"] = True
+
+            history.append(entry)
             data["stageHistory"] = history
 
-            if new_status in ["Done", "Completed", "Closed"]:
+            if is_target_terminal or new_status in ["Done", "Completed", "Closed"]:
                 data["progress"] = 100
 
         return data
@@ -425,6 +732,13 @@ class TaskService(BaseService):
 
         # 1. Initialize empty comments thread
         CommentsThread.objects.get_or_create(taskId=instance, defaults={"comments": []})
+
+        # 1b. Sync single assigneeId into legacy assignedTo M2M & apply pending followers
+        if instance.assigneeId_id:
+            instance.assignedTo.add(instance.assigneeId_id)
+        pending_followers = context.metadata.pop("pending_followers", None)
+        if pending_followers is not None:
+            instance.followers.set(pending_followers)
 
         # 2. Enqueue into assignee's personal queue if assignee is present
         if instance.assigneeId:
@@ -490,8 +804,30 @@ class TaskService(BaseService):
     def after_update(self, context, instance):
         from notifications.models import Notification
 
+        if instance.assigneeId_id:
+            instance.assignedTo.set([instance.assigneeId_id])
+        pending_followers = context.metadata.pop("pending_followers", None)
+        if pending_followers is not None:
+            instance.followers.set(pending_followers)
+
         prev_status = context.metadata.get("prev_task_status")
         status_changed = bool(prev_status and prev_status != instance.status)
+        pending_status_comment = context.metadata.pop("pending_status_comment", None)
+        if status_changed and pending_status_comment:
+            from .models import CommentsThread
+            actor = getattr(context, "user", None)
+            actor_id = actor.id if actor and getattr(actor, "is_authenticated", False) else None
+            thread, _ = CommentsThread.objects.get_or_create(taskId=instance, defaults={"comments": []})
+            comments_list = list(thread.comments or [])
+            comments_list.append({
+                "id": str(uuid.uuid4()),
+                "commentedBy": actor_id,
+                "text": pending_status_comment,
+                "createdAt": timezone.now().isoformat(),
+                "type": "status_feedback",
+            })
+            thread.comments = comments_list
+            thread.save(update_fields=["comments"])
 
         def on_commit_task_update():
             try:

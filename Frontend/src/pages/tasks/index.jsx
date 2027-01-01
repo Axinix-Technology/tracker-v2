@@ -19,16 +19,16 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
-  TASK_STATUS_COLS as STATUS_COLS,
   TASK_PRIORITY_COLS as PRIORITY_COLS,
   TASK_PRIORITIES as PRIORITIES,
-  TASK_STATUSES as STATUSES,
 } from "../../utils/taskMetrics";
+import { useStatusConfig } from "../../hooks/useStatusConfig";
 
 const TasksPage = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { statusCols: dynamicStatusCols, statuses: dynamicStatuses, getStatusMeta } = useStatusConfig("tasks");
 
   const getInitialViewMode = () => {
     const v = searchParams.get("view");
@@ -104,6 +104,7 @@ const TasksPage = () => {
             projectTypeId: "name",
             taskTypeId: "name",
             createdBy: "id,first_name,last_name,username,email,profile_image,emp_id",
+            assigneeId: "id,first_name,last_name,username,email,profile_image,emp_id",
             assignedTo: "id,first_name,last_name,username,email,profile_image,emp_id",
             linkedTicketId: "title",
           },
@@ -128,6 +129,7 @@ const TasksPage = () => {
   };
 
   const handleCardMove = async (task, _from, toCol) => {
+    if (toCol === "__unmapped__") return;
     try {
       const field = groupBy === "status" ? "status" : "priorityLevel";
       await axiosInstance.put(`/populate/update/tasks/${task._id}`, { [field]: toCol });
@@ -159,16 +161,21 @@ const TasksPage = () => {
   const handleExport = () => {
     const csvContent = [
       ["Title", "Status", "Priority", "Assignees", "Client", "Category", "Due Date", "Created At"],
-      ...filteredTasks.map(t => [
-        `"${t.title || ""}"`,
-        t.status || "",
-        t.priorityLevel || "",
-        `"${(t.assignedTo || []).map(a => a.basicInfo ? `${a.basicInfo.firstName} ${a.basicInfo.lastName}` : (a.firstName || "")).join(", ")}"`,
-        `"${t.clientId?.name || ""}"`,
-        `"${t.projectTypeId?.name || ""}"`,
-        t.dueDate ? new Date(t.dueDate).toLocaleDateString() : "",
-        t.createdAt ? new Date(t.createdAt).toLocaleDateString() : ""
-      ])
+      ...filteredTasks.map(t => {
+        const primary = t.assigneeId && typeof t.assigneeId === "object" ? t.assigneeId : t.assignedTo?.[0];
+        const assigneeName = primary ? getUserDisplayName(primary, "") : "";
+        const dueVal = t.endDate || t.dueDate;
+        return [
+          `"${t.title || ""}"`,
+          t.status || "",
+          t.priorityLevel || "",
+          `"${assigneeName}"`,
+          `"${t.clientId?.name || ""}"`,
+          `"${t.projectTypeId?.name || ""}"`,
+          dueVal ? new Date(dueVal).toLocaleDateString() : "",
+          t.createdAt ? new Date(t.createdAt).toLocaleDateString() : ""
+        ];
+      })
     ].map(e => e.join(",")).join("\n");
 
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -199,7 +206,13 @@ const TasksPage = () => {
     }
     if (filterValues.status) d = d.filter(t => t.status === filterValues.status);
     if (filterValues.priority) d = d.filter(t => t.priorityLevel === filterValues.priority);
-    if (filterValues.assignee) d = d.filter(t => t.assignedTo?.some(a => String(a._id || a) === filterValues.assignee));
+    if (filterValues.assignee) {
+      d = d.filter(t => {
+        const aid = typeof t.assigneeId === "object" ? (t.assigneeId?.id ?? t.assigneeId?._id) : t.assigneeId;
+        if (aid && String(aid) === String(filterValues.assignee)) return true;
+        return t.assignedTo?.some(a => String(a._id || a.id || a) === String(filterValues.assignee));
+      });
+    }
     if (filterValues.createdBy) d = d.filter(t => {
       const cid = typeof t.createdBy === "object" ? t.createdBy?._id : t.createdBy;
       return String(cid) === String(filterValues.createdBy);
@@ -217,17 +230,19 @@ const TasksPage = () => {
     return d;
   }, [viewMode, archivedTasks, activeTasks, filterValues]);
 
-  const statusOptions = useMemo(() => STATUSES.map(s => ({
-    value: s, label: s,
-    color: {
-      'Backlogs': 'var(--ink-subtle)',
-      'To Do': 'var(--tracker-warning)',
-      'In Progress': 'var(--module-project)',
-      'In Review': 'var(--module-hr)',
-      'Approved': 'var(--tracker-success)',
-      'Done': 'var(--tracker-success)'
-    }[s] || 'var(--ink-subtle)',
-  })), []);
+  const boardStatusCols = useMemo(() => {
+    const knownKeys = new Set(dynamicStatusCols.map((c) => c.id));
+    const hasUnmapped = filteredTasks.some((t) => !knownKeys.has(t.status));
+    return hasUnmapped
+      ? [...dynamicStatusCols, { id: "__unmapped__", title: "Unmapped", color: "#64748B", isUnmapped: true }]
+      : dynamicStatusCols;
+  }, [dynamicStatusCols, filteredTasks]);
+
+  const statusOptions = useMemo(() => dynamicStatuses.map(s => ({
+    value: s.key,
+    label: s.label || s.key,
+    color: s.color || getStatusMeta(s.key)?.color || 'var(--ink-subtle)',
+  })), [dynamicStatuses, getStatusMeta]);
 
   const priorityOptions = useMemo(() => PRIORITIES.map(p => ({
     value: p, label: p,
@@ -315,7 +330,7 @@ const TasksPage = () => {
       <span className="text-xs text-ink-muted">{t.clientId?.name || "-"}</span>
     ),
     assignedTo: t => {
-      const assignees = t.assignedTo || [];
+      const assignees = t.assigneeId ? [t.assigneeId] : (t.assignedTo || []);
       if (assignees.length === 0) return <span className="text-ink-subtle text-[11px]">Unassigned</span>;
       return (
         <div className="flex items-center gap-1">
@@ -346,7 +361,10 @@ const TasksPage = () => {
     title: t => t.title || "",
     status: t => t.status || "",
     priorityLevel: t => t.priorityLevel || "",
-    assignedTo: t => (t.assignedTo || []).map(a => a.basicInfo ? `${a.basicInfo.firstName} ${a.basicInfo.lastName}` : (a.firstName || "")).join(", "),
+    assignedTo: t => {
+      const primary = t.assigneeId && typeof t.assigneeId === "object" ? t.assigneeId : t.assignedTo?.[0];
+      return primary ? getUserDisplayName(primary, "") : "";
+    },
     createdBy: t => t.createdBy?.basicInfo ? `${t.createdBy.basicInfo.firstName} ${t.createdBy.basicInfo.lastName}` : "",
     clientId: t => t.clientId?.name || "",
     projectTypeId: t => t.projectTypeId?.name || "",
@@ -467,7 +485,7 @@ const TasksPage = () => {
             <KanbanBoard
               data={filteredTasks}
               groupBy={groupBy}
-              columns={groupBy === "status" ? STATUS_COLS : PRIORITY_COLS}
+              columns={groupBy === "status" ? boardStatusCols : PRIORITY_COLS}
               currentUserId={user?.id}
               onCardClick={handleTaskClick}
               onCardMove={handleCardMove}

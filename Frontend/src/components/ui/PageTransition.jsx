@@ -13,7 +13,7 @@ export default function PageTransition({ children }) {
         : 'page-enter-fade';
 
   return (
-    <div key={location.pathname} className={animClass}>
+    <div key={location.pathname} className={`${animClass} flex-1 min-h-0 min-w-0 flex flex-col`}>
       {children}
     </div>
   );

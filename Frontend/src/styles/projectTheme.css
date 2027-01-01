@@ -1,0 +1,96 @@
+/**
+ * Project Management (Tasks) — Color System & Micro-Interactions
+ * - Primary Attraction (#4B3FA3): Reserved strictly for main attraction areas
+ *   (primary CTAs, active route indicator, primary focus ring, header icon badge).
+ * - Other Segments: Use distinct curated semantic HSL/hex tokens for statuses,
+ *   priorities, and neutral surfaces so #4B3FA3 retains visual hierarchy.
+ */
+
+[data-module="project"] {
+  --pm-primary: #4B3FA3;
+  --pm-primary-hover: #3D328A;
+  --pm-primary-soft: rgba(75, 63, 163, 0.10);
+  --pm-primary-border: rgba(75, 63, 163, 0.28);
+  --pm-primary-ink: #FFFFFF;
+
+  --module-project: #4B3FA3;
+  --module-project-light: var(--pm-primary-soft);
+  --module-accent: var(--pm-primary);
+  --module-accent-light: var(--pm-primary-soft);
+  --tracker-border-focus: #4B3FA3;
+
+  /* Distinct semantic status tokens for non-attraction segments */
+  --pm-status-backlog: #64748B;
+  --pm-status-backlog-bg: rgba(100, 116, 139, 0.12);
+
+  --pm-status-todo: #0284C7;
+  --pm-status-todo-bg: rgba(2, 132, 199, 0.12);
+
+  --pm-status-progress: #2563EB;
+  --pm-status-progress-bg: rgba(37, 99, 235, 0.12);
+
+  --pm-status-blocked: #DC2626;
+  --pm-status-blocked-bg: rgba(220, 38, 38, 0.12);
+
+  --pm-status-hold: #D97706;
+  --pm-status-hold-bg: rgba(217, 119, 6, 0.12);
+
+  --pm-status-review: #0D9488;
+  --pm-status-review-bg: rgba(13, 148, 136, 0.12);
+
+  --pm-status-testing: #7C3AED;
+  --pm-status-testing-bg: rgba(124, 58, 237, 0.12);
+
+  --pm-status-done: #059669;
+  --pm-status-done-bg: rgba(5, 150, 105, 0.12);
+}
+
+.dark [data-module="project"] {
+  --pm-primary: #4B3FA3;
+  --pm-primary-hover: #5C4FC2;
+  --pm-primary-soft: rgba(75, 63, 163, 0.24);
+  --pm-primary-border: rgba(124, 112, 216, 0.40);
+  --pm-primary-ink: #FFFFFF;
+
+  --pm-status-backlog: #94A3B8;
+  --pm-status-backlog-bg: rgba(148, 163, 184, 0.16);
+
+  --pm-status-todo: #38BDF8;
+  --pm-status-todo-bg: rgba(56, 189, 248, 0.16);
+
+  --pm-status-progress: #60A5FA;
+  --pm-status-progress-bg: rgba(96, 165, 250, 0.16);
+
+  --pm-status-blocked: #F87171;
+  --pm-status-blocked-bg: rgba(248, 113, 113, 0.16);
+
+  --pm-status-hold: #FBBF24;
+  --pm-status-hold-bg: rgba(251, 191, 36, 0.16);
+
+  --pm-status-review: #2DD4BF;
+  --pm-status-review-bg: rgba(45, 212, 191, 0.16);
+
+  --pm-status-testing: #A78BFA;
+  --pm-status-testing-bg: rgba(167, 139, 250, 0.16);
+
+  --pm-status-done: #34D399;
+  --pm-status-done-bg: rgba(52, 211, 153, 0.16);
+}
+
+.pm-tx {
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 140ms ease;
+}
+
+.pm-press:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.pm-cta {
+  background-color: var(--pm-primary);
+  color: var(--pm-primary-ink);
+  box-shadow: 0 2px 8px rgba(75, 63, 163, 0.25);
+}
+
+.pm-cta:hover:not(:disabled) {
+  background-color: var(--pm-primary-hover);
+}
