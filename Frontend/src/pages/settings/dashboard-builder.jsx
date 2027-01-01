@@ -9,8 +9,9 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { PRESET_TEMPLATES } from '../../engine/dashboard/fixtures/fixtureLoader';
 import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
-import { Save, RefreshCw, Eye, Layout, Shield, RotateCcw, ChevronRight, Sparkles, Lock } from 'lucide-react';
+import { Save, RefreshCw, Eye, Layout, RotateCcw, ChevronRight, Lock } from 'lucide-react';
 import DashboardRenderer from '../../engine/dashboard/DashboardRenderer';
+import SearchableDropdown from '../../components/Common/SearchableDropdown';
 
 export default function DashboardBuilder() {
   const { tenantSlug } = useParams();
@@ -153,52 +154,44 @@ export default function DashboardBuilder() {
         {/* Role Selector, Quick Preset & Actions */}
         <div className="flex items-center gap-2.5 flex-wrap">
           {/* Quick Dashboard Preset Configurator */}
-          <div className="flex items-center gap-1.5 bg-[var(--tracker-surface-1)] px-2.5 py-1 rounded-[var(--tracker-radius-sm)] border border-[var(--tracker-border)]" title="One-click apply a curated role preset to the selected role">
-            <Sparkles size={13} className="text-[var(--att-primary-500,var(--brand-solid))]" />
-            <select
+          <div className="w-[270px]" title="One-click apply a curated role preset to the selected role">
+            <SearchableDropdown
+              size="sm"
+              options={PRESET_TEMPLATES.map((p) => ({ value: p.id, label: p.label }))}
               value=""
-              onChange={(e) => {
-                const preset = PRESET_TEMPLATES.find((p) => p.id === e.target.value);
+              onChange={(val) => {
+                const preset = PRESET_TEMPLATES.find((p) => p.id === val);
                 if (preset) {
                   applyPresetSchema(preset.schema);
                   toast.success(`Applied "${preset.label}" preset — click Save Configuration to publish`);
                 }
               }}
-              className="text-xs font-medium bg-transparent text-[var(--tracker-ink)] outline-none cursor-pointer"
-              aria-label="Quick Dashboard Configuration Preset"
-            >
-              <option value="" disabled>Quick Preset...</option>
-              {PRESET_TEMPLATES.map((p) => (
-                <option key={p.id} value={p.id}>
-                  Apply: {p.label}
-                </option>
-              ))}
-            </select>
+              placeholder="Quick Preset..."
+              searchPlaceholder="Search presets..."
+              ariaLabel="Quick Dashboard Configuration Preset"
+            />
           </div>
 
           {/* Target Role Selector */}
-          <div className="flex items-center gap-1.5 bg-[var(--tracker-surface-1)] px-2.5 py-1 rounded-[var(--tracker-radius-sm)] border border-[var(--tracker-border)]">
-            <Shield size={14} className="text-[var(--tracker-ink-subtle)]" />
-            <select
+          <div className="w-44">
+            <SearchableDropdown
+              size="sm"
+              options={
+                availableRoles.length > 0
+                  ? availableRoles.map((r) => ({ value: r.id, label: r.label }))
+                  : [
+                      { value: 'super admin', label: 'Super Admin' },
+                      { value: 'admin', label: 'Admin' },
+                      { value: 'manager', label: 'Manager' },
+                      { value: 'employee', label: 'Employee' },
+                    ]
+              }
               value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="text-xs font-semibold bg-transparent text-[var(--tracker-ink)] outline-none cursor-pointer"
-            >
-              {availableRoles.length > 0 ? (
-                availableRoles.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.label}
-                  </option>
-                ))
-              ) : (
-                <>
-                  <option value="super admin">Super Admin</option>
-                  <option value="admin">Admin</option>
-                  <option value="manager">Manager</option>
-                  <option value="employee">Employee</option>
-                </>
-              )}
-            </select>
+              onChange={(val) => val && setRole(val)}
+              placeholder="Select role..."
+              searchPlaceholder="Search roles..."
+              ariaLabel="Target Role"
+            />
           </div>
 
           {/* Toggle Preview mode */}

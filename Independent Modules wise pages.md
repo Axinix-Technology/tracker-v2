@@ -4,14 +4,14 @@
 | :--- | :--- |
 | **Document Type** | Functional Page Specification |
 | **Product** | UNIO |
-| **Scope** | Project & Task Management, Attendance, CRM, HRMS, Support / Helpdesk |
+| **Scope** | Project & Task Management, Attendance, CRM, HRMS, Support / Helpdesk, Payroll, Assets Management |
 | **Audience** | Product Owners, UX/UI Designers, Frontend & Backend Developers, QA Engineers, Implementation Teams |
 
 ---
 
 ## 1. Purpose & Terminology
 
-This specification defines the purpose, key content, interactions, and business rules for all **166 pages** across the five UNIO modules. It serves as the shared functional baseline for design, implementation, and QA verification.
+This specification defines the purpose, key content, interactions, and business rules for all **238 pages** across the seven UNIO modules. It serves as the shared functional baseline for design, implementation, and QA verification.
 
 ### 1.1 Ownership Roles
 
@@ -19,7 +19,7 @@ This specification defines the purpose, key content, interactions, and business 
 
 | Ownership Group | Primary Responsibility | Access Scope |
 | :--- | :--- | :--- |
-| **Organisation Owned** | Configured and maintained by an Organisation Admin or authorised HR/Admin user | Tenant-wide configuration, masters, policies, security, and audit |
+| **Organization Owned** | Configured and maintained by an Organization Admin or authorised HR/Admin user | Tenant-wide configuration, masters, policies, security, and audit |
 | **Team Lead & Manager Owned** | Used to coordinate work, monitor teams, make decisions, and approve requests | Permitted team, department, branch, or project scope |
 | **Employee Owned** | Used by employees to execute daily work and manage personal records | Own records and permitted shared workspaces |
 | **Requester Owned** | Used by external clients or internal employees raising and tracking support requests | Own or permitted client-account tickets |
@@ -31,7 +31,7 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 | Standard | Functional Requirement |
 | :--- | :--- |
 | **Access Control** | Hide or disable unauthorised actions in UI; enforce page, record, field, and action permissions on the server. |
-| **Tenant Isolation** | Restrict all data access to the user's organisation and permitted client or project scope. |
+| **Tenant Isolation** | Restrict all data access to the user's Organization and permitted client or project scope. |
 | **Auditability** | Log create, update, delete, approval, rejection, assignment, and config changes with actor and timestamp. |
 | **Search & Filtering** | Large lists must support search, relevant filters, sorting, pagination, and clear-filter actions. |
 | **State Clarity** | Display explicit loading, empty, success, validation, permission-denied, and failure states. |
@@ -47,7 +47,7 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 
 **Purpose:** Manage client projects, tasks, sprints, delivery schedules, releases, testing, and deployment visibility.
 
-### 2.1 Organisation Owned (Admin) — 8 Pages
+### 2.1 Organization Owned (Admin) — 8 Pages
 
 | ID | Page | Purpose | Key Content & Actions | Rules & Outcome |
 | :--- | :--- | :--- | :--- | :--- |
@@ -57,7 +57,7 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 | 2.1.4 | **Roles & Permissions** | Configure role-based access across project management. | Role permission matrix (page, record scope, table, field/component actions); distinguish view, create, edit, assign, approve, export, archive, delete; create/duplicate/deactivate roles; pre-save summary. | Enforce least privilege on server. Prevent admins from removing their own required admin access. All changes are auditable. |
 | 2.1.5 | **Workflow Setup** | Define task lifecycle, statuses, and transition rules. | Configure task types, statuses, stages, priorities, allowed transitions; role-based transition permissions; SLA targets; required transition fields (e.g., resolution note); workflow preview. | Block invalid transitions and deletion of statuses used by historical tasks. Define effective date or migration behaviour for active tasks. |
 | 2.1.6 | **Import / Export** | Controlled bulk transfer of task and client data. | Downloadable templates; upload, column mapping, preview, validation, confirmation; row-level error/skip/duplicate report; filtered exports; import job history. | Validate file type, size, columns, formats, references, and scope. Never silently drop invalid rows. Exports respect field permissions. |
-| 2.1.7 | **General Settings** | Maintain organisation-wide project management preferences. | Company profile/logo; working days, hours, time zone, holidays; default notifications and module behaviour; last-updated actor and timestamp. | Validate time zones, dates, and working hours. Warn admins when changes affect active schedules or SLA calculations. |
+| 2.1.7 | **General Settings** | Maintain Organization-wide project management preferences. | Company profile/logo; working days, hours, time zone, holidays; default notifications and module behaviour; last-updated actor and timestamp. | Validate time zones, dates, and working hours. Warn admins when changes affect active schedules or SLA calculations. |
 | 2.1.8 | **Audit Log** | Provide traceable history of actions and config changes. | Actor, action, affected record, timestamp, change summary; filter by user, action, module, record, date; before/after values; link to record; gated export. | Append-only for ordinary admins. Mask passwords/secrets. Consistent time zone; preserve entries after user deactivation. |
 
 ### 2.2 Team Lead & Manager Owned — 10 Pages
@@ -79,7 +79,7 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 
 | ID | Page | Purpose | Key Content & Actions | Rules & Outcome |
 | :--- | :--- | :--- | :--- | :--- |
-| 2.3.1 | **Login / Invite** | Securely access UNIO or activate an invited account. | Login, password reset, invite acceptance; show target organisation; configured auth method; first-time setup guidance. | Invites expire per policy and are single-use. Never reveal whether an unrelated email exists or expose security details in errors. |
+| 2.3.1 | **Login / Invite** | Securely access UNIO or activate an invited account. | Login, password reset, invite acceptance; show target Organization; configured auth method; first-time setup guidance. | Invites expire per policy and are single-use. Never reveal whether an unrelated email exists or expose security details in errors. |
 | 2.3.2 | **Dashboard (My Home)** | Practical daily starting point for employee work. | Tasks due today, overdue, upcoming, recent projects; mentions, notifications, project updates; quick shortcuts to create/open work; personal workload summary. | Show only authorised info. Prioritise actionable items with clear empty states. |
 | 2.3.3 | **My Tasks** | Manage tasks connected to the employee. | Tabs/filters for assigned to me, assigned by me, followed, completed; search, filter, sort, list/board views; permitted status updates and detail navigation. | Users can only edit workflow/permission-allowed fields. Following a task never grants access to otherwise restricted records. |
 | 2.3.4 | **Create Task** | Consistent form for creating project work. | Project, type, title, description, assignee, priority, sprint, due date, attachments, custom fields; field-level validation and submission result. | Show only accessible projects/assignees. Validate mandatory fields, sprint-to-project match, and due date. Prevent duplicate clicks/submissions. |
@@ -88,7 +88,7 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 | 2.3.7 | **User Profile** | Manage permitted personal account details and preferences. | Profile photo, name, contact details, account info; update editable fields & password; notification preferences; account status & security guidance. | HR/admin-controlled fields are read-only. Require current password/auth verification before sensitive changes. |
 | 2.3.8 | **My Timesheet** | Record and review time spent on project tasks. | Task-wise entries (date, duration, project, description); daily/weekly totals; add/edit within permitted period; submitted/approved/locked states. | Prevent invalid durations and prohibited duplicates. Enforce cut-off/approval rules. Changes to locked periods require authorised audit handling. |
 | 2.3.9 | **Daily Status Update** | Capture structured daily updates for team visibility. | Completed today, planned tomorrow, blockers; link tasks/projects; submission history & pending/submitted state; incomplete-field prompts. | Use org reporting day and time zone. Status updates do not replace or auto-complete official task status. |
-| 2.3.10 | **Feed** | Share organisation/project announcements and team updates. | Chronological announcements & team/project posts (author, time, content, attachments); reactions/comments if enabled; pinned posts. | Restrict audience by org/team/project visibility. Only authorised publishers can post official announcements. |
+| 2.3.10 | **Feed** | Share Organization/project announcements and team updates. | Chronological announcements & team/project posts (author, time, content, attachments); reactions/comments if enabled; pinned posts. | Restrict audience by org/team/project visibility. Only authorised publishers can post official announcements. |
 | 2.3.11 | **Team Chat** | Direct and group work communication. | Direct & group chats; message history, participants, timestamps, unread counts; file sharing, message actions, in-chat search. | Enforce membership and file-access controls. Group changes follow policy. Chat does not replace formal task history or approvals. |
 | 2.3.12 | **Tutorial** | Help employees learn UNIO workflows. | Searchable how-to guides & onboarding instructions by module/task; images, short videos, step-by-step guides; recommended/updated guides. | Match user permissions and current UI. Retire or update outdated guides when workflows change. |
 
@@ -98,11 +98,11 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 
 **Purpose:** Record employee attendance, manage shifts and leave, process approvals, and prepare reliable data for payroll.
 
-### 3.1 Organisation Owned (HR / Admin) — 16 Pages
+### 3.1 Organization Owned (HR / Admin) — 16 Pages
 
 | ID | Page | Purpose | Key Content & Actions | Rules & Outcome | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 3.1.1 | **HR Dashboard** | Company-wide attendance and pending-work overview. | Present, absent, late, on-leave, not-punched counts; daily/historical trends; pending regularisations, leave approvals, exceptions; branch/dept/shift/date filters; drill-down. | Define reporting date and cut-off. Distinguish live status from finalised attendance. Totals must reconcile with register. | **Not Exists** (partial data in `attendance/team.jsx`, `hrms/daily-attendance.jsx`, `hrms/index.jsx`) |
+| 3.1.1 | **HR Dashboard** | Company-wide attendance and pending-work overview. | Present, absent, late, on-leave, not-punched counts; daily/historical trends; pending regularisations, leave approvals, exceptions; branch/dept/shift/date filters; drill-down. | Define reporting date and cut-off. Distinguish live status from finalized attendance. Totals must reconcile with register. | **Not Exists** (partial data in `attendance/team.jsx`, `hrms/daily-attendance.jsx`, `hrms/index.jsx`) |
 | 3.1.2 | **Employee Master** | Maintain employee records for attendance, leave, and shifts. | Add, edit, import, deactivate, reactivate; ID, name, dept, designation, branch, join date, manager; assign attendance policy & shift; setup summary. | Unique IDs and valid managers. Preserve attendance history on deactivation. Restrict sensitive employment fields. | **Exists (Shared)** (`master-data/employees/index.jsx`, `form.jsx`) |
 | 3.1.3 | **Department, Designation & Branch** | Maintain org units and location-based attendance dimensions. | Create/edit depts, designations, branches (location, time zone); assign employees; show active counts and dependencies before edits. | Block deletion of units referenced by employees or history. Branch changes must not rewrite past attendance history. | **Exists (Partial)** (`master-data/departments/`, `master-data/designations/`; no Branch master page) |
 | 3.1.4 | **Roles & Permissions** | Control access to attendance data and actions. | Role rights for HR, admins, managers, employees; configure register, balance, approval, report, settings access; manager scope (direct/team/branch/org); actions (edit, approve, lock, unlock, export, adjust). | Enforce scope on server. Hide unrelated employees' data. Audit all permission changes. | **Exists (Shared)** (`settings/role-permissions.jsx`, `settings/roles.jsx`, `master-data/roles/index.jsx`) |
@@ -112,12 +112,12 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 | 3.1.8 | **Holiday Master** | Maintain holiday calendar for attendance and leave. | Create/edit/publish holidays; assign by branch or employee group; name, date, category, location; import/export; overlap/duplicate detection. | Use org time zone. Audit changes to published holidays as they affect leave and attendance calculations. | **Exists** (`master-data/holidays/index.jsx`, `form.jsx`) |
 | 3.1.9 | **Leave Balances** | Review and maintain employee leave balances. | Opening, accrued, used, pending, adjustments, available balance; filter by employee, type, dept, period; manual adjustment with mandatory reason; transaction history; imports. | Balances must trace to transactions. Never overwrite without logging an adjustment. Validate against policy and approvals. | **Exists (Partial)** (`master-data/leave-transactions/index.jsx`, `attendance/leaves/calendar.jsx` ledger) |
 | 3.1.10 | **Attendance Register** | Authoritative daily attendance record. | Date-wise in/out times, breaks, worked duration, status; filters (branch, dept, employee, shift, date); late/early/missing/OT/regularised flags; manual edit with reason; punch/request history. | Every manual edit logs editor, timestamp, reason, and prior value. Distinguish raw device punches from corrections. Locked periods require unlock flow. | **Exists (Partial)** (`hrms/daily-attendance.jsx`, `attendance/[id].jsx`) |
-| 3.1.11 | **Devices & Locations** | Configure and monitor punch sources. | Biometric devices & branch/employee mapping; connection status, last sync, logs, errors; GPS radius/work locations; QR options; rejected-punch troubleshooting. | Protect device credentials and location data. Explain punch rejection reasons. Show synced status only after confirmed processing. | **Not Exists** (geo-fence fields only inside `attendance/policies/index.jsx`; no biometric/QR/device page) |
+| 3.1.11 | **Devices & Locations** | Configure and monitor punch sources & ERP links. | Biometric devices (`X-Integration-Key` webhook, test punch, unmapped code fix); native Axinix Vertical ERP sync (Textile/Cafe/School); GPS radius/work locations; rejected-punch troubleshooting. | Protect device credentials (mask after first reveal) and location data. Explain punch rejection reasons. Show synced status only after confirmed processing. | **Not Exists** (geo-fence fields only inside `attendance/policies/index.jsx`; no biometric/ERP/device page) |
 | 3.1.12 | **Attendance Lock & Payroll Export** | Finalise period attendance and export for payroll. | Period totals, payable days, LOP, OT, unresolved exceptions; pre-lock checklist; lock/unlock with reason; format exports; export history & versioning. | Block ordinary edits after lock. Restrict and audit unlocks. Version re-exports so payroll identifies the latest file. | **Exists (Partial)** (`AttendanceLocksPanel.jsx` in `attendance/policies/index.jsx`, `payroll/index.jsx`) |
 | 3.1.13 | **Reports** | Attendance and leave analysis for HR. | Daily/monthly reports (late, early exit, OT, leave, absence, exceptions); filters; totals and drill-down; authorised exports. | Match policy calculations. Flag incomplete/unlocked periods. Restrict employee-level data by viewer permissions. | **Exists** (`attendance/reports.jsx`, `attendance/monthly-summary.jsx`, `hrms/daily-attendance.jsx`) |
-| 3.1.14 | **Import / Export** | Bulk transfer of employee, punch, and balance data. | Templates; upload, mapping, preview, validation, confirm; row-level error/skip/success summary; filtered exports; job history. | Validate employee refs, timestamps, duplicate punches, leave types, balances. Never silently replace existing records. Gate sensitive exports. | **Not Exists** (no dedicated bulk import/export page) |
+| 3.1.14 | **Import / Export** | Bulk transfer of employee, punch, and balance data + Local DB Mirror. | Templates (incl. Zoho/greytHR/Biometric); smart column mapping, 20-min leak-check preview (OT/late/missed punches), validation, confirm; row-level error CSV; Automated Local DB Mirror & backups. | Validate employee refs, timestamps, duplicate punches, leave types, balances. Never silently replace existing records. Gate sensitive exports. | **Not Exists** (no dedicated bulk import/export page) |
 | 3.1.15 | **Audit Log** | Track changes to records, policies, mappings, and approvals. | Actor, action, affected employee/setting, timestamp, reason; filters; before/after values; link to permitted records. | Retain history after employee deactivation. Mask secrets/unnecessary PII. Append-only for ordinary users. | **Not Exists** (no Attendance audit log page) |
-| 3.1.16 | **General Settings** | Configure org-wide attendance behaviour. | Company details & preferences; approval flows & notification rules; time zone, reporting-day boundaries; impact warnings. | Validate before saving; warn on active-period impact. Audit changes and apply consistently. | **Exists (Shared)** (`settings/general.jsx`, `settings/company.jsx`, `attendance/workflows.jsx`) |
+| 3.1.16 | **General Settings** | Configure org-wide attendance behaviour. | Company details & preferences; approval flows, WhatsApp Leave/Approval connector & notification rules; time zone, reporting-day boundaries; impact warnings. | Validate before saving; warn on active-period impact. Audit changes and apply consistently. | **Exists (Shared)** (`settings/general.jsx`, `settings/company.jsx`, `attendance/workflows.jsx`) |
 
 ### 3.2 Team Lead & Manager Owned — 5 Pages
 
@@ -144,7 +144,7 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 | 3.3.9 | **Profile** | View and maintain permitted attendance-account details. | Employee & contact info; password & alert preferences; registered device info; read-only indicator for HR-managed fields. | Require verification for sensitive changes. HR-controlled details must go through HR workflows. | **Exists (Shared)** (`profile/index.jsx`) |
 | 3.3.10 | **Feed** | Share attendance announcements and team updates. | Company announcements, policy notices, team updates (author, date, attachments, pinned); links to policy/help. | Only authorised publishers can post official notices. Target to correct org/audience. | **Exists (Shared)** (`feed/index.jsx`) |
 | 3.3.11 | **Team Chat** | Direct and group colleague communication. | Direct/group chats; history, participants, timestamps, unread state; file sharing & search if enabled. | Enforce membership and file permissions. Formal approvals/corrections belong in dedicated workflows, not chat. | **Exists (Shared)** (`messages.jsx`) |
-| 3.3.12 | **Tutorial** | Guide employees on attendance tasks. | Role/task-organised guides (punching, attendance, leave, regularisation); illustrated steps, FAQs, policy-specific tips. | Align instructions with org's active policies and current UI. | **Not Exists** (`academy/index.jsx` is developer/architecture docs, not employee attendance help) |
+| 3.3.12 | **Tutorial** | Guide employees on attendance tasks. | Role/task-organized guides (punching, attendance, leave, regularisation); illustrated steps, FAQs, policy-specific tips. | Align instructions with org's active policies and current UI. | **Not Exists** (`academy/index.jsx` is developer/architecture docs, not employee attendance help) |
 
 ---
 
@@ -152,7 +152,7 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 
 **Purpose:** Manage leads, contacts, companies, deals, sales activities, quotations, customer onboarding, and renewals.
 
-### 4.1 Organisation Owned (Admin) — 10 Pages
+### 4.1 Organization Owned (Admin) — 10 Pages
 
 | ID | Page | Purpose | Key Content & Actions | Rules & Outcome |
 | :--- | :--- | :--- | :--- | :--- |
@@ -210,7 +210,7 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 
 **Purpose:** Manage employee lifecycle, recruitment, onboarding, performance, training, documents, and HR service processes.
 
-### 5.1 Organisation Owned (HR / Admin) — 16 Pages
+### 5.1 Organization Owned (HR / Admin) — 16 Pages
 
 | ID | Page | Purpose | Key Content & Actions | Rules & Outcome |
 | :--- | :--- | :--- | :--- | :--- |
@@ -250,7 +250,7 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 | 5.3.3 | **My Profile & Documents** | Review personal/employment info and permitted docs. | Personal, contact, employment, reporting details; uploaded IDs & issued letters; edit HR-permitted fields; upload requested docs. | Validate file type/size. Protect sensitive docs; indicate when submitted changes await HR verification. |
 | 5.3.4 | **My Onboarding** | Guide new employees through joining tasks. | Assigned tasks, due dates, owners, status; upload docs & complete forms; task owner contacts; completed vs. pending progress. | Employees cannot mark HR-verification tasks complete without HR verification. Show clear feedback on rejected docs. |
 | 5.3.5 | **My Leave & Holidays** | Review leave balances and submit requests. | Balances by type; applicable holiday calendar; apply leave (dates, type, reason, docs); request status & policy guidance. | Validate rules and balance. Distinguish available, pending, and approved leave. |
-| 5.3.6 | **Goals & Reviews** | Participate in performance reviews and track goals. | Assigned goals, measures, progress; self-rating & comments during open cycles; released manager feedback & status; completed cycle history. | Respect deadlines and submission states. Employees cannot edit finalised manager ratings without formal correction flow. |
+| 5.3.6 | **Goals & Reviews** | Participate in performance reviews and track goals. | Assigned goals, measures, progress; self-rating & comments during open cycles; released manager feedback & status; completed cycle history. | Respect deadlines and submission states. Employees cannot edit finalized manager ratings without formal correction flow. |
 | 5.3.7 | **My Training** | Access assigned learning and training. | Assigned courses, due dates, completion status; course material & progress; assessments/evidence; history & certificates. | Completion derives from course requirements; block self-marking complete when assessment/verification is mandatory. |
 | 5.3.8 | **My Assets** | View company assets issued to the employee. | Asset name, ID, issue date, condition, return status; handover/acknowledgement info; report issue/discrepancy; current vs. returned. | Employees cannot alter official ownership or return status. Preserve handover history. |
 | 5.3.9 | **HR Helpdesk** | Raise and track HR questions or service requests. | Create request (category, subject, description, attachments); assigned HR owner, status, replies, history; search help articles. | Restrict private HR requests to requester and authorised HR staff. Never expose in public feeds. |
@@ -266,7 +266,7 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 
 **Purpose:** Manage internal and customer support requests, ticket assignment, SLAs, knowledge articles, and support performance.
 
-### 6.1 Organisation Owned (Admin) — 12 Pages
+### 6.1 Organization Owned (Admin) — 12 Pages
 
 | ID | Page | Purpose | Key Content & Actions | Rules & Outcome |
 | :--- | :--- | :--- | :--- | :--- |
@@ -310,32 +310,146 @@ Unless a page specifies an exception, all pages must satisfy these baseline expe
 | 6.3.10 | **Notifications** | Alert users to ticket events requiring attention. | Replies, assignments, status changes, SLA alerts; mark read; link to ticket/page; filter by type/read state. | Customer notifications never contain internal notes or restricted data. Delivery does not imply read status. |
 | 6.3.11 | **User Profile** | Manage permitted portal account details. | Name, contact, profile info; password & notification preferences; account status & portal info. | Keep client/HR-controlled fields read-only. Require verification for sensitive account changes. |
 | 6.3.12 | **Feed** | Share service announcements and internal updates. | Outage notices & team announcements (author, time, affected service); pinned urgent notices & revision time; targeted audience. | Public outage notices must not expose security/infra details. Restrict publishing; isolate customer vs. internal audiences. |
-| 6.3.13 | **Tutorials** | Explain common support processes and portal usage. | Guides for raising tickets, replying, tracking, searching KB; organised by audience/task; illustrated steps/videos; page/KB links. | Serve audience-appropriate tutorials (employee, agent, customer). Keep aligned with active portal and workflows. |
+| 6.3.13 | **Tutorials** | Explain common support processes and portal usage. | Guides for raising tickets, replying, tracking, searching KB; organized by audience/task; illustrated steps/videos; page/KB links. | Serve audience-appropriate tutorials (employee, agent, customer). Keep aligned with active portal and workflows. |
 
 ---
 
-## 7. Cross-Module Design & Verification
+## 7. Payroll (39 Pages)
 
-### 7.1 Shared Identity & Master Data
+**Purpose:** Manage employee compensation, statutory compliance, monthly payroll processing, bank payouts, full & final settlements, and employee expense claims & advances.
+
+### 7.1 Organization Owned (HR / Finance / Admin) — 22 Pages
+
+| ID | Page | Purpose | Key Content & Actions | Rules & Outcome |
+| :--- | :--- | :--- | :--- | :--- |
+| 7.1.1 | **Payroll Dashboard** | Monthly payroll readiness, cost, and compliance overview. | Month status (draft, calculated, approved, paid, locked); total payroll cost, headcount, variance vs. last month; statutory & payout due dates; pending inputs, holds, and approvals; drill-down. | Distinguish estimated/draft figures from locked payroll totals. Restrict salary cost visibility to authorised HR/Finance roles. |
+| 7.1.2 | **Employee Master** | Maintain payroll-relevant employee and statutory records. | Joiners, exits, employment status, pay group; bank account, IFSC, PAN, UAN, ESI details; tax regime & payment mode; add/edit/deactivate/import. | Validate PAN, UAN, ESI, and bank formats. Mask sensitive account/tax IDs by permission. Preserve historical records on exit. |
+| 7.1.3 | **Department & Designation** | Maintain org structure and salary grades for payroll mapping. | Create/edit departments, designations, and pay grades; map to cost centres; active employee counts and dependencies. | Block deletion of units/grades referenced by active employees or historical payroll runs. |
+| 7.1.4 | **Company Payroll Settings** | Configure pay cycles, statutory registrations, and rates. | Pay cycle & cut-off dates; PF, ESI, PT, LWF, TAN/PAN registrations; company bank details; statutory rates and ceilings with effective dates. | Version statutory rates with effective dates so past payrolls never recalculate silently under new rules. Audit all changes. |
+| 7.1.5 | **Salary Components** | Define earnings, deductions, reimbursements, and calculation formulas. | Basic, HRA, allowances, deductions, employer contributions; fixed, percentage, or formula-based rules; taxable, PF/ESI/PT applicability flags; active/inactive state. | Validate formula syntax and circular references. Prevent deletion of components used in templates or historical payslips. |
+| 7.1.6 | **Salary Templates & Assignment** | Build grade-wise CTC structures and assign them to employees. | Grade-wise CTC templates using configured components; CTC breakdown preview; assign/bulk-map employees with effective dates; CTC vs. take-home summary. | Validate component totals against CTC. Changes apply from effective date without rewriting prior locked pay periods. |
+| 7.1.7 | **Revisions & Arrears** | Manage salary increments and back-dated pay differences. | Create/import salary revisions with effective date & payout month; auto-calculate back-dated arrear differences; review component-wise breakdown; approve/cancel. | Prevent overlapping revisions for the same effective period. Approved arrears feed into the target payroll run automatically. |
+| 7.1.8 | **Monthly Inputs** | Capture variable pay, attendance adjustments, and recoveries for the month. | LOP days, overtime hours, bonuses, incentives, one-time deductions, loan/advance recoveries; attendance sync & bulk import; validation & exception flags. | Lock inputs once the payroll run is finalized. Distinguish synced attendance figures from manual overrides with reason. |
+| 7.1.9 | **Payroll Run** | Execute and review monthly salary calculations. | Select pay period & eligible employees; run calculation, place/release salary holds, recalculate individual or all records; component-wise gross, deductions, net pay, and error/warning flags. | Enforce maker-checker separation if configured. Held employees are excluded from payout generation while remaining auditable. |
+| 7.1.10 | **Verify & Approve** | Compare, approve, and lock monthly payroll before payout. | Side-by-side comparison vs. previous month (headcount, gross, net, variance reasons); HR and Finance multi-level approval; lock/unlock payroll period. | Block payouts until required approvals complete. Locking prevents further edits; unlocks require high-privilege reason and audit log. |
+| 7.1.11 | **Payments** | Generate bank advice and track salary disbursement status. | Generate bank transfer files (NEFT/RTGS/IMPS/format); batch summary; mark/reconcile paid, pending, and failed transactions; retry/re-issue failed payouts. | Only approved payrolls can generate bank advice. Prevent duplicate payment batches for the same employee and period. |
+| 7.1.12 | **PF / ESI / PT / LWF** | Manage monthly statutory calculations, returns, and challans. | Employee & employer PF, ESI, PT, LWF calculations; generate ECR & statutory return files; record challan numbers, payment dates, and receipts; filing status. | Reconcile statutory totals with locked payroll runs. Retain generated ECR/return versions and challan proofs for audit. |
+| 7.1.13 | **TDS** | Manage monthly income tax deductions and quarterly/annual returns. | Monthly TDS calculation by declared/verified regime & proofs; Form 138 quarterly return data; Form 130 certificate generation & distribution; challan tracking. | Use verified investment proofs after cut-off. Preserve tax computation snapshots per pay period and quarter. |
+| 7.1.14 | **Full & Final Settlement** | Calculate and settle exit payouts for separated employees. | Pending salary, leave encashment, notice period recovery/waiver, gratuity, loan/advance/asset recoveries, TDS; approve, pay, and generate FnF statement. | Trigger only for employees in exit/separated workflow. Block final settlement payout until required clearances and approvals complete. |
+| 7.1.15 | **Reports** | Payroll, cost, bank, and statutory reporting. | Salary register, department/cost-centre cost, bank advice, variance, and statutory (PF/ESI/PT/TDS) reports; period/dept/status filters; drill-down & export. | Restrict salary reports by role and field permissions. Ensure exported totals reconcile with locked payroll runs. |
+| 7.1.16 | **Import / Export** | Bulk transfer of payroll masters, structures, and balances. | Templates for employees, salary structures, opening balances, YTD figures, monthly inputs; column mapping, preview, validation, row-error report; gated exports. | Validate IDs, formats, and statutory numbers before commit. Never silently drop invalid rows. Gate salary exports strictly. |
+| 7.1.17 | **Roles & Permissions** | Control access to salary data, runs, and approvals. | Role rights for HR, Finance, managers, employees; gate salary visibility, component edits, payroll run, maker/checker approval, lock, bank advice, and exports. | Enforce maker-checker separation on server. Prevent unauthorized access to individual compensation or bank details. |
+| 7.1.18 | **Audit Log** | Track who viewed, modified, approved, or exported payroll data. | Actor, action (including sensitive salary views/exports), affected employee/run, timestamp, before/after values; filters & gated export. | Append-only for ordinary users. Mask bank numbers/secrets while keeping traceability. Preserve history after user exit. |
+| 7.1.19 | **General Settings** | Configure company payroll identity, approvals, and alerts. | Company profile, payslip branding, signatory details; payroll & expense approval flows; notification and deadline rules. | Validate before saving; warn when changes affect active payroll cycles. Audit all configuration updates. |
+| 7.1.20 | **Expense Categories & Policy** | Configure expense types, limits, receipt rules, and approval levels. | Travel, food, fuel, mileage, and custom categories; grade/role-wise amount limits; mandatory receipt thresholds; multi-level approval rules. | Version policy limits with effective dates so submitted claims are evaluated against the policy active on the expense date. |
+| 7.1.21 | **Expense Verification** | Audit submitted bills and approve or reject employee claims. | Claim queue with receipts, category, policy limit check; auto-flag duplicate bills/dates and over-limit claims; approve, partial-approve, send back, or reject with reason. | Require reason for rejection or partial approval. Block self-approval and prevent duplicate reimbursement of the same receipt. |
+| 7.1.22 | **Payout & Advance Settlement** | Reimburse approved claims and reconcile travel/expense advances. | Choose payout mode (with monthly payroll or separate off-cycle bank payout); adjust against open advances; recover excess advance balance; settlement status. | Prevent double payout across payroll and off-cycle runs. Maintain clear ledger linking advances, claims, and recoveries. |
+
+### 7.2 Team Lead & Manager Owned — 4 Pages
+
+| ID | Page | Purpose | Key Content & Actions | Rules & Outcome |
+| :--- | :--- | :--- | :--- | :--- |
+| 7.2.1 | **Team Inputs** | Confirm team attendance-linked pay inputs before payroll cut-off. | Team list with overtime hours, incentives/allowances, LOP days, shift allowances; confirm, adjust within policy, or flag discrepancies; cut-off countdown. | Enforce manager scope and cut-off lock. Managers cannot view or edit base salary/CTC from this screen. |
+| 7.2.2 | **Approvals** | Review team expense claims, travel, and salary advance requests. | Pending claims, travel requests, and advance requests; requester, amount, receipts, policy flags; approve, reject, or request clarification. | Require reason on rejection. Respect multi-level approval order and block self-approval. |
+| 7.2.3 | **Team Summary** | Monitor team input, overtime, and claim status without exposing salaries. | Team overtime, LOP, claim counts, and input confirmation status by period; highlight pending/unconfirmed items. | Strictly exclude salary, CTC, bank, and payslip figures from this view. |
+| 7.2.4 | **Team Expenses** | Track team expense claims, travel requests, and spend trends. | Team claims & travel requests; pending/approved/paid status; category & period spend summary; drill-down to claim details. | Enforce manager team scope. Show policy limit breaches clearly without exposing unrelated HR/payroll data. |
+
+### 7.3 Employee Owned — 13 Pages
+
+| ID | Page | Purpose | Key Content & Actions | Rules & Outcome |
+| :--- | :--- | :--- | :--- | :--- |
+| 7.3.1 | **Login** | Securely authenticate employees into the Payroll & Expense portal. | Password or OTP login, password reset, invite acceptance; org context & first-time activation. | Rate limits, secure sessions, and generic error messages. Single-use expiring invites. |
+| 7.3.2 | **My Dashboard** | Personal overview of pay, tax tasks, and claim statuses. | Latest payslip summary & download; pending tax declarations/proofs; open loan, advance, and expense request statuses; upcoming cut-off alerts. | Show only own compensation and request records. Mask sensitive figures if privacy toggle is enabled. |
+| 7.3.3 | **My Salary** | View current salary structure and revision history. | Component-wise CTC & monthly breakdown (earnings, deductions, employer contributions); effective dates; historical salary revision timeline. | Read-only for employees. Reflect only approved and effective salary structures. |
+| 7.3.4 | **My Payslips** | View and download monthly payslips. | List of released payslips by month/year; interactive breakdown (earnings, deductions, YTD, LOP/days); PDF download. | Show payslips only after payroll is approved/released per org setting. |
+| 7.3.5 | **Tax Declaration & Proofs** | Choose tax regime and submit investment declarations and proofs. | Old vs. New regime selector & comparison; section-wise declarations (80C, 80D, HRA, etc.); upload supporting proofs; verification status & HR remarks. | Enforce regime switch and proof submission cut-off dates. Rejected proofs require resubmission with valid documents. |
+| 7.3.6 | **My Tax Documents** | Access annual and quarterly TDS certificates and tax summaries. | Download Form 130 / Form 16, tax computation sheet, and quarterly TDS deduction summary by financial year. | Release certificates only after employer generation/verification. Restrict strictly to own records. |
+| 7.3.7 | **Loans, Advance & Claims** | Apply for salary advances/loans and track repayment balances. | Apply for salary advance or loan (amount, reason, tenure); active balance, EMI schedule, recovered vs. remaining; request status & history. | Validate eligibility and max advance limits per policy. Prevent duplicate active requests where restricted. |
+| 7.3.8 | **Notifications** | Alert employees on payslips, approvals, and tax/expense deadlines. | Payslip release, claim/advance approvals or rejections, tax proof deadlines; mark read & link to action page. | Never expose sensitive salary amounts in push/email previews unless permitted. |
+| 7.3.9 | **User Profile** | Manage personal account details and request bank updates. | Personal & contact details; password change; submit bank account change request with proof/verification; approval status. | Bank and statutory ID changes require HR/Finance verification before taking effect on payouts. |
+| 7.3.10 | **Tutorials** | Help employees understand payroll, tax, and expense workflows. | Step-by-step guides for reading payslips, tax declarations, proof uploads, and submitting expenses. | Align guides with active org policies (regimes, expense limits, cut-off dates). |
+| 7.3.11 | **Add Expense** | Create and submit or save draft expense claims. | Select category, expense date, amount, description, mileage (if applicable); upload receipt; policy limit check; save draft or submit. | Validate required receipts and policy rules before submission. Prevent duplicate submission of identical claims. |
+| 7.3.12 | **My Expenses** | Track all personal expense claims across their lifecycle. | Tabs/filters for draft, pending, approved, rejected, and paid claims; edit/delete drafts, resubmit returned claims, view verifier remarks & payout ref. | Block editing once submitted/approved unless returned by verifier. |
+| 7.3.13 | **Travel & Expense Advance** | Request trip travel & advance amounts and track settlement. | Trip details (destination, dates, purpose); request advance amount; link expenses to trip for settlement; view recovered/reimbursed balance. | Validate advance against travel policy. Open advances must be settled or recovered per settlement rules. |
+
+---
+
+## 8. Assets Management (33 Pages)
+
+**Purpose:** Manage the full lifecycle of physical and software assets—from procurement and stock to assignment, maintenance, audits, depreciation, and disposal.
+
+### 8.1 Organization Owned (Admin / Finance) — 21 Pages
+
+| ID | Page | Purpose | Key Content & Actions | Rules & Outcome |
+| :--- | :--- | :--- | :--- | :--- |
+| 8.1.1 | **Asset Dashboard** | Organization-wide asset inventory, health, and value overview. | Total, assigned, in-stock, in-repair, and disposed counts; warranty/license expiring soon; pending requests & overdue returns; branch/category breakdown; drill-down. | Totals must reconcile with Asset List. Respect branch/cost visibility permissions. |
+| 8.1.2 | **Asset List** | Central searchable registry of all tracked assets. | Asset tag/code, name, category, serial no., branch, holder, status, value; add, search, filter, sort, bulk QR label print, export. | Enforce unique asset tags and serial numbers per policy. Exports respect branch and cost permissions. |
+| 8.1.3 | **Asset Detail** | Complete lifecycle record for a single asset. | Specs, purchase invoice, vendor, cost, warranty/AMC dates, current holder, location, condition; full custody, transfer, maintenance, and audit history; QR code. | Preserve immutable custody and audit history. Prevent status changes that bypass assignment or disposal workflows. |
+| 8.1.4 | **Categories & Locations** | Define asset classification, branches, and custom attributes. | Asset categories & depreciation defaults; branches/locations/rooms; category-specific custom fields; active asset counts & dependencies. | Block deletion of categories or locations referenced by active or historical assets. |
+| 8.1.5 | **Vendors** | Maintain supplier directory, ratings, and purchase history. | Vendor profile, contacts, tax IDs, bank/payment terms, performance rating; linked POs, invoices, and past purchases; active/blacklisted status. | Detect duplicate tax IDs/codes. Block new POs to blacklisted/inactive vendors while retaining historical records. |
+| 8.1.6 | **Purchase Orders** | Manage procurement requests, quotes, and purchase orders. | Vendor quotation comparison; create/edit PO (items, qty, rate, tax, delivery location); multi-level approval; PO status & PDF export. | Require approval before issuing PO. Prevent editing approved PO quantities/prices without formal revision/re-approval. |
+| 8.1.7 | **Goods Receipt & Invoices** | Record received deliveries, inspect condition, and create asset records. | Match receipt against PO; record received/damaged qty & condition; attach vendor invoice; auto-generate individual asset records & tags in stock. | Prevent receiving more than ordered unless tolerance policy allows. Link created assets back to GRN, PO, and invoice. |
+| 8.1.8 | **Stock & Consumables** | Track bulk inventory items and consumable supplies. | Quantity in stock, minimum reorder level, branch/store; issue to employees/depts, record returns, restock adjustments; low-stock alerts. | Prevent negative stock quantities. Log every issue, return, and manual stock adjustment with actor and reason. |
+| 8.1.9 | **Assign / Transfer / Return** | Manage asset custody handovers, branch transfers, and returns. | Issue to employee/location, transfer between holders/branches, record return; capture condition, photos, notes, and digital employee acknowledgement. | Block assigning already-assigned or disposed assets. Transfer/return logs update custody history and pending acknowledgement state. |
+| 8.1.10 | **Maintenance & Warranty** | Track repairs, preventive service schedules, and AMC contracts. | Service/repair tickets, vendor, cost, downtime, condition before/after; AMC contracts & renewal dates; warranty claim tracking; status updates. | Mark asset as "In Repair" during active maintenance so it cannot be assigned concurrently. Link repair costs to asset TCO. |
+| 8.1.11 | **Software Licences** | Manage software subscriptions, seat allocations, and renewals. | Licence/subscription name, vendor, total seats, assigned seats, available seats; assign/revoke users; expiry & renewal alerts; cost & invoice ref. | Block seat assignment beyond purchased seat count unless policy allows overage warning. Preserve assignment history. |
+| 8.1.12 | **Physical Audit** | Conduct physical verification via QR/barcode scanning. | Create audit cycle by branch/category; scan QR codes to mark verified; flag missing, damaged, or mismatched-location/holder items; reconcile & close audit. | Retain snapshot of expected vs. scanned items. Missing items trigger follow-up/discrepancy workflow rather than silent deletion. |
+| 8.1.13 | **Depreciation** | Calculate and track asset book value over time. | Depreciation method (SLM, WDV, etc.), rate, useful life, salvage value; periodic depreciation run; current book value & accumulated depreciation schedule. | Lock posted depreciation periods. Changes to method/rate require effective date and Finance approval. |
+| 8.1.14 | **Disposal** | Retire, scrap, or sell end-of-life or damaged assets. | Select asset(s), disposal reason (scrap, sale, lost, write-off); sale/scrap value, buyer/recycler details, supporting docs; approval workflow; finalise disposal. | Require approval before marking disposed. Block disposal of currently assigned assets until returned/reconciled. |
+| 8.1.15 | **Reports** | Asset, procurement, maintenance, and financial reporting. | Asset register, custody, purchase/vendor spend, maintenance cost, warranty expiry, and depreciation reports; filters; drill-down & export. | Enforce branch and financial-field permissions. Reconcile book values and counts with source records. |
+| 8.1.16 | **Employee Master** | View employees and track assets held during active tenure and exit. | Employee list (ID, dept, branch, status); currently held assets & consumables; exit clearance flag for unreturned assets. | Sync employee status from shared master. Block final exit clearance while mandatory assets remain unreturned unless exception is logged. |
+| 8.1.17 | **Department & Designation** | Maintain org structure for asset allocation and cost attribution. | Departments, designations, branches; asset counts & cost attribution by unit; dependency checks. | Block removal of units with active asset allocations without reassignment. |
+| 8.1.18 | **Import / Export** | Bulk transfer of assets, vendors, and employee mappings. | Templates; upload, column mapping, preview, duplicate/reference validation, row-error report; filtered exports; job history. | Validate unique tags, categories, branches, and employee refs. Never silently drop failed rows. Gate cost exports. |
+| 8.1.19 | **Roles & Permissions** | Control access to asset pages, branches, and financial data. | Permissions for Admin, Finance, IT/Ops, managers, employees; branch-level scope; gate cost, depreciation, PO approval, disposal, and exports. | Enforce branch and cost-data isolation on server. Audit all permission updates. |
+| 8.1.20 | **Audit Log** | Track all asset, custody, procurement, and config changes. | Actor, action, asset/record, timestamp, before/after values; filters by user, asset, action, date; link to record. | Append-only for ordinary users. Preserve full asset history even after disposal or employee exit. |
+| 8.1.21 | **General Settings** | Configure org-wide asset numbering, approvals, and alerts. | Company profile; asset tag/PO/GRN numbering formats; approval workflows (requests, PO, disposal); warranty/expiry/audit alert rules. | Prevent numbering collisions; existing tags remain unchanged. Audit configuration updates. |
+
+### 8.2 Team Lead & Manager Owned — 3 Pages
+
+| ID | Page | Purpose | Key Content & Actions | Rules & Outcome |
+| :--- | :--- | :--- | :--- | :--- |
+| 8.2.1 | **Team Assets** | View assets held by reporting team members and pending returns. | Team members & assigned assets (tag, type, issue date, condition); highlight pending handover acknowledgements and overdue returns (e.g., exiting members). | Enforce manager team scope. Hide sensitive purchase/vendor cost details unless permitted. |
+| 8.2.2 | **Approvals** | Review team asset requests, transfers, and return requests. | Pending asset requests, custody transfers, and return/damage reports; requester, justification, needed-by date; approve, reject, or add remarks. | Require reason on rejection. Respect multi-level approval flow (Manager → Admin/IT). |
+| 8.2.3 | **Purchase Requests** | Raise team asset/equipment requirements and track fulfilment. | Create purchase requirement (item/category, qty, justification, needed-by date, branch); track approval, PO conversion, and delivery status. | Requests route for approval and do not auto-create POs without Admin/Finance authorisation. |
+
+### 8.3 Employee Owned — 9 Pages
+
+| ID | Page | Purpose | Key Content & Actions | Rules & Outcome |
+| :--- | :--- | :--- | :--- | :--- |
+| 8.3.1 | **Login** | Securely authenticate employees into the Assets portal. | Password or OTP login, password reset, invite acceptance; org context & first-time setup. | Rate limits, secure sessions, and generic error messages. |
+| 8.3.2 | **My Dashboard** | Personal overview of held assets, pending handovers, and requests. | Summary of assigned assets & software licences; pending handover acknowledgements; active request/issue statuses; quick actions. | Show only own assigned items and requests. Highlight unacknowledged handovers prominently. |
+| 8.3.3 | **My Assets** | View assigned items, accept handovers, and scan QR codes. | List of currently held & past returned assets (tag, serial, issue date, condition); accept/acknowledge new handover; QR scan to verify/open asset. | Employees cannot alter official asset status or ownership directly; acknowledgement records timestamp and condition confirmation. |
+| 8.3.4 | **Request Asset** | Submit a new asset or software licence request. | Select asset type/category or software, reason/justification, needed-by date, delivery branch; submit & view confirmation. | Validate mandatory fields and eligibility. Prevent duplicate clicks/submissions. |
+| 8.3.5 | **Report Issue / Return** | Report damage, loss, malfunction, or initiate an asset return. | Select held asset; choose type (damage, loss, repair, return); description, photo upload, preferred return date; submit & track resolution. | Require photo/details per policy for damage or loss. Submitting a return request does not mark the asset returned until Admin receives and confirms it. |
+| 8.3.6 | **My Requests** | Track personal asset, return, and issue requests. | Pending, approved, rejected, and cancelled requests; approver remarks, fulfilment status; cancel eligible pending requests. | Block cancellation once fulfilled or past approval cut-off. Preserve full request history. |
+| 8.3.7 | **Notifications** | Alert employees on approvals, handovers, returns, and maintenance. | Request decisions, pending handover acknowledgements, overdue return reminders, scheduled maintenance alerts; mark read & link to item. | Respect record privacy; prevent duplicate reminders for the same pending handover. |
+| 8.3.8 | **User Profile** | Manage personal account details and notification preferences. | Profile info, contact details, password change, notification preferences, account status. | Org-controlled fields (department, branch, manager) remain read-only. |
+| 8.3.9 | **Tutorials** | Guide employees on asset requests, QR scanning, and returns. | Step-by-step guides for accepting handovers, scanning QR tags, requesting assets, and reporting issues or returns. | Keep guides aligned with active org policies and current UI flows. |
+
+---
+
+## 9. Cross-Module Design & Verification
+
+### 9.1 Shared Identity & Master Data
 
 UNIO maintains a single consistent identity and navigation model across modules. Shared master data should not be duplicated across modules:
 
 | Shared Entity | Modules Consuming | Architecture Rule |
 | :--- | :--- | :--- |
-| **Employee Identity & Status** | All 5 modules | Maintain one shared employee master; preserve navigation context and active org/workspace. |
-| **Org Units (Dept, Designation, Branch, Manager)** | All 5 modules | Centralised org structure; modules may add domain attributes without creating conflicting copies. |
+| **Employee Identity & Status** | All 7 modules | Maintain one shared employee master; preserve navigation context and active org/workspace. |
+| **Org Units (Dept, Designation, Branch, Manager)** | All 7 modules | Centralised org structure; modules may add domain attributes without creating conflicting copies. |
 | **Teams & Membership** | Project, CRM, Support | Shared team definitions with module-specific operational roles where needed. |
-| **Roles & Permissions** | All 5 modules | Unified RBAC/ABAC policy enforcement on both UI and server. |
-| **Org Profile, Calendar & Holidays** | Project, Attendance, HRMS, Support | Consistent time zone, working hours, and holiday calendar across SLA and leave math. |
+| **Roles & Permissions** | All 7 modules | Unified RBAC/ABAC policy enforcement on both UI and server. |
+| **Org Profile, Calendar & Holidays** | Project, Attendance, HRMS, Support, Payroll | Consistent time zone, working hours, and holiday calendar across SLA, leave, and payroll math. |
 | **Client / Company Identity** | Project, CRM, Support | Single client master shared across projects, commercial deals, and support entitlements. |
 
-### 7.2 Record Ownership vs. Page Ownership
+### 9.2 Record Ownership vs. Page Ownership
 
 - **Page Ownership:** Role primarily responsible for operating the page (e.g., a manager operates *Lead Assignment*).
 - **Record Ownership:** Person, team, or org responsible for a specific record (e.g., an individual rep owns a specific *Lead*).
 - **Access Scope:** Determines who can view, edit, or act on each record independently of page ownership.
 
-### 7.3 Critical Workflow Boundaries
+### 9.3 Critical Workflow Boundaries
 
 | Module / Area | Non-Negotiable Boundary Rule |
 | :--- | :--- |
@@ -347,8 +461,11 @@ UNIO maintains a single consistent identity and navigation model across modules.
 | **Support Tickets** | Internal agent notes must never be exposed to requesters or customer notifications. |
 | **Deployments** | Deployment success is shown only after confirmation from the connected system. |
 | **Attendance Lock** | Locked attendance periods cannot be edited via ordinary employee or manager flows. |
+| **Payroll Lock & Payout** | Locked payroll periods cannot be edited without an audited unlock; bank advice requires completed approvals and prevents duplicate batches. |
+| **Expense Verification** | Approved claims cannot be double-paid across salary payroll and off-cycle settlement; duplicates and over-limit claims must be flagged before approval. |
+| **Asset Custody & Disposal** | Submitting a return or issue request does not change asset custody until Admin/IT confirms receipt; assigned assets cannot be disposed until returned or reconciled. |
 
-### 7.4 UI & QA Verification Baseline
+### 9.4 UI & QA Verification Baseline
 
 | Category | Verification Criteria |
 | :--- | :--- |
@@ -361,25 +478,27 @@ UNIO maintains a single consistent identity and navigation model across modules.
 
 ---
 
-## 8. Page Inventory & Count Summary
+## 10. Page Inventory & Count Summary
 
-Totals are calculated directly from the individual page entries in Sections 2–6.
+Totals are calculated directly from the individual page entries in Sections 2–8.
 
-| Module | Organisation Owned | Team Lead & Manager Owned | Employee / Requester Owned | Total |
+| Module | Organization Owned | Team Lead & Manager Owned | Employee / Requester Owned | Total |
 | :--- | :---: | :---: | :---: | :---: |
 | **Project & Task Management** | 8 | 10 | 12 | **30** |
 | **Attendance** | 16 | 5 | 12 | **33** |
 | **CRM** | 10 | 7 | 20 | **37** |
 | **HRMS** | 16 | 5 | 14 | **35** |
 | **Support / Helpdesk** | 12 | 6 | 13 | **31** |
-| **Total** | **62** | **33** | **71** | **166** |
+| **Payroll** | 22 | 4 | 13 | **39** |
+| **Assets Management** | 21 | 3 | 9 | **33** |
+| **Total** | **105** | **40** | **93** | **238** |
 
 > [!NOTE]
-> **166 pages** represents the functional page inventory, not necessarily 166 separate screen implementations. Shared experiences (Login, User Profile, Notifications, Feed, Team Chat, and Tutorials) may be implemented as reusable module-aware components or shared routes.
+> **238 pages** represents the functional page inventory, not necessarily 238 separate screen implementations. Shared experiences (Login, User Profile, Notifications, Feed, Team Chat, and Tutorials) may be implemented as reusable module-aware components or shared routes.
 
 ---
 
-## 9. Recommended Use
+## 11. Recommended Use
 
 | Audience / Phase | How to Use This Specification |
 | :--- | :--- |
@@ -389,4 +508,4 @@ Totals are calculated directly from the individual page entries in Sections 2–
 | **QA Planning** | Convert each page's rules and boundaries into positive, negative, permission, and workflow test cases. |
 | **Release Verification** | Confirm a page is complete only when its data, permissions, error states, responsiveness, and audit trail pass. |
 
-*This document defines functional expectations. Exact field schemas, API contracts, integration providers, approval matrices, and detailed policy values should be finalised during module-level design and API specification.*
+*This document defines functional expectations. Exact field schemas, API contracts, integration providers, approval matrices, and detailed policy values should be finalized during module-level design and API specification.*
