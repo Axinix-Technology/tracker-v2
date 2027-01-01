@@ -592,6 +592,64 @@ Investigating daily punch discrepancies, fixing missed punches before payroll lo
 
 ---
 
+## 3.1.11 Devices, Biometric & Vertical ERP Sync (Attendance — Organisation Owned)
+
+> **Current Code Status:** **Not Exists** as a standalone page (backend self-service Biometric API with SHA-256 `X-Integration-Key` & 60s debounce exists; geo-fence fields currently live inside `attendance/policies/index.jsx`).
+> **Commercial Priority (Phase A):** Directly unlocks **Existing Axinix Vertical ERP Clients** (`Textile`, `Cafe`, `One School Teacher ERP`) and eliminates the **2-day/month biometric CSV headache**.
+
+### 1. Purpose
+Let HR and IT admins self-serve connect biometric hardware, Axinix Vertical ERPs, and office geo-fence locations in minutes—and see live sync health without needing support tickets.
+
+### 2. User
+HR Admin / Organisation Admin / IT Setup Contact.
+
+### 3. Moment
+Initial onboarding (connecting biometric devices or Vertical ERP) or troubleshooting a missed/rejected device punch.
+
+### 4. Need
+**High** (primary commercial wedge for Vertical ERP & factory/office buyers).
+- **Merge / Keep verdict:** **Build ONE dedicated `Devices & Locations` page** with 3 clean tabs (`Biometric Devices` | `Vertical ERP Sync` | `Work Locations & Geo-Fence`), moving location/radius management out of `3.1.6` Policy clutter.
+
+### 5. Calm
+- **Shown by default:**
+  - 3-tab bar (`Biometric Devices` | `Vertical ERP Sync` | `Work Locations`).
+  - **Biometric Devices tab:** Device list (`Device Name`, `Branch`, `Sync Method: Webhook / Push`, `Last Sync`, `Status` pill: `Connected` / `Delayed` / `Error`) + `+ Connect Device` + `3-Minute Setup Guide` link.
+  - **Vertical ERP Sync tab:** One-click connector cards (`Textile ERP`, `Cafe ERP`, `One School Teacher ERP`) showing `Sync Status`, `Last Employee/Attendance Pull`, `Unmapped IDs` count, and `Sync Now`.
+  - **Recent Punch Rejections strip:** Plain-English errors (`Employee Code B-104 not found — Map ID` or `Duplicate tap ignored within 60s`).
+- **Hidden until needed:** **Connect Device Drawer** (generates `Webhook URL` + masked `X-Integration-Key` with 1-click Copy & `Send Test Punch` verifier) and **Raw Sync Logs** drawer.
+- **Never shown:** Unmasked integration secrets after initial reveal, raw HTTP stack traces, or vendor-specific desktop SDK installers.
+
+### 6. Navigation
+- **Employee Master** → `3.1.2` (to map missing Biometric / Device Employee Codes)
+- **Attendance Register** → `3.1.10` (to inspect synced punches)
+- **Import / Export** → `3.1.14` (fallback CSV upload for offline devices)
+
+### 7. Surfaced for them
+- **Unmapped Device Code & Stale Sync alerts:** Highlight `X device punches couldn't match an employee` with a 1-click `Map to Employee` popover, and warn if a connected device hasn't synced in `>2 hours`.
+
+### 8. Decisions
+
+| Decision | Trigger | What the Page Shows | One Action Offered |
+| :--- | :--- | :--- | :--- |
+| **Connect biometric device** | New device or onboarding | Webhook URL + `X-Integration-Key` + `Send Test Punch` | **Verify & Save Device** |
+| **Fix unmapped punch** | Device code not matched to Employee Master | `Code B-104` + employee picker | **Map Employee Code** |
+| **Link Axinix Vertical ERP** | Tenant uses Textile / Cafe / School ERP | ERP connector card + employee/branch mapping preview | **Enable & Sync Now** |
+
+### 9. Gaps (vs. `comparision1.md`)
+
+| Comparison Item | Comparison Status | Code Reality & Gap |
+| :--- | :---: | :--- |
+| **Self-Service Biometric API (SHA-256 hashed key, 60s debounce)** | ✅ (Backend) | Backend API exists, but **no UI exists** to generate/rotate `X-Integration-Key`, run a test punch, or view rejected punches. |
+| **Native Vertical ERP Sync (Textile / Cafe / School)** | ❌ Missing | Planned Phase A connector to pull employee/attendance/billing summaries from Axinix vertical ERPs. |
+| **Dedicated RFID Card UID Lookup** | ❌ Missing | Device punch matching currently uses email/employee code only; no RFID UID field. |
+
+### Worst cases (Figma UI Fixes from `red-team-hacker`)
+1. **Revealing `X-Integration-Key` repeatedly:** Showing the raw secret on every page load is a security risk. **UI fix:** Show the full key **once** on creation (with Copy button), then mask as `axn_live_••••9f2a` with a `Rotate Key` confirmation modal.
+2. **Silent webhook failure during setup:** Admin pastes URL into device software and thinks it works. **UI fix:** Include a live **`Waiting for Test Punch…`** listener in the Connect drawer that turns green the second a test payload lands.
+3. **Unmapped employee codes silently dropped:** Biometric machines use numeric IDs (`1042`) while HR uses emails. **UI fix:** Queue unmatched codes in an `Unmapped Punches` strip with a 1-click `Link to Employee` dropdown instead of discarding them.
+
+---
+
 ## 3.1.12 Attendance Lock & Payroll Export (Attendance — Organisation Owned)
 
 > **Current Code Status:** **Exists (Partial)** — `AttendanceLocksPanel.jsx` currently lives inside `attendance/policies/index.jsx` (basic date-range + department lock/unlock only). **No pre-lock readiness checklist, period totals table, or versioned payroll export UI exists yet.** (`PeriodClosuresTab.jsx` handles broader financial closures on the Payroll/Accounts side.)
@@ -737,11 +795,11 @@ Initial org setup, migrating biometric punch files, or bulk-loading opening leav
 ### 5. Calm
 Single-purpose **Bulk Data Import** workspace (with secondary `Data Backup & Export` link in the header `⋮` menu / footer, **not** an equal `Import | Export` split tab):
 - **Primary View — 4-step Import stepper:**
-  1. **Choose Data Type & Download Template** (`Employees`, `Attendance Punches`, `Leave Balances`, `Holidays` + `Last used mapping` chip).
-  2. **Upload & Map Columns** (dropzone with instant file/header check, pinned Unmapped/Required fields, 1-row sample values, plus compact **Date/Time Format & Timezone** bar when date columns are mapped).
-  3. **Preview & Fix** (`Valid`, `Duplicates`, `Errors` tabs, clickable Error Reason filter chips, Locked Period banner if applicable, `Skip invalid & import valid`, `Download Error CSV`).
+  1. **Choose Data Type & Download Template** (`Employees`, `Attendance Punches`, `Leave Balances`, `Holidays` + `Zoho People / greytHR / Raw Biometric` starter presets + `Last used mapping` chip).
+  2. **Upload & Map Columns** (dropzone with instant file/header check, smart auto-mapping of common biometric/Zoho/greytHR headers, pinned Unmapped/Required fields, 1-row sample values, plus compact **Date/Time Format & Timezone** bar when date columns are mapped).
+  3. **Preview, Leak Check & Fix** (`Valid`, `Duplicates`, `Errors` tabs, clickable Error Reason filter chips, Locked Period banner if applicable, **20-Min Leak-Check Summary** on `Attendance Punches` showing *detected late minutes, unapproved overtime hours, and missing punches* before committing, `Skip invalid & import valid`, `Download Error CSV`).
   4. **Confirm & Result** (imported/skipped/failed summary + `Upload Fixed Error CSV` shortcut).
-- **Secondary — `Data Backup & Export` (drawer/sub-view, gated by permission):** Pick Dataset + Date/Dept/Branch filters + format (`CSV / XLSX`) for compliance/audit backups. Operational exports stay where users work (`3.1.12` Payroll Export, `3.1.13` Reports).
+- **Secondary — `Data Backup & Automated Local Mirror` (drawer/sub-view, gated by permission):** Pick Dataset + Date/Dept/Branch filters + format (`CSV / XLSX / Raw SQL`) for compliance backups, plus **Automated Local DB Mirror** schedule & signed sync-token setup so IT/SMB clients can mirror a live raw copy to their own server. Operational exports stay where users work (`3.1.12` Payroll Export, `3.1.13` Reports).
 - **Collapsible History:** **Recent Import Jobs** below the stepper.
 - **Never shown:** Unlicensed module data types, a prominent 50/50 `Import | Export` split during onboarding, silent row drops, or raw stack traces.
 
@@ -861,7 +919,7 @@ Initial tenant onboarding or when updating company-wide time zone, reporting-day
   - *Org Profile:* Company name, logo uploader (with `Reset to org initials`), primary contact/HR/payroll emails, address.
   - *Time & Calendar:* Default Time Zone, Currency, Working Days.
   - *Notifications:* Plain-English toggles scoped to licensed modules (e.g., *Missed punch reminder*, *Approval decision*, *Roster change*).
-  - *Attendance Rules & Approvals (if Attendance licensed):* Reporting-day cut-off (for overnight shifts) + 4 collapsible workflow rows (`Leave`, `Regularization`, `WFH`, `Comp-Off`) with 1-line chain summaries (`Manager → HR Admin`) and `Copy from` / `Apply to all`.
+  - *Attendance Rules & Approvals (if Attendance licensed):* Reporting-day cut-off (for overnight shifts), **WhatsApp Leave & Approval Connector** toggle (lets staff apply/approve leaves via WhatsApp without switching apps), + 4 collapsible workflow rows (`Leave`, `Regularization`, `WFH`, `Comp-Off`) with 1-line chain summaries (`Manager → HR Admin`) and `Copy from` / `Apply to all`.
 - **Sticky Save Bar:** Lists modified sections (`Unsaved changes in Org Profile, Time & Calendar` + `Discard all` + `Save`).
 - **Never shown:** Vendor/internal-only tools (`Menu`, `Maintenance`, `Capabilities`, `Sidebar Policy`, raw `Scheduler`), unlicensed module sections, or raw JSON. *(Note: `Dashboard Builder` remains client-facing so orgs can customise their dashboards.)*
 
@@ -1350,4 +1408,4 @@ Checking tomorrow's shift start time, verifying a recent roster change, or plann
 | **3.3.9** | **Profile** | **Exists (Shared)** (`profile/index.jsx`) | Read-only Work Shift, Reporting Manager, and Branch info (HR-managed fields locked; password/alert prefs editable). |
 | **3.3.10** | **Feed** | **Exists (Shared)** (`feed/index.jsx`) | Company/holiday notices and attendance policy updates posted by authorised HR publishers. |
 | **3.3.11** | **Team Chat** | **Exists (Shared)** (`messages.jsx`) | Direct/team messaging; formal leave/regularization approvals remain strictly in `3.2.3` / `3.3.4–3.3.6`. |
-| **3.3.12** | **Tutorial** | **Not Exists** *(Contextual help)* | Lightweight inline help tips / `?` links inside Punch (`3.3.2`) and Requests (`3.3.4–3.3.6`)—no separate full-page module needed. |
+| **3.3.12** | **Tutorial** | **Not Exists** *(Contextual help)* | Lightweight 3-minute self-serve UI walkthroughs & `?` tips inside Punch (`3.3.2`), Requests (`3.3.4–3.3.6`), Biometric Setup (`3.1.11`), and CSV Import (`3.1.14`)—no separate full-page module needed. |

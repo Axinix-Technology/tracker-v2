@@ -117,6 +117,17 @@ export const leavePolicyFormFields = [
     ]
   },
   {
+    name: "sandwich_rule_enabled",
+    label: "Sandwich Rule",
+    tooltip: "Count week-offs and holidays between leave days as leave.",
+    type: "select",
+    options: [
+      { value: false, label: "No" },
+      { value: true, label: "Yes" }
+    ],
+    defaultValue: false
+  },
+  {
     name: "status",
     label: "Policy Status",
     type: "select",

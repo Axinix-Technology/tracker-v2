@@ -107,7 +107,7 @@ export const useGenericAPI = () => {
     return handleRequest(
       () => {
         const config = isFormData ? {
-          headers: { 'Content-Type': 'multipart/form-data' }
+          headers: { 'Content-Type': undefined }
         } : {};
         return axiosInstance.post(`/populate/create/${model}`, data, config);
       },
@@ -123,7 +123,7 @@ export const useGenericAPI = () => {
     return handleRequest(
       () => {
         const config = isFormData ? {
-          headers: { 'Content-Type': 'multipart/form-data' }
+          headers: { 'Content-Type': undefined }
         } : {};
         return axiosInstance.put(`/populate/update/${model}/${id}`, data, config);
       },

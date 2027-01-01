@@ -215,7 +215,7 @@ const BaseLayout = () => {
   }
 
   return (
-    <div className="lmx-app-shell">
+    <div className="lmx-app-shell print:!block print:!h-auto print:!overflow-visible">
       <SeoHead title={derivedTitle} />
       {/* NavigationLoader manages its own location subscription — BaseLayout stays stable */}
       <NavigationLoader />
@@ -228,17 +228,21 @@ const BaseLayout = () => {
         />
       )}
 
-      <MemoSidebar
-        isOpen={sidebarOpen}
-        onClose={handleCloseSidebar}
-        onOpen={handleOpenSidebar}
-      />
+      <div className="print:hidden">
+        <MemoSidebar
+          isOpen={sidebarOpen}
+          onClose={handleCloseSidebar}
+          onOpen={handleOpenSidebar}
+        />
+      </div>
 
       <div
-        className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden transition-all duration-300"
+        className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden transition-all duration-300 print:!overflow-visible print:!block print:!h-auto"
         style={{ marginLeft: 0 }}
       >
-        <MemoTopNavBar onToggleSidebar={handleToggleSidebar} sidebarOpen={sidebarOpen} />
+        <div className="print:hidden">
+          <MemoTopNavBar onToggleSidebar={handleToggleSidebar} sidebarOpen={sidebarOpen} />
+        </div>
         {user && isGraceReadOnly && (
           <div
             role="status"
@@ -249,8 +253,8 @@ const BaseLayout = () => {
             </span>
           </div>
         )}
-        <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden bg-canvas relative">
-          <div className="lmx-content flex-1 min-h-0 min-w-0 flex flex-col">
+        <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto bg-canvas relative print:!overflow-visible print:!h-auto">
+          <div className="lmx-content flex-1 min-h-0 min-w-0 flex flex-col print:!p-0 print:!max-w-none print:!overflow-visible">
             <ErrorBoundary key={location.pathname}>
               <PageTransition>
                 {activeRouteGate ? (

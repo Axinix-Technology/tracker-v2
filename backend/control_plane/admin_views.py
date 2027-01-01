@@ -1,4 +1,7 @@
+import json
+import re
 from django.db import connections
+from django.http import StreamingHttpResponse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -267,3 +270,100 @@ class AdminModelsView(APIView):
             "count": len(models_list),
             "models": models_list,
         })
+
+
+class TenantProvisionStreamView(APIView):
+    """SSE endpoint for the Platform Admin Tenant Provisioning Wizard."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        denied = _require_platform_operator(request)
+        if denied:
+            return denied
+
+        body = request.data if isinstance(request.data, dict) else {}
+        name = str(body.get("name") or "").strip()
+        raw_slug = str(body.get("slug") or name).lower().strip()
+        slug = re.sub(r"[^a-z0-9-]", "", raw_slug.replace(" ", "-"))
+        db_slug = slug.replace("-", "_")
+        owner_email = str(body.get("ownerEmail") or "").strip().lower()
+        owner_name = str(body.get("ownerName") or "Admin").strip()
+        password = str(body.get("password") or "").strip()
+        plan = str(body.get("plan") or "Standard").strip()
+        seat_limit = int(body.get("maxUsers") or 25)
+        enabled_modules = body.get("enabledModules") or ["attendance"]
+        settings_payload = body.get("settings") if isinstance(body.get("settings"), dict) else {}
+
+        if not name or not slug or not owner_email or not password:
+            return Response(
+                {"success": False, "error": "Organization name, slug, owner email, and password are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if Tenant.objects.using("default").filter(tenant_id=slug).exists():
+            return Response(
+                {"success": False, "error": f"Tenant slug '{slug}' already exists."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        db_name = f"tracker_tenant_{db_slug}"[:60]
+
+        def event_stream():
+            def emit(event_name, payload):
+                return f"event: {event_name}\ndata: {json.dumps(payload)}\n\n"
+
+            try:
+                yield emit("progress", {"step": 1, "status": "completed", "detail": f"Validated {name} ({slug})"})
+                yield emit("progress", {"step": 2, "status": "completed", "detail": f"Modules: {', '.join(enabled_modules)}"})
+
+                tenant = Tenant.objects.using("default").create(
+                    tenant_id=slug,
+                    name=name,
+                    subdomain=slug,
+                    database_name=db_name,
+                    plan=plan,
+                    status="Provisioning",
+                    enabled_modules=list(enabled_modules),
+                    settings={
+                        **settings_payload,
+                        "company_name": body.get("legalName") or name,
+                        "maxUsers": seat_limit,
+                        "billingCycle": body.get("billingCycle") or "Annual",
+                    },
+                    lifecycle_status=1,
+                )
+                yield emit("progress", {"step": 3, "status": "completed", "detail": f"Created tenant record {slug}"})
+
+                from .provisioning import TenantProvisioningService
+                yield emit("progress", {"step": 4, "status": "running", "detail": f"Provisioning database {db_name}..."})
+
+                first_name = owner_name.split(" ")[0] or "Admin"
+                last_name = " ".join(owner_name.split(" ")[1:]).strip()
+                run = TenantProvisioningService.provision(
+                    tenant=tenant,
+                    admin_email=owner_email,
+                    admin_password=password,
+                    admin_first_name=first_name,
+                    admin_last_name=last_name,
+                    plan=plan,
+                    seat_limit=seat_limit,
+                    enabled_modules=list(enabled_modules),
+                    actor=getattr(request.user, "username", "RootAdmin"),
+                )
+                for st in range(4, 10):
+                    yield emit("progress", {"step": st, "status": "completed", "runId": str(run.id)})
+
+                yield emit("complete", {
+                    "tenantId": tenant.tenant_id,
+                    "name": tenant.name,
+                    "slug": tenant.subdomain,
+                    "databaseName": tenant.database_name,
+                    "runId": str(run.id),
+                })
+            except Exception as exc:
+                yield emit("error", {"error": str(exc)})
+
+        resp = StreamingHttpResponse(event_stream(), content_type="text/event-stream")
+        resp["Cache-Control"] = "no-cache"
+        resp["X-Accel-Buffering"] = "no"
+        return resp

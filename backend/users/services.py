@@ -1,10 +1,34 @@
+import os
+import uuid
 import logging
 import secrets
+from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.db.models import Q
 from populate_core.registry import BaseService, register_service
 from populate_core.response.exceptions import AuthorizationError
 from .geo_utils import resolve_geo_foreign_keys, lookup_and_sync_pincode
+
+
+def _save_uploaded_profile_image(data):
+    if not isinstance(data, dict):
+        return None
+    uploaded = data.pop("file", None) or data.get("profile_image") or data.get("profileImage")
+    if not uploaded or not hasattr(uploaded, "chunks"):
+        return None
+    ext = os.path.splitext(getattr(uploaded, "name", "") or "")[1].lower() or ".jpg"
+    if ext not in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
+        ext = ".jpg"
+    rel_dir = "profiles"
+    target_dir = os.path.join(settings.MEDIA_ROOT, rel_dir)
+    os.makedirs(target_dir, exist_ok=True)
+    filename = f"{uuid.uuid4().hex}{ext}"
+    target_path = os.path.join(target_dir, filename)
+    with open(target_path, "wb+") as dest:
+        for chunk in uploaded.chunks():
+            dest.write(chunk)
+    media_url = str(getattr(settings, "MEDIA_URL", "/media/") or "/media/").rstrip("/")
+    return f"{media_url}/{rel_dir}/{filename}"
 
 logger = logging.getLogger(__name__)
 
@@ -93,8 +117,14 @@ class UserService(BaseService):
                 )
 
         # 1. Password Hashing (never use a hardcoded static default password)
-        raw_password = data.get("password")
-        if raw_password:
+        auth_info = data.get("authInfo") if isinstance(data.get("authInfo"), dict) else {}
+        if not data.get("email") and auth_info.get("workEmail"):
+            data["email"] = str(auth_info["workEmail"]).strip().lower()
+        if not data.get("username") and data.get("email"):
+            data["username"] = data["email"]
+
+        raw_password = data.get("password") or auth_info.get("password")
+        if raw_password and str(raw_password).strip():
             data["password"] = make_password(str(raw_password).strip())
         else:
             data["password"] = make_password(secrets.token_urlsafe(20))
@@ -115,12 +145,21 @@ class UserService(BaseService):
 
     def before_update(self, context, instance, data):
         is_super = getattr(context, "is_superadmin", False)
-        if not is_super:
+        is_self = str(instance.pk) == str(getattr(getattr(context, "user", None), "pk", ""))
+        if not is_super and not is_self:
             raise AuthorizationError(
-                "Modifying user records requires administrative privileges.",
+                "Modifying other user records requires administrative privileges.",
                 code="ADMIN_REQUIRED",
                 status_code=403
             )
+
+        if not is_super:
+            for priv_field in ("is_superuser", "is_staff", "role", "role_id", "is_active", "status", "is_deleted"):
+                data.pop(priv_field, None)
+
+        uploaded_url = _save_uploaded_profile_image(data)
+        if uploaded_url:
+            data["profile_image"] = uploaded_url
 
         # Enforce seat limit if re-activating an inactive/deleted user
         was_inactive = (not instance.is_active) or instance.is_deleted or instance.status != 1
@@ -143,6 +182,15 @@ class UserService(BaseService):
                         seat_increment=1,
                     )
 
+        # Prevent self-reporting cycles (employee cannot be their own manager or team lead)
+        for rel_field, label in (("reporting_manager", "Reporting Manager"), ("team_lead", "Team Lead")):
+            rel_val = data.get(rel_field, data.get(f"{rel_field}_id"))
+            if rel_val is not None:
+                rel_pk = rel_val.pk if hasattr(rel_val, "pk") else rel_val
+                if str(rel_pk) == str(instance.pk):
+                    from populate_core.exceptions import ValidationError
+                    raise ValidationError(f"An employee cannot be their own {label}.")
+
         # Handle password update
         if "password" in data:
             new_pwd = data.pop("password")
@@ -153,6 +201,39 @@ class UserService(BaseService):
         data = resolve_geo_foreign_keys(data)
 
         return data
+
+    def _sync_user_login(self, context, instance):
+        email = (getattr(instance, "email", None) or "").strip().lower()
+        if not email:
+            return
+        tenant_id = getattr(context, "tenant_id", None) or getattr(instance, "tenant_id", None)
+        if not tenant_id or tenant_id in ("default", "admin"):
+            return
+        try:
+            from control_plane.models import Tenant, UserLogin
+            tenant_obj = Tenant.objects.using("default").filter(tenant_id=tenant_id).first()
+            if not tenant_obj:
+                return
+            is_active = bool(instance.is_active and not instance.is_deleted and instance.status == 1)
+            UserLogin.objects.using("default").update_or_create(
+                email=email,
+                tenant=tenant_obj,
+                defaults={
+                    "user_id": instance.pk,
+                    "is_active": is_active,
+                    "is_superadmin": bool(getattr(instance, "is_superadmin", False)),
+                },
+            )
+        except Exception as exc:
+            logger.warning("Failed to sync UserLogin for %s: %s", email, exc)
+
+    def after_create(self, context, instance, data):
+        self._sync_user_login(context, instance)
+        return instance
+
+    def after_update(self, context, instance, data):
+        self._sync_user_login(context, instance)
+        return instance
 
 
 # ============================================================================
@@ -300,6 +381,11 @@ class ClientService(MasterDataService):
     pass
 
 
+@register_service("branch")
+class BranchService(MasterDataService):
+    pass
+
+
 @register_service("project_type")
 class ProjectTypeService(MasterDataService):
     pass
@@ -327,3 +413,121 @@ class PincodeMasterService(MasterDataService):
         if isinstance(flt, dict) and flt.get("pincode"):
             lookup_and_sync_pincode(flt.get("pincode"))
         return query_params
+
+
+@register_service("audit_log")
+class AuditLogService(BaseService):
+    """Immutable read-only access to tenant audit logs for authorized admins & platform operators."""
+
+    def check_permission(self, context):
+        user = getattr(context, "user", None)
+        if not user or not getattr(user, "is_authenticated", False):
+            return False
+        action = getattr(context, "action", None)
+        if action not in ("read", "report", "statistics", "aggregate"):
+            raise AuthorizationError(
+                "Audit logs are immutable and read-only.",
+                code="AUDIT_LOG_IMMUTABLE",
+                status_code=403,
+            )
+        if getattr(user, "plane", "client") == "platform" or getattr(context, "is_superadmin", False):
+            return True
+        return None
+
+    def get_policy_scope(self, context):
+        from django.db.models import Q
+        return Q()
+
+
+@register_service("financial_year")
+class FinancialYearService(MasterDataService):
+    """Enforces non-overlapping FY ranges, single Active FY, immutable dates once started, and delete guards."""
+
+    @staticmethod
+    def _parse_date(raw_val, field_name):
+        import datetime
+        if isinstance(raw_val, datetime.date) and not isinstance(raw_val, datetime.datetime):
+            return raw_val
+        if isinstance(raw_val, datetime.datetime):
+            return raw_val.date()
+        s = str(raw_val or "").strip()
+        try:
+            return datetime.date.fromisoformat(s[:10])
+        except ValueError:
+            raise ValidationError(f"{field_name} must be a valid YYYY-MM-DD date.")
+
+    def _validate_and_prepare(self, context, data, instance=None):
+        from django.db import transaction
+        from .models import FinancialYear
+
+        label = str(data.get("label", instance.label if instance else "") or "").strip()
+        if not label:
+            raise ValidationError("Financial Year label is required (e.g. FY 2026-27).")
+        data["label"] = label
+
+        raw_start = data.get("start_date", instance.start_date if instance else None)
+        raw_end = data.get("end_date", instance.end_date if instance else None)
+        if not raw_start or not raw_end:
+            raise ValidationError("Both start_date and end_date are required.")
+        start_d = self._parse_date(raw_start, "start_date")
+        end_d = self._parse_date(raw_end, "end_date")
+        if end_d <= start_d:
+            raise ValidationError("end_date must be later than start_date.")
+
+        if instance is not None and instance.fy_status != "Upcoming":
+            if start_d != instance.start_date or end_d != instance.end_date:
+                raise ValidationError(
+                    f"Cannot change start/end dates on an {instance.fy_status} financial year."
+                )
+
+        data["start_date"] = start_d
+        data["end_date"] = end_d
+
+        qs = FinancialYear.objects.filter(status=1, start_date__lte=end_d, end_date__gte=start_d)
+        if instance is not None:
+            qs = qs.exclude(pk=instance.pk)
+        overlap = qs.first()
+        if overlap is not None:
+            raise ValidationError(
+                f"Date range overlaps with existing financial year '{overlap.label}' ({overlap.start_date} to {overlap.end_date})."
+            )
+
+        next_status = str(data.get("fy_status", instance.fy_status if instance else "Upcoming") or "Upcoming")
+        if next_status not in ("Upcoming", "Active", "Locked", "Closed"):
+            raise ValidationError("fy_status must be Upcoming, Active, Locked, or Closed.")
+
+        if instance is not None and instance.fy_status in ("Locked", "Closed") and next_status == "Active":
+            reason = str(data.get("reopen_reason") or "").strip()
+            if not reason:
+                raise ValidationError("A reopen_reason is required when reactivating a Locked or Closed financial year.")
+            data["reopen_reason"] = reason
+
+        if next_status == "Active":
+            data["is_default_posting"] = True
+            with transaction.atomic():
+                other_active = FinancialYear.objects.select_for_update().filter(status=1, fy_status="Active")
+                if instance is not None:
+                    other_active = other_active.exclude(pk=instance.pk)
+                other_active.update(fy_status="Locked", is_default_posting=False)
+        else:
+            data["is_default_posting"] = False
+
+        data["fy_status"] = next_status
+        data["status"] = 1
+        return data
+
+    def before_create(self, context, data):
+        super().before_create(context, data)
+        return self._validate_and_prepare(context, data, instance=None)
+
+    def before_update(self, context, instance, data):
+        super().before_update(context, instance, data)
+        return self._validate_and_prepare(context, data, instance=instance)
+
+    def before_delete(self, context, instance):
+        super().before_delete(context, instance)
+        if instance.fy_status != "Upcoming":
+            raise ValidationError(
+                f"Cannot delete '{instance.label}' because its status is {instance.fy_status}. Only Upcoming financial years can be deleted."
+            )
+        return instance

@@ -23,11 +23,11 @@ const SERIES_PALETTE = {
   wfh: { color: 'var(--brand-teal, #14b8a6)', label: 'WFH' },
   late: { color: 'var(--tracker-warning, #f59e0b)', label: 'Late' },
   leave: { color: 'var(--module-hr, #8b5cf6)', label: 'Leave' },
-  attendanceRate: { color: 'var(--brand-solid, #6366f1)', label: 'Attendance %' },
-  value: { color: 'var(--brand-solid, #6366f1)', label: 'Value' },
+  attendanceRate: { color: 'var(--att-primary-500, var(--brand-solid, #12747C))', label: 'Attendance %' },
+  value: { color: 'var(--att-primary-500, var(--brand-solid, #12747C))', label: 'Value' },
 };
 
-const DEFAULT_COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#14b8a6'];
+const DEFAULT_COLORS = ['#12747C', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#0C5A61', '#14b8a6'];
 
 function AreaChartView({ data, xKey = 'label', seriesKeys = [] }) {
   return <SvgCartesianChart data={data} xKey={xKey} seriesKeys={seriesKeys} seriesPalette={SERIES_PALETTE} mode="area" height={180} />;

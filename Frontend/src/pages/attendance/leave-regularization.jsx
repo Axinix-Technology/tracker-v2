@@ -62,21 +62,39 @@ const focusFirstInvalid = (formEl) => {
 
 const VALID_REQUEST_TYPES = ["leave", "regularization", "wfh", "compoff"];
 
-const countWorkingDays = (startStr, endStr, holidayDates, weekOffDays = new Set([0])) => {
-  if (!startStr || !endStr || endStr < startStr) return { working: 0, total: 0, weekOffs: 0, holidays: 0 };
+const countWorkingDays = (
+  startStr,
+  endStr,
+  holidayDates,
+  weekOffDays = new Set([0]),
+  sandwichRuleEnabled = false
+) => {
+  if (!startStr || !endStr || endStr < startStr) {
+    return { working: 0, sandwichDays: 0, total: 0, weekOffs: 0, holidays: 0 };
+  }
   const s = new Date(`${startStr}T00:00:00`);
   const e = new Date(`${endStr}T00:00:00`);
-  let working = 0, total = 0, weekOffs = 0, holidays = 0;
+  const days = [];
   const cur = new Date(s);
   while (cur <= e) {
-    total += 1;
     const dStr = getLocalDateString(cur);
-    if (weekOffDays.has(cur.getDay())) weekOffs += 1;
-    else if (holidayDates?.has(dStr)) holidays += 1;
-    else working += 1;
+    const isWeekOff = weekOffDays.has(cur.getDay());
+    const isHoliday = !isWeekOff && Boolean(holidayDates?.has(dStr));
+    days.push({ isWorking: !isWeekOff && !isHoliday, isWeekOff, isHoliday });
     cur.setDate(cur.getDate() + 1);
   }
-  return { working, total, weekOffs, holidays };
+  const firstWorkIdx = days.findIndex((d) => d.isWorking);
+  const lastWorkIdx = days.reduce((acc, d, idx) => (d.isWorking ? idx : acc), -1);
+  const working = days.filter((d) => d.isWorking).length;
+  const weekOffs = days.filter((d) => d.isWeekOff).length;
+  const holidays = days.filter((d) => d.isHoliday).length;
+  let sandwichDays = 0;
+  if (sandwichRuleEnabled && firstWorkIdx !== -1 && lastWorkIdx > firstWorkIdx) {
+    for (let i = firstWorkIdx + 1; i < lastWorkIdx; i++) {
+      if (!days[i].isWorking) sandwichDays += 1;
+    }
+  }
+  return { working, sandwichDays, total: days.length, weekOffs, holidays };
 };
 
 const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = "" } = {}) => {
@@ -106,6 +124,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
   const [leavePoliciesLoading, setLeavePoliciesLoading] = useState(true);
   const [leavePoliciesError, setLeavePoliciesError] = useState(false);
   const [entitledLeaveTypes, setEntitledLeaveTypes] = useState([]);
+  const [sandwichRuleEnabled, setSandwichRuleEnabled] = useState(false);
   const [allRequests, setAllRequests] = useState([]);
   const [requestsLoading, setRequestsLoading] = useState(false);
   const [requestsError, setRequestsError] = useState(false);
@@ -324,6 +343,9 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
           ]);
 
           const matchedPolicies = policiesRes?.data || [];
+          setSandwichRuleEnabled(
+            matchedPolicies.some((p) => Boolean(p.sandwich_rule_enabled ?? p.sandwichRuleEnabled))
+          );
           let resolved = [];
 
           if (matchedPolicies.length > 0) {
@@ -994,6 +1016,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
           endDate: data.endDate,
           totalDays: data.totalDays ?? 1,
           ...(data.isHalfDay ? { isHalfDay: true, halfDaySession: data.halfDaySession } : {}),
+          ...(data.isEmergency ? { isEmergency: true } : {}),
           reason: (data.reason || "").trim(),
         };
 
@@ -1991,13 +2014,19 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
                     const selectedLt = entitledLeaveTypes.find((lt) => String(lt._id) === String(selectedLtId));
                     const ltAvail = getLeaveAvail(selectedLt);
                     const isSingleDay = Boolean(liveForm.startDate && liveForm.endDate && liveForm.startDate === liveForm.endDate);
-                    const { calcDays, calTotal, weekOffs, hols } = (() => {
-                      const { working, total, weekOffs: wOff, holidays: hCount } = countWorkingDays(liveForm.startDate, liveForm.endDate, holidayDates, weekOffDays);
-                      if (total === 0) return { calcDays: 0, calTotal: 0, weekOffs: 0, hols: 0 };
+                    const { calcDays, sandwichDays, calTotal, weekOffs, hols } = (() => {
+                      const { working, sandwichDays: swDays, total, weekOffs: wOff, holidays: hCount } = countWorkingDays(
+                        liveForm.startDate,
+                        liveForm.endDate,
+                        holidayDates,
+                        weekOffDays,
+                        sandwichRuleEnabled
+                      );
+                      if (total === 0) return { calcDays: 0, sandwichDays: 0, calTotal: 0, weekOffs: 0, hols: 0 };
                       if (isSingleDay && liveForm.isHalfDay) {
-                        return { calcDays: working > 0 ? 0.5 : 0, calTotal: 1, weekOffs: wOff, hols: hCount };
+                        return { calcDays: working > 0 ? 0.5 : 0, sandwichDays: 0, calTotal: 1, weekOffs: wOff, hols: hCount };
                       }
-                      return { calcDays: working, calTotal: total, weekOffs: wOff, hols: hCount };
+                      return { calcDays: working + swDays, sandwichDays: swDays, calTotal: total, weekOffs: wOff, hols: hCount };
                     })();
                     const leaveDateLocked = isRangeLocked(liveForm.startDate, liveForm.endDate);
                     const balAfter = ltAvail != null && calcDays > 0 ? Math.round((Number(ltAvail) - calcDays) * 10) / 10 : null;
@@ -2041,7 +2070,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
                       !noRemainingHalfToday &&
                       !selectedHalfPassed &&
                       calcDays > 0 &&
-                      !overBal &&
+                      (!overBal || Boolean(liveForm.isEmergency)) &&
                       (liveForm.reason || "").trim().length > 0 &&
                       locksReady &&
                       holidaysLoaded &&
@@ -2099,6 +2128,7 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
                                 endDate: liveForm.endDate,
                                 isHalfDay: isHalf,
                                 halfDaySession: isHalf ? halfSession : null,
+                                isEmergency: Boolean(liveForm.isEmergency),
                                 totalDays: calcDays,
                                 reason: rawReason,
                               });
@@ -2369,6 +2399,24 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
                                 The selected half-day session has already passed. Choose Second Half or a future date.
                               </p>
                             )}
+                            {/* Emergency Override Toggle */}
+                            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-hairline bg-surface-1/60 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(liveForm.isEmergency)}
+                                onChange={(e) => handleFormChange({ ...liveForm, isEmergency: e.target.checked })}
+                                className="mt-0.5 cursor-pointer"
+                              />
+                              <span className="text-xs leading-[18px]">
+                                <span className="font-semibold text-ink block">
+                                  Medical / Emergency Leave
+                                </span>
+                                <span className="text-[11px] leading-[16px] text-ink-muted">
+                                  Allows submitting with insufficient balance for urgent manager/HR review.
+                                </span>
+                              </span>
+                            </label>
+
                             {/* Single Unified Live Summary + Primary Teal CTA */}
                             <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                               <div className="text-xs text-ink-muted tabular-nums">
@@ -2376,14 +2424,15 @@ const LeaveAndRegularization = ({ onClose, onSuccess, onFailed, defaultType = ""
                                   <span>Verifying payroll locks &amp; holidays…</span>
                                 ) : calcDays > 0 ? (
                                   <span style={{ color: overBal ? "var(--att-error)" : "var(--att-primary-600)" }} className="font-semibold">
-                                    {calcDays} working {calcDays === 1 ? "day" : "days"}
+                                    {calcDays} {sandwichDays > 0 ? "leave" : "working"} {calcDays === 1 ? "day" : "days"}
                                     {isSingleDay && (
                                       liveForm.isHalfDay
                                         ? ` (${effectiveHalfSession === "second_half" ? "Second Half" : "First Half"})`
                                         : " (Full day)"
                                     )}
-                                    {weekOffs > 0 ? ` · ${weekOffs} Week-Off` : ""}
-                                    {hols > 0 ? ` · ${hols} Holiday` : ""}
+                                    {sandwichDays > 0 ? ` (+${sandwichDays} sandwiched)` : ""}
+                                    {weekOffs > 0 && sandwichDays === 0 ? ` · ${weekOffs} Week-Off` : ""}
+                                    {hols > 0 && sandwichDays === 0 ? ` · ${hols} Holiday` : ""}
                                     {balAfter != null && ` · Balance: ${ltAvail} → ${balAfter}`}
                                     {overBal && " (not enough balance)"}
                                   </span>

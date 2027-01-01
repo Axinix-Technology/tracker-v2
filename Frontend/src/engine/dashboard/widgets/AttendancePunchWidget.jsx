@@ -20,7 +20,7 @@ import {
   Calendar, Loader2, ArrowRight, Activity
 } from 'lucide-react';
 
-function AttendancePunchWidget({ config, data }) {
+function AttendancePunchWidget({ data }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { can } = usePermissions();
@@ -51,7 +51,9 @@ function AttendancePunchWidget({ config, data }) {
         if (res.data?.data?.[0]) {
           setAttRecord(res.data.data[0]);
         }
-      } catch (e) { }
+      } catch {
+        // Ignore silent attendance lookup failures on widget mount
+      }
     };
     fetchTodayAttendance();
   }, [userId, data]);
@@ -63,13 +65,14 @@ function AttendancePunchWidget({ config, data }) {
 
   // Live timer for working duration
   useEffect(() => {
-    if (!checkInTime || attRecord?.checkOut) {
+    const startedAt = attRecord?.checkIn ? new Date(attRecord.checkIn) : null;
+    if (!startedAt || attRecord?.checkOut) {
       if (attRecord?.duration) setElapsed(attRecord.duration);
       return;
     }
 
     const updateTimer = () => {
-      const ms = Date.now() - checkInTime.getTime();
+      const ms = Date.now() - startedAt.getTime();
       const hrs = Math.floor(ms / 3600000);
       const mins = Math.floor((ms % 3600000) / 60000);
       const secs = Math.floor((ms % 60000) / 1000);
@@ -79,7 +82,7 @@ function AttendancePunchWidget({ config, data }) {
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
-  }, [checkInTime, attRecord]);
+  }, [attRecord]);
 
   const handlePunch = async () => {
     if (!userId) {
@@ -129,7 +132,7 @@ function AttendancePunchWidget({ config, data }) {
           setAttRecord(res.data?.data || {});
         }
       }
-    } catch (err) {
+    } catch {
       navigate('/attendance');
     } finally {
       setLoading(false);
@@ -200,6 +203,7 @@ const manifest = {
   name: 'Attendance Punch Widget',
   icon: 'Clock',
   category: WIDGET_CATEGORIES.ACTIONS,
+  module: 'attendance',
   configurable: true,
   supportedDataTypes: ['object'],
   sizeConstraints: { minW: 3, maxW: 6, minH: 2, maxH: 4, defaultW: 4, defaultH: 3 },

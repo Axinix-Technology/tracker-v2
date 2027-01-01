@@ -7,7 +7,7 @@
       "id": "w-pulse-mgr",
       "type": "status",
       "title": "Team Pulse",
-      "layout": { "x": 0, "y": 0, "w": 12, "h": 2 },
+      "layout": { "x": 0, "y": 0, "w": 12, "h": 1 },
       "config": {
         "dataSource": "pulse",
         "variant": "pulse-bar",
@@ -21,7 +21,7 @@
       "id": "w-metric-approvals-mgr",
       "type": "metric",
       "title": "Pending Approvals",
-      "layout": { "x": 0, "y": 2, "w": 4, "h": 2 },
+      "layout": { "x": 0, "y": 1, "w": 4, "h": 1 },
       "config": {
         "dataSource": "stats.pendingApprovals",
         "valueKey": "value",
@@ -37,7 +37,7 @@
       "id": "w-metric-overdue-mgr",
       "type": "metric",
       "title": "Overdue Tasks",
-      "layout": { "x": 4, "y": 2, "w": 4, "h": 2 },
+      "layout": { "x": 4, "y": 1, "w": 4, "h": 1 },
       "config": {
         "dataSource": "stats.overdueTasks",
         "valueKey": "value",
@@ -53,7 +53,7 @@
       "id": "w-metric-tickets-mgr",
       "type": "metric",
       "title": "Open Tickets",
-      "layout": { "x": 8, "y": 2, "w": 4, "h": 2 },
+      "layout": { "x": 8, "y": 1, "w": 4, "h": 1 },
       "config": {
         "dataSource": "stats.openTickets",
         "valueKey": "value",
@@ -69,7 +69,7 @@
       "id": "w-team-grid",
       "type": "status",
       "title": "Team Attendance",
-      "layout": { "x": 0, "y": 4, "w": 5, "h": 4 },
+      "layout": { "x": 0, "y": 2, "w": 5, "h": 3 },
       "config": {
         "dataSource": "teamGrid",
         "variant": "team-grid",
@@ -83,7 +83,7 @@
       "id": "w-action-center-mgr",
       "type": "collection",
       "title": "Action Center",
-      "layout": { "x": 5, "y": 4, "w": 7, "h": 4 },
+      "layout": { "x": 5, "y": 2, "w": 7, "h": 3 },
       "config": {
         "dataSource": "actionCenter",
         "variant": "action-queue",

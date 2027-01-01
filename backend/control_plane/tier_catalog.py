@@ -25,6 +25,7 @@ _ATTENDANCE_STD_FEATURES: tuple[str, ...] = (
     "basic_leave",
     "holiday_calendar",
     "attendance_export",
+    "attendance_policies",
 )
 _ATTENDANCE_PRO_FEATURES: tuple[str, ...] = _ATTENDANCE_STD_FEATURES + (
     "shift_rosters",
@@ -33,7 +34,6 @@ _ATTENDANCE_PRO_FEATURES: tuple[str, ...] = _ATTENDANCE_STD_FEATURES + (
     "multi_tier_leave",
 )
 _ATTENDANCE_SCALE_FEATURES: tuple[str, ...] = _ATTENDANCE_PRO_FEATURES + (
-    "attendance_policies",
     "comp_off",
     "holiday_overrides",
     "short_permissions",

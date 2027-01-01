@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import axiosInstance from "../../api/axiosInstance";
 import toast from "react-hot-toast";
-import { ChevronDown, X, Search, Upload, FileText, Plus, Trash2, Check, Calendar, Eye, EyeOff, Crop, Image as ImageIcon } from "lucide-react";
+import { ChevronDown, X, Search, Upload, FileText, Plus, Trash2, Check, Calendar, Eye, EyeOff, Crop, Image as ImageIcon, HelpCircle } from "lucide-react";
 import ImageCropperModal from "./ImageCropperModal";
 import {
   buildDirtyPatch,
@@ -16,18 +16,29 @@ import { getUserFriendlyError } from "@utils/formatters";
    UNIFIED FORM LABEL
    — Clean, modern top-aligned label without floating cutouts
 ════════════════════════════════════════════ */
-export const FormLabel = ({ label, required, focused, htmlFor, className = "" }) => {
+export const FormLabel = ({ label, required, focused, htmlFor, tooltip, className = "" }) => {
   if (!label) return null;
   return (
     <label
       htmlFor={htmlFor}
-      className={`block text-[12.5px] font-semibold transition-colors duration-150 select-none mb-1.5 ${focused
+      className={`flex items-center gap-1.5 text-[12.5px] font-semibold transition-colors duration-150 select-none mb-1.5 ${focused
         ? "text-[var(--brand-solid)]"
         : "text-[var(--tracker-ink)]"
         } ${className}`}
     >
-      {label}
-      {required && <span className="text-red-500 ml-1 font-bold">*</span>}
+      <span>
+        {label}
+        {required && <span className="text-red-500 ml-1 font-bold">*</span>}
+      </span>
+      {tooltip && (
+        <span
+          title={tooltip}
+          aria-label={tooltip}
+          className="inline-flex items-center text-[var(--tracker-ink-muted)] hover:text-[var(--tracker-ink)] cursor-help"
+        >
+          <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
+      )}
     </label>
   );
 };
@@ -35,9 +46,9 @@ export const FormLabel = ({ label, required, focused, htmlFor, className = "" })
 /* ════════════════════════════════════════════
    UNIFIED FORM FIELD WRAPPER
 ════════════════════════════════════════════ */
-export const FormField = ({ label, required, focused, htmlFor, children, className = "" }) => (
+export const FormField = ({ label, required, focused, htmlFor, tooltip, children, className = "" }) => (
   <div className={`flex flex-col w-full ${className}`}>
-    <FormLabel label={label} required={required} focused={focused} htmlFor={htmlFor} />
+    <FormLabel label={label} required={required} focused={focused} htmlFor={htmlFor} tooltip={tooltip} />
     <div className="relative w-full">{children}</div>
   </div>
 );
@@ -45,7 +56,7 @@ export const FormField = ({ label, required, focused, htmlFor, children, classNa
 /* ════════════════════════════════════════════
    SEARCHABLE DROPDOWN (replaces MUI Autocomplete)
 ════════════════════════════════════════════ */
-const SearchableSelect = ({ options = [], value, onChange, multiple, labelField, fieldName, placeholder, label, required, onOpen, fieldId }) => {
+const SearchableSelect = ({ options = [], value, onChange, multiple, labelField, fieldName, placeholder, label, required, tooltip, onOpen, fieldId }) => {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [isFocused, setIsFocused] = useState(false);
@@ -183,7 +194,7 @@ const SearchableSelect = ({ options = [], value, onChange, multiple, labelField,
 
   return (
     <div ref={ref} className="relative w-full" onKeyDown={handleKeyDown}>
-      <FormField label={label} required={required} focused={open || isFocused} htmlFor={fieldId}>
+      <FormField label={label} required={required} tooltip={tooltip} focused={open || isFocused} htmlFor={fieldId}>
         <button
           id={fieldId}
           type="button"
@@ -1061,6 +1072,7 @@ const FormRenderer = ({
           fieldName="name"
           label={field.label}
           required={field.required}
+          tooltip={field.tooltip}
         />
       );
     }
@@ -1182,6 +1194,10 @@ const FormRenderer = ({
         if (!val) return '';
         if (typeof val === 'string') {
           if (val.startsWith('http') || val.startsWith('data:') || val.startsWith('blob:')) return val;
+          if (val.startsWith('/media/')) {
+            const rawBase = axiosInstance.defaults.baseURL || '';
+            return `${rawBase.replace(/\/api\/?$/, '')}${val}`;
+          }
           if (val.includes('serve/')) return `${axiosInstance.defaults.baseURL.replace('/api', '')}/api/files/${val}`;
           return `${axiosInstance.defaults.baseURL.replace('/api', '')}/api/files/render/profile/${val.split('/').pop()}`;
         }

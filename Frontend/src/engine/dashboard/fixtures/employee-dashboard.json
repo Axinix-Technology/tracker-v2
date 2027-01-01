@@ -7,7 +7,7 @@
       "id": "w-shift-arc",
       "type": "goal",
       "title": "My Day",
-      "layout": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "layout": { "x": 0, "y": 0, "w": 4, "h": 2 },
       "config": {
         "dataSource": "employee.attendance",
         "variant": "shift-arc",
@@ -21,7 +21,7 @@
       "id": "w-my-tasks",
       "type": "collection",
       "title": "My Priority Tasks",
-      "layout": { "x": 4, "y": 0, "w": 5, "h": 4 },
+      "layout": { "x": 4, "y": 0, "w": 5, "h": 2 },
       "config": {
         "dataSource": "employee.tasks",
         "variant": "task-list",
@@ -36,7 +36,7 @@
       "id": "w-leave-balance",
       "type": "status",
       "title": "Leave Balance",
-      "layout": { "x": 9, "y": 0, "w": 3, "h": 4 },
+      "layout": { "x": 9, "y": 0, "w": 3, "h": 2 },
       "config": {
         "dataSource": "employee.leaveBalance",
         "variant": "leave-balance",
@@ -50,7 +50,7 @@
       "id": "w-celebrations-emp",
       "type": "feed",
       "title": "Celebrations",
-      "layout": { "x": 0, "y": 4, "w": 12, "h": 3 },
+      "layout": { "x": 0, "y": 2, "w": 12, "h": 2 },
       "config": {
         "dataSource": "celebrations",
         "variant": "celebrations",

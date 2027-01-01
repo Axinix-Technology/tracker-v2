@@ -145,6 +145,23 @@ class Company(models.Model):
         return self.name
 
 
+@register_model("branch", table_type="master", aliases=["branches"])
+class Branch(models.Model):
+    name = models.CharField(max_length=128, unique=True)
+    code = models.CharField(max_length=32, unique=True, blank=True, null=True)
+    timezone = models.CharField(max_length=64, default="Asia/Kolkata")
+    address = models.CharField(max_length=255, blank=True, null=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "branches"
+
+    def __str__(self):
+        return f"{self.name} ({self.timezone})"
+
+
 @register_model("client", table_type="master", aliases=["clients"])
 class Client(models.Model):
     name = models.CharField(max_length=255, unique=True)
@@ -183,6 +200,7 @@ class User(AbstractUser):
     department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True, related_name="users")
     designation = models.ForeignKey(Designation, on_delete=models.SET_NULL, null=True, blank=True, related_name="users")
     company = models.ForeignKey(Company, on_delete=models.SET_NULL, null=True, blank=True, related_name="users")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="users")
     reporting_manager = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="subordinates")
     team_lead = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="team_members")
     phone = models.CharField(max_length=20, blank=True, null=True)
@@ -318,3 +336,35 @@ def sync_user_sub_info(sender, instance, created, **kwargs):
             "status": instance.status,
         }
     )
+
+
+@register_model("financial_year", table_type="master", aliases=["financial_years", "fy"])
+class FinancialYear(models.Model):
+    label = models.CharField(max_length=64, unique=True)
+    start_date = models.DateField(db_index=True)
+    end_date = models.DateField(db_index=True)
+    fy_status = models.CharField(
+        max_length=24,
+        default="Upcoming",
+        db_index=True,
+        choices=[
+            ("Upcoming", "Upcoming"),
+            ("Active", "Active"),
+            ("Locked", "Locked"),
+            ("Closed", "Closed"),
+        ],
+    )
+    is_default_posting = models.BooleanField(default=False)
+    reopen_reason = models.TextField(blank=True, default="")
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "financial_years"
+        indexes = [
+            models.Index(fields=["status", "fy_status", "start_date"]),
+        ]
+
+    def __str__(self):
+        return f"{self.label} ({self.start_date} - {self.end_date})"

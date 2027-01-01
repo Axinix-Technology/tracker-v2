@@ -115,11 +115,11 @@ const Profile = () => {
     try {
       setLoading(true);
       const pop = {
-        'professionalInfo.designation': 'title,description',
-        'professionalInfo.department': 'name,head',
-        'professionalInfo.role': 'name',
-        'professionalInfo.reportingManager': 'id,first_name,last_name,username,email,profile_image,emp_id',
-        'professionalInfo.teamLead': 'id,first_name,last_name,username,email,profile_image,emp_id'
+        designation: 'title,description',
+        department: 'name',
+        role: 'name',
+        reporting_manager: 'id,first_name,last_name,username,email,profile_image,emp_id',
+        team_lead: 'id,first_name,last_name,username,email,profile_image,emp_id',
       };
 
       const userId = user.id || user._id || user.userId;
@@ -135,32 +135,18 @@ const Profile = () => {
         } catch (_) {}
       }
 
-      // 2. If not found by direct ID, search by email / username
-      if (!emp && (user.email || user.name)) {
+      // 2. If not found by direct ID, search by email / employeeId (Django filter syntax)
+      if (!emp && (user.email || user.employeeId)) {
         try {
-          const searchFilters = [];
-          if (user.email) {
-            searchFilters.push({ 'authInfo.workEmail': user.email });
-            searchFilters.push({ 'basicInfo.email': user.email });
-          }
-          if (user.name) {
-            searchFilters.push({ 'authInfo.workEmail': user.name });
-            searchFilters.push({ 'first_name__icontains': user.name.split(' ')[0] });
-          }
-          if (user.employeeId) {
-            searchFilters.push({ _id: user.employeeId });
-          }
-
-          if (searchFilters.length > 0) {
-            const searchRes = await axiosInstance.post('/populate/read/employees', {
-              filter: { $or: searchFilters },
-              populateFields: pop,
-              limit: 1
-            });
-            const list = searchRes?.data?.data || [];
-            if (list.length > 0) {
-              emp = list[0];
-            }
+          const filter = user.employeeId ? { id: user.employeeId } : { email: user.email };
+          const searchRes = await axiosInstance.post('/populate/read/employees', {
+            filter,
+            populateFields: pop,
+            limit: 1,
+          });
+          const list = searchRes?.data?.data || [];
+          if (list.length > 0) {
+            emp = list[0];
           }
         } catch (_) {}
       }
@@ -193,6 +179,23 @@ const Profile = () => {
       if (emp) {
         const p = v => { if (typeof v === 'string' && (v.startsWith('{') || v.startsWith('['))) { try { return JSON.parse(v); } catch { return v; } } return v; };
         emp.basicInfo = p(emp.basicInfo) || {};
+        emp.basicInfo = {
+          ...emp.basicInfo,
+          firstName: emp.basicInfo.firstName || emp.first_name || '',
+          lastName: emp.basicInfo.lastName || emp.last_name || '',
+          email: emp.basicInfo.email || emp.email || '',
+          phone: emp.basicInfo.phone || emp.phone || '',
+          profileImage: emp.profile_image || emp.basicInfo.profileImage || '',
+        };
+        emp.professionalInfo = {
+          ...(p(emp.professionalInfo) || {}),
+          empId: emp.professionalInfo?.empId || emp.emp_id || null,
+          role: emp.role || emp.professionalInfo?.role || null,
+          department: emp.department || emp.professionalInfo?.department || null,
+          designation: emp.designation || emp.professionalInfo?.designation || null,
+          reportingManager: emp.reporting_manager || emp.professionalInfo?.reportingManager || null,
+          teamLead: emp.team_lead || emp.professionalInfo?.teamLead || null,
+        };
         emp.personalDocuments = p(emp.personalDocuments) || {};
         emp.professionalDocuments = p(emp.professionalDocuments) || {};
         emp.accountDetails = p(emp.accountDetails) || {};
@@ -237,12 +240,13 @@ const Profile = () => {
         const fd = buildEmployeeUpdateFormData(payload);
         if (![...fd.entries()].length) return;
         await axiosInstance.put(`/populate/update/employees/${targetId}`, fd, {
-          headers: { "Content-Type": "multipart/form-data" },
+          headers: { "Content-Type": undefined },
         });
       },
       onSuccess: () => {
         toast.success("Profile updated");
         fetchProfile();
+        window.dispatchEvent(new CustomEvent("user-profile-updated"));
         setEditing(false);
       },
     });
@@ -419,6 +423,7 @@ const Profile = () => {
                   <Row icon={icons.star} label="Designation" value={employee.professionalInfo?.designation?.title} />
                   <Row icon={icons.shield} label="Role" value={employee.professionalInfo?.role?.name} />
                   <Row icon={icons.star} label="Level" value={employee.professionalInfo?.level} />
+                  <Row icon={icons.bldg} label="Work Shift" value={employee.professionalInfo?.shift?.name || employee.professionalInfo?.shiftName || "Managed by HR"} />
                 </Card>
                 <Card icon={icons.cal} title="Reporting & Dates" color="amber">
                   <Row icon={icons.user} label="Manager" value={personName(employee.professionalInfo?.reportingManager)} />

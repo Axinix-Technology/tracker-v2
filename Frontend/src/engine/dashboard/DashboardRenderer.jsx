@@ -14,6 +14,9 @@ import React from 'react';
 import DashboardGrid from './layout/DashboardGrid';
 import WidgetFactory from './factory/WidgetFactory';
 import { PERMISSION_LEVEL } from './registry/widgetManifest';
+import { getWidget } from './registry/widgetRegistry';
+import { getDataSourceModule } from './data/DataEngine';
+import { useModuleAccess } from '../../hooks/useModuleAccess';
 
 // Import all registered widgets (triggers self-registration)
 import './widgets/index';
@@ -31,10 +34,12 @@ import './styles/dashboard-engine.css';
  */
 export default function DashboardRenderer({
   schema,
-  onLayoutChange,
   onAction,
+  onRetry,
   permissions = {},
 }) {
+  const { isModuleEnabled, isHydrated } = useModuleAccess();
+
   if (!schema || !schema.widgets || schema.widgets.length === 0) {
     return (
       <div className="dsh-empty-dashboard">
@@ -58,10 +63,14 @@ export default function DashboardRenderer({
     );
   }
 
-  // Filter out hidden widgets based on permissions
+  // Filter out hidden widgets based on permissions AND tenant module license
   const visibleWidgets = schema.widgets.filter((widget) => {
     const perm = permissions[widget.id] || PERMISSION_LEVEL.VISIBLE;
-    return perm !== PERMISSION_LEVEL.HIDDEN;
+    if (perm === PERMISSION_LEVEL.HIDDEN) return false;
+    if (!isHydrated) return true;
+    const manifest = getWidget(widget.type)?.manifest;
+    const mod = widget.config?.module || getDataSourceModule(widget.config?.dataSource) || manifest?.module || 'core';
+    return mod === 'core' || isModuleEnabled(mod);
   });
 
   return (
@@ -72,6 +81,7 @@ export default function DashboardRenderer({
             key={widget.id}
             descriptor={widget}
             permission={permissions[widget.id] || PERMISSION_LEVEL.VISIBLE}
+            onRetry={onRetry}
             onAction={(action) => onAction?.(widget.id, action)}
           />
         ))}

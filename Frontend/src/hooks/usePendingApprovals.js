@@ -7,6 +7,8 @@ const APPROVAL_MODELS = {
   Regularization: "regularizations",
   WFH: "wfh_requests",
   "Comp-Off": "comp_off_requests",
+  Overtime: "overtime_requests",
+  "Shift Swap": "shift_swap_requests",
 };
 
 const FETCH_LIMIT = 100;
@@ -146,6 +148,8 @@ export function usePendingApprovals(enabled = true) {
         { key: "regularizations", label: "Regularizations" },
         { key: "wfh_requests", label: "WFH" },
         { key: "comp_off_requests", label: "Comp-Off" },
+        { key: "overtime_requests", label: "Overtime" },
+        { key: "shift_swap_requests", label: "Shift Swap" },
       ];
 
       const weekAgo = new Date();
@@ -254,6 +258,8 @@ export function usePendingApprovals(enabled = true) {
       const rawRegs = rowsByKey.regularizations || [];
       const rawWfh = rowsByKey.wfh_requests || [];
       const rawComp = rowsByKey.comp_off_requests || [];
+      const rawOt = rowsByKey.overtime_requests || [];
+      const rawSwaps = rowsByKey.shift_swap_requests || [];
 
       setHasMore(
         rawLeaves.length >= FETCH_LIMIT ||
@@ -426,8 +432,50 @@ export function usePendingApprovals(enabled = true) {
         };
       });
 
+      const overtimeItems = rawOt.map((item) => {
+        const { ageDays, ageLabel } = computeAge(item.created_at || item.createdAt);
+        const otHrs = Number(item.overtime_hours ?? 0);
+        const reqDate = toLocalYMD(item.date) || null;
+        return {
+          ...item,
+          _id: item._id || item.id,
+          requestType: "Overtime",
+          employeeName: resolveApproverEmployeeName(item),
+          overtimeHours: otHrs,
+          leaveDetails: `${otHrs}h overtime`,
+          requestDate: reqDate,
+          ageDays,
+          ageLabel,
+          timingLabel: daysUntilLabel(reqDate),
+          shortLine: `${otHrs}h OT`,
+          decisionHeadline: `${otHrs}h overtime on ${formatApprovalDate(reqDate)}`,
+          decisionDetail: "Verify shift excess before approving overtime payout/credit.",
+          decisionTone: otHrs > 0 ? "calm" : "warn",
+        };
+      });
+
+      const swapItems = rawSwaps.map((item) => {
+        const { ageDays, ageLabel } = computeAge(item.created_at || item.createdAt);
+        const swapDate = toLocalYMD(item.swap_date) || null;
+        return {
+          ...item,
+          _id: item._id || item.id,
+          requestType: "Shift Swap",
+          employeeName: resolveApproverEmployeeName(item),
+          leaveDetails: `Swap on ${formatApprovalDate(swapDate)}`,
+          requestDate: swapDate,
+          ageDays,
+          ageLabel,
+          timingLabel: daysUntilLabel(swapDate),
+          shortLine: `Swap ${formatApprovalDate(swapDate)}`,
+          decisionHeadline: `Shift swap on ${formatApprovalDate(swapDate)}`,
+          decisionDetail: "Approving updates both employees' shift assignments for this date.",
+          decisionTone: "calm",
+        };
+      });
+
       // Surface oldest waiting requests first so nothing stalls silently.
-      const merged = [...leaves, ...regularizations, ...wfh, ...compOff].sort((a, b) => {
+      const merged = [...leaves, ...regularizations, ...wfh, ...compOff, ...overtimeItems, ...swapItems].sort((a, b) => {
         if (Boolean(b.isEmergency) !== Boolean(a.isEmergency)) return b.isEmergency ? 1 : -1;
         return (b.ageDays || 0) - (a.ageDays || 0);
       });
@@ -470,7 +518,13 @@ export function usePendingApprovals(enabled = true) {
         await fetchPendingApprovals();
         return true;
       } catch (e) {
-        toast.error(extractApiErrorMessage(e, "Failed to update request"));
+        const statusCode = e?.response?.status;
+        if (statusCode === 423) {
+          toast.error("This attendance period is locked for payroll and cannot be modified.");
+        } else {
+          toast.error(extractApiErrorMessage(e, "Failed to update request"));
+        }
+        await fetchPendingApprovals();
         return false;
       } finally {
         setActionBusy(false);

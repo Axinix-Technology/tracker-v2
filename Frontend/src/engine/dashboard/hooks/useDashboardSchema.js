@@ -7,37 +7,48 @@
  *
  * Also hydrates widgets with live data from /dashboard/stats.
  */
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from '../../../context/authProvider';
 import { useUserRole } from '../../../hooks/useUserRole';
+import { usePermissions } from '../../../hooks/usePermissions';
+import { useModuleAccess } from '../../../hooks/useModuleAccess';
 import axiosInstance from '../../../api/axiosInstance';
-import { hydrateWidgets } from '../data/DataEngine';
+import { hydrateWidgets, collectDataSources } from '../data/DataEngine';
 import { fetchDashboardStats } from '../data/fetchDashboardStats';
 import { DATA_STATUS } from '../registry/widgetManifest';
 
-// Static fixtures — Phase 1 fallback
+// Static fixtures — Phase 1 fallback for built-in roles only
 import { getFixtureForRole } from '../fixtures/fixtureLoader';
 
-/**
- * @returns {{
- *   schema: Object|null,
- *   loading: boolean,
- *   error: string|null,
- *   refresh: Function
- * }}
- */
 export function useDashboardSchema(initialDateRange = { range: '7d' }) {
   const { user } = useAuth();
   const { userRole, loading: roleLoading } = useUserRole();
+  const { can } = usePermissions();
+  const { isModuleEnabled, isHydrated, enabledModules: rawEnabledModules } = useModuleAccess();
   const userId = user?.id || user?._id;
+  const enabledKey = Array.isArray(rawEnabledModules) ? rawEnabledModules.join(',') : '';
+
+  const enabledModules = useMemo(() => {
+    if (!isHydrated) return null;
+    const set = new Set(['core']);
+    ['attendance', 'tasks', 'tickets', 'crm', 'payroll', 'assets', 'contributions'].forEach((m) => {
+      if (isModuleEnabled(m)) set.add(m);
+    });
+    return set;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isHydrated, enabledKey]);
 
   const [dateRange, setDateRange] = useState(initialDateRange);
+  const dateRangeRef = useRef(dateRange);
+  dateRangeRef.current = dateRange;
+
   const [schema, setSchema] = useState(null);
   const [dashboardData, setDashboardData] = useState(null);
+  const [unassigned, setUnassigned] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Step 1: Load the dashboard schema (layout + widget configs)
+  // Step 1: Load the dashboard schema (DB first, then built-in preset ONLY for built-in roles)
   const loadSchema = useCallback(async () => {
     if (!userRole) return null;
 
@@ -48,28 +59,17 @@ export function useDashboardSchema(initialDateRange = { range: '7d' }) {
         limit: 1,
       });
       const doc = res.data?.data?.[0];
-      if (doc && doc.widgets && doc.widgets.length > 0) {
+      if (doc && Array.isArray(doc.widgets) && doc.widgets.length > 0) {
         return { ...doc, isCustom: true };
       }
-    } catch (err) {
-      // If no custom schema saved yet or offline, fall back to default role fixture
+    } catch {
+      // Fall through to built-in preset check; returns null for custom/unassigned roles
     }
 
-    // Default static fixture fallback
     return getFixtureForRole(userRole);
   }, [userRole]);
 
-  // Step 2: Fetch live data via Populate API
-  const fetchData = useCallback(async (rangeOpts) => {
-    try {
-      return await fetchDashboardStats({ ...rangeOpts, userId });
-    } catch (err) {
-      console.error('[DashboardEngine] Data fetch error:', err.message);
-      return null; // Graceful degradation — widgets show EMPTY, layout survives
-    }
-  }, [userId]);
-
-  // Combined load — schema and stats are independent.
+  // Combined two-phase load: resolve schema FIRST; only fetch data if a dashboard is assigned.
   const load = useCallback(async (rangeOverride) => {
     if (!userId || !userRole) {
       setLoading(false);
@@ -79,24 +79,43 @@ export function useDashboardSchema(initialDateRange = { range: '7d' }) {
     setLoading(true);
     setError(null);
 
-    const activeRange = rangeOverride || dateRange;
+    try {
+      const dashSchema = await loadSchema();
 
-    const [schemaResult, dataResult] = await Promise.allSettled([
-      loadSchema(),
-      fetchData(activeRange),
-    ]);
+      if (!dashSchema || !Array.isArray(dashSchema.widgets) || dashSchema.widgets.length === 0) {
+        setSchema(null);
+        setDashboardData(null);
+        setUnassigned(true);
+        setLoading(false);
+        return;
+      }
 
-    const dashSchema = schemaResult.status === 'fulfilled' ? schemaResult.value : null;
-    const data = dataResult.status === 'fulfilled' ? dataResult.value : null;
+      setUnassigned(false);
+      setSchema(dashSchema);
 
-    if (schemaResult.status === 'rejected') {
-      setError(schemaResult.reason?.message || 'Failed to load dashboard layout');
+      const activeRange = rangeOverride || dateRangeRef.current;
+      const activeSources = collectDataSources(dashSchema.widgets);
+
+      let data = null;
+      try {
+        data = await fetchDashboardStats({
+          ...activeRange,
+          userId,
+          enabledModules,
+          can,
+          activeSources,
+        });
+      } catch (err) {
+        console.error('[DashboardEngine] Data fetch error:', err.message);
+      }
+
+      setDashboardData(data);
+    } catch (err) {
+      setError(err?.message || 'Failed to load dashboard layout');
+    } finally {
+      setLoading(false);
     }
-
-    setDashboardData(data);
-    setSchema(dashSchema);
-    setLoading(false);
-  }, [userId, userRole, dateRange, loadSchema, fetchData]);
+  }, [userId, userRole, loadSchema, enabledModules, can]);
 
   useEffect(() => {
     load();
@@ -136,6 +155,7 @@ export function useDashboardSchema(initialDateRange = { range: '7d' }) {
   return {
     schema: displaySchema,
     dashboardData,
+    unassigned,
     dateRange,
     setDateRange: (newRange) => {
       setDateRange(newRange);

@@ -94,10 +94,14 @@ const NotificationDrawer = ({ isOpen, setIsOpen }) => {
           moduleColor: "var(--module-project)"
         };
       case "leave":
+      case "regularization":
+      case "missed_punch":
+      case "roster_change":
+      case "shift_swap":
         return {
           icon: Calendar,
-          colorClass: "text-[#7C3AED] bg-[#EDE9FE] dark:bg-[#7C3AED]/20",
-          moduleColor: "var(--module-hr)"
+          colorClass: "text-[#0C5A61] bg-[#EAF4F4] dark:bg-[#12747C]/20 dark:text-[#7DD3C0]",
+          moduleColor: "var(--att-primary-500, var(--module-hr))"
         };
       case "comment":
       case "mention":

@@ -11,7 +11,7 @@ import { registerWidget } from '../registry/widgetRegistry';
 import { WIDGET_CATEGORIES } from '../registry/widgetManifest';
 import { Ticket, Plus, Inbox, ArrowRight, LifeBuoy } from 'lucide-react';
 
-function TicketActionWidget({ config, data }) {
+function TicketActionWidget() {
   const navigate = useNavigate();
 
   return (
@@ -63,6 +63,7 @@ const manifest = {
   name: 'HelpDesk Operations Widget',
   icon: 'Ticket',
   category: WIDGET_CATEGORIES.ACTIONS,
+  module: 'tickets',
   configurable: true,
   supportedDataTypes: ['object'],
   sizeConstraints: { minW: 3, maxW: 6, minH: 2, maxH: 4, defaultW: 4, defaultH: 3 },

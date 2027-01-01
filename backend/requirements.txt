@@ -1,5 +1,5 @@
 # Axinix-Core Standalone Engine (requires CI/deploy SSH key AXINIX_CORE_SSH_KEY or prebuilt wheel)
-git+ssh://git@github.com/Axinix-Technology/Axinix-Core.git#egg=django-populate-core
+git+https://github.com/Axinix-Technology/Axinix-Core.git@v1.1.0
 
 # Core Framework & API (pinned for reproducible builds)
 Django==6.1.2

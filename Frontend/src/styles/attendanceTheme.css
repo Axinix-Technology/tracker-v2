@@ -80,6 +80,8 @@
   --tracker-ink: var(--att-ink);
   --tracker-ink-muted: var(--att-ink-muted);
   --tracker-ink-subtle: var(--att-ink-muted);
+  --color-ink: var(--att-ink);
+  --color-ink-muted: var(--att-ink-muted);
   --tracker-border: var(--att-border);
   --tracker-border-soft: var(--att-border);
   --tracker-success: var(--att-success);
@@ -185,6 +187,14 @@
 [data-attendance-theme] :focus-visible {
   outline: 2px solid var(--att-primary-400);
   outline-offset: 2px;
+}
+
+[data-attendance-theme] .tracker-btn-brand,
+[data-attendance-theme] .tracker-btn-primary,
+[data-attendance-theme] .tracker-btn-accent {
+  background: var(--att-primary-600) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
 }
 
 /* Ensure native date picker indicator stays visible & matches theme */
@@ -496,5 +506,84 @@
     transform: none !important;
     filter: none !important;
     clip-path: none !important;
+  }
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+
+  :root,
+  .dark,
+  [data-attendance-theme] {
+    --tracker-canvas: #ffffff !important;
+    --tracker-surface: #ffffff !important;
+    --tracker-surface-1: #f8fafc !important;
+    --tracker-ink: #0f172a !important;
+    --tracker-ink-muted: #475569 !important;
+    --tracker-border: #cbd5e1 !important;
+    --tracker-hairline: #cbd5e1 !important;
+    --tracker-hairline-soft: #e2e8f0 !important;
+    --att-canvas: #ffffff !important;
+    --att-surface: #ffffff !important;
+    --att-text-primary: #0f172a !important;
+    --att-text-muted: #475569 !important;
+    --att-border: #cbd5e1 !important;
+    --att-primary-50: #f0fdfa !important;
+    --att-primary-600: #0f766e !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .lmx-sidebar,
+  .lmx-topbar,
+  .print\:hidden,
+  [class*="print:hidden"] {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  .lmx-app-shell,
+  main,
+  .lmx-content,
+  [data-attendance-theme] {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  [data-attendance-theme] table {
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 8.5px !important;
+    border-collapse: collapse !important;
+  }
+
+  [data-attendance-theme] th,
+  [data-attendance-theme] td {
+    position: static !important;
+    min-width: 0 !important;
+    padding: 2px 3px !important;
+    color: #0f172a !important;
+    background: #ffffff !important;
   }
 }

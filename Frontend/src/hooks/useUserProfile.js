@@ -42,23 +42,27 @@ export const useUserProfile = () => {
         profileCache.set(targetId, parsed);
         setLoading(false);
       }
-    } catch (_) {}
+    } catch {
+      // Ignore storage errors
+    }
 
     const fetchUserProfile = async () => {
       try {
         const populateFields = {
-          'professionalInfo.role': 'name'
+          role: 'name',
         };
 
         const response = await axiosInstance.post(`/populate/read/employees/${targetId}`, {
-          populateFields
+          populateFields,
         });
         const employee = response.data?.data;
 
         if (employee) {
-          const newImg = employee?.basicInfo?.profileImage || null;
-          const newRole = employee?.professionalInfo?.role?.name || initialRole;
-          const fullName = [employee?.basicInfo?.firstName, employee?.basicInfo?.lastName].filter(Boolean).join(' ');
+          const newImg = employee?.profile_image || employee?.basicInfo?.profileImage || null;
+          const newRole = employee?.role?.name || employee?.professionalInfo?.role?.name || initialRole;
+          const fullName =
+            [employee?.first_name, employee?.last_name].filter(Boolean).join(' ') ||
+            [employee?.basicInfo?.firstName, employee?.basicInfo?.lastName].filter(Boolean).join(' ');
           const newName = fullName || initialName;
 
           if (newImg) setProfileImage(newImg);
@@ -69,9 +73,11 @@ export const useUserProfile = () => {
           profileCache.set(targetId, toCache);
           try {
             sessionStorage.setItem(`user_profile_${targetId}`, JSON.stringify(toCache));
-          } catch (_) {}
+          } catch {
+      // Ignore storage errors
+    }
         }
-      } catch (error) {
+      } catch {
         // Non-blocking fallback to session token data
         if (initialName && !userName) setUserName(initialName);
         if (initialRole && !roleName) setRoleName(initialRole);
@@ -81,6 +87,20 @@ export const useUserProfile = () => {
     };
 
     fetchUserProfile();
+
+    const handleProfileUpdated = () => {
+      if (targetId) {
+        profileCache.delete(targetId);
+        try {
+          sessionStorage.removeItem(`user_profile_${targetId}`);
+        } catch {
+      // Ignore storage errors
+    }
+      }
+      fetchUserProfile();
+    };
+    window.addEventListener('user-profile-updated', handleProfileUpdated);
+    return () => window.removeEventListener('user-profile-updated', handleProfileUpdated);
   }, [targetId, initialName, initialRole]);
 
   return { profileImage, roleName: roleName || initialRole, userName: userName || initialName, loading };
