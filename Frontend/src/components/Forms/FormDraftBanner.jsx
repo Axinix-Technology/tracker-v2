@@ -38,7 +38,8 @@ export default function FormDraftBanner({
               clearFormDraft(draftKey);
               setDraft(null);
             }}
-            className="tracker-btn-brand !py-1.5 !px-3 !text-xs"
+            className="att-tx att-press rounded-lg px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+            style={{ background: "var(--att-primary-600, #12747C)" }}
           >
             Restore {label}
           </button>
@@ -46,7 +47,8 @@ export default function FormDraftBanner({
           <Link
             to={formPath}
             state={{ restoreDraft: true }}
-            className="tracker-btn-brand !py-1.5 !px-3 !text-xs"
+            className="att-tx att-press rounded-lg px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+            style={{ background: "var(--att-primary-600, #12747C)" }}
           >
             Restore {label}
           </Link>

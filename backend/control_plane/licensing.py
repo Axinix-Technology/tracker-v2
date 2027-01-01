@@ -116,6 +116,7 @@ def _resolve_tenant_db_alias(tenant: Any) -> str:
 
 
 def count_active_seats(tenant: Any, lock_rows: bool = False) -> int:
+    from django.db import connections, transaction
     UserModel = get_user_model()
     db_alias = _resolve_tenant_db_alias(tenant)
     qs = UserModel.objects.using(db_alias).filter(
@@ -123,9 +124,12 @@ def count_active_seats(tenant: Any, lock_rows: bool = False) -> int:
         is_deleted=False,
         status=1,
     )
-    if lock_rows:
-        qs = qs.select_for_update()
     try:
+        if lock_rows:
+            if connections[db_alias].in_atomic_block:
+                return qs.select_for_update().count()
+            with transaction.atomic(using=db_alias):
+                return qs.select_for_update().count()
         return qs.count()
     except Exception as exc:
         # Django TestCase blocks queries to unmigrated mock DB aliases via DatabaseOperationForbidden

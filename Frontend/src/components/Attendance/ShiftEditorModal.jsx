@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import "../../styles/attendanceTheme.css";
 
 const EMPTY_SHIFT = {
@@ -15,7 +16,14 @@ const toHHMM = (val, fallback) => {
   return /^\d{2}:\d{2}/.test(s) ? s.slice(0, 5) : fallback;
 };
 
-export default function ShiftEditorModal({ shiftData, isOpen, isSaving = false, onClose, onSave }) {
+export default function ShiftEditorModal({
+  shiftData,
+  assignedCount = 0,
+  isOpen,
+  isSaving = false,
+  onClose,
+  onSave,
+}) {
   const [formData, setFormData] = useState(EMPTY_SHIFT);
   const [validationError, setValidationError] = useState("");
 
@@ -60,6 +68,17 @@ export default function ShiftEditorModal({ shiftData, isOpen, isSaving = false, 
     formData.start_time && formData.end_time && formData.end_time === formData.start_time
   );
 
+  const durationText = (() => {
+    if (!formData.start_time || !formData.end_time || isZeroDuration) return "0h 00m";
+    const [sh, sm] = formData.start_time.split(":").map(Number);
+    const [eh, em] = formData.end_time.split(":").map(Number);
+    const startMins = sh * 60 + sm;
+    let endMins = eh * 60 + em;
+    if (endMins <= startMins) endMins += 1440;
+    const diff = endMins - startMins;
+    return `${Math.floor(diff / 60)}h ${String(diff % 60).padStart(2, "0")}m`;
+  })();
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (isSaving) return;
@@ -81,9 +100,9 @@ export default function ShiftEditorModal({ shiftData, isOpen, isSaving = false, 
     });
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4"
       data-module="hr"
       data-attendance-theme="teal"
       onClick={onClose}
@@ -175,9 +194,24 @@ export default function ShiftEditorModal({ shiftData, isOpen, isSaving = false, 
             </div>
           </div>
 
-          {isOvernight && (
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-ink">
-              Overnight shift detected: end time is earlier than start time, so this shift spans into the next day.
+          <div className="rounded-lg border border-hairline bg-surface-1 px-3 py-2 text-xs flex items-center justify-between gap-2">
+            <span className="text-ink-muted">Live Schedule Preview</span>
+            <span className="font-semibold text-ink tabular-nums">
+              {durationText}
+              {isOvernight ? ` · Ends next day ${formData.end_time}` : ""}
+            </span>
+          </div>
+
+          {formData._id && assignedCount > 0 && (
+            <div
+              className="rounded-lg border px-3 py-2 text-xs"
+              style={{
+                borderColor: "var(--att-warning)",
+                background: "color-mix(in srgb, var(--att-warning) 10%, transparent)",
+                color: "var(--att-text-primary)",
+              }}
+            >
+              Affects <strong>{assignedCount}</strong> assigned {assignedCount === 1 ? "employee" : "employees"} on future roster dates.
             </div>
           )}
 
@@ -211,6 +245,7 @@ export default function ShiftEditorModal({ shiftData, isOpen, isSaving = false, 
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

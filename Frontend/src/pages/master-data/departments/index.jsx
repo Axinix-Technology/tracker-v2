@@ -1,6 +1,5 @@
-import MasterDataListView from "../../../components/MasterData/MasterDataListView";
-import { departmentsConfig } from "../../../components/MasterData/configs/departments";
+import OrgUnitsView from "../../../components/MasterData/OrgUnitsView";
 
-const Departments = () => <MasterDataListView config={departmentsConfig} />;
+const Departments = () => <OrgUnitsView defaultTab="departments" />;
 
 export default Departments;

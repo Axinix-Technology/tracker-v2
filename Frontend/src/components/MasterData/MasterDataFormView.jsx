@@ -46,10 +46,10 @@ const MasterDataFormView = ({ config, fields: fieldsProp }) => {
     const isEdit = Boolean(id);
     const draftKey = formDraftKey(model, id || "new");
 
-    let body = isEdit
-      ? payload
-      : transformSubmit
-        ? transformSubmit(meta.fullPayload, { isEdit, meta })
+    let body = transformSubmit
+      ? transformSubmit(isEdit ? payload : meta.fullPayload, { isEdit, meta })
+      : isEdit
+        ? payload
         : meta.fullPayload;
 
     if (body && body.Status !== undefined) {
@@ -69,8 +69,10 @@ const MasterDataFormView = ({ config, fields: fieldsProp }) => {
           await axiosInstance.post(`/populate/create/${model}`, body);
         }
       },
-      onSuccess: () =>
-        toast.success(isEdit ? `${label} updated` : `${label} created`),
+      onSuccess: () => {
+        toast.success(isEdit ? `${label} updated` : `${label} created`);
+        window.dispatchEvent(new CustomEvent("masterdata:mutated", { detail: { model } }));
+      },
     });
 
     navigate(basePath);

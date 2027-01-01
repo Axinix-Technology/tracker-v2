@@ -4,6 +4,7 @@ import { useAuth } from "@providers/AuthProvider";
 import axiosInstance from "@api/axiosInstance";
 import ProfileImage from "@components/Common/ProfileImage";
 import MemberDayDrawer from "@components/Attendance/MemberDayDrawer";
+import SearchableDropdown from "@components/Common/SearchableDropdown";
 import { usePermissions } from "../../hooks/usePermissions";
 import { useCapability } from "../../hooks/useCapability";
 import { useModuleAccess } from "../../hooks/useModuleAccess";
@@ -122,8 +123,8 @@ export default function TeamAttendancePage() {
 
   const canViewTeam = Boolean(
     isSuperAdmin ||
-      hasAnyCapability(["team_attendance:view", "attendance:team:view"]) ||
-      can("read", "team_attendance")
+    hasAnyCapability(["team_attendance:view", "attendance:team:view"]) ||
+    can("read", "team_attendance")
   );
 
   const isOrgWideViewer = useMemo(
@@ -133,25 +134,25 @@ export default function TeamAttendancePage() {
 
   const canViewApprovals = Boolean(
     isSuperAdmin ||
-      hasAnyCapability([
-        "pending_approvals:view",
-        "attendance_approvals:view",
-        "pending_approvals:approve",
-      ]) ||
-      can("read", "pending_approvals") ||
-      can("approve", "leaves") ||
-      can("approve", "regularizations") ||
-      can("approve", "wfh_requests") ||
-      can("approve", "comp_off_requests") ||
-      can("update", "leaves") ||
-      can("update", "regularizations")
+    hasAnyCapability([
+      "pending_approvals:view",
+      "attendance_approvals:view",
+      "pending_approvals:approve",
+    ]) ||
+    can("read", "pending_approvals") ||
+    can("approve", "leaves") ||
+    can("approve", "regularizations") ||
+    can("approve", "wfh_requests") ||
+    can("approve", "comp_off_requests") ||
+    can("update", "leaves") ||
+    can("update", "regularizations")
   );
 
   const canViewShiftRoster = Boolean(
     isSuperAdmin ||
-      hasAnyCapability(["shift_roster:view", "shifts:view"]) ||
-      can("read", "shifts") ||
-      can("read", "shift_assignments")
+    hasAnyCapability(["shift_roster:view", "shifts:view"]) ||
+    can("read", "shifts") ||
+    can("read", "shift_assignments")
   );
 
   const {
@@ -440,6 +441,14 @@ export default function TeamAttendancePage() {
             shift,
             shiftLabel: shift ? shift.name || "Assigned Shift" : "No shift assigned",
             ...classification,
+            firstName: emp.basicInfo?.firstName || emp.first_name || "Employee",
+            lastName: emp.basicInfo?.lastName || emp.last_name || "",
+            profileImage: emp.profile_image || emp.basicInfo?.profileImage,
+            designation: resolveLabel(emp.designation || emp.professionalInfo?.designation, "Unassigned"),
+            department: resolveLabel(emp.department || emp.professionalInfo?.department, "Unassigned"),
+            status,
+            checkIn: ci || null,
+            checkOut: co || null,
           };
         })
         .sort(
@@ -691,164 +700,38 @@ export default function TeamAttendancePage() {
           <span className="text-ink-muted">
             Couldn&apos;t load pending approvals.
           </span>
-          <button
-            type="button"
-            onClick={fetchPendingApprovals}
-            className="att-tx font-semibold underline cursor-pointer"
-            style={{ color: "var(--att-primary-600)" }}
-          >
-            Retry
-          </button>
-        </div>
-      )}
-
-      {canViewApprovals &&
-        !approvalsError &&
-        teamPendingCount > 0 &&
-        !nudgeDismissed &&
-        !nudgeSnoozed && (
-          <div
-            role="status"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-surface px-3 py-2"
-          >
-            <div className="flex items-center gap-2 text-[13px] leading-[1.45]">
-              <CheckSquare size={15} style={{ color: "var(--att-primary-600)" }} aria-hidden="true" />
-              <span>
-                <strong className="font-semibold text-ink">
-                  {teamPendingCount} pending {teamPendingCount === 1 ? "request" : "requests"}
-                </strong>{" "}
-                <span className="text-ink-muted">waiting for your decision. Click a member row or open the queue.</span>
-              </span>
+          {todayHoliday && (
+            <div className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-ink-muted">
+              Today is a configured holiday: <strong className="text-ink">{todayHoliday.name}</strong>. Unpunched team members are marked as Holiday rather than Absent.
             </div>
-            <div className="flex items-center gap-2 text-[12px] leading-[1.35]">
-              <button
-                type="button"
-                onClick={() => navigate("/attendance/pending-approvals")}
-                className="att-tx att-press px-2.5 py-1 rounded-md font-semibold cursor-pointer"
-                style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
-              >
-                Review Queue
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  snoozeNudge(user?.id, "today");
-                  setNudgeSnoozed(true);
-                }}
-                className="att-tx px-2 py-1 rounded-md border border-hairline text-ink-muted hover:text-ink inline-flex items-center gap-1 cursor-pointer"
-              >
-                <BellOff size={12} aria-hidden="true" />
-                Snooze Today
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  snoozeNudge(user?.id, "3days");
-                  setNudgeSnoozed(true);
-                }}
-                className="att-tx px-2 py-1 rounded-md border border-hairline text-ink-muted hover:text-ink cursor-pointer"
-              >
-                3 days
-              </button>
-              <button
-                type="button"
-                aria-label="Dismiss pending approvals reminder"
-                onClick={() => setNudgeDismissed(true)}
-                className="att-tx p-1 text-ink-muted hover:text-ink cursor-pointer"
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
+          )}
+
+          {truncated && (
+            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-ink">
+              Showing the first 500 active employees. Use department filter or search to narrow results.
             </div>
-          </div>
-        )}
+          )}
 
-      {/* Degraded Feed Warning */}
-      {feedWarnings.length > 0 && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-surface px-3 py-2 text-[12px] leading-[1.35]"
-        >
-          <span className="text-ink">
-            Some attendance data ({feedWarnings.join(", ")}) could not be verified. Affected members show as{" "}
-            <strong>Status Unavailable</strong> instead of Missed Shift.
-          </span>
-          <button
-            type="button"
-            onClick={fetchTeamPresence}
-            className="att-tx font-semibold underline cursor-pointer"
-            style={{ color: "var(--att-primary-600)" }}
-          >
-            Retry
-          </button>
-        </div>
-      )}
-
-      {/* Holiday / Non-Working Day Strip */}
-      {(todayHoliday || allTeamOff) && (
-        <div className="rounded-lg border border-hairline bg-surface px-3 py-2 text-[13px] leading-[1.45] text-ink-muted">
-          Today is{" "}
-          <strong className="text-ink">
-            {todayHoliday ? todayHoliday.name : "a scheduled weekly off"}
-          </strong>
-          . Unpunched team members are marked as Holiday / Week Off ({counts.checkedIn} checked in).
-        </div>
-      )}
-
-      {truncated && (
-        <div className="rounded-lg border border-hairline bg-surface px-3 py-2 text-[12px] leading-[1.35] text-ink-muted">
-          Showing the first 500 active employees. Use Department, Shift, or Search to narrow results.
-        </div>
-      )}
-
-      {/* Unified Operational Sheet (60% Surface, Zero Island Cards) */}
-      <main
-        className="rounded-xl border border-hairline bg-surface overflow-hidden flex flex-col"
-        style={{ boxShadow: "var(--att-shadow-sm)" }}
-      >
-        {/* Primary Focus Bar + Fixed-Order Summary Pills */}
-        <div className="px-4 py-3 bg-surface-1 border-b border-hairline flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div aria-live="polite">
-            <p className="text-[14px] leading-[1.45] font-semibold text-ink">
-              {loading && teamPresence.length === 0
-                ? "Checking team attendance…"
-                : fetchError
-                ? "Unable to load team presence"
-                : counts.total === 0
-                ? "No direct reports assigned to your team"
-                : counts.exceptions > 0
-                ? `${counts.exceptions} ${counts.exceptions === 1 ? "member needs" : "members need"} attention today`
-                : `All ${counts.total} team members are accounted for`}
-            </p>
-            <p className="text-[12px] leading-[1.35] text-ink-muted mt-0.5">
-              Click any row to inspect shift times, punches, or approve requests.
-            </p>
-          </div>
-
-          <div
-            className="flex flex-wrap items-center gap-1.5"
-            role="group"
-            aria-label="Filter team by attendance status"
-          >
+          {/* Exception-First Filter Chips (Checkmark + 2px Border for Obvious Selection) */}
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter team by status">
             {[
-              { id: "exceptions", label: `Needs Attention (${counts.exceptions})` },
-              { id: "all", label: `All Team (${counts.total})` },
-              { id: "On Leave", label: `On Leave (${counts.onLeave})` },
-              { id: "Checked In", label: `Checked In (${counts.checkedIn})` },
+              { id: "exceptions", label: `Needs Attention (${counts.exceptions})`, col: "var(--att-error)" },
+              { id: "all", label: `All Direct Reports (${counts.total})`, col: "var(--att-primary-600)" },
+              { id: "On Leave", label: `On Leave (${counts.onLeave})`, col: "var(--att-info)" },
+              { id: "Checked In", label: `Checked In (${counts.checkedIn})`, col: "var(--att-success)" },
             ].map((chip) => {
               const selected = statusFilter === chip.id;
               return (
                 <button
                   key={chip.id}
                   type="button"
-                  onClick={() => updateFilterParam("status", chip.id, "exceptions")}
+                  onClick={() => setStatusFilter(chip.id)}
                   aria-pressed={selected}
-                  className="att-tx att-press inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] leading-[1.35] font-semibold cursor-pointer"
+                  className="att-tx att-press inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
                   style={{
-                    background: selected ? "var(--att-primary-600)" : "var(--att-surface)",
-                    color: selected ? "#FFFFFF" : "var(--att-ink-muted)",
-                    border: selected
-                      ? "1px solid var(--att-primary-600)"
-                      : "1px solid var(--att-border)",
+                    background: selected ? "var(--module-hr-light)" : "var(--att-surface)",
+                    color: selected ? "var(--module-hr)" : "var(--att-ink-muted)",
+                    border: selected ? "2px solid var(--module-hr)" : "1px solid var(--att-border)",
                   }}
                 >
                   {selected && <Check size={12} aria-hidden="true" />}
@@ -857,304 +740,512 @@ export default function TeamAttendancePage() {
               );
             })}
           </div>
-        </div>
 
-        {/* Search, Department, Shift & Sync Controls */}
-        <div className="px-4 py-2.5 border-b border-hairline flex flex-wrap items-end justify-between gap-3">
-          <div className="flex-1 min-w-[220px] max-w-sm">
-            <label
-              htmlFor="team-search"
-              className="block text-[11px] leading-[1.35] font-semibold text-ink-muted mb-1"
-            >
-              Search team
-            </label>
-            <div className="relative">
-              <Search
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                id="team-search"
-                ref={searchRef}
-                type="search"
-                value={search}
-                onChange={(e) => updateFilterParam("q", e.target.value, "")}
-                placeholder="Search by name, role, shift, or status"
-                className="att-tx w-full pl-9 pr-12 py-1.5 text-[13px] leading-[1.45] rounded-lg border border-hairline bg-surface text-ink outline-none"
-              />
-              <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] leading-[1.2] font-mono rounded border border-hairline bg-surface-1 text-ink-muted pointer-events-none">
-                ⌘K
-              </kbd>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-end gap-2">
-            <div>
-              <label
-                htmlFor="team-dept"
-                className="block text-[11px] leading-[1.35] font-semibold text-ink-muted mb-1"
-              >
-                Department
+          {/* Search & Department Filter */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex-1 min-w-[220px] max-w-md">
+              <label htmlFor="team-search" className="block text-[11px] font-semibold text-ink-muted mb-1">
+                Search Team Members
               </label>
-              <select
-                id="team-dept"
-                value={deptFilter}
-                onChange={(e) => updateFilterParam("dept", e.target.value, "all")}
-                className="px-2.5 py-1.5 text-[12px] leading-[1.35] rounded-lg border border-hairline bg-surface text-ink cursor-pointer"
-              >
-                {departments.map((d) => (
-                  <option key={d} value={d}>
-                    {d === "all" ? "All Departments" : d}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none" aria-hidden="true" />
+                <input
+                  id="team-search"
+                  ref={searchRef}
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search by name, role, or department"
+                  className="att-tx w-full pl-9 pr-12 py-1.5 text-xs rounded-lg border border-hairline bg-surface text-ink outline-none"
+                />
+                <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono rounded border border-hairline bg-surface-1 text-ink-muted pointer-events-none">
+                  ⌘K
+                </kbd>
+              </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="team-shift"
-                className="block text-[11px] leading-[1.35] font-semibold text-ink-muted mb-1"
-              >
-                Shift
-              </label>
-              <select
-                id="team-shift"
-                value={shiftFilter}
-                onChange={(e) => updateFilterParam("shift", e.target.value, "all")}
-                className="px-2.5 py-1.5 text-[12px] leading-[1.35] rounded-lg border border-hairline bg-surface text-ink cursor-pointer"
-              >
-                {shifts.map((s) => (
-                  <option key={s} value={s}>
-                    {s === "all" ? "All Shifts" : s}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] leading-[1.35] text-ink-muted hidden sm:inline">
-                Synced {syncLabel}
-              </span>
+            <div className="flex items-end gap-2">
+              <div className="w-44">
+                <label htmlFor="team-dept" className="block text-[11px] font-semibold text-ink-muted mb-1">
+                  Department
+                </label>
+                <SearchableDropdown
+                  id="team-dept"
+                  size="sm"
+                  ariaLabel="Department"
+                  options={departments.map((d) => ({
+                    value: d,
+                    label: d === "all" ? "All Departments" : d,
+                  }))}
+                  value={deptFilter}
+                  onChange={setDeptFilter}
+                  placeholder="All Departments"
+                  searchPlaceholder="Search departments..."
+                />
+              </div>
               <button
                 type="button"
-                onClick={() => {
-                  fetchTeamPresence();
-                  if (canViewApprovals) fetchPendingApprovals();
-                }}
-                disabled={loading}
-                aria-label="Refresh team presence"
-                title={`Last synced ${syncLabel}. Click to refresh.`}
-                className="att-tx att-press p-2 rounded-lg border border-hairline bg-surface hover:bg-surface-1 text-ink-muted hover:text-ink cursor-pointer disabled:opacity-50"
+                onClick={fetchPendingApprovals}
+                className="att-tx font-semibold underline cursor-pointer"
+                style={{ color: "var(--att-primary-600)" }}
               >
-                <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+                Retry
               </button>
             </div>
-          </div>
-        </div>
+      )}
 
-        {/* Table / States */}
-        {loading && teamPresence.length === 0 ? (
-          <div className="py-10 text-center text-[13px] leading-[1.45] text-ink-muted">
-            Loading team attendance…
-          </div>
-        ) : fetchError ? (
-          <div className="py-10 px-4 text-center space-y-2">
-            <p className="text-[14px] leading-[1.45] font-semibold" style={{ color: "var(--att-error)" }}>
-              Team Presence Unavailable
-            </p>
-            <p className="text-[13px] leading-[1.45] text-ink-muted max-w-[65ch] mx-auto">
-              {fetchError}
-            </p>
-            <button
-              type="button"
-              onClick={fetchTeamPresence}
-              className="att-tx att-press mt-1 px-3 py-1.5 rounded-lg text-[12px] leading-[1.35] font-semibold cursor-pointer"
-              style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
-            >
-              Retry
-            </button>
-          </div>
-        ) : counts.total === 0 ? (
-          <div className="py-10 px-4 text-center space-y-2">
-            <p className="text-[14px] leading-[1.45] font-semibold text-ink">
-              No team members assigned yet
-            </p>
-            <p className="text-[13px] leading-[1.45] text-ink-muted max-w-[65ch] mx-auto">
-              Employees assigned to you as their reporting manager will appear here automatically.
-            </p>
-            {canViewShiftRoster && (
-              <button
-                type="button"
-                onClick={() => navigate("/attendance/shift-roster")}
-                className="att-tx att-press mt-1 px-3 py-1.5 rounded-lg text-[12px] leading-[1.35] font-semibold cursor-pointer"
-                style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
-              >
-                Open Shift Roster
-              </button>
-            )}
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="py-10 px-4 text-center space-y-2">
-            <p className="text-[14px] leading-[1.45] font-semibold text-ink">
-              {statusFilter === "exceptions" && counts.exceptions === 0 && !search && deptFilter === "all" && shiftFilter === "all"
-                ? "Everyone on your team is accounted for"
-                : "No team members match your current filters"}
-            </p>
-            <p className="text-[13px] leading-[1.45] text-ink-muted max-w-[65ch] mx-auto">
-              {statusFilter === "exceptions" && counts.exceptions === 0 && !search && deptFilter === "all" && shiftFilter === "all"
-                ? "No missed shifts or late punches right now. Switch to All Team to inspect everyone's times."
-                : "Reset your search, department, shift, or status filter to view all team members."}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setSearchParams({}, { replace: true });
-                if (statusFilter === "exceptions" && counts.exceptions === 0) {
-                  updateFilterParam("status", "all", "exceptions");
-                }
-              }}
-              className="att-tx att-press mt-1 px-3 py-1.5 rounded-lg text-[12px] leading-[1.35] font-semibold cursor-pointer"
-              style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
-            >
-              {statusFilter === "exceptions" && counts.exceptions === 0
-                ? `Show All Team (${counts.total})`
-                : "Reset Filters"}
-            </button>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse" aria-label="Team attendance today">
-              <thead>
-                <tr className="border-b border-hairline bg-surface-1 text-[11px] leading-[1.35] font-semibold uppercase tracking-wider text-ink-muted">
-                  <th scope="col" className="px-4 py-2">Employee</th>
-                  <th scope="col" className="px-3 py-2 hidden md:table-cell">Shift</th>
-                  <th scope="col" className="px-3 py-2">Status</th>
-                  <th scope="col" className="px-3 py-2 text-right">Clock In</th>
-                  <th scope="col" className="px-3 py-2 text-right hidden sm:table-cell">Clock Out</th>
-                  <th scope="col" className="px-4 py-2 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline">
-                {filtered.map((m) => {
-                  const badge = STATUS_BADGE_META[m.status] || STATUS_BADGE_META["Not Punched Yet"];
-                  const BadgeIcon = badge.icon;
-                  const memberReqs = pendingByEmployee.get(m.id) || [];
-
-                  return (
-                    <tr
-                      key={m.id}
-                      data-member-row-id={m.id}
-                      tabIndex={0}
-                      role="button"
-                      aria-label={`Inspect ${m.firstName} ${m.lastName}, ${m.status}${
-                        memberReqs.length > 0 ? `, ${memberReqs.length} pending request` : ""
-                      }`}
-                      onClick={() => {
-                        lastFocusedMemberIdRef.current = m.id;
-                        setSelectedMemberId(m.id);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          lastFocusedMemberIdRef.current = m.id;
-                          setSelectedMemberId(m.id);
-                        }
-                      }}
-                      className="att-tx hover:bg-surface-1/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] cursor-pointer"
+            {canViewApprovals &&
+              !approvalsError &&
+              teamPendingCount > 0 &&
+              !nudgeDismissed &&
+              !nudgeSnoozed && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-surface px-3 py-2"
+                >
+                  <div className="flex items-center gap-2 text-[13px] leading-[1.45]">
+                    <CheckSquare size={15} style={{ color: "var(--att-primary-600)" }} aria-hidden="true" />
+                    <span>
+                      <strong className="font-semibold text-ink">
+                        {teamPendingCount} pending {teamPendingCount === 1 ? "request" : "requests"}
+                      </strong>{" "}
+                      <span className="text-ink-muted">waiting for your decision. Click a member row or open the queue.</span>
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[12px] leading-[1.35]">
+                    <button
+                      type="button"
+                      onClick={() => navigate("/attendance/pending-approvals")}
+                      className="att-tx att-press px-2.5 py-1 rounded-md font-semibold cursor-pointer"
+                      style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
                     >
-                      <td className="px-4 py-2.5">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <ProfileImage
-                            profileImage={m.profileImage}
-                            firstName={m.firstName}
-                            lastName={m.lastName}
-                            px={30}
-                          />
-                          <div className="min-w-0">
-                            <p className="text-[13px] leading-[1.45] font-semibold text-ink truncate">
-                              {m.firstName} {m.lastName}
-                            </p>
-                            <p className="text-[11px] leading-[1.35] text-ink-muted truncate">
-                              {m.designation} · {m.department}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
+                      Review Queue
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        snoozeNudge(user?.id, "today");
+                        setNudgeSnoozed(true);
+                      }}
+                      className="att-tx px-2 py-1 rounded-md border border-hairline text-ink-muted hover:text-ink inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <BellOff size={12} aria-hidden="true" />
+                      Snooze Today
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        snoozeNudge(user?.id, "3days");
+                        setNudgeSnoozed(true);
+                      }}
+                      className="att-tx px-2 py-1 rounded-md border border-hairline text-ink-muted hover:text-ink cursor-pointer"
+                    >
+                      3 days
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Dismiss pending approvals reminder"
+                      onClick={() => setNudgeDismissed(true)}
+                      className="att-tx p-1 text-ink-muted hover:text-ink cursor-pointer"
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
 
-                      <td className="px-3 py-2.5 hidden md:table-cell text-[12px] leading-[1.35] text-ink-muted">
-                        {formatShiftWindow(m.shift)}
-                      </td>
+            {/* Degraded Feed Warning */}
+            {feedWarnings.length > 0 && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-surface px-3 py-2 text-[12px] leading-[1.35]"
+              >
+                <span className="text-ink">
+                  Some attendance data ({feedWarnings.join(", ")}) could not be verified. Affected members show as{" "}
+                  <strong>Status Unavailable</strong> instead of Missed Shift.
+                </span>
+                <button
+                  type="button"
+                  onClick={fetchTeamPresence}
+                  className="att-tx font-semibold underline cursor-pointer"
+                  style={{ color: "var(--att-primary-600)" }}
+                >
+                  Retry
+                </button>
+              </div>
+            )}
 
-                      <td className="px-3 py-2.5">
-                        <div className="flex flex-col items-start gap-0.5">
-                          <span
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] leading-[1.35] font-semibold"
-                            style={{ background: badge.bg, color: badge.color }}
+            {/* Holiday / Non-Working Day Strip */}
+            {(todayHoliday || allTeamOff) && (
+              <div className="rounded-lg border border-hairline bg-surface px-3 py-2 text-[13px] leading-[1.45] text-ink-muted">
+                Today is{" "}
+                <strong className="text-ink">
+                  {todayHoliday ? todayHoliday.name : "a scheduled weekly off"}
+                </strong>
+                . Unpunched team members are marked as Holiday / Week Off ({counts.checkedIn} checked in).
+              </div>
+            )}
+
+            {truncated && (
+              <div className="rounded-lg border border-hairline bg-surface px-3 py-2 text-[12px] leading-[1.35] text-ink-muted">
+                Showing the first 500 active employees. Use Department, Shift, or Search to narrow results.
+              </div>
+            )}
+
+            {/* Unified Operational Sheet (60% Surface, Zero Island Cards) */}
+            <main
+              className="rounded-xl border border-hairline bg-surface overflow-hidden flex flex-col"
+              style={{ boxShadow: "var(--att-shadow-sm)" }}
+            >
+              {/* Primary Focus Bar + Fixed-Order Summary Pills */}
+              <div className="px-4 py-3 bg-surface-1 border-b border-hairline flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div aria-live="polite">
+                  <p className="text-[14px] leading-[1.45] font-semibold text-ink">
+                    {loading && teamPresence.length === 0
+                      ? "Checking team attendance…"
+                      : fetchError
+                        ? "Unable to load team presence"
+                        : counts.total === 0
+                          ? "No direct reports assigned to your team"
+                          : counts.exceptions > 0
+                            ? `${counts.exceptions} ${counts.exceptions === 1 ? "member needs" : "members need"} attention today`
+                            : `All ${counts.total} team members are accounted for`}
+                  </p>
+                  <p className="text-[12px] leading-[1.35] text-ink-muted mt-0.5">
+                    Click any row to inspect shift times, punches, or approve requests.
+                  </p>
+                </div>
+
+                <div
+                  className="flex flex-wrap items-center gap-1.5"
+                  role="group"
+                  aria-label="Filter team by attendance status"
+                >
+                  {[
+                    { id: "exceptions", label: `Needs Attention (${counts.exceptions})` },
+                    { id: "all", label: `All Team (${counts.total})` },
+                    { id: "On Leave", label: `On Leave (${counts.onLeave})` },
+                    { id: "Checked In", label: `Checked In (${counts.checkedIn})` },
+                  ].map((chip) => {
+                    const selected = statusFilter === chip.id;
+                    return (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        onClick={() => updateFilterParam("status", chip.id, "exceptions")}
+                        aria-pressed={selected}
+                        className="att-tx att-press inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] leading-[1.35] font-semibold cursor-pointer"
+                        style={{
+                          background: selected ? "var(--att-primary-600)" : "var(--att-surface)",
+                          color: selected ? "#FFFFFF" : "var(--att-ink-muted)",
+                          border: selected
+                            ? "1px solid var(--att-primary-600)"
+                            : "1px solid var(--att-border)",
+                        }}
+                      >
+                        {selected && <Check size={12} aria-hidden="true" />}
+                        <span>{chip.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Search, Department, Shift & Sync Controls */}
+              <div className="px-4 py-2.5 border-b border-hairline flex flex-wrap items-end justify-between gap-3">
+                <div className="flex-1 min-w-[220px] max-w-sm">
+                  <label
+                    htmlFor="team-search"
+                    className="block text-[11px] leading-[1.35] font-semibold text-ink-muted mb-1"
+                  >
+                    Search team
+                  </label>
+                  <div className="relative">
+                    <Search
+                      size={14}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="team-search"
+                      ref={searchRef}
+                      type="search"
+                      value={search}
+                      onChange={(e) => updateFilterParam("q", e.target.value, "")}
+                      placeholder="Search by name, role, shift, or status"
+                      className="att-tx w-full pl-9 pr-12 py-1.5 text-[13px] leading-[1.45] rounded-lg border border-hairline bg-surface text-ink outline-none"
+                    />
+                    <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] leading-[1.2] font-mono rounded border border-hairline bg-surface-1 text-ink-muted pointer-events-none">
+                      ⌘K
+                    </kbd>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-end gap-2">
+                  <div>
+                    <label
+                      htmlFor="team-dept"
+                      className="block text-[11px] leading-[1.35] font-semibold text-ink-muted mb-1"
+                    >
+                      Department
+                    </label>
+                    <select
+                      id="team-dept"
+                      value={deptFilter}
+                      onChange={(e) => updateFilterParam("dept", e.target.value, "all")}
+                      className="px-2.5 py-1.5 text-[12px] leading-[1.35] rounded-lg border border-hairline bg-surface text-ink cursor-pointer"
+                    >
+                      {departments.map((d) => (
+                        <option key={d} value={d}>
+                          {d === "all" ? "All Departments" : d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="team-shift"
+                      className="block text-[11px] leading-[1.35] font-semibold text-ink-muted mb-1"
+                    >
+                      Shift
+                    </label>
+                    <select
+                      id="team-shift"
+                      value={shiftFilter}
+                      onChange={(e) => updateFilterParam("shift", e.target.value, "all")}
+                      className="px-2.5 py-1.5 text-[12px] leading-[1.35] rounded-lg border border-hairline bg-surface text-ink cursor-pointer"
+                    >
+                      {shifts.map((s) => (
+                        <option key={s} value={s}>
+                          {s === "all" ? "All Shifts" : s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] leading-[1.35] text-ink-muted hidden sm:inline">
+                      Synced {syncLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        fetchTeamPresence();
+                        if (canViewApprovals) fetchPendingApprovals();
+                      }}
+                      disabled={loading}
+                      aria-label="Refresh team presence"
+                      title={`Last synced ${syncLabel}. Click to refresh.`}
+                      className="att-tx att-press p-2 rounded-lg border border-hairline bg-surface hover:bg-surface-1 text-ink-muted hover:text-ink cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Table / States */}
+              {loading && teamPresence.length === 0 ? (
+                <div className="py-10 text-center text-[13px] leading-[1.45] text-ink-muted">
+                  Loading team attendance…
+                </div>
+              ) : fetchError ? (
+                <div className="py-10 px-4 text-center space-y-2">
+                  <p className="text-[14px] leading-[1.45] font-semibold" style={{ color: "var(--att-error)" }}>
+                    Team Presence Unavailable
+                  </p>
+                  <p className="text-[13px] leading-[1.45] text-ink-muted max-w-[65ch] mx-auto">
+                    {fetchError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={fetchTeamPresence}
+                    className="att-tx att-press mt-1 px-3 py-1.5 rounded-lg text-[12px] leading-[1.35] font-semibold cursor-pointer"
+                    style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : counts.total === 0 ? (
+                <div className="py-10 px-4 text-center space-y-2">
+                  <p className="text-[14px] leading-[1.45] font-semibold text-ink">
+                    No team members assigned yet
+                  </p>
+                  <p className="text-[13px] leading-[1.45] text-ink-muted max-w-[65ch] mx-auto">
+                    Employees assigned to you as their reporting manager will appear here automatically.
+                  </p>
+                  {canViewShiftRoster && (
+                    <button
+                      type="button"
+                      onClick={() => navigate("/attendance/shift-roster")}
+                      className="att-tx att-press mt-1 px-3 py-1.5 rounded-lg text-[12px] leading-[1.35] font-semibold cursor-pointer"
+                      style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+                    >
+                      Open Shift Roster
+                    </button>
+                  )}
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="py-10 px-4 text-center space-y-2">
+                  <p className="text-[14px] leading-[1.45] font-semibold text-ink">
+                    {statusFilter === "exceptions" && counts.exceptions === 0 && !search && deptFilter === "all" && shiftFilter === "all"
+                      ? "Everyone on your team is accounted for"
+                      : "No team members match your current filters"}
+                  </p>
+                  <p className="text-[13px] leading-[1.45] text-ink-muted max-w-[65ch] mx-auto">
+                    {statusFilter === "exceptions" && counts.exceptions === 0 && !search && deptFilter === "all" && shiftFilter === "all"
+                      ? "No missed shifts or late punches right now. Switch to All Team to inspect everyone's times."
+                      : "Reset your search, department, shift, or status filter to view all team members."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchParams({}, { replace: true });
+                      if (statusFilter === "exceptions" && counts.exceptions === 0) {
+                        updateFilterParam("status", "all", "exceptions");
+                      }
+                    }}
+                    className="att-tx att-press mt-1 px-3 py-1.5 rounded-lg text-[12px] leading-[1.35] font-semibold cursor-pointer"
+                    style={{ background: "var(--att-primary-600)", color: "#FFFFFF" }}
+                  >
+                    {statusFilter === "exceptions" && counts.exceptions === 0
+                      ? `Show All Team (${counts.total})`
+                      : "Reset Filters"}
+                  </button>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse" aria-label="Team attendance today">
+                    <thead>
+                      <tr className="border-b border-hairline bg-surface-1 text-[11px] leading-[1.35] font-semibold uppercase tracking-wider text-ink-muted">
+                        <th scope="col" className="px-4 py-2">Employee</th>
+                        <th scope="col" className="px-3 py-2 hidden md:table-cell">Shift</th>
+                        <th scope="col" className="px-3 py-2">Status</th>
+                        <th scope="col" className="px-3 py-2 text-right">Clock In</th>
+                        <th scope="col" className="px-3 py-2 text-right hidden sm:table-cell">Clock Out</th>
+                        <th scope="col" className="px-4 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {filtered.map((m) => {
+                        const badge = STATUS_BADGE_META[m.status] || STATUS_BADGE_META["Not Punched Yet"];
+                        const BadgeIcon = badge.icon;
+                        const memberReqs = pendingByEmployee.get(m.id) || [];
+
+                        return (
+                          <tr
+                            key={m.id}
+                            data-member-row-id={m.id}
+                            tabIndex={0}
+                            role="button"
+                            aria-label={`Inspect ${m.firstName} ${m.lastName}, ${m.status}${memberReqs.length > 0 ? `, ${memberReqs.length} pending request` : ""
+                              }`}
+                            onClick={() => {
+                              lastFocusedMemberIdRef.current = m.id;
+                              setSelectedMemberId(m.id);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                lastFocusedMemberIdRef.current = m.id;
+                                setSelectedMemberId(m.id);
+                              }
+                            }}
+                            className="att-tx hover:bg-surface-1/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] cursor-pointer"
                           >
-                            <BadgeIcon size={12} aria-hidden="true" />
-                            {m.status}
-                          </span>
-                          <span className="text-[11px] leading-[1.35] text-ink-muted">
-                            {m.statusDetail}
-                          </span>
-                        </div>
-                      </td>
+                            <td className="px-4 py-2.5">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <ProfileImage
+                                  profileImage={m.profileImage}
+                                  firstName={m.firstName}
+                                  lastName={m.lastName}
+                                  px={30}
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-[13px] leading-[1.45] font-semibold text-ink truncate">
+                                    {m.firstName} {m.lastName}
+                                  </p>
+                                  <p className="text-[11px] leading-[1.35] text-ink-muted truncate">
+                                    {m.designation} · {m.department}
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
 
-                      <td className="px-3 py-2.5 text-right text-[12px] leading-[1.35] font-mono tabular-nums text-ink">
-                        {m.checkIn ? formatTime12(m.checkIn) : "—"}
-                      </td>
+                            <td className="px-3 py-2.5 hidden md:table-cell text-[12px] leading-[1.35] text-ink-muted">
+                              {formatShiftWindow(m.shift)}
+                            </td>
 
-                      <td className="px-3 py-2.5 text-right hidden sm:table-cell text-[12px] leading-[1.35] font-mono tabular-nums text-ink">
-                        {m.checkOut ? formatTime12(m.checkOut) : "—"}
-                      </td>
+                            <td className="px-3 py-2.5">
+                              <div className="flex flex-col items-start gap-0.5">
+                                <span
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] leading-[1.35] font-semibold"
+                                  style={{ background: badge.bg, color: badge.color }}
+                                >
+                                  <BadgeIcon size={12} aria-hidden="true" />
+                                  {m.status}
+                                </span>
+                                <span className="text-[11px] leading-[1.35] text-ink-muted">
+                                  {m.statusDetail}
+                                </span>
+                              </div>
+                            </td>
 
-                      <td className="px-4 py-2.5 text-right">
-                        <span className="inline-flex items-center gap-1 text-[12px] leading-[1.35] font-semibold text-ink-muted">
-                          {memberReqs.length > 0 && (
-                            <span
-                              className="px-1.5 py-0.5 rounded text-[10px] leading-[1.2] font-bold"
-                              style={{
-                                background: "var(--att-primary-50)",
-                                color: "var(--att-primary-600)",
-                              }}
-                            >
-                              {memberReqs.length} pending
-                            </span>
-                          )}
-                          <ChevronRight size={14} aria-hidden="true" />
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                            <td className="px-3 py-2.5 text-right text-[12px] leading-[1.35] font-mono tabular-nums text-ink">
+                              {m.checkIn ? formatTime12(m.checkIn) : "—"}
+                            </td>
+
+                            <td className="px-3 py-2.5 text-right hidden sm:table-cell text-[12px] leading-[1.35] font-mono tabular-nums text-ink">
+                              {m.checkOut ? formatTime12(m.checkOut) : "—"}
+                            </td>
+
+                            <td className="px-4 py-2.5 text-right">
+                              <span className="inline-flex items-center gap-1 text-[12px] leading-[1.35] font-semibold text-ink-muted">
+                                {memberReqs.length > 0 && (
+                                  <span
+                                    className="px-1.5 py-0.5 rounded text-[10px] leading-[1.2] font-bold"
+                                    style={{
+                                      background: "var(--att-primary-50)",
+                                      color: "var(--att-primary-600)",
+                                    }}
+                                  >
+                                    {memberReqs.length} pending
+                                  </span>
+                                )}
+                                <ChevronRight size={14} aria-hidden="true" />
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </main>
+
+            {/* Member Day Drawer */}
+            <MemberDayDrawer
+              member={selectedMember}
+              memberRequests={selectedMember ? pendingByEmployee.get(selectedMember.id) || [] : []}
+              canApprove={canViewApprovals}
+              actionBusy={approvalActionBusy}
+              onResolveApproval={async (reqItem, status, comment) => {
+                const ok = await resolveApproval(reqItem, status, comment);
+                if (ok) fetchTeamPresence();
+                return ok;
+              }}
+              onClose={() => {
+                setSelectedMemberId(null);
+                const targetId = lastFocusedMemberIdRef.current;
+                requestAnimationFrame(() => {
+                  if (targetId) {
+                    document.querySelector(`tr[data-member-row-id="${CSS.escape(String(targetId))}"]`)?.focus();
+                  }
+                });
+              }}
+            />
           </div>
-        )}
-      </main>
-
-      {/* Member Day Drawer */}
-      <MemberDayDrawer
-        member={selectedMember}
-        memberRequests={selectedMember ? pendingByEmployee.get(selectedMember.id) || [] : []}
-        canApprove={canViewApprovals}
-        actionBusy={approvalActionBusy}
-        onResolveApproval={async (reqItem, status, comment) => {
-          const ok = await resolveApproval(reqItem, status, comment);
-          if (ok) fetchTeamPresence();
-          return ok;
-        }}
-        onClose={() => {
-          setSelectedMemberId(null);
-          const targetId = lastFocusedMemberIdRef.current;
-          requestAnimationFrame(() => {
-            if (targetId) {
-              document.querySelector(`tr[data-member-row-id="${CSS.escape(String(targetId))}"]`)?.focus();
-            }
-          });
-        }}
-      />
-    </div>
-  );
+          );
 }

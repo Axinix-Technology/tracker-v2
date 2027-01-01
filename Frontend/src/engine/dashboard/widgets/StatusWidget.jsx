@@ -10,6 +10,7 @@
 import React from 'react';
 import { registerWidget } from '../registry/widgetRegistry';
 import { WIDGET_CATEGORIES } from '../registry/widgetManifest';
+import ProfileImage from '../../../components/Common/ProfileImage';
 
 /** Workforce Pulse Bar — horizontal breakdown */
 function PulseBarView({ data }) {
@@ -102,14 +103,13 @@ function TeamGridView({ data }) {
           key={member.employeeId || i}
           className="flex items-center gap-2.5 py-1.5 px-1 rounded-[var(--tracker-radius-sm)] hover:bg-[var(--tracker-surface-1)] transition-colors"
         >
-          {/* Avatar placeholder */}
+          {/* Avatar via Common/ProfileImage */}
           <div className="relative flex-shrink-0">
-            <div
-              className="w-8 h-8 rounded-full bg-[var(--tracker-surface-2)] flex items-center justify-center text-[11px] font-bold text-[var(--tracker-ink-muted)]"
-              style={member.profileImage ? { backgroundImage: `url(${member.profileImage})`, backgroundSize: 'cover' } : {}}
-            >
-              {!member.profileImage && (member.name?.[0]?.toUpperCase() || '?')}
-            </div>
+            <ProfileImage
+              profileImage={member.profileImage}
+              name={member.name}
+              size="sm"
+            />
             {/* Status dot */}
             <span
               className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[var(--dsh-widget-bg)]"
@@ -135,23 +135,27 @@ function TeamGridView({ data }) {
   );
 }
 
-/** Leave Balance — per-type progress bars */
+/** Leave Balance — days left to take per leave type */
 function LeaveBalanceView({ data }) {
   const balances = Array.isArray(data) ? data : [];
   if (balances.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-3">
       {balances.map((item, i) => {
-        const total = (item.available || 0) + (item.usedThisYear || 0);
-        const pct = total > 0 ? Math.round((item.available / total) * 100) : 0;
+        const available = Number(item.available || 0);
+        const used = Number(item.usedThisYear || 0);
+        const total = available + used;
+        const pct = total > 0 ? Math.round((available / total) * 100) : 0;
 
         return (
-          <div key={item.leaveTypeId || i}>
-            <div className="flex items-baseline justify-between mb-1">
-              <span className="text-[12px] font-medium text-[var(--tracker-ink)]">{item.leaveType}</span>
-              <span className="text-[11px] font-semibold text-[var(--tracker-ink-muted)]">
-                {item.available}/{total}
+          <div key={item.leaveTypeId || i} className="space-y-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[12.5px] font-semibold text-[var(--tracker-ink)] truncate">
+                {item.leaveType}
+              </span>
+              <span className="text-[12px] font-bold text-[var(--att-primary-500,var(--dsh-positive))] tabular-nums flex-shrink-0">
+                {available} {available === 1 ? 'day' : 'days'} left
               </span>
             </div>
             <div className="h-1.5 rounded-full bg-[var(--tracker-surface-2)] overflow-hidden">
@@ -159,13 +163,131 @@ function LeaveBalanceView({ data }) {
                 className="h-full rounded-full transition-all duration-300"
                 style={{
                   width: `${pct}%`,
-                  backgroundColor: pct > 50 ? 'var(--dsh-positive)' : pct > 20 ? 'var(--dsh-warning)' : 'var(--dsh-negative)',
+                  backgroundColor: pct > 50 ? 'var(--att-primary-500, var(--dsh-positive))' : pct > 20 ? 'var(--dsh-warning)' : 'var(--dsh-negative)',
                 }}
               />
+            </div>
+            <div className="flex items-center justify-between text-[10.5px] text-[var(--tracker-ink-subtle)]">
+              <span>{used} used of {total}</span>
+              <span>{pct}% available</span>
             </div>
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** Month at a glance — compact 7-col calendar with daily attendance status */
+function MonthCalendarView({ data }) {
+  if (!data || !Array.isArray(data.days)) return null;
+  const { firstDow = 0, days = [], summary = {} } = data;
+  const blanks = Array.from({ length: firstDow });
+
+  const pillClass = {
+    present: 'bg-emerald-50 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-800/50',
+    late: 'bg-amber-50 dark:bg-amber-950/35 text-amber-700 dark:text-amber-300 border-amber-200/70 dark:border-amber-800/50',
+    missing: 'bg-rose-50 dark:bg-rose-950/35 text-rose-700 dark:text-rose-300 border-rose-200/70 dark:border-rose-800/50',
+    holiday: 'bg-teal-50 dark:bg-teal-950/35 text-teal-700 dark:text-teal-300 border-teal-200/70 dark:border-teal-800/50',
+    today: 'bg-surface border-[var(--att-primary-500,#12747C)] text-[var(--tracker-ink)] ring-1 ring-[var(--att-primary-500,#12747C)]',
+    off: 'bg-[var(--tracker-surface-1)] text-[var(--tracker-ink-subtle)] border-transparent',
+    absent: 'bg-[var(--tracker-surface-1)] text-[var(--tracker-ink-subtle)] border-[var(--tracker-border)]',
+    upcoming: 'bg-transparent text-[var(--tracker-ink-subtle)] border-transparent opacity-60',
+  };
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-[var(--tracker-ink-subtle)]">
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
+          <div key={d}>{d}</div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {blanks.map((_, i) => <div key={`b-${i}`} />)}
+        {days.map((d) => (
+          <div
+            key={d.date}
+            className={`rounded-md border px-1 py-1 text-center leading-tight ${pillClass[d.status] || pillClass.upcoming}`}
+          >
+            <div className="text-[11px] font-bold tabular-nums">{d.day}</div>
+            <div className="text-[9px] truncate">{d.label || '—'}</div>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-[var(--tracker-border)] text-[11px] text-[var(--tracker-ink-subtle)]">
+        <span><strong className="text-[var(--tracker-ink)]">{summary.onTime || 0}</strong> on time</span>
+        <span><strong className="text-[var(--tracker-ink)]">{summary.late || 0}</strong> late</span>
+        <span><strong className="text-[var(--tracker-ink)]">{summary.missing || 0}</strong> missing punch</span>
+        <span><strong className="text-[var(--tracker-ink)]">{summary.holiday || 0}</strong> holiday</span>
+      </div>
+    </div>
+  );
+}
+
+/** Weekly Hours — Mon–Fri horizontal progress bars */
+function WeeklyHoursView({ data }) {
+  if (!data || !Array.isArray(data.days)) return null;
+  const { totalMinutes = 0, targetMinutes = 2400, remainingMinutes = 2400, days = [] } = data;
+  const fmtHrs = (m) => (m > 0 ? `${Math.floor(m / 60)}h ${m % 60}m` : '0h');
+
+  return (
+    <div className="flex flex-col justify-between h-full gap-3">
+      <div className="text-xs font-semibold text-[var(--tracker-ink)]">
+        This week: <span className="text-[var(--att-primary-500,#12747C)]">{fmtHrs(totalMinutes)}</span> of {Math.round(targetMinutes / 60)}h
+      </div>
+      <div className="space-y-2.5">
+        {days.map((d) => {
+          const pct = Math.min(100, Math.round((d.minutes / 480) * 100));
+          return (
+            <div key={d.label} className="grid grid-cols-[34px_1fr_52px] items-center gap-2.5 text-xs">
+              <span className="font-medium text-[var(--tracker-ink-subtle)]">{d.label}</span>
+              <div className="h-2 rounded-full bg-[var(--tracker-surface-2)] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[var(--att-primary-500,#12747C)] transition-all duration-300"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <span className="text-right font-semibold tabular-nums text-[var(--tracker-ink)]">
+                {fmtHrs(d.minutes)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="text-[11px] text-[var(--tracker-ink-subtle)] pt-1 border-t border-[var(--tracker-border)]">
+        {fmtHrs(remainingMinutes)} left to reach your weekly hours.
+      </p>
+    </div>
+  );
+}
+
+/** Time Off + Next Holiday — employee-first summary */
+function TimeOffView({ data }) {
+  if (!data || typeof data !== 'object') return null;
+  const balances = Array.isArray(data.balances) ? data.balances : [];
+  const primary = balances[0];
+  const nextHol = data.nextHoliday;
+
+  return (
+    <div className="flex flex-col justify-between h-full gap-3">
+      {primary ? (
+        <div>
+          <div className="text-2xl font-extrabold tracking-tight text-[var(--tracker-ink)] tabular-nums">
+            {primary.available} {primary.available === 1 ? 'day' : 'days'}
+          </div>
+          <p className="text-xs text-[var(--tracker-ink-subtle)] mt-0.5">
+            {primary.leaveType} available, {primary.usedThisYear} of {primary.available + primary.usedThisYear} used
+          </p>
+        </div>
+      ) : (
+        <p className="text-xs text-[var(--tracker-ink-subtle)]">No leave quota configured yet</p>
+      )}
+      <div className="pt-2.5 border-t border-[var(--tracker-border)]">
+        <div className="text-[11px] font-semibold text-[var(--tracker-ink)]">Next holiday</div>
+        <p className="text-xs text-[var(--tracker-ink-subtle)] mt-0.5">
+          {nextHol ? `${nextHol.name} · ${nextHol.date}` : 'None scheduled yet'}
+        </p>
+      </div>
     </div>
   );
 }
@@ -185,6 +307,12 @@ function StatusWidget({ config, data }) {
       return <TeamGridView data={data} />;
     case 'leave-balance':
       return <LeaveBalanceView data={data} />;
+    case 'month-calendar':
+      return <MonthCalendarView data={data} />;
+    case 'weekly-hours':
+      return <WeeklyHoursView data={data} />;
+    case 'time-off':
+      return <TimeOffView data={data} />;
     default:
       return <PulseBarView data={data} />;
   }

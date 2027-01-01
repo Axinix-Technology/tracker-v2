@@ -1,6 +1,3 @@
-import MasterDataListView from "../../../components/MasterData/MasterDataListView";
-import { rolesConfig } from "../../../components/MasterData/configs/roles";
+import UnifiedRolesPage from "../../settings/roles";
 
-const Roles = () => <MasterDataListView config={rolesConfig} />;
-
-export default Roles;
+export default UnifiedRolesPage;

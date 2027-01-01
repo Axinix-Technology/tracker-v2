@@ -37,7 +37,8 @@ export function flatObject(obj, prefix = "") {
       value !== null &&
       typeof value === "object" &&
       !Array.isArray(value) &&
-      !(value instanceof File)
+      !(value instanceof File) &&
+      !(value instanceof Blob)
     ) {
       Object.assign(acc, flatObject(value, path));
     } else {
@@ -54,8 +55,8 @@ export function buildEmployeeUpdateFormData(patch) {
   Object.entries(flat).forEach(([key, value]) => {
     if (shouldSkipKey(key) || value == null) return;
 
-    if (key === "basicInfo.profileImage" && value instanceof File) {
-      fd.append("file", value);
+    if (key === "basicInfo.profileImage" && (value instanceof File || value instanceof Blob)) {
+      fd.append("file", value, value.name || "profile.jpg");
       return;
     }
 

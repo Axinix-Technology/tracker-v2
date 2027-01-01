@@ -81,6 +81,11 @@ class AttendancePolicy(models.Model):
     office_latitude = models.FloatField(blank=True, null=True)
     office_longitude = models.FloatField(blank=True, null=True)
     geo_fence_radius_meters = models.PositiveIntegerField(default=200)
+    auto_checkout_enabled = models.BooleanField(default=False)
+    auto_checkout_grace_mins = models.PositiveIntegerField(default=60)
+    require_selfie_on_punch = models.BooleanField(default=False)
+    block_mock_gps = models.BooleanField(default=False)
+    max_optional_holidays = models.PositiveIntegerField(default=0)
     status = models.SmallIntegerField(default=1, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -201,6 +206,10 @@ class AttendancePunch(models.Model):
     check_out = models.DateTimeField(blank=True, null=True)
     punch_type = models.CharField(max_length=16, default="work", db_index=True)
     is_open = models.BooleanField(null=True, default=True)
+    auto_closed = models.BooleanField(default=False)
+    selfie_url = models.CharField(max_length=512, blank=True, null=True)
+    is_mock_location = models.BooleanField(default=False)
+    location_accuracy_m = models.FloatField(blank=True, null=True)
     check_in_location = models.JSONField(default=dict, blank=True)
     check_out_location = models.JSONField(default=dict, blank=True)
     status = models.SmallIntegerField(default=1, db_index=True)
@@ -226,8 +235,16 @@ class AttendancePunch(models.Model):
 @register_model("holiday", table_type="master", aliases=["holidays"])
 class Holiday(models.Model):
     name = models.CharField(max_length=128)
-    date = models.DateField(unique=True)
+    date = models.DateField(db_index=True)
     description = models.TextField(blank=True, null=True)
+    is_optional = models.BooleanField(default=False, db_index=True)
+    branch = models.ForeignKey(
+        "users.Branch",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="holidays",
+    )
     status = models.SmallIntegerField(default=1, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -274,6 +291,7 @@ class LeavePolicy(models.Model):
     effective_from = models.DateField(db_index=True)
     effective_to = models.DateField(blank=True, null=True, db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
+    sandwich_rule_enabled = models.BooleanField(default=False)
     version = models.PositiveIntegerField(default=1)
     description = models.TextField(blank=True, null=True)
     status = models.SmallIntegerField(default=1, db_index=True)
@@ -320,6 +338,7 @@ class Leave(models.Model):
     startDate = models.DateField(db_index=True, db_column="start_date")
     endDate = models.DateField(db_index=True, db_column="end_date")
     totalDays = models.FloatField(default=1.0, db_column="total_days")
+    sandwichDays = models.FloatField(default=0.0, db_column="sandwich_days")
     reason = models.TextField()
     status = models.CharField(max_length=32, default="Pending", db_index=True)
     metaStatus = models.CharField(max_length=32, default="active", db_index=True, db_column="meta_status")
@@ -788,3 +807,167 @@ class AttendanceLock(models.Model):
         scope = f"dept:{self.department_id}" if self.department_id else "company"
         state = "Locked" if self.is_active else "Unlocked"
         return f"AttendanceLock({scope} {self.start_date}..{self.end_date} [{state}])"
+
+
+# ============================================================================
+# 10. OPTIONAL HOLIDAYS, OVERTIME APPROVALS & SHIFT SWAPS
+# ============================================================================
+
+@register_model("holiday_selection", table_type="transaction", aliases=["holiday_selections"])
+class HolidaySelection(models.Model):
+    employeeId = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        db_column="employee_id",
+        related_name="holiday_selections",
+    )
+    holidayId = models.ForeignKey(
+        Holiday,
+        on_delete=models.CASCADE,
+        db_column="holiday_id",
+        related_name="selections",
+    )
+    year = models.PositiveIntegerField(db_index=True)
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "holiday_selections"
+        indexes = [
+            models.Index(fields=["status", "employeeId", "year"]),
+        ]
+
+
+@register_model("overtime_request", table_type="transaction", aliases=["overtime_requests"])
+class OvertimeRequest(models.Model):
+    employeeId = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        db_column="employee_id",
+        related_name="overtime_requests",
+    )
+    attendanceId = models.ForeignKey(
+        Attendance,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column="attendance_id",
+        related_name="overtime_requests",
+    )
+    date = models.DateField(db_index=True)
+    overtime_hours = models.FloatField(default=0.0)
+    reason = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=32, default="Pending", db_index=True)
+    approvals = models.JSONField(default=list)
+    meta_status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "overtime_requests"
+        indexes = [
+            models.Index(fields=["meta_status", "employeeId", "date"]),
+            models.Index(fields=["meta_status", "status", "date"]),
+        ]
+
+
+@register_model("shift_swap_request", table_type="transaction", aliases=["shift_swap_requests"])
+class ShiftSwapRequest(models.Model):
+    employeeId = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        db_column="employee_id",
+        related_name="shift_swap_requests",
+    )
+    targetEmployeeId = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        db_column="target_employee_id",
+        related_name="incoming_shift_swaps",
+    )
+    swap_date = models.DateField(db_index=True)
+    requesterShiftId = models.ForeignKey(
+        Shift,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column="requester_shift_id",
+        related_name="+",
+    )
+    targetShiftId = models.ForeignKey(
+        Shift,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column="target_shift_id",
+        related_name="+",
+    )
+    reason = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=32, default="Pending", db_index=True)
+    approvals = models.JSONField(default=list)
+    meta_status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "shift_swap_requests"
+        indexes = [
+            models.Index(fields=["meta_status", "employeeId", "swap_date"]),
+            models.Index(fields=["meta_status", "status", "swap_date"]),
+        ]
+
+
+@register_model("shift_rotation", table_type="master", aliases=["shift_rotations"])
+class ShiftRotation(models.Model):
+    name = models.CharField(max_length=128, unique=True)
+    shift_sequence = models.JSONField(default=list)
+    interval_days = models.PositiveIntegerField(default=7)
+    start_date = models.DateField(db_index=True)
+    department = models.ForeignKey(
+        "users.Department",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="shift_rotations",
+    )
+    employee_ids = models.JSONField(default=list, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "shift_rotations"
+        indexes = [
+            models.Index(fields=["status", "is_active", "start_date"]),
+        ]
+
+    def __str__(self):
+        return f"ShiftRotation({self.name}, every {self.interval_days}d)"
+
+
+@register_model("leave_rollover", table_type="transaction", aliases=["leave_rollovers", "leaverollover"])
+class LeaveRolloverRun(models.Model):
+    from_year = models.PositiveIntegerField(db_index=True)
+    to_year = models.PositiveIntegerField(db_index=True)
+    dry_run = models.BooleanField(default=True, db_index=True)
+    employees_processed = models.PositiveIntegerField(default=0)
+    total_days_carried = models.FloatField(default=0.0)
+    total_days_lapsed = models.FloatField(default=0.0)
+    preview_rows = models.JSONField(default=list, blank=True)
+    executed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="leave_rollover_runs",
+    )
+    status = models.SmallIntegerField(default=1, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "leave_rollover_runs"
+        indexes = [
+            models.Index(fields=["status", "from_year", "to_year"]),
+        ]
+
+    def __str__(self):
+        mode = "Preview" if self.dry_run else "Applied"
+        return f"LeaveRollover({self.from_year}->{self.to_year}, {mode})"

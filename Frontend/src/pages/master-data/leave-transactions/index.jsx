@@ -1,4 +1,5 @@
-import { createListPage } from "../../../components/MasterData/simpleModuleFactory";
-import { leave_transactionsConfig } from "../../../components/MasterData/configs/leave-transactions";
+import LeaveBalancesWorkspace from "../../../components/Attendance/LeaveBalancesWorkspace";
 
-export default createListPage(leave_transactionsConfig);
+export default function LeaveBalancesPage() {
+  return <LeaveBalancesWorkspace />;
+}

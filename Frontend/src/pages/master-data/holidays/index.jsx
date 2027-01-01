@@ -1,4 +1,5 @@
-import { createListPage } from "../../../components/MasterData/simpleModuleFactory";
-import { holidaysConfig } from "../../../components/MasterData/configs/holidays";
+import HolidayMasterWorkspace from "../../../components/Attendance/HolidayMasterWorkspace";
 
-export default createListPage(holidaysConfig);
+export default function HolidaysPage() {
+  return <HolidayMasterWorkspace />;
+}

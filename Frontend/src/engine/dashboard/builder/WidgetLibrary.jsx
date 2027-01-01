@@ -6,6 +6,7 @@
  */
 import React, { useState } from 'react';
 import { getAllWidgets, getCategories } from '../registry/widgetRegistry';
+import { useModuleAccess } from '../../../hooks/useModuleAccess';
 import {
   BarChart3, List, PieChart, Rss, Calendar,
   Activity, ShieldAlert, Sparkles, Zap, Target, Plus, Search,
@@ -20,7 +21,11 @@ const ICON_MAP = {
 
 export default function WidgetLibrary({ onAddWidget }) {
   const [search, setSearch] = useState('');
-  const widgets = getAllWidgets();
+  const { isModuleEnabled, isHydrated } = useModuleAccess();
+  const widgets = getAllWidgets().filter((w) => {
+    const mod = w.manifest?.module || 'core';
+    return !isHydrated || mod === 'core' || isModuleEnabled(mod);
+  });
   const categories = getCategories();
 
   const filteredWidgets = widgets.filter((w) =>

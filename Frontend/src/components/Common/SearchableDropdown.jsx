@@ -7,6 +7,7 @@ const SearchableDropdown = ({
   onChange,
   placeholder = "Select option...",
   searchPlaceholder = "Search...",
+  size = "md", // "sm" | "md"
   disabled = false,
   required = false,
   invalid = false,
@@ -293,7 +294,7 @@ const SearchableDropdown = ({
         onClick={() => setOpen(prev => !prev)}
         onKeyDown={handleTriggerKeyDown}
         className={`
-          w-full h-11 px-3.5 text-sm rounded-xl text-left flex items-center justify-between gap-2
+          w-full ${size === "sm" ? "h-8 px-2.5 text-xs rounded-[var(--tracker-radius-sm)]" : "h-11 px-3.5 text-sm rounded-xl"} text-left flex items-center justify-between gap-2
           border transition-all duration-200 outline-none bg-surface text-ink tabular-nums
           focus-visible:border-[var(--att-primary-500,var(--tracker-border-focus))] focus-visible:ring-2 focus-visible:ring-[var(--att-primary-500,var(--tracker-border-focus))]/20
           ${invalid ? "border-[var(--att-error,#dc2626)] focus-visible:border-[var(--att-error,#dc2626)] focus-visible:ring-[var(--att-error,#dc2626)]/20" : ""}
@@ -338,7 +339,7 @@ const SearchableDropdown = ({
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={handleSearchKeyDown}
               placeholder={searchPlaceholder}
-              className="w-full h-11 pl-8 pr-11 bg-surface-1 border border-hairline rounded-lg text-sm text-ink outline-none placeholder:text-ink-subtle focus-visible:border-[var(--att-primary-500,var(--tracker-border-focus))]"
+              className={`w-full ${size === "sm" ? "h-8 pl-7 pr-8 text-xs" : "h-11 pl-8 pr-11 text-sm"} bg-surface-1 border border-hairline rounded-lg text-ink outline-none placeholder:text-ink-subtle focus-visible:border-[var(--att-primary-500,var(--tracker-border-focus))]`}
             />
             {search && (
               <button
@@ -357,7 +358,7 @@ const SearchableDropdown = ({
                     setSearch("");
                   }
                 }}
-                className="absolute right-2 text-ink-subtle hover:text-ink h-11 w-11 flex items-center justify-center rounded-full hover:bg-surface-2 cursor-pointer"
+                className={`absolute right-2 text-ink-subtle hover:text-ink ${size === "sm" ? "h-8 w-8" : "h-11 w-11"} flex items-center justify-center rounded-full hover:bg-surface-2 cursor-pointer`}
               >
                 <FiX className="h-3.5 w-3.5" />
               </button>
@@ -402,7 +403,7 @@ const SearchableDropdown = ({
                     onMouseEnter={() => setHighlightedIndex(idx)}
                     onClick={() => handleSelect(opt.value)}
                     className={`
-                      w-full min-h-[44px] text-left px-3 py-2.5 text-sm tabular-nums transition-colors flex items-center justify-between cursor-pointer select-none
+                      w-full ${size === "sm" ? "min-h-[34px] px-2.5 py-1.5 text-xs" : "min-h-[44px] px-3 py-2.5 text-sm"} text-left tabular-nums transition-colors flex items-center justify-between cursor-pointer select-none
                       ${isActive 
                         ? "bg-[var(--att-primary-50,var(--module-accent-light))] text-[var(--att-primary-600,var(--module-accent))] font-semibold" 
                         : isHighlighted

@@ -1,8 +1,8 @@
 {
   "name": "UNIO-tracker-v2",
-  "version": "4.14.0",
+  "version": "4.15.0",
   "description": "UNIO ERP Tracker Platform",
-  "updatedAt": "2026-12-28T08:34:05.992Z",
+  "updatedAt": "2026-12-30T16:44:27.987Z",
   "minSupportedClientVersion": "3.0.0",
   "forceDeploy": true
 }

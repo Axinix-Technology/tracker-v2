@@ -17,7 +17,18 @@
 //   },
 // ];
 
-export function buildEmployeeFormFields({ designations = [], departments = [], roles = [], employees = [] }) {
+export function buildEmployeeFormFields({
+  designations = [],
+  departments = [],
+  roles = [],
+  employees = [],
+  branches = [],
+  currentEmployeeId = null,
+  isAttendanceLicensed = true,
+}) {
+  const managerEligible = employees.filter(
+    (e) => !currentEmployeeId || String(e._id ?? e.id) !== String(currentEmployeeId)
+  );
   return [
     // ════════════════ 1. PERSONAL INFORMATION ════════════════
     {
@@ -107,6 +118,19 @@ export function buildEmployeeFormFields({ designations = [], departments = [], r
       type: "select",
       options: departments.map((d) => ({ value: d._id ?? d.id, label: d.name })),
     },
+    ...(isAttendanceLicensed
+      ? [
+          {
+            name: "branch",
+            label: "Work Branch & Timezone",
+            type: "select",
+            options: branches.map((b) => ({
+              value: b._id ?? b.id,
+              label: b.timezone ? `${b.name} (${b.timezone})` : b.name,
+            })),
+          },
+        ]
+      : []),
     {
       name: "professionalInfo.role",
       label: "Role",
@@ -117,7 +141,7 @@ export function buildEmployeeFormFields({ designations = [], departments = [], r
       name: "professionalInfo.reportingManager",
       label: "Reporting Manager",
       type: "select",
-      options: employees.map((e) => ({
+      options: managerEligible.map((e) => ({
         value: e._id ?? e.id,
         label: `${e.basicInfo?.firstName || e.first_name || ""} ${e.basicInfo?.lastName || e.last_name || ""}`.trim() || e.username || e.email || "Unknown",
       })),
@@ -126,7 +150,7 @@ export function buildEmployeeFormFields({ designations = [], departments = [], r
       name: "professionalInfo.teamLead",
       label: "Team Lead",
       type: "select",
-      options: employees.map((e) => ({
+      options: managerEligible.map((e) => ({
         value: e._id ?? e.id,
         label: `${e.basicInfo?.firstName || e.first_name || ""} ${e.basicInfo?.lastName || e.last_name || ""}`.trim() || e.username || e.email || "Unknown",
       })),

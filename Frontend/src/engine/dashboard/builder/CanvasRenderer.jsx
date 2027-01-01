@@ -4,6 +4,7 @@
  * Renders the active layout on the grid with selection handles and drag/resize affordances.
  */
 import React, { useEffect, useRef } from 'react';
+import { ArrowUp, ArrowDown, Copy, Trash2 } from 'lucide-react';
 import WidgetFactory from '../factory/WidgetFactory';
 import DashboardGrid from '../layout/DashboardGrid';
 
@@ -11,6 +12,9 @@ export default function CanvasRenderer({
   widgets = [],
   selectedWidgetId,
   onSelectWidget,
+  onMoveWidget,
+  onDuplicateWidget,
+  onDeleteWidget,
 }) {
   const containerRef = useRef(null);
 
@@ -51,15 +55,62 @@ export default function CanvasRenderer({
               data-builder-selected={isSelected ? 'true' : 'false'}
               className={`relative group h-full rounded-[var(--tracker-radius-card)] cursor-pointer transition-all ${
                 isSelected
-                  ? 'ring-2 ring-[var(--brand-solid,#6366f1)] shadow-xl z-10'
+                  ? 'ring-2 ring-[var(--att-primary-500,var(--brand-solid,#12747C))] shadow-xl z-10'
                   : 'hover:ring-1 hover:ring-[var(--tracker-border-focus)]'
               }`}
             >
-              {/* Selection Badge overlay */}
+              {/* Selection Badge & Quick Actions overlay */}
               {isSelected && (
-                <div className="absolute -top-2.5 -left-2.5 z-20 px-2 py-0.5 bg-[var(--brand-solid,#6366f1)] text-white text-[10px] font-bold rounded-full shadow flex items-center gap-1">
-                  <span>Selected</span>
-                  <span className="opacity-80">({widget.layout?.x ?? 0},{widget.layout?.y ?? 0} · {widget.layout?.w}x{widget.layout?.h})</span>
+                <div
+                  className="absolute -top-3 left-2 right-2 z-20 flex items-center justify-between gap-2 pointer-events-none"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="px-2 py-0.5 bg-[var(--att-primary-600,var(--brand-solid,#12747C))] text-white text-[10px] font-bold rounded-full shadow flex items-center gap-1 pointer-events-auto">
+                    <span>Selected</span>
+                    <span className="opacity-80">({widget.layout?.x ?? 0},{widget.layout?.y ?? 0} · {widget.layout?.w}x{widget.layout?.h})</span>
+                  </div>
+                  <div className="flex items-center gap-1 bg-[var(--tracker-surface)] border border-[var(--tracker-border)] rounded-full px-1.5 py-0.5 shadow-sm pointer-events-auto">
+                    {onMoveWidget && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onMoveWidget(widget.id, -1)}
+                          className="p-0.5 rounded text-[var(--tracker-ink-subtle)] hover:text-[var(--tracker-ink)] hover:bg-[var(--tracker-surface-1)]"
+                          title="Move Up"
+                        >
+                          <ArrowUp size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onMoveWidget(widget.id, 1)}
+                          className="p-0.5 rounded text-[var(--tracker-ink-subtle)] hover:text-[var(--tracker-ink)] hover:bg-[var(--tracker-surface-1)]"
+                          title="Move Down"
+                        >
+                          <ArrowDown size={12} />
+                        </button>
+                      </>
+                    )}
+                    {onDuplicateWidget && (
+                      <button
+                        type="button"
+                        onClick={() => onDuplicateWidget(widget.id)}
+                        className="p-0.5 rounded text-[var(--tracker-ink-subtle)] hover:text-[var(--tracker-ink)] hover:bg-[var(--tracker-surface-1)]"
+                        title="Duplicate"
+                      >
+                        <Copy size={12} />
+                      </button>
+                    )}
+                    {onDeleteWidget && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteWidget(widget.id)}
+                        className="p-0.5 rounded text-[var(--dsh-negative)] hover:bg-[var(--dsh-negative-light)]"
+                        title="Delete"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 

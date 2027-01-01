@@ -135,6 +135,8 @@ export default function MyShiftHolidaysView({
   const [holidayLoading, setHolidayLoading] = useState(true);
   const [holidayError, setHolidayError] = useState(null);
   const [holidays, setHolidays] = useState([]);
+  const [selectedHolidayIds, setSelectedHolidayIds] = useState(() => new Set());
+  const [selectingHolidayId, setSelectingHolidayId] = useState(null);
   const [showPastHolidays, setShowPastHolidays] = useState(false);
   const [viewAllBranches, setViewAllBranches] = useState(false);
 
@@ -188,6 +190,17 @@ export default function MyShiftHolidaysView({
         filter: { status: 1 },
       });
       setHolidays(res.data?.data || []);
+      try {
+        const selRes = await axiosInstance.post("/populate/read/holiday_selections", {
+          filter: { employeeId: user.id, year: new Date().getFullYear(), status: 1 },
+          limit: 50,
+        });
+        setSelectedHolidayIds(
+          new Set((selRes.data?.data || []).map((s) => String(s.holidayId_id ?? s.holidayId?.id ?? s.holidayId ?? "")))
+        );
+      } catch {
+        // Optional holiday selections may not be enabled for all roles
+      }
     } catch {
       setHolidayError("Couldn't load holidays");
     } finally {
@@ -705,6 +718,14 @@ export default function MyShiftHolidaysView({
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-ink truncate">{h.name}</span>
+                          {h.is_optional && (
+                            <span
+                              className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                              style={{ background: "var(--att-warning-bg)", color: "var(--att-warning)" }}
+                            >
+                              Optional
+                            </span>
+                          )}
                           {branchLabel && (
                             <span
                               className="px-1.5 py-0.5 rounded text-[10px] font-medium"
@@ -730,17 +751,53 @@ export default function MyShiftHolidaysView({
                       </div>
                     </div>
 
-                    {bridge && (
-                      <button
-                        type="button"
-                        onClick={() => onApplyLeave(bridge.bridgeDate)}
-                        className="att-tx att-press inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer flex-shrink-0"
-                        style={{ background: "var(--att-primary-500)", color: "#FFFFFF" }}
-                      >
-                        <CheckCircle2 size={12} />
-                        Apply Leave
-                      </button>
-                    )}
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {h.is_optional && !isPast && (
+                        selectedHolidayIds.has(String(h.id ?? h._id)) ? (
+                          <span
+                            className="px-2 py-1 rounded-lg text-[11px] font-semibold"
+                            style={{ background: "var(--att-success-bg)", color: "var(--att-primary-600)" }}
+                          >
+                            Selected
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={selectingHolidayId === (h.id ?? h._id)}
+                            onClick={async () => {
+                              const hid = h.id ?? h._id;
+                              setSelectingHolidayId(hid);
+                              try {
+                                await axiosInstance.post("/populate/create/holiday_selections", {
+                                  employeeId: user.id,
+                                  holidayId: hid,
+                                  year: new Date().getFullYear(),
+                                });
+                                setSelectedHolidayIds((prev) => new Set([...prev, String(hid)]));
+                              } catch {
+                                // Handled by global axios error handler
+                              } finally {
+                                setSelectingHolidayId(null);
+                              }
+                            }}
+                            className="att-tx att-press px-2.5 py-1.5 rounded-lg border border-hairline text-[11px] font-semibold text-ink hover:bg-surface-1 cursor-pointer disabled:opacity-50"
+                          >
+                            {selectingHolidayId === (h.id ?? h._id) ? "Saving…" : "Select"}
+                          </button>
+                        )
+                      )}
+                      {bridge && (
+                        <button
+                          type="button"
+                          onClick={() => onApplyLeave(bridge.bridgeDate)}
+                          className="att-tx att-press inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer flex-shrink-0"
+                          style={{ background: "var(--att-primary-500)", color: "#FFFFFF" }}
+                        >
+                          <CheckCircle2 size={12} />
+                          Apply Leave
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}

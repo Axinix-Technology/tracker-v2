@@ -1,4 +1,5 @@
-import { createListPage } from "../../../components/MasterData/simpleModuleFactory";
-import { leave_typesConfig } from "../../../components/MasterData/configs/leave-types";
+import LeavePolicyWorkspace from "../../../components/Attendance/LeavePolicyWorkspace";
 
-export default createListPage(leave_typesConfig);
+export default function LeaveTypesPage() {
+  return <LeavePolicyWorkspace initialTab="types" />;
+}

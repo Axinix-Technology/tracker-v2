@@ -19,6 +19,11 @@ Enforces absolute, uncompromising long-term platform stability over quick tempor
     - **Centralized Version Tool Execution**: The version bump MUST ALWAYS be executed via the centralized versioning script (`npm run version:bump patch` for patches/fixes, `npm run version:bump minor` for new features/modules, or `npm run version:bump major` for breaking changes). Never manually edit disparate `version` fields. The script guarantees atomic synchronization across `version.json`, root `package.json`, `Backend/package.json`, `Frontend/package.json`, `Frontend/public/version.json`, `tracker_mobile/pubspec.yaml`, and `releaseNotes.json`.
     - **Branch Migration Protocol**: Before initiating work or upon completing the task, ensure the working tree is cleanly moved to the new dedicated branch (`git checkout -b <branch-name>`), verify the version gate passes (`npm run verify:backend`, `npm run verify:frontend`), and commit cleanly with SemVer notes.
 
+11. **SACRED LAW: Mandatory Reuse of `Frontend/src/components/Common/` (ZERO DUPLICATE UI PRIMITIVES)**:
+    - **Check Before Writing Any UI**: Before building or modifying ANY frontend page, widget, modal, or form, the agent MUST list and inspect `Frontend/src/components/Common/` and reuse existing shared components instead of writing custom JSX equivalents.
+    - **Forbidden Rewrites**: Never hand-roll custom JSX for capabilities that already exist in `Common/`, including `SlidingTabs`, `SearchableDropdown`, `SearchableMultiSelect`, `SearchBar`, `PageLoader`, `ModernLoader`, `ProfileImage`, `StatCard`, `ActionCard`, `LightweightCharts`, `TableGenerator`, `Pagination`, `UniversalFilterBar`, `MonthNavigator`, and `FormRenderer`.
+    - **Automatic Failure Condition**: Rewriting an existing `Common/` component as custom inline JSX is an automatic failure and must be refactored before completing the task.
+
 ## SACRED KNOWLEDGE: Versioning & Branch Lifecycle Pipeline
 
 All code changes must adhere to the standard branch isolation and automated version gate pipeline:

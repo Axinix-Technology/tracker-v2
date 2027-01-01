@@ -5,9 +5,19 @@ import axiosInstance from "../../../api/axiosInstance.js";
 import { getUserFriendlyError } from "../../../utils/formatters.js";
 import { usePermissions } from "../../../hooks/usePermissions.js";
 import { useModuleAccess } from "../../../hooks/useModuleAccess.js";
+import SearchableDropdown from "../../../components/Common/SearchableDropdown.jsx";
 import "../../../styles/attendanceTheme.css";
-import { ChevronRight, Plus, RefreshCw, ShieldAlert, Trash2, Check } from "lucide-react";
-import AttendanceLocksPanel from "../../../components/Attendance/AttendanceLocksPanel.jsx";
+import { Check, ChevronRight, Lock, Plus, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
+
+const WEEK_DAY_LABELS = [
+  { idx: 0, label: "Mon" },
+  { idx: 1, label: "Tue" },
+  { idx: 2, label: "Wed" },
+  { idx: 3, label: "Thu" },
+  { idx: 4, label: "Fri" },
+  { idx: 5, label: "Sat" },
+  { idx: 6, label: "Sun" },
+];
 
 const STARTER_PRESETS = [
   {
@@ -78,6 +88,15 @@ const EMPTY_FORM = {
   office_latitude: "",
   office_longitude: "",
   geo_fence_radius_meters: 200,
+  auto_checkout_enabled: false,
+  auto_checkout_grace_mins: 60,
+  require_selfie_on_punch: false,
+  block_mock_gps: false,
+  max_optional_holidays: 0,
+  overtime_enabled: true,
+  overtime_multiplier: 1.5,
+  late_permission_offset_enabled: false,
+  week_off_days: [5, 6],
   status: 1,
 };
 
@@ -93,6 +112,15 @@ const toFormState = (policy) => ({
   office_latitude: policy.office_latitude ?? "",
   office_longitude: policy.office_longitude ?? "",
   geo_fence_radius_meters: Number(policy.geo_fence_radius_meters ?? 200),
+  auto_checkout_enabled: Boolean(policy.auto_checkout_enabled),
+  auto_checkout_grace_mins: Number(policy.auto_checkout_grace_mins ?? 60),
+  require_selfie_on_punch: Boolean(policy.require_selfie_on_punch),
+  block_mock_gps: Boolean(policy.block_mock_gps),
+  max_optional_holidays: Number(policy.max_optional_holidays ?? 0),
+  overtime_enabled: policy.overtime_enabled ?? true,
+  overtime_multiplier: Number(policy.overtime_multiplier ?? 1.5),
+  late_permission_offset_enabled: Boolean(policy.late_permission_offset_enabled),
+  week_off_days: Array.isArray(policy.week_off_days) ? policy.week_off_days : [5, 6],
   status: Number(policy.status ?? 1),
 });
 
@@ -105,21 +133,19 @@ export default function AttendancePoliciesPage() {
   const canManagePolicies = Boolean(
     isSuperAdmin || can("create", "attendance_policies") || can("update", "attendance_policies")
   );
-  const canManageLocks = Boolean(
-    isSuperAdmin || canManagePolicies || can("create", "attendance_locks") || can("update", "attendance_locks")
-  );
   const canReadPolicies = Boolean(
     isSuperAdmin || canManagePolicies || can("read", "attendance_policies")
   );
 
   const [policies, setPolicies] = useState([]);
+  const [policyAssignments, setPolicyAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
+  const [entitlementError, setEntitlementError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [formError, setFormError] = useState("");
-  const [showApiNotes, setShowApiNotes] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   const fetchPolicies = useCallback(async () => {
@@ -129,15 +155,35 @@ export default function AttendancePoliciesPage() {
     }
     setLoading(true);
     setFetchError("");
+    setEntitlementError(null);
     try {
-      const res = await axiosInstance.post("/populate/read/attendance_policies", {
-        page: 1,
-        limit: 50,
-        sort: { created_at: -1 },
-      });
-      setPolicies(res.data?.data || []);
+      const [polRes, assignRes] = await Promise.all([
+        axiosInstance.post("/populate/read/attendance_policies", {
+          page: 1,
+          limit: 50,
+          sort: { created_at: -1 },
+        }),
+        axiosInstance
+          .post("/populate/read/policy_assignments", {
+            filter: { status: 1 },
+            limit: 1000,
+          })
+          .catch(() => ({ data: { data: [] } })),
+      ]);
+      setPolicies(polRes.data?.data || []);
+      setPolicyAssignments(assignRes.data?.data || []);
     } catch (err) {
-      setFetchError(getUserFriendlyError(err, "Unable to load attendance policies right now."));
+      const errObj = err?.response?.data?.error;
+      const errCode = errObj?.code;
+      if (errCode === "FEATURE_NOT_ENTITLED" || errCode === "MODULE_NOT_SUBSCRIBED") {
+        setEntitlementError({
+          code: errCode,
+          message: errObj?.message || "This feature is not included in your current plan.",
+          tier: errObj?.details?.tier || "",
+        });
+      } else {
+        setFetchError(getUserFriendlyError(err, "Unable to load attendance policies right now."));
+      }
       setPolicies([]);
     } finally {
       setLoading(false);
@@ -217,10 +263,27 @@ export default function AttendancePoliciesPage() {
         office_latitude: lat,
         office_longitude: lon,
         geo_fence_radius_meters: Math.max(10, Math.round(Number.isFinite(radius) ? radius : 200)),
+        auto_checkout_enabled: Boolean(form.auto_checkout_enabled),
+        auto_checkout_grace_mins: Math.max(15, Math.round(Number(form.auto_checkout_grace_mins || 60))),
+        require_selfie_on_punch: Boolean(form.require_selfie_on_punch),
+        block_mock_gps: Boolean(form.block_mock_gps),
+        max_optional_holidays: Math.max(0, Math.round(Number(form.max_optional_holidays || 0))),
+        overtime_enabled: Boolean(form.overtime_enabled),
+        overtime_multiplier: Math.max(1, Number(form.overtime_multiplier || 1.5)),
+        late_permission_offset_enabled: Boolean(form.late_permission_offset_enabled),
+        week_off_days: Array.isArray(form.week_off_days) ? form.week_off_days : [5, 6],
         status: Number(form.status) === 0 ? 0 : 1,
       },
     };
   };
+
+  const assignedCountByPolicy = policyAssignments.reduce((acc, pa) => {
+    const pid = String(pa.policy_id ?? pa.policy?.id ?? pa.policy?._id ?? pa.policy ?? "");
+    if (pid) acc[pid] = (acc[pid] || 0) + 1;
+    return acc;
+  }, {});
+
+  const activePolicyCount = policies.filter((p) => Number(p.status ?? 1) === 1).length;
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -229,6 +292,13 @@ export default function AttendancePoliciesPage() {
     if (error) {
       setFormError(error);
       return;
+    }
+    if (form.id && payload.status === 0 && activePolicyCount <= 1) {
+      const target = policies.find((p) => String(p.id ?? p._id) === String(form.id));
+      if (target && Number(target.status ?? 1) === 1) {
+        setFormError("Cannot deactivate the organization's only active policy. Create or activate another policy first.");
+        return;
+      }
     }
     setFormError("");
     setSaving(true);
@@ -252,6 +322,18 @@ export default function AttendancePoliciesPage() {
 
   const handleDelete = async (policyId) => {
     if (!canManagePolicies || saving) return;
+    const assignedCnt = assignedCountByPolicy[String(policyId)] || 0;
+    if (assignedCnt > 0) {
+      toast.error(`Cannot delete: assigned to ${assignedCnt} scope(s)/employee(s).`);
+      setConfirmDeleteId(null);
+      return;
+    }
+    const target = policies.find((p) => String(p.id ?? p._id) === String(policyId));
+    if (target && Number(target.status ?? 1) === 1 && activePolicyCount <= 1) {
+      toast.error("Cannot delete the organization's only active policy.");
+      setConfirmDeleteId(null);
+      return;
+    }
     setSaving(true);
     try {
       await axiosInstance.delete(`/populate/delete/attendance_policies/${policyId}`);
@@ -297,10 +379,10 @@ export default function AttendancePoliciesPage() {
       data-attendance-theme="teal"
       className="min-h-full bg-canvas text-ink px-4 sm:px-6 py-5"
     >
-      <div className="max-w-5xl mx-auto space-y-5">
+      <div className="w-full space-y-5">
         {/* Quiet Breadcrumb + Single-Focus Header */}
-        <header className="space-y-1">
-          <div className="flex items-center gap-1.5 text-xs text-ink-muted">
+        <header className="space-y-1 border-b border-hairline-soft pb-3">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-ink-muted">
             <button
               type="button"
               onClick={() => navigate("/attendance")}
@@ -310,27 +392,15 @@ export default function AttendancePoliciesPage() {
             </button>
             <ChevronRight size={12} aria-hidden="true" />
             <span className="text-ink font-medium">Policies</span>
-          </div>
+          </nav>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-[22px] font-semibold tracking-tight text-ink">
-                Attendance policies
-              </h1>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Set work-hour thresholds, grace minutes, and optional office geo-fencing in one place.
-              </p>
-            </div>
+            <h1 className="text-[20px] font-semibold tracking-tight text-ink">
+              Attendance Policies
+            </h1>
 
-            {!showEditor && (
+            {!showEditor && !entitlementError && (
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => navigate("/attendance/workflows")}
-                  className="px-3 py-2 rounded-lg border border-hairline bg-surface text-xs font-medium text-ink hover:bg-surface-1 cursor-pointer"
-                >
-                  Approval workflows
-                </button>
                 <button
                   type="button"
                   onClick={fetchPolicies}
@@ -394,6 +464,9 @@ export default function AttendancePoliciesPage() {
                       key={preset.id}
                       type="button"
                       onClick={() => {
+                        if (form.name.trim() && !window.confirm(`Replace current draft with "${preset.label}" preset?`)) {
+                          return;
+                        }
                         setFormError("");
                         setForm({ ...EMPTY_FORM, ...preset.values });
                       }}
@@ -428,15 +501,18 @@ export default function AttendancePoliciesPage() {
                   <label htmlFor="pol-status" className="block text-xs font-medium text-ink mb-1">
                     Status
                   </label>
-                  <select
+                  <SearchableDropdown
                     id="pol-status"
-                    value={form.status}
-                    onChange={(e) => setForm((p) => ({ ...p, status: Number(e.target.value) }))}
-                    className="lmx-input w-full cursor-pointer"
-                  >
-                    <option value={1}>Active</option>
-                    <option value={0}>Inactive</option>
-                  </select>
+                    size="sm"
+                    ariaLabel="Status"
+                    options={[
+                      { value: "1", label: "Active" },
+                      { value: "0", label: "Inactive" },
+                    ]}
+                    value={String(form.status)}
+                    onChange={(val) => setForm((p) => ({ ...p, status: Number(val) }))}
+                    placeholder="Select status"
+                  />
                 </div>
               </div>
 
@@ -577,6 +653,112 @@ export default function AttendancePoliciesPage() {
                   </div>
                 </div>
               )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-hairline-soft text-xs text-ink">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.auto_checkout_enabled}
+                    onChange={(e) => setForm((p) => ({ ...p, auto_checkout_enabled: e.target.checked }))}
+                  />
+                  <span>Auto-checkout unclosed punches</span>
+                </label>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.require_selfie_on_punch}
+                    onChange={(e) => setForm((p) => ({ ...p, require_selfie_on_punch: e.target.checked }))}
+                  />
+                  <span>Require selfie on punch in</span>
+                </label>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.block_mock_gps}
+                    onChange={(e) => setForm((p) => ({ ...p, block_mock_gps: e.target.checked }))}
+                  />
+                  <span>Block mock GPS locations</span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <label htmlFor="pol-opt-hol" className="text-[11px] font-medium text-ink-muted whitespace-nowrap">
+                    Max optional holidays/yr
+                  </label>
+                  <input
+                    id="pol-opt-hol"
+                    type="number"
+                    min={0}
+                    max={20}
+                    value={form.max_optional_holidays}
+                    onChange={(e) => setForm((p) => ({ ...p, max_optional_holidays: e.target.value }))}
+                    className="lmx-input w-20 text-xs tabular-nums"
+                  />
+                </div>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.overtime_enabled)}
+                    onChange={(e) => setForm((p) => ({ ...p, overtime_enabled: e.target.checked }))}
+                  />
+                  <span>Enable overtime tracking</span>
+                </label>
+                {form.overtime_enabled && (
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="pol-ot-mult" className="text-[11px] font-medium text-ink-muted whitespace-nowrap">
+                      OT multiplier
+                    </label>
+                    <input
+                      id="pol-ot-mult"
+                      type="number"
+                      step="0.25"
+                      min={1}
+                      max={4}
+                      value={form.overtime_multiplier}
+                      onChange={(e) => setForm((p) => ({ ...p, overtime_multiplier: e.target.value }))}
+                      className="lmx-input w-20 text-xs tabular-nums"
+                    />
+                  </div>
+                )}
+                <label className="inline-flex items-center gap-2 cursor-pointer sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.late_permission_offset_enabled)}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, late_permission_offset_enabled: e.target.checked }))
+                    }
+                  />
+                  <span>Offset late penalties against permission quota</span>
+                </label>
+              </div>
+
+              <div className="pt-2 border-t border-hairline-soft space-y-1.5">
+                <span className="block text-[11px] font-medium text-ink-muted">Week-off days</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {WEEK_DAY_LABELS.map((d) => {
+                    const active = (form.week_off_days || []).includes(d.idx);
+                    return (
+                      <button
+                        key={d.idx}
+                        type="button"
+                        onClick={() => {
+                          setForm((p) => {
+                            const cur = Array.isArray(p.week_off_days) ? p.week_off_days : [];
+                            const next = active ? cur.filter((x) => x !== d.idx) : [...cur, d.idx].sort((a, b) => a - b);
+                            return { ...p, week_off_days: next };
+                          });
+                        }}
+                        className="px-2.5 py-1 rounded-md text-[11px] font-semibold border cursor-pointer"
+                        style={
+                          active
+                            ? { background: "var(--att-primary-50)", borderColor: "var(--att-primary-600)", color: "var(--att-primary-600)" }
+                            : { background: "var(--att-surface)", borderColor: "var(--att-border)", color: "var(--att-text-muted)" }
+                        }
+                      >
+                        {d.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             {formError && (
@@ -613,6 +795,25 @@ export default function AttendancePoliciesPage() {
           <div className="bg-surface border border-hairline rounded-xl overflow-hidden">
             {loading ? (
               <div className="py-16 text-center text-xs text-ink-muted">Loading attendance policies…</div>
+            ) : entitlementError ? (
+              <div className="py-14 px-6 text-center space-y-3">
+                <div className="mx-auto w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-600">
+                  <Lock size={18} />
+                </div>
+                <div className="space-y-1 max-w-md mx-auto">
+                  <p className="text-sm font-semibold text-ink">
+                    Upgrade Required{entitlementError.tier ? ` (${entitlementError.tier} plan)` : ""}
+                  </p>
+                  <p className="text-xs text-ink-muted leading-relaxed">{entitlementError.message}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate("/attendance")}
+                  className="px-4 py-1.5 rounded-lg text-xs font-semibold border border-hairline bg-surface-1 hover:bg-surface-2 text-ink cursor-pointer"
+                >
+                  Back to Attendance
+                </button>
+              </div>
             ) : fetchError ? (
               <div className="py-14 px-4 text-center space-y-2.5">
                 <p className="text-sm font-semibold text-ink">Unable to load policies</p>
@@ -663,6 +864,7 @@ export default function AttendancePoliciesPage() {
                       <th className="px-4 py-3">Half / Full day</th>
                       <th className="px-4 py-3">Permission</th>
                       <th className="px-4 py-3">Geo-fence</th>
+                      <th className="px-4 py-3">Assigned</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-5 py-3 text-right">Actions</th>
                     </tr>
@@ -689,6 +891,20 @@ export default function AttendancePoliciesPage() {
                                 ? `Blocked (${p.geo_fence_radius_meters ?? 200}m)`
                                 : `On (${p.geo_fence_radius_meters ?? 200}m)`
                               : "Off"}
+                          </td>
+                          <td className="px-4 py-3.5 tabular-nums">
+                            {(assignedCountByPolicy[String(pid)] || 0) > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => navigate("/master-data/employees")}
+                                className="text-xs font-semibold underline cursor-pointer"
+                                style={{ color: "var(--att-primary-600)" }}
+                              >
+                                {assignedCountByPolicy[String(pid)]}
+                              </button>
+                            ) : (
+                              <span className="text-ink-muted">0</span>
+                            )}
                           </td>
                           <td className="px-4 py-3.5">
                             <span className="inline-flex items-center gap-1.5 text-xs text-ink">
@@ -757,39 +973,6 @@ export default function AttendancePoliciesPage() {
           </div>
         )}
 
-        {/* Attendance Freeze Periods */}
-        {!showEditor && <AttendanceLocksPanel canManage={canManageLocks} />}
-
-        {/* Quiet Collapsible Biometric Device Setup Note */}
-        <div className="border-t border-hairline-soft pt-3">
-          <button
-            type="button"
-            onClick={() => setShowApiNotes((v) => !v)}
-            className="text-xs font-medium text-ink-muted hover:text-ink cursor-pointer"
-          >
-            {showApiNotes ? "Hide biometric device API notes" : "Connecting a biometric or RFID device? View API notes"}
-          </button>
-
-          {showApiNotes && (
-            <div className="mt-3 rounded-xl border border-hairline bg-surface p-4 space-y-2.5 text-xs text-ink-muted">
-              <p>
-                Connect any biometric or RFID device using your tenant&apos;s{" "}
-                <code className="text-[11px] text-ink">X-Integration-Key</code> token (managed in Settings &rarr; External Integration).
-              </p>
-              <div className="rounded-lg bg-surface-1 border border-hairline-soft p-3 text-[11px] font-mono text-ink overflow-x-auto space-y-1">
-                <div><strong>POST</strong> /api/attendance/biometric/punch/</div>
-                <div><strong>Header:</strong> X-Integration-Key: &lt;YOUR_TOKEN&gt;</div>
-                <div><strong>Body:</strong> {`{"employee_email":"user@co.com","action":"toggle"}`}</div>
-              </div>
-              <ul className="space-y-1 list-disc pl-4">
-                <li>Actions: <code>check_in</code>, <code>check_out</code>, or <code>toggle</code>.</li>
-                <li>Gaps of 60s+ between OUT and next IN count automatically as Break time.</li>
-                <li>Duplicate scans within 60 seconds are safely ignored.</li>
-                <li>Overnight shifts look back up to 18 hours for open check-in sessions.</li>
-              </ul>
-            </div>
-          )}
-        </div>
       </div>
     </div>
   );
