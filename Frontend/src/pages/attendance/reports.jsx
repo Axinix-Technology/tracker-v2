@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { computeAttendanceRate } from "@utils/attendanceHelpers";
@@ -7,6 +7,7 @@ import axiosInstance from "../../api/axiosInstance.js";
 import { getUserFriendlyError } from "../../utils/formatters.js";
 import MonthNavigator from "@components/Common/MonthNavigator";
 import SlidingTabs from "@components/Common/SlidingTabs";
+import SearchableDropdown from "@components/Common/SearchableDropdown";
 import {
   buildMatrixSummaryForEmployees,
   buildReportsCsv,
@@ -33,6 +34,8 @@ import {
   MapPin,
   X,
   ArrowUpRight,
+  HelpCircle,
+  AlertTriangle,
 } from "lucide-react";
 
 const MONTH_NAMES = [
@@ -118,6 +121,7 @@ export default function AttendanceReports() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const matrixScrollRef = useRef(null);
 
   const now = new Date();
   const initialMonth = (() => {
@@ -561,44 +565,6 @@ export default function AttendanceReports() {
     [reportRows]
   );
 
-  const todayKey = useMemo(() => normalizeDateKey(new Date().toISOString()), []);
-
-  const teamTodaySummary = useMemo(() => {
-    const working = [];
-    const onLeave = [];
-    const leaveEmpIds = new Set();
-    for (const lv of leaves) {
-      if (String(lv.status || "").toLowerCase() !== "approved") continue;
-      const fromKey = normalizeDateKey(lv.startDate ?? lv.start_date);
-      const toKey = normalizeDateKey(lv.endDate ?? lv.end_date) || fromKey;
-      if (fromKey && todayKey >= fromKey && todayKey <= toKey) {
-        leaveEmpIds.add(normalizeId(lv.employeeId_id ?? lv.employeeId));
-      }
-    }
-
-    for (const emp of filteredEmployees) {
-      const empId = String(emp._id);
-      const name = `${emp.basicInfo?.firstName || ""} ${emp.basicInfo?.lastName || ""}`.trim() || emp.email || "Employee";
-      const rec = empDayMap[empId]?.[todayKey];
-      const st = String(rec?.status || "");
-      if (
-        leaveEmpIds.has(empId) ||
-        st === "Leave" ||
-        st === "On Leave" ||
-        st === "LOP" ||
-        st === "Absent"
-      ) {
-        onLeave.push(name);
-      } else if (
-        rec?.checkIn ||
-        ["Present", "Check-Out", "Late Entry", "Early check-out", "Early Exit", "Work From Home", "Half Day"].includes(st)
-      ) {
-        working.push(st === "Work From Home" ? `${name} (WFH)` : name);
-      }
-    }
-    return { working, onLeave };
-  }, [filteredEmployees, empDayMap, leaves, todayKey]);
-
   return (
     <div
       data-module="hr"
@@ -668,47 +634,50 @@ export default function AttendanceReports() {
           />
         </div>
 
-        <select
-          aria-label="Filter by branch"
-          value={branchFilter}
-          onChange={(e) => setBranchFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs bg-surface border border-hairline rounded-lg text-ink outline-none cursor-pointer"
-        >
-          <option value="all">All Branches</option>
-          {branches.map((b) => (
-            <option key={b._id} value={b._id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
+        <div className="w-44">
+          <SearchableDropdown
+            size="sm"
+            ariaLabel="Filter by branch"
+            options={[
+              { value: "all", label: "All Branches" },
+              ...branches.map((b) => ({ value: String(b._id), label: b.name })),
+            ]}
+            value={branchFilter}
+            onChange={setBranchFilter}
+            placeholder="All Branches"
+            searchPlaceholder="Search branches..."
+          />
+        </div>
 
-        <select
-          aria-label="Filter by department"
-          value={deptFilter}
-          onChange={(e) => setDeptFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs bg-surface border border-hairline rounded-lg text-ink outline-none cursor-pointer"
-        >
-          <option value="all">All Departments</option>
-          {departments.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </select>
+        <div className="w-44">
+          <SearchableDropdown
+            size="sm"
+            ariaLabel="Filter by department"
+            options={[
+              { value: "all", label: "All Departments" },
+              ...departments.map((d) => ({ value: d, label: d })),
+            ]}
+            value={deptFilter}
+            onChange={setDeptFilter}
+            placeholder="All Departments"
+            searchPlaceholder="Search departments..."
+          />
+        </div>
 
-        <select
-          aria-label="Filter by shift"
-          value={shiftFilter}
-          onChange={(e) => setShiftFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs bg-surface border border-hairline rounded-lg text-ink outline-none cursor-pointer"
-        >
-          <option value="all">All Shifts</option>
-          {shifts.map((s) => (
-            <option key={s._id} value={s._id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+        <div className="w-44">
+          <SearchableDropdown
+            size="sm"
+            ariaLabel="Filter by shift"
+            options={[
+              { value: "all", label: "All Shifts" },
+              ...shifts.map((s) => ({ value: String(s._id), label: s.name })),
+            ]}
+            value={shiftFilter}
+            onChange={setShiftFilter}
+            placeholder="All Shifts"
+            searchPlaceholder="Search shifts..."
+          />
+        </div>
 
         {activeFilterChips.length > 0 && (
           <button
@@ -738,61 +707,59 @@ export default function AttendanceReports() {
         </div>
       )}
 
-      {/* Single-Glance Team Today + Period Summary (Unified Sheet, Zero Pills) */}
-      {!loading && !fetchError && (
-        <div className="rounded-xl border border-hairline bg-surface divide-y divide-hairline-soft flex-shrink-0">
-          <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-hairline-soft">
-            <div className="px-4 py-2.5 leading-[1.4]">
-              <div className="flex items-center justify-between text-[11px] font-semibold text-ink">
-                <span>Working Today</span>
-                <span className="tabular-nums" style={{ color: "var(--att-primary-600)" }}>
-                  {teamTodaySummary.working.length}
-                </span>
-              </div>
-              <p className="text-xs text-ink-muted mt-0.5 truncate" title={teamTodaySummary.working.join(", ")}>
-                {teamTodaySummary.working.length > 0
-                  ? teamTodaySummary.working.join(", ")
-                  : "No active check-ins yet today"}
-              </p>
-            </div>
-            <div className="px-4 py-2.5 leading-[1.4]">
-              <div className="flex items-center justify-between text-[11px] font-semibold text-ink">
-                <span>On Leave / Away Today</span>
-                <span className="tabular-nums" style={{ color: teamTodaySummary.onLeave.length > 0 ? "var(--att-error)" : "var(--att-text-muted)" }}>
-                  {teamTodaySummary.onLeave.length}
-                </span>
-              </div>
-              <p className="text-xs text-ink-muted mt-0.5 truncate" title={teamTodaySummary.onLeave.join(", ")}>
-                {teamTodaySummary.onLeave.length > 0
-                  ? teamTodaySummary.onLeave.join(", ")
-                  : "Everyone scheduled is available"}
-              </p>
-            </div>
+      {/* Provisional Period Banner (when unlocked) */}
+      {!loading && !fetchError && !isLocked && (
+        <div className="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2 flex-shrink-0 print:hidden">
+          <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
+            <AlertTriangle size={14} className="text-amber-600 flex-shrink-0" />
+            <span>
+              <strong>Provisional — Period Unlocked:</strong> Numbers may change as punches or leaves are updated.
+            </span>
           </div>
+          <button
+            type="button"
+            onClick={() => navigate("../locks")}
+            className="inline-flex items-center gap-1 font-semibold text-amber-900 dark:text-amber-200 underline hover:opacity-80 cursor-pointer"
+          >
+            Go to Lock <ArrowUpRight size={12} />
+          </button>
+        </div>
+      )}
 
+      {/* Report KPI Strip (with formula tooltips) */}
+      {!loading && !fetchError && (
+        <div className="rounded-xl border border-hairline bg-surface overflow-hidden flex-shrink-0">
           <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-hairline-soft bg-surface-1/40 text-xs">
-            <div className="px-4 py-2 flex items-center justify-between">
-              <span className="text-[11px] text-ink-muted">Attendance Rate</span>
+            <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted" title="(Present + WFH + Half-Day * 0.5) / Working Days * 100">
+                Attendance Rate <HelpCircle size={11} className="opacity-60" />
+              </span>
               <span className="font-semibold text-ink tabular-nums">
                 {kpis.attendanceRate === null ? "-" : `${kpis.attendanceRate}%`}
               </span>
             </div>
-            <div className="px-4 py-2 flex items-center justify-between">
-              <span className="text-[11px] text-ink-muted">Late / Early</span>
+            <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted" title="Total late check-ins and early check-outs in the selected range">
+                Late / Early <HelpCircle size={11} className="opacity-60" />
+              </span>
               <span className="font-semibold text-ink tabular-nums">
                 {kpis.lateAndEarly === null ? "-" : kpis.lateAndEarly}
               </span>
             </div>
-            <div className="px-4 py-2 flex items-center justify-between">
-              <span className="text-[11px] text-ink-muted">Approved / Unapproved OT</span>
+            <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted" title="Approved overtime hours vs unapproved extra hours">
+                Approved / Unapproved OT <HelpCircle size={11} className="opacity-60" />
+              </span>
               <span className="font-semibold text-ink tabular-nums">
                 {kpis.approvedOT === null
                   ? "-"
                   : `${kpis.approvedOT.toFixed(1)}h / ${kpis.unapprovedOT.toFixed(1)}h`}
               </span>
             </div>
-            <div className="px-4 py-2 flex items-center justify-between">
-              <span className="text-[11px] text-ink-muted">Leave / Absence</span>
+            <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted" title="Total approved leave days plus unexcused absent days">
+                Leave / Absence <HelpCircle size={11} className="opacity-60" />
+              </span>
               <span className="font-semibold text-ink tabular-nums">
                 {kpis.leaveAndAbsence === null ? "-" : kpis.leaveAndAbsence}
               </span>
@@ -801,7 +768,7 @@ export default function AttendanceReports() {
         </div>
       )}
 
-      {/* Report View Switcher */}
+      {/* Report View Switcher + W1-W5 Quick Jump */}
       <div className="flex flex-wrap items-center justify-between gap-2 flex-shrink-0 print:hidden">
         <SlidingTabs
           tabs={VIEW_TABS}
@@ -810,12 +777,32 @@ export default function AttendanceReports() {
           ariaLabel="Attendance report views"
           size="sm"
         />
+        {activeView === "matrix" && !loading && (
+          <div className="flex items-center gap-1 text-[11px]">
+            <span className="text-ink-muted mr-1">Jump:</span>
+            {[1, 2, 3, 4, 5].map((wk) => (
+              <button
+                key={wk}
+                type="button"
+                onClick={() => {
+                  const scroller = matrixScrollRef.current;
+                  if (scroller) scroller.scrollTo({ left: (wk - 1) * 7 * 34, behavior: "smooth" });
+                }}
+                className="px-2 py-0.5 rounded border border-hairline bg-surface hover:bg-surface-1 text-ink font-medium cursor-pointer"
+              >
+                W{wk}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Body */}
       {loading ? (
-        <div className="flex-1 flex items-center justify-center text-xs text-ink-muted py-12">
-          Loading attendance report…
+        <div className="flex-1 rounded-xl border border-hairline bg-surface p-4 space-y-2.5 animate-pulse">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div key={idx} className="h-8 rounded-lg bg-surface-1" />
+          ))}
         </div>
       ) : fetchError ? (
         <div className="rounded-xl border border-hairline bg-surface py-10 px-4 text-center space-y-2">
@@ -853,7 +840,7 @@ export default function AttendanceReports() {
         </div>
       ) : activeView === "matrix" ? (
         <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-hairline bg-surface overflow-hidden print:overflow-visible print:border-0" style={{ boxShadow: "var(--att-shadow-sm)" }}>
-          <div className="flex-1 overflow-auto print:overflow-visible">
+          <div ref={matrixScrollRef} className="flex-1 overflow-auto print:overflow-visible">
             <table className="w-full border-collapse text-[11px] print:min-w-0" style={{ minWidth: `${390 + daysCount * 34}px` }}>
               <thead className="sticky top-0 z-20 bg-surface-1">
                 <tr>

@@ -1194,6 +1194,10 @@ const FormRenderer = ({
         if (!val) return '';
         if (typeof val === 'string') {
           if (val.startsWith('http') || val.startsWith('data:') || val.startsWith('blob:')) return val;
+          if (val.startsWith('/media/')) {
+            const rawBase = axiosInstance.defaults.baseURL || '';
+            return `${rawBase.replace(/\/api\/?$/, '')}${val}`;
+          }
           if (val.includes('serve/')) return `${axiosInstance.defaults.baseURL.replace('/api', '')}/api/files/${val}`;
           return `${axiosInstance.defaults.baseURL.replace('/api', '')}/api/files/render/profile/${val.split('/').pop()}`;
         }

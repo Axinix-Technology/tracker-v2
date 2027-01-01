@@ -190,12 +190,12 @@ const printTable = (columns, data, title, customExport = {}, printContext = {}) 
     <html><head><title>${escapeHtml(title || "Table")}</title>
     <style>
       body { font-family: Inter, sans-serif; font-size: 13px; color: #1A1D2E; }
-      h2 { color: #7C3AED; margin-bottom: 4px; }
+      h2 { color: #0C5A61; margin-bottom: 4px; }
       .meta { font-size: 11px; color: #475569; margin-bottom: 14px; }
       table { border-collapse: collapse; width: 100%; }
-      th { background: #EDE9FE; color: #7C3AED; padding: 10px 14px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 2px solid #7C3AED; }
+      th { background: #EAF4F4; color: #0C5A61; padding: 10px 14px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 2px solid #0C5A61; }
       td { padding: 10px 14px; border-bottom: 1px solid #E2E5F0; }
-      tr:nth-child(even) td { background: #F0F2FA; }
+      tr:nth-child(even) td { background: #F4F8F8; }
     </style></head>
     <body>
       <h2>${escapeHtml(title || "Table")}</h2>

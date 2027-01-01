@@ -7,7 +7,7 @@
       "id": "w-pulse-1",
       "type": "status",
       "title": "Workforce Pulse",
-      "layout": { "x": 0, "y": 0, "w": 12, "h": 2 },
+      "layout": { "x": 0, "y": 0, "w": 12, "h": 1 },
       "config": {
         "dataSource": "pulse",
         "variant": "pulse-bar",
@@ -20,7 +20,7 @@
       "id": "w-metric-approvals",
       "type": "metric",
       "title": "Pending Approvals",
-      "layout": { "x": 0, "y": 2, "w": 3, "h": 2 },
+      "layout": { "x": 0, "y": 1, "w": 3, "h": 1 },
       "config": {
         "dataSource": "stats.pendingApprovals",
         "navigationRoute": "/attendance/leaves?status=Pending",
@@ -37,7 +37,7 @@
       "id": "w-metric-overdue",
       "type": "metric",
       "title": "Overdue Tasks",
-      "layout": { "x": 3, "y": 2, "w": 3, "h": 2 },
+      "layout": { "x": 3, "y": 1, "w": 3, "h": 1 },
       "config": {
         "dataSource": "stats.overdueTasks",
         "navigationRoute": "/tasks?status=overdue",
@@ -54,7 +54,7 @@
       "id": "w-metric-tickets",
       "type": "metric",
       "title": "Open Tickets",
-      "layout": { "x": 6, "y": 2, "w": 3, "h": 2 },
+      "layout": { "x": 6, "y": 1, "w": 3, "h": 1 },
       "config": {
         "dataSource": "stats.openTickets",
         "navigationRoute": "/Tickets?status=Open",
@@ -71,7 +71,7 @@
       "id": "w-metric-health",
       "type": "metric",
       "title": "Workforce Health",
-      "layout": { "x": 9, "y": 2, "w": 3, "h": 2 },
+      "layout": { "x": 9, "y": 1, "w": 3, "h": 1 },
       "config": {
         "dataSource": "stats.workforceHealth",
         "navigationRoute": "/attendance",
@@ -89,7 +89,7 @@
       "id": "w-quick-actions-1",
       "type": "quickActions",
       "title": "Quick Actions",
-      "layout": { "x": 0, "y": 4, "w": 6, "h": 2 },
+      "layout": { "x": 0, "y": 2, "w": 6, "h": 2 },
       "config": {
         "title": "Quick Actions",
         "actions": [
@@ -106,7 +106,7 @@
       "id": "w-chart-ticket-trends",
       "type": "visualization",
       "title": "Ticket Lifecycle Trends",
-      "layout": { "x": 6, "y": 4, "w": 6, "h": 3 },
+      "layout": { "x": 6, "y": 2, "w": 6, "h": 3 },
       "config": {
         "dataSource": "stats.ticketTrends",
         "chartType": "area",
@@ -120,7 +120,7 @@
       "id": "w-action-center",
       "type": "collection",
       "title": "Action Center",
-      "layout": { "x": 0, "y": 6, "w": 8, "h": 4 },
+      "layout": { "x": 0, "y": 5, "w": 8, "h": 3 },
       "config": {
         "dataSource": "actionCenter",
         "variant": "action-queue",
@@ -135,7 +135,7 @@
       "id": "w-celebrations",
       "type": "feed",
       "title": "Celebrations",
-      "layout": { "x": 8, "y": 6, "w": 4, "h": 4 },
+      "layout": { "x": 8, "y": 5, "w": 4, "h": 3 },
       "config": {
         "dataSource": "celebrations",
         "variant": "celebrations",

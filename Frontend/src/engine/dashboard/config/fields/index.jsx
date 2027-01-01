@@ -7,6 +7,7 @@
 import React from 'react';
 import { DATA_SOURCES } from '../../data/DataEngine';
 import { useModuleAccess } from '../../../../hooks/useModuleAccess';
+import SearchableDropdown from '../../../../components/Common/SearchableDropdown';
 
 export function TextField({ field, value, onChange }) {
   return (
@@ -48,17 +49,18 @@ export function SelectField({ field, value, onChange }) {
       <label className="text-xs font-semibold text-[var(--tracker-ink-muted)]">
         {field.label}
       </label>
-      <select
-        value={value || field.defaultValue || ''}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full text-xs px-3 py-2 rounded-[var(--tracker-radius-sm)] border border-[var(--tracker-border)] bg-[var(--tracker-surface)] text-[var(--tracker-ink)] focus:outline-none focus:border-[var(--brand-solid)] cursor-pointer"
-      >
-        {(field.options || []).map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
+      <SearchableDropdown
+        size="sm"
+        options={(field.options || []).map((opt) => ({
+          value: String(opt.value),
+          label: opt.label,
+        }))}
+        value={String(value || field.defaultValue || '')}
+        onChange={(val) => onChange(val)}
+        placeholder="Select option..."
+        searchPlaceholder="Search options..."
+        ariaLabel={field.label}
+      />
     </div>
   );
 }
@@ -77,18 +79,15 @@ export function MetricPicker({ field, value, onChange }) {
       <label className="text-xs font-semibold text-[var(--tracker-ink-muted)]">
         {field.label}
       </label>
-      <select
+      <SearchableDropdown
+        size="sm"
+        options={sources}
         value={value || ''}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full text-xs px-3 py-2 rounded-[var(--tracker-radius-sm)] border border-[var(--tracker-border)] bg-[var(--tracker-surface)] text-[var(--tracker-ink)] focus:outline-none focus:border-[var(--brand-solid)] cursor-pointer"
-      >
-        <option value="">Select Data Source...</option>
-        {sources.map((src) => (
-          <option key={src.value} value={src.value}>
-            {src.label}
-          </option>
-        ))}
-      </select>
+        onChange={(val) => onChange(val)}
+        placeholder="Select Data Source..."
+        searchPlaceholder="Search data sources..."
+        ariaLabel={field.label}
+      />
     </div>
   );
 }

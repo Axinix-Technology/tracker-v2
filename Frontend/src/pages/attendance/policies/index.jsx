@@ -5,8 +5,9 @@ import axiosInstance from "../../../api/axiosInstance.js";
 import { getUserFriendlyError } from "../../../utils/formatters.js";
 import { usePermissions } from "../../../hooks/usePermissions.js";
 import { useModuleAccess } from "../../../hooks/useModuleAccess.js";
+import SearchableDropdown from "../../../components/Common/SearchableDropdown.jsx";
 import "../../../styles/attendanceTheme.css";
-import { Check, ChevronRight, Plus, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
+import { Check, ChevronRight, Lock, Plus, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
 
 const WEEK_DAY_LABELS = [
   { idx: 0, label: "Mon" },
@@ -140,6 +141,7 @@ export default function AttendancePoliciesPage() {
   const [policyAssignments, setPolicyAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
+  const [entitlementError, setEntitlementError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM });
@@ -153,6 +155,7 @@ export default function AttendancePoliciesPage() {
     }
     setLoading(true);
     setFetchError("");
+    setEntitlementError(null);
     try {
       const [polRes, assignRes] = await Promise.all([
         axiosInstance.post("/populate/read/attendance_policies", {
@@ -170,7 +173,17 @@ export default function AttendancePoliciesPage() {
       setPolicies(polRes.data?.data || []);
       setPolicyAssignments(assignRes.data?.data || []);
     } catch (err) {
-      setFetchError(getUserFriendlyError(err, "Unable to load attendance policies right now."));
+      const errObj = err?.response?.data?.error;
+      const errCode = errObj?.code;
+      if (errCode === "FEATURE_NOT_ENTITLED" || errCode === "MODULE_NOT_SUBSCRIBED") {
+        setEntitlementError({
+          code: errCode,
+          message: errObj?.message || "This feature is not included in your current plan.",
+          tier: errObj?.details?.tier || "",
+        });
+      } else {
+        setFetchError(getUserFriendlyError(err, "Unable to load attendance policies right now."));
+      }
       setPolicies([]);
     } finally {
       setLoading(false);
@@ -366,7 +379,7 @@ export default function AttendancePoliciesPage() {
       data-attendance-theme="teal"
       className="min-h-full bg-canvas text-ink px-4 sm:px-6 py-5"
     >
-      <div className="max-w-5xl mx-auto space-y-5">
+      <div className="w-full space-y-5">
         {/* Quiet Breadcrumb + Single-Focus Header */}
         <header className="space-y-1 border-b border-hairline-soft pb-3">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-ink-muted">
@@ -386,7 +399,7 @@ export default function AttendancePoliciesPage() {
               Attendance Policies
             </h1>
 
-            {!showEditor && (
+            {!showEditor && !entitlementError && (
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -488,15 +501,18 @@ export default function AttendancePoliciesPage() {
                   <label htmlFor="pol-status" className="block text-xs font-medium text-ink mb-1">
                     Status
                   </label>
-                  <select
+                  <SearchableDropdown
                     id="pol-status"
-                    value={form.status}
-                    onChange={(e) => setForm((p) => ({ ...p, status: Number(e.target.value) }))}
-                    className="lmx-input w-full cursor-pointer"
-                  >
-                    <option value={1}>Active</option>
-                    <option value={0}>Inactive</option>
-                  </select>
+                    size="sm"
+                    ariaLabel="Status"
+                    options={[
+                      { value: "1", label: "Active" },
+                      { value: "0", label: "Inactive" },
+                    ]}
+                    value={String(form.status)}
+                    onChange={(val) => setForm((p) => ({ ...p, status: Number(val) }))}
+                    placeholder="Select status"
+                  />
                 </div>
               </div>
 
@@ -779,6 +795,25 @@ export default function AttendancePoliciesPage() {
           <div className="bg-surface border border-hairline rounded-xl overflow-hidden">
             {loading ? (
               <div className="py-16 text-center text-xs text-ink-muted">Loading attendance policies…</div>
+            ) : entitlementError ? (
+              <div className="py-14 px-6 text-center space-y-3">
+                <div className="mx-auto w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-600">
+                  <Lock size={18} />
+                </div>
+                <div className="space-y-1 max-w-md mx-auto">
+                  <p className="text-sm font-semibold text-ink">
+                    Upgrade Required{entitlementError.tier ? ` (${entitlementError.tier} plan)` : ""}
+                  </p>
+                  <p className="text-xs text-ink-muted leading-relaxed">{entitlementError.message}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate("/attendance")}
+                  className="px-4 py-1.5 rounded-lg text-xs font-semibold border border-hairline bg-surface-1 hover:bg-surface-2 text-ink cursor-pointer"
+                >
+                  Back to Attendance
+                </button>
+              </div>
             ) : fetchError ? (
               <div className="py-14 px-4 text-center space-y-2.5">
                 <p className="text-sm font-semibold text-ink">Unable to load policies</p>

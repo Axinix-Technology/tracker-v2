@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@providers/AuthProvider";
 import axiosInstance from "@api/axiosInstance";
 import ProfileImage from "@components/Common/ProfileImage";
+import SearchableDropdown from "@components/Common/SearchableDropdown";
 import { usePermissions } from "../../hooks/usePermissions";
 import { useCapability } from "../../hooks/useCapability";
 import { useModuleAccess } from "../../hooks/useModuleAccess";
@@ -170,7 +171,7 @@ export default function TeamAttendancePage() {
             id: eid,
             firstName: emp.basicInfo?.firstName || emp.first_name || "Employee",
             lastName: emp.basicInfo?.lastName || emp.last_name || "",
-            profileImage: emp.basicInfo?.profileImage,
+            profileImage: emp.profile_image || emp.basicInfo?.profileImage,
             designation: resolveLabel(emp.designation || emp.professionalInfo?.designation, "Unassigned"),
             department: resolveLabel(emp.department || emp.professionalInfo?.department, "Unassigned"),
             status,
@@ -355,20 +356,23 @@ export default function TeamAttendancePage() {
         </div>
 
         <div className="flex items-end gap-2">
-          <div>
+          <div className="w-44">
             <label htmlFor="team-dept" className="block text-[11px] font-semibold text-ink-muted mb-1">
               Department
             </label>
-            <select
+            <SearchableDropdown
               id="team-dept"
+              size="sm"
+              ariaLabel="Department"
+              options={departments.map((d) => ({
+                value: d,
+                label: d === "all" ? "All Departments" : d,
+              }))}
               value={deptFilter}
-              onChange={(e) => setDeptFilter(e.target.value)}
-              className="px-2.5 py-1.5 text-xs rounded-lg border border-hairline bg-surface text-ink cursor-pointer"
-            >
-              {departments.map((d) => (
-                <option key={d} value={d}>{d === "all" ? "All Departments" : d}</option>
-              ))}
-            </select>
+              onChange={setDeptFilter}
+              placeholder="All Departments"
+              searchPlaceholder="Search departments..."
+            />
           </div>
           <button
             type="button"

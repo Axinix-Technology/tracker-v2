@@ -18,6 +18,8 @@ import {
   resolveAssignmentForDate as resolveAssignmentHelper,
 } from "../../utils/shiftRosterHelpers.js";
 import ShiftEditorModal from "@components/Attendance/ShiftEditorModal.jsx";
+import SearchableDropdown from "@components/Common/SearchableDropdown";
+import ProfileImage from "@components/Common/ProfileImage";
 import BulkShiftAssignModal from "@components/Attendance/BulkShiftAssignModal.jsx";
 import RotationRosterModal from "@components/Attendance/RotationRosterModal.jsx";
 import "../../styles/attendanceTheme.css";
@@ -756,16 +758,20 @@ const ShiftRoster = () => {
           onChange={(e) => setSearchQuery(e.target.value)}
           className="px-3 py-1.5 text-xs bg-surface border border-hairline rounded-lg text-ink placeholder:text-ink-muted w-48 outline-none"
         />
-        <select
-          value={deptFilter}
-          onChange={(e) => setDeptFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs bg-surface border border-hairline rounded-lg text-ink outline-none cursor-pointer"
-        >
-          <option value="all">All Departments</option>
-          {departments.map((d) => (
-            <option key={d} value={d}>{d}</option>
-          ))}
-        </select>
+        <div className="w-44">
+          <SearchableDropdown
+            size="sm"
+            ariaLabel="Filter by department"
+            options={[
+              { value: "all", label: "All Departments" },
+              ...departments.map((d) => ({ value: d, label: d })),
+            ]}
+            value={deptFilter}
+            onChange={setDeptFilter}
+            placeholder="All Departments"
+            searchPlaceholder="Search departments..."
+          />
+        </div>
 
         {/* Week Nav */}
         <div className="flex items-center gap-1 bg-surface border border-hairline rounded-lg px-1 py-0.5">
@@ -1044,10 +1050,11 @@ const ShiftRoster = () => {
                             className="h-3.5 w-3.5 accent-teal-700 cursor-pointer flex-shrink-0"
                           />
                         )}
-                        <div className="h-8 w-8 rounded-full bg-surface-1 flex items-center justify-center text-[11px] font-semibold text-ink-muted flex-shrink-0">
-                          {(emp.basicInfo?.firstName?.[0] || "").toUpperCase()}
-                          {(emp.basicInfo?.lastName?.[0] || "").toUpperCase()}
-                        </div>
+                        <ProfileImage
+                          profileImage={emp.profile_image || emp.basicInfo?.profileImage}
+                          name={name}
+                          size="sm"
+                        />
                         <div className="flex flex-col min-w-0 flex-1 leading-[1.35]">
                           <span className="font-semibold text-ink text-[12px] truncate">{name}</span>
                           <span className="text-[10px] text-ink-muted truncate">{desg || dept || "Unassigned"}</span>

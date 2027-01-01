@@ -2,23 +2,37 @@ import React from 'react';
 import { Calendar, Clock, LayoutGrid, PlusCircle, ShieldAlert } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { MODULES } from '../../constants/uiTokens';
+import { useAuth } from '../../context/authProvider';
 import { usePermissions } from '../../hooks/usePermissions';
+import { useModuleAccess } from '../../hooks/useModuleAccess';
 import DashboardRenderer from '../../engine/dashboard/DashboardRenderer';
 import { useDashboardSchema } from '../../engine/dashboard/hooks/useDashboardSchema';
+import SlidingTabs from '../../components/Common/SlidingTabs';
+import PageLoader from '../../components/Common/PageLoader';
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const { tenantSlug } = useParams();
+  const { user } = useAuth();
   const { can } = usePermissions();
+  const { isModuleEnabled } = useModuleAccess();
   const { schema, loading, unassigned, dateRange, setDateRange, refresh } = useDashboardSchema();
 
   const canManageLayout = can('update', 'dashboard_schemas') || can('create', 'dashboard_schemas');
+  const hr = new Date().getHours();
+  const greeting = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+  const firstName = user?.first_name || user?.name?.split(' ')[0] || user?.username || '';
+  const todayLabel = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] text-center p-8 space-y-3 animate-fade-in" data-attendance-theme="teal" data-module={MODULES.project.id}>
-        <div className="w-8 h-8 border-3 border-[var(--tracker-border)] border-t-[var(--att-primary-500,var(--brand-solid))] rounded-full animate-spin" />
-        <p className="text-xs text-[var(--tracker-ink-subtle)]">Loading dashboard layout...</p>
+      <div className="min-h-[400px] flex items-center justify-center" data-attendance-theme="teal" data-module={MODULES.project.id}>
+        <PageLoader />
       </div>
     );
   }
@@ -27,33 +41,49 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-3.5 animate-fade-in" data-attendance-theme="teal" data-module={MODULES.project.id}>
-      <nav aria-label="Breadcrumb" className="flex items-center justify-between text-[11px] text-[var(--tracker-ink-subtle)]">
-        <span className="font-medium text-[var(--tracker-ink)]">Dashboard</span>
-      </nav>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-bold tracking-tight text-[var(--tracker-ink)]">
+            {greeting}{firstName ? `, ${firstName}` : ''}
+          </h1>
+          <p className="text-xs text-[var(--tracker-ink-subtle)]">{todayLabel}</p>
+        </div>
+
+        {isModuleEnabled('attendance') && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate(`/${tenantSlug || 'axinix'}/attendance/leaves`)}
+              className="px-3 py-1.5 rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface)] hover:bg-[var(--tracker-surface-1)] text-xs font-semibold text-[var(--tracker-ink)] transition-colors cursor-pointer"
+            >
+              Request leave
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(`/${tenantSlug || 'axinix'}/attendance/regularization`)}
+              className="px-3 py-1.5 rounded-lg border border-[var(--tracker-border)] bg-[var(--tracker-surface)] hover:bg-[var(--tracker-surface-1)] text-xs font-semibold text-[var(--tracker-ink)] transition-colors cursor-pointer"
+            >
+              Regularize a day
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* ─── CONTROLS & DATE RANGE TOOLBAR (only when a dashboard is assigned) ─── */}
       {hasWidgets && (
         <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-hairline-soft">
           {/* Date Presets */}
-          <div className="flex items-center gap-1 bg-surface-1 p-1 rounded-tracker-md border border-hairline">
-            {[
+          <SlidingTabs
+            tabs={[
               { id: 'today', label: 'Today' },
               { id: '7d', label: 'Last 7 Days' },
               { id: '30d', label: 'Last 30 Days' },
-            ].map(r => (
-              <button
-                key={r.id}
-                onClick={() => setDateRange({ range: r.id })}
-                className={`px-3 py-1 rounded-tracker-sm text-xs font-semibold transition-all cursor-pointer ${
-                  dateRange?.range === r.id
-                    ? 'bg-surface shadow-xs text-ink font-bold'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
+            ]}
+            value={dateRange?.range || '7d'}
+            onChange={(id) => setDateRange({ range: id })}
+            size="xs"
+            ariaLabel="Dashboard date range"
+          />
 
           {/* Custom Date Range & Refresh */}
           <div className="flex items-center gap-2 flex-wrap">

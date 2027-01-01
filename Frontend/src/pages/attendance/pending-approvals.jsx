@@ -245,7 +245,7 @@ const PendingApprovals = () => {
       data-attendance-theme="teal"
       className="min-h-full bg-canvas text-ink px-4 sm:px-6 py-5"
     >
-      <div className="max-w-5xl mx-auto space-y-4">
+      <div className="w-full space-y-4">
         {/* Quiet Breadcrumb + Title */}
         <header className="space-y-1">
           <div className="flex items-center gap-1.5 text-xs text-ink-muted">

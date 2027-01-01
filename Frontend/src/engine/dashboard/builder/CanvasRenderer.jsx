@@ -55,7 +55,7 @@ export default function CanvasRenderer({
               data-builder-selected={isSelected ? 'true' : 'false'}
               className={`relative group h-full rounded-[var(--tracker-radius-card)] cursor-pointer transition-all ${
                 isSelected
-                  ? 'ring-2 ring-[var(--brand-solid,#6366f1)] shadow-xl z-10'
+                  ? 'ring-2 ring-[var(--att-primary-500,var(--brand-solid,#12747C))] shadow-xl z-10'
                   : 'hover:ring-1 hover:ring-[var(--tracker-border-focus)]'
               }`}
             >

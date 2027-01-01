@@ -1,4 +1,4 @@
-/**
+an /**
  * Dashboard Engine — Component Styles
  *
  * All dashboard engine styling lives here. Uses only tokens from §3.1.
@@ -13,10 +13,18 @@
 
 /* ─── 1. Grid System ───────────────────────────────────────────────────── */
 
+[data-attendance-theme="teal"],
+.dark [data-attendance-theme="teal"],
+.light [data-attendance-theme="teal"] {
+  --brand-solid: var(--att-primary-500, #12747C);
+  --dsh-neutral: var(--att-primary-500, #12747C);
+}
+
 .dsh-grid {
   display: grid;
   grid-template-columns: repeat(var(--dsh-grid-cols, 12), 1fr);
-  gap: var(--dsh-grid-gap);
+  grid-auto-rows: minmax(68px, auto);
+  gap: var(--dsh-grid-gap, 12px);
   width: 100%;
 }
 
@@ -53,10 +61,10 @@
   background: var(--dsh-widget-bg, var(--tracker-surface, #ffffff));
   border: 1px solid var(--dsh-widget-border, var(--tracker-border, #e2e8f0));
   border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(12, 90, 97, 0.04);
+  box-shadow: 0 1px 3px rgba(12, 90, 97, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
   overflow: hidden;
   position: relative;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -68,8 +76,8 @@
 }
 
 .dsh-widget:hover {
-  border-color: var(--att-primary-300, rgba(18, 116, 124, 0.35));
-  box-shadow: 0 4px 12px -2px rgba(12, 90, 97, 0.08);
+  border-color: rgba(18, 116, 124, 0.45);
+  box-shadow: 0 6px 16px -4px rgba(12, 90, 97, 0.12), 0 2px 4px -1px rgba(15, 23, 42, 0.04);
 }
 
 /* Stale state — subtle visual indicator */

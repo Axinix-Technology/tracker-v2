@@ -9,6 +9,8 @@ import axiosInstance from "@api/axiosInstance";
 import toast from "react-hot-toast";
 import ProfileImage from "@components/Common/ProfileImage";
 import SearchableDropdown from "@components/Common/SearchableDropdown";
+import SlidingTabs from "@components/Common/SlidingTabs";
+import MyShiftHolidaysView from "@components/Attendance/MyShiftHolidaysView";
 import { getBrowserLocation } from "@utils/geolocation";
 import { buildCheckInPayload, parsePolicyWeekOffDays, shouldRenderDayMetricsGrid } from "@utils/attendanceHelpers";
 import {
@@ -326,11 +328,14 @@ const AttendancePage = () => {
   const [targetHours, setTargetHours] = useState(DEFAULT_TARGET_HOURS);
   const TARGET = targetHours;
 
+  const [attendancePolicy, setAttendancePolicy] = useState(null);
+
   useEffect(() => {
     if (authLoading || !user?.id) return;
     axiosInstance.post('/populate/read/attendance_policies', { limit: 1, filter: { status: 1 } })
       .then((res) => {
         const pol = res.data?.data?.[0];
+        if (pol) setAttendancePolicy(pol);
         if (pol?.full_day_threshold_hours) setTargetHours(Number(pol.full_day_threshold_hours));
       })
       .catch(() => { });
@@ -1395,28 +1400,50 @@ const AttendancePage = () => {
   const selBreakMins = selRec ? Math.round(Number(selRec.breakMinutes || (isSameDay(selectedStripDate, now) ? activeBreakMinutes : 0))) : 0;
   const selWorkedHrs = selRec ? (isSameDay(selectedStripDate, now) ? activeHours : Number(selRec.workHours || 0)) : 0;
 
+  const isScheduleTab = searchParams.get("tab") === "schedule";
+  const openScheduleTab = () => setSearchParams({ tab: "schedule" });
+  const openPunchTab = () => setSearchParams({});
+
   return (
     <div
       ref={scrollContainerRef}
       data-module="hr"
       data-attendance-theme="teal"
-      className="min-h-full w-full overflow-y-auto att-scroll-spring bg-canvas text-ink px-4 py-5 sm:px-8 sm:py-6 flex flex-col"
+      className="min-h-full w-full overflow-y-auto att-scroll-spring bg-canvas text-ink px-4 py-4 sm:px-6 sm:py-5 flex flex-col"
     >
-      <div className="max-w-6xl xl:max-w-[1260px] w-full mx-auto lg:my-auto space-y-5">
-        {/* Quiet Breadcrumb Navigation */}
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-ink-muted">
-          <button
-            type="button"
-            onClick={() => navigate("/")}
-            className="hover:text-ink transition-colors cursor-pointer"
-          >
-            Dashboard
-          </button>
-          <span className="opacity-50">/</span>
-          <span className="hover:text-ink transition-colors">Attendance</span>
-          <span className="opacity-50">/</span>
-          <span className="font-semibold text-ink">Punch In</span>
-        </nav>
+      <div className="w-full space-y-4">
+        {/* Quiet Breadcrumb + Sub-tab Switcher (3.3.2 & 3.3.7) */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-ink-muted">
+            <button
+              type="button"
+              onClick={() => navigate("/")}
+              className="hover:text-ink transition-colors cursor-pointer"
+            >
+              Dashboard
+            </button>
+            <span className="opacity-50">/</span>
+            <span className="hover:text-ink transition-colors">Attendance</span>
+            <span className="opacity-50">/</span>
+            <span className="font-semibold text-ink">{isScheduleTab ? "My Shift & Holidays" : "Punch In"}</span>
+          </nav>
+
+          <SlidingTabs
+            tabs={[
+              { id: "punch", label: "Punch In" },
+              { id: "schedule", label: "My Shift & Holidays" },
+            ]}
+            value={isScheduleTab ? "schedule" : "punch"}
+            onChange={(id) => (id === "schedule" ? openScheduleTab() : openPunchTab())}
+            ariaLabel="Attendance view"
+            size="xs"
+          />
+        </div>
+
+        {isScheduleTab ? (
+          <MyShiftHolidaysView />
+        ) : (
+        <>
 
         {/* Main Two-Column Single-Purpose Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -1431,7 +1458,7 @@ const AttendancePage = () => {
                 <p className="text-xs font-medium text-ink-muted">{todayFormatted}</p>
                 <button
                   type="button"
-                  onClick={() => navigate("/attendance/my-shift")}
+                  onClick={openScheduleTab}
                   className="att-tx inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border border-hairline hover:brightness-95 cursor-pointer"
                   style={
                     shiftInfo.unassigned
@@ -1762,7 +1789,7 @@ const AttendancePage = () => {
                   <span>Break {Math.round(activeBreakMinutes)}m</span>
                   <button
                     type="button"
-                    onClick={() => navigate("/attendance/my-shift")}
+                    onClick={openScheduleTab}
                     className="hover:underline underline-offset-2 cursor-pointer"
                   >
                     {shiftInfo.unassigned ? "Shift Unassigned" : `Shift ${shiftInfo.label}`}
@@ -2237,7 +2264,7 @@ const AttendancePage = () => {
         <nav aria-label="Attendance quick links" className="flex flex-wrap items-center justify-end gap-2.5 pt-1 relative">
           <button
             type="button"
-            onClick={() => navigate("/attendance/my-shift")}
+            onClick={openScheduleTab}
             className="att-tx att-press inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-surface border border-hairline hover:bg-surface-1 cursor-pointer"
             style={{ color: "var(--att-primary-600)", boxShadow: "var(--att-shadow-sm)" }}
           >
@@ -2357,6 +2384,8 @@ const AttendancePage = () => {
           </div>
           )}
         </nav>
+        </>
+        )}
       </div>
 
       {/* ─── DAY DETAILS & 2-STEP REGULARIZATION DRAWER ─── */}

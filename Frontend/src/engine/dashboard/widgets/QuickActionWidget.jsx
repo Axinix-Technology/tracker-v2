@@ -18,15 +18,15 @@ import axiosInstance from '../../../api/axiosInstance';
 import toast from 'react-hot-toast';
 import {
   Plus, Calendar, Users, Clock,
-  FileText, Briefcase, CheckSquare, ClipboardList,
+  FileText, Briefcase, CheckSquare, ClipboardList, ClipboardCheck,
   LogIn, LogOut, Ticket, CheckCircle2, Loader2,
   Sparkles, ArrowRight
 } from 'lucide-react';
 
 const ICON_MAP = {
   Plus, Calendar, Users, Clock,
-  FileText, Briefcase, CheckSquare, ClipboardList,
-  LogIn, LogOut, Ticket, CheckCircle2, Sparkles
+  FileText, Briefcase, CheckSquare, ClipboardList, ClipboardCheck,
+  LogIn, LogOut, Ticket, CheckCircle2, Sparkles, ArrowRight
 };
 
 // All available standard action definitions
@@ -155,7 +155,7 @@ function QuickActionWidget({ config }) {
         const isPunch = act.type === 'punch' || act.id === 'punch';
         const canPunch = isCheckedIn ? canPunchOut : canPunchIn;
         const isActionDisabled = isPunch ? (punchLoading || !canPunch) : false;
-        const IconComponent = act.icon ? (typeof act.icon === 'string' ? ICON_MAP[act.icon] : act.icon) : Plus;
+        const IconComponent = (act.icon ? (typeof act.icon === 'string' ? ICON_MAP[act.icon] : act.icon) : Plus) || Plus;
 
         return (
           <button

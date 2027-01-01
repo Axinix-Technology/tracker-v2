@@ -8,6 +8,7 @@ import React from 'react';
 import { getWidget } from '../registry/widgetRegistry';
 import { TextField, NumberField, SelectField, MetricPicker, ActionsSelector } from './fields/index';
 import { useModuleAccess } from '../../../hooks/useModuleAccess';
+import SearchableDropdown from '../../../components/Common/SearchableDropdown';
 import { Trash2, Move, ArrowLeft, ArrowUp, ArrowDown, Copy, Palette, Link2 } from 'lucide-react';
 
 const SEMANTIC_SWATCHES = [
@@ -298,26 +299,26 @@ export default function ConfigPanel({ widget, onChange, onDelete, onMove, onDupl
             <Link2 size={12} />
             <span>Click-to-Navigate Link</span>
           </label>
-          <select
+          <SearchableDropdown
+            size="sm"
+            options={[
+              ...licensedRoutes.map((item) => ({ value: item.route, label: item.label })),
+              { value: '__custom__', label: 'Custom Route Path...' },
+            ]}
             value={
               licensedRoutes.some((r) => r.route === (widget.config?.navigationRoute || ''))
                 ? (widget.config?.navigationRoute || '')
                 : '__custom__'
             }
-            onChange={(e) => {
-              if (e.target.value !== '__custom__') {
-                handleNavigationChange(e.target.value);
+            onChange={(val) => {
+              if (val !== '__custom__') {
+                handleNavigationChange(val);
               }
             }}
-            className="w-full text-xs px-2.5 py-1.5 rounded-[var(--tracker-radius-sm)] border border-[var(--tracker-border)] bg-[var(--tracker-surface)] text-[var(--tracker-ink)] focus:outline-none focus:border-[var(--brand-solid)]"
-          >
-            {licensedRoutes.map((item) => (
-              <option key={item.route || 'default'} value={item.route}>
-                {item.label}
-              </option>
-            ))}
-            <option value="__custom__">Custom Route Path...</option>
-          </select>
+            placeholder="Select target route..."
+            searchPlaceholder="Search routes..."
+            ariaLabel="Click-to-Navigate Route"
+          />
           <TextField
             field={{ label: 'Target Route Path', placeholder: '/attendance/approvals or /tickets?status=Open' }}
             value={widget.config?.navigationRoute || ''}

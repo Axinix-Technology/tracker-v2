@@ -47,6 +47,10 @@ export const DATA_SOURCES = {
   'trends.attendance': { path: 'trends.attendance', module: 'attendance', label: 'Trends — Attendance % Over Time' },
   'employee.attendance': { path: 'employee.attendance', module: 'attendance', label: 'Employee — Shift Attendance' },
   'employee.leaveBalance': { path: 'employee.leaveBalance', module: 'attendance', label: 'Employee — Leave Balance' },
+  'employee.monthCalendar': { path: 'employee.monthCalendar', module: 'attendance', label: 'Employee — Month at a Glance' },
+  'employee.weekHours': { path: 'employee.weekHours', module: 'attendance', label: 'Employee — Weekly Hours' },
+  'employee.requests': { path: 'employee.requests', module: 'attendance', label: 'Employee — My Requests' },
+  'employee.timeOff': { path: 'employee.timeOff', module: 'attendance', label: 'Employee — Time Off & Next Holiday' },
 
   // Payroll
   'stats.payrollCost': { path: 'stats.payrollCost', module: 'payroll', label: 'Stats — Payroll Cost' },

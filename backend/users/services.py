@@ -1,10 +1,34 @@
+import os
+import uuid
 import logging
 import secrets
+from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.db.models import Q
 from populate_core.registry import BaseService, register_service
 from populate_core.response.exceptions import AuthorizationError
 from .geo_utils import resolve_geo_foreign_keys, lookup_and_sync_pincode
+
+
+def _save_uploaded_profile_image(data):
+    if not isinstance(data, dict):
+        return None
+    uploaded = data.pop("file", None) or data.get("profile_image") or data.get("profileImage")
+    if not uploaded or not hasattr(uploaded, "chunks"):
+        return None
+    ext = os.path.splitext(getattr(uploaded, "name", "") or "")[1].lower() or ".jpg"
+    if ext not in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
+        ext = ".jpg"
+    rel_dir = "profiles"
+    target_dir = os.path.join(settings.MEDIA_ROOT, rel_dir)
+    os.makedirs(target_dir, exist_ok=True)
+    filename = f"{uuid.uuid4().hex}{ext}"
+    target_path = os.path.join(target_dir, filename)
+    with open(target_path, "wb+") as dest:
+        for chunk in uploaded.chunks():
+            dest.write(chunk)
+    media_url = str(getattr(settings, "MEDIA_URL", "/media/") or "/media/").rstrip("/")
+    return f"{media_url}/{rel_dir}/{filename}"
 
 logger = logging.getLogger(__name__)
 
@@ -115,12 +139,21 @@ class UserService(BaseService):
 
     def before_update(self, context, instance, data):
         is_super = getattr(context, "is_superadmin", False)
-        if not is_super:
+        is_self = str(instance.pk) == str(getattr(getattr(context, "user", None), "pk", ""))
+        if not is_super and not is_self:
             raise AuthorizationError(
-                "Modifying user records requires administrative privileges.",
+                "Modifying other user records requires administrative privileges.",
                 code="ADMIN_REQUIRED",
                 status_code=403
             )
+
+        if not is_super:
+            for priv_field in ("is_superuser", "is_staff", "role", "role_id", "is_active", "status", "is_deleted"):
+                data.pop(priv_field, None)
+
+        uploaded_url = _save_uploaded_profile_image(data)
+        if uploaded_url:
+            data["profile_image"] = uploaded_url
 
         # Enforce seat limit if re-activating an inactive/deleted user
         was_inactive = (not instance.is_active) or instance.is_deleted or instance.status != 1

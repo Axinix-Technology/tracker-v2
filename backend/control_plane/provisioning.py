@@ -38,6 +38,9 @@ def register_tenant_database(database_name: str) -> str:
     """Dynamically register a tenant DB alias in django.db.connections.databases."""
     if not database_name or database_name == "default":
         return "default"
+    default_db_name = str(connections.databases.get("default", {}).get("NAME", "")).strip()
+    if default_db_name and database_name == default_db_name:
+        return "default"
 
     validate_database_name(database_name)
     if database_name in connections.databases:
@@ -175,8 +178,9 @@ class TenantProvisioningService:
                 last_name=admin_last_name,
                 role=super_role,
                 is_active=True,
-                is_staff=False,
-                is_superuser=False,
+                is_staff=True,
+                is_superuser=True,
+                status=1,
             )
             admin_user.set_password(admin_password)
             admin_user.save(using=db_name)
@@ -203,6 +207,9 @@ class TenantProvisioningService:
                 actor=actor,
             )
             steps.append("issue_license")
+
+            tenant.status = "Active"
+            tenant.save(using="default", update_fields=["status"])
 
             run.status = "Completed"
             run.steps_completed = steps

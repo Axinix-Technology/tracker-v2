@@ -16,8 +16,9 @@ from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
 
-def _issue_auth_response(user):
-    drf_token, _ = Token.objects.get_or_create(user=user)
+def _issue_auth_response(user, tenant_override=None):
+    user_db = getattr(getattr(user, "_state", None), "db", None) or "default"
+    drf_token, _ = Token.objects.db_manager(user_db).get_or_create(user=user)
     role_name = user.role.name if user.role else "Employee"
     is_super = bool(
         (user.role and getattr(user.role, "is_superadmin", False))
@@ -30,8 +31,10 @@ def _issue_auth_response(user):
     from control_plane.licensing import LicenseEnforcement
     from populate_core.response.exceptions import PopulateEngineError
 
-    user_login = UserLogin.objects.using("default").filter(email__iexact=user.email, is_active=True).select_related("tenant").first()
-    tenant = user_login.tenant if user_login and user_login.tenant else None
+    tenant = tenant_override
+    if not tenant:
+        user_login = UserLogin.objects.using("default").filter(email__iexact=user.email, is_active=True).select_related("tenant").first()
+        tenant = user_login.tenant if user_login and user_login.tenant else None
     if not tenant:
         populate_cfg = getattr(settings, "POPULATE_CONFIG", {}) or {}
         if populate_cfg.get("ENABLE_TENANT", False):
@@ -139,14 +142,33 @@ class LoginView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Allow login by email or username
+        # Allow login by email or username on default DB, then fallback to UserLogin tenant DB
+        tenant_override = None
         user = authenticate(username=username, password=password)
         if not user:
-            # Try finding user by email first
             from .models import User
             matched_user = User.objects.filter(email__iexact=username).first()
             if matched_user and matched_user.check_password(password):
                 user = matched_user
+
+        if not user:
+            from .models import User
+            from control_plane.models import UserLogin
+            from control_plane.provisioning import register_tenant_database
+            ul = (
+                UserLogin.objects.using("default")
+                .select_related("tenant")
+                .filter(email__iexact=username, is_active=True, lifecycle_status=1)
+                .first()
+            )
+            if ul and ul.tenant and ul.tenant.database_name:
+                db_alias = register_tenant_database(ul.tenant.database_name)
+                matched_user = User.objects.using(db_alias).select_related("role").filter(
+                    email__iexact=username, is_active=True
+                ).first()
+                if matched_user and matched_user.check_password(password):
+                    user = matched_user
+                    tenant_override = ul.tenant
 
         if not user:
             return Response(
@@ -154,7 +176,7 @@ class LoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED
             )
 
-        return _issue_auth_response(user)
+        return _issue_auth_response(user, tenant_override=tenant_override)
 
 
 class ForgotPasswordView(APIView):
