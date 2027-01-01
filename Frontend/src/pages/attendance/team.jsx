@@ -429,7 +429,7 @@ export default function TeamAttendancePage() {
             id: eid,
             firstName: emp.basicInfo?.first_name || emp.basicInfo?.firstName || emp.first_name || "Employee",
             lastName: emp.basicInfo?.last_name || emp.basicInfo?.lastName || emp.last_name || "",
-            profileImage: emp.basicInfo?.profile_image || emp.basicInfo?.profileImage,
+            profileImage: emp.profile_image || emp.basicInfo?.profile_image || emp.basicInfo?.profileImage,
             designation: resolveLabel(
               emp.designation || emp.professionalInfo?.designation,
               "Unassigned"
@@ -441,14 +441,6 @@ export default function TeamAttendancePage() {
             shift,
             shiftLabel: shift ? shift.name || "Assigned Shift" : "No shift assigned",
             ...classification,
-            firstName: emp.basicInfo?.firstName || emp.first_name || "Employee",
-            lastName: emp.basicInfo?.lastName || emp.last_name || "",
-            profileImage: emp.profile_image || emp.basicInfo?.profileImage,
-            designation: resolveLabel(emp.designation || emp.professionalInfo?.designation, "Unassigned"),
-            department: resolveLabel(emp.department || emp.professionalInfo?.department, "Unassigned"),
-            status,
-            checkIn: ci || null,
-            checkOut: co || null,
           };
         })
         .sort(
@@ -700,98 +692,15 @@ export default function TeamAttendancePage() {
           <span className="text-ink-muted">
             Couldn&apos;t load pending approvals.
           </span>
-          {todayHoliday && (
-            <div className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-ink-muted">
-              Today is a configured holiday: <strong className="text-ink">{todayHoliday.name}</strong>. Unpunched team members are marked as Holiday rather than Absent.
-            </div>
-          )}
-
-          {truncated && (
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-ink">
-              Showing the first 500 active employees. Use department filter or search to narrow results.
-            </div>
-          )}
-
-          {/* Exception-First Filter Chips (Checkmark + 2px Border for Obvious Selection) */}
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter team by status">
-            {[
-              { id: "exceptions", label: `Needs Attention (${counts.exceptions})`, col: "var(--att-error)" },
-              { id: "all", label: `All Direct Reports (${counts.total})`, col: "var(--att-primary-600)" },
-              { id: "On Leave", label: `On Leave (${counts.onLeave})`, col: "var(--att-info)" },
-              { id: "Checked In", label: `Checked In (${counts.checkedIn})`, col: "var(--att-success)" },
-            ].map((chip) => {
-              const selected = statusFilter === chip.id;
-              return (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={() => setStatusFilter(chip.id)}
-                  aria-pressed={selected}
-                  className="att-tx att-press inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                  style={{
-                    background: selected ? "var(--module-hr-light)" : "var(--att-surface)",
-                    color: selected ? "var(--module-hr)" : "var(--att-ink-muted)",
-                    border: selected ? "2px solid var(--module-hr)" : "1px solid var(--att-border)",
-                  }}
-                >
-                  {selected && <Check size={12} aria-hidden="true" />}
-                  <span>{chip.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Search & Department Filter */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex-1 min-w-[220px] max-w-md">
-              <label htmlFor="team-search" className="block text-[11px] font-semibold text-ink-muted mb-1">
-                Search Team Members
-              </label>
-              <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none" aria-hidden="true" />
-                <input
-                  id="team-search"
-                  ref={searchRef}
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search by name, role, or department"
-                  className="att-tx w-full pl-9 pr-12 py-1.5 text-xs rounded-lg border border-hairline bg-surface text-ink outline-none"
-                />
-                <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono rounded border border-hairline bg-surface-1 text-ink-muted pointer-events-none">
-                  ⌘K
-                </kbd>
-              </div>
-            </div>
-
-            <div className="flex items-end gap-2">
-              <div className="w-44">
-                <label htmlFor="team-dept" className="block text-[11px] font-semibold text-ink-muted mb-1">
-                  Department
-                </label>
-                <SearchableDropdown
-                  id="team-dept"
-                  size="sm"
-                  ariaLabel="Department"
-                  options={departments.map((d) => ({
-                    value: d,
-                    label: d === "all" ? "All Departments" : d,
-                  }))}
-                  value={deptFilter}
-                  onChange={setDeptFilter}
-                  placeholder="All Departments"
-                  searchPlaceholder="Search departments..."
-                />
-              </div>
-              <button
-                type="button"
-                onClick={fetchPendingApprovals}
-                className="att-tx font-semibold underline cursor-pointer"
-                style={{ color: "var(--att-primary-600)" }}
-              >
-                Retry
-              </button>
-            </div>
+          <button
+            type="button"
+            onClick={fetchPendingApprovals}
+            className="att-tx font-semibold underline cursor-pointer"
+            style={{ color: "var(--att-primary-600)" }}
+          >
+            Retry
+          </button>
+        </div>
       )}
 
             {canViewApprovals &&
