@@ -363,6 +363,19 @@ class UserContextView(APIView):
                 }
 
         if not is_super:
+            for pol_key, acts in role_policy_map.items():
+                if pol_key not in permissions:
+                    permissions[pol_key] = {
+                        "read": "read" in acts or "view" in acts,
+                        "create": "create" in acts,
+                        "update": "update" in acts or "approve" in acts,
+                        "delete": "delete" in acts,
+                        "report": "report" in acts,
+                        "approve": "approve" in acts,
+                        "isEntitled": True,
+                    }
+
+        if not is_super:
             for virtual_key, acts in role_policy_map.items():
                 if virtual_key not in permissions:
                     entitled = is_model_entitled(virtual_key, enabled_modules)

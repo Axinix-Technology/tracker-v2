@@ -1347,8 +1347,31 @@ def _get_effective_holiday_dates(start_date, end_date, employee_id=None):
     return holiday_dates
 
 
+def _has_approval_policy_for_update(context, model_aliases):
+    """Allows update when caller's role has 'approve' AccessPolicy on the request model."""
+    if getattr(context, "is_superadmin", False):
+        return True
+    user = getattr(context, "user", None)
+    role_id = getattr(user, "role_id", None)
+    if not user or not getattr(user, "is_authenticated", False) or not role_id:
+        return None
+    if getattr(context, "action", None) not in ("update", "bulk-update"):
+        return None
+    body = getattr(context, "data", None) or {}
+    if isinstance(body, dict) and body.get("status") not in ("Approved", "Rejected"):
+        return None
+    from populate_core.models import AccessPolicy
+    for pol in AccessPolicy.objects.filter(role_id=role_id, status=1, model_name__in=model_aliases):
+        acts = {str(a).lower().strip() for a in (pol.actions or [])}
+        if "approve" in acts or "update" in acts:
+            return True
+    return None
+
+
 @register_service("leave")
 class LeaveService(BaseService):
+    def check_permission(self, context):
+        return _has_approval_policy_for_update(context, ("leave", "leaves"))
     def get_policy_scope(self, context):
         if getattr(context, "is_superadmin", False):
             return models.Q()
@@ -1831,6 +1854,9 @@ class _AttendanceTierGateMixin:
 class RegularizationService(_AttendanceTierGateMixin, BaseService):
     feature_key = "regularization"
 
+    def check_permission(self, context):
+        return _has_approval_policy_for_update(context, ("regularization", "regularizations"))
+
     def get_policy_scope(self, context):
         if getattr(context, "is_superadmin", False):
             return models.Q()
@@ -1903,13 +1929,14 @@ class RegularizationService(_AttendanceTierGateMixin, BaseService):
                     pass
 
         reg_emp_id = data.get("employeeId_id") or data.get("employeeId") or caller_id
-        reg_date = data.get("requestDate") or att.date
-        _validate_regularization_against_shift(
-            reg_emp_id,
-            reg_date,
-            data.get("requestedCheckIn"),
-            data.get("requestedCheckOut"),
-        )
+        reg_date = data.get("requestDate") or (att.date if att else None)
+        if reg_date and (data.get("requestedCheckIn") or data.get("requestedCheckOut")):
+            _validate_regularization_against_shift(
+                reg_emp_id,
+                reg_date,
+                data.get("requestedCheckIn"),
+                data.get("requestedCheckOut"),
+            )
 
         data["status"] = "Pending"
         return data
@@ -2019,6 +2046,9 @@ class RegularizationService(_AttendanceTierGateMixin, BaseService):
 class CompOffService(_AttendanceTierGateMixin, BaseService):
     feature_key = "comp_off"
 
+    def check_permission(self, context):
+        return _has_approval_policy_for_update(context, ("comp_off_request", "comp_off_requests"))
+
     def get_policy_scope(self, context):
         if getattr(context, "is_superadmin", False):
             return models.Q()
@@ -2055,13 +2085,14 @@ class CompOffService(_AttendanceTierGateMixin, BaseService):
                     pass
 
         reg_emp_id = data.get("employeeId_id") or data.get("employeeId") or caller_id
-        reg_date = data.get("requestDate") or att.date
-        _validate_regularization_against_shift(
-            reg_emp_id,
-            reg_date,
-            data.get("requestedCheckIn"),
-            data.get("requestedCheckOut"),
-        )
+        reg_date = data.get("workedDate") or data.get("startDate") or data.get("requestDate")
+        if reg_date and (data.get("requestedCheckIn") or data.get("requestedCheckOut")):
+            _validate_regularization_against_shift(
+                reg_emp_id,
+                reg_date,
+                data.get("requestedCheckIn"),
+                data.get("requestedCheckOut"),
+            )
 
         data["status"] = "Pending"
         return data
@@ -2157,6 +2188,9 @@ class CompOffService(_AttendanceTierGateMixin, BaseService):
 class WFHService(_AttendanceTierGateMixin, BaseService):
     feature_key = "wfh"
 
+    def check_permission(self, context):
+        return _has_approval_policy_for_update(context, ("wfh_request", "wfh_requests"))
+
     def get_policy_scope(self, context):
         if getattr(context, "is_superadmin", False):
             return models.Q()
@@ -2195,13 +2229,14 @@ class WFHService(_AttendanceTierGateMixin, BaseService):
                     pass
 
         reg_emp_id = data.get("employeeId_id") or data.get("employeeId") or caller_id
-        reg_date = data.get("requestDate") or att.date
-        _validate_regularization_against_shift(
-            reg_emp_id,
-            reg_date,
-            data.get("requestedCheckIn"),
-            data.get("requestedCheckOut"),
-        )
+        reg_date = data.get("workedDate") or data.get("startDate") or data.get("requestDate")
+        if reg_date and (data.get("requestedCheckIn") or data.get("requestedCheckOut")):
+            _validate_regularization_against_shift(
+                reg_emp_id,
+                reg_date,
+                data.get("requestedCheckIn"),
+                data.get("requestedCheckOut"),
+            )
 
         data["status"] = "Pending"
         return data

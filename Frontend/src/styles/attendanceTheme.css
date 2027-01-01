@@ -80,6 +80,8 @@
   --tracker-ink: var(--att-ink);
   --tracker-ink-muted: var(--att-ink-muted);
   --tracker-ink-subtle: var(--att-ink-muted);
+  --color-ink: var(--att-ink);
+  --color-ink-muted: var(--att-ink-muted);
   --tracker-border: var(--att-border);
   --tracker-border-soft: var(--att-border);
   --tracker-success: var(--att-success);

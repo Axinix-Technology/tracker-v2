@@ -159,8 +159,9 @@ def decoupled_authorize(cls, context: Any) -> Any:
                 if reactivating:
                     from django.contrib.auth import get_user_model
                     UserModel = get_user_model()
-                    if context.record_id:
-                        existing = UserModel.objects.filter(pk=context.record_id).only("is_active", "status").first()
+                    record_id = getattr(context, "record_id", None) or getattr(context, "id", None)
+                    if record_id:
+                        existing = UserModel.objects.filter(pk=record_id).only("is_active", "status").first()
                         if existing and (not existing.is_active or getattr(existing, "status", 1) != 1):
                             seat_increment = 1
                     else:

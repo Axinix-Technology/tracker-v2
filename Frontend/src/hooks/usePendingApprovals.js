@@ -470,7 +470,13 @@ export function usePendingApprovals(enabled = true) {
         await fetchPendingApprovals();
         return true;
       } catch (e) {
-        toast.error(extractApiErrorMessage(e, "Failed to update request"));
+        const statusCode = e?.response?.status;
+        if (statusCode === 423) {
+          toast.error("This attendance period is locked for payroll and cannot be modified.");
+        } else {
+          toast.error(extractApiErrorMessage(e, "Failed to update request"));
+        }
+        await fetchPendingApprovals();
         return false;
       } finally {
         setActionBusy(false);

@@ -1,15 +1,15 @@
 [
   {
-    "version": "4.13.1",
-    "releaseDate": "2026-12-31",
-    "title": "Release v4.13.1",
+    "version": "4.14.0",
+    "releaseDate": "2026-12-28",
+    "title": "Release v4.14.0",
     "tagline": "Platform enhancements and continuous improvements.",
     "isLatest": true,
     "type": "Feature & Maintenance Release",
     "categories": {
       "features": [],
       "improvements": [
-        "Release increment to v4.13.1"
+        "Release increment to v4.14.0"
       ],
       "security": [],
       "fixes": []
